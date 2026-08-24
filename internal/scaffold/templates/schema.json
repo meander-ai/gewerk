@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/easyt1ger/gewerk/task.schema.json",
+  "title": "gewerk Task-Frontmatter",
+  "description": "Der Frontmatter-Vertrag. HANDOVER.md §2, Invariante 1: die Systemfelder gehören dem Framework; eigene Felder gehören ausschließlich unter `meta`.",
+  "type": "object",
+  "required": ["id", "state", "schema"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Kennung der Aufgabe. Bildet den Präfix des Dateinamens (104-oauth-refresh.md) und den Namen des Artefaktverzeichnisses (tasks/104/)."
+    },
+    "title": { "type": "string", "description": "Titel in einer Zeile." },
+    "state": {
+      "type": "string",
+      "description": "CACHE, nicht Wahrheit. Der verbindliche Zustand ergibt sich aus der Projektion über dem Event-Log (§2, Invariante 2). Eine Abweichung meldet `gewerk task move` als drift."
+    },
+    "kb": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Explizite Wissensverweise. Höchste Priorität bei der KB-Auswahl (§4.7). Wird ab M2 ausgewertet."
+    },
+    "schema": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version dieses Vertrags. Grundlage für `gewerk migrate` (§8)."
+    },
+    "meta": {
+      "type": "object",
+      "description": "Nutzerdaten. Das Framework liest hier nichts und schreibt hier nichts — der Block wird unverändert durchgereicht.",
+      "additionalProperties": true
+    }
+  }
+}

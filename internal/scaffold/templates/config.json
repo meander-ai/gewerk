@@ -1,0 +1,18 @@
+{
+  "$schema": "./config.schema.json",
+  "version": 1,
+  "board": {
+    "states": ["backlog", "ready", "design", "doing", "review", "done"],
+    "start": "backlog",
+    "end": "done"
+  },
+  "transitions": [
+    { "from": "backlog", "to": "ready" },
+    { "from": "ready", "to": "design", "assign": "analyst" },
+    { "from": "ready", "to": "doing", "assign": "dev" },
+    { "from": "design", "to": "doing", "assign": "dev" },
+    { "from": "doing", "to": "review", "gates": [] },
+    { "from": "review", "to": "doing" },
+    { "from": "review", "to": "done", "requireHuman": true }
+  ]
+}

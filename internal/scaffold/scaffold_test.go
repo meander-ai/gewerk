@@ -1,0 +1,190 @@
+package scaffold
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/easyt1ger/gewerk/internal/task"
+)
+
+func TestInitLegtLayoutAn(t *testing.T) {
+	root := t.TempDir()
+	if _, err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	// §3: das Verzeichnislayout im Zielprojekt.
+	for _, p := range []string{
+		"config.json", "config.schema.json", "schema.json",
+		"tasks", "events", "gates", "views",
+	} {
+		if _, err := os.Stat(filepath.Join(root, brand.Dir, p)); err != nil {
+			t.Errorf("%s fehlt: %v", p, err)
+		}
+	}
+	// Leere Verzeichnisse überleben Git nicht.
+	for _, d := range []string{"tasks", "events", "gates", "views"} {
+		if _, err := os.Stat(filepath.Join(root, brand.Dir, d, ".gitkeep")); err != nil {
+			t.Errorf("%s/.gitkeep fehlt", d)
+		}
+	}
+}
+
+// TestInitIstWiederholbar: init darf eine bestehende Config nicht überschreiben.
+func TestInitIstWiederholbar(t *testing.T) {
+	root := t.TempDir()
+	if _, err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(root, brand.Dir, "config.json")
+	eigen := `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b"}]}`
+	if err := os.WriteFile(cfg, []byte(eigen), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Init(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != eigen {
+		t.Fatalf("eigene Config wurde überschrieben:\n%s", got)
+	}
+	if len(res.Skipped) != 1 {
+		t.Fatalf("skipped = %v, erwartet die Config", res.Skipped)
+	}
+}
+
+// TestStandardconfigIstGueltig: die ausgelieferte Config muss durch die eigene
+// Prüfung kommen — sonst begrüßt init den Nutzer mit einem kaputten Projekt.
+func TestStandardconfigIstGueltig(t *testing.T) {
+	root := t.TempDir()
+	if _, err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := config.Load(root); err != nil {
+		t.Fatalf("Standardconfig wird von config.Load abgelehnt: %v", err)
+	}
+}
+
+func compile(t *testing.T, name string, raw []byte) *jsonschema.Schema {
+	t.Helper()
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("%s ist kein gültiges JSON: %v", name, err)
+	}
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource(name, doc); err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	s, err := c.Compile(name)
+	if err != nil {
+		t.Fatalf("%s ist kein gültiges JSON Schema: %v", name, err)
+	}
+	return s
+}
+
+// TestStandardconfigErfuelltSchema ist die Zusage aus ADR 0002: die
+// ausgelieferte Beispielconfig wird gegen das ausgelieferte Schema validiert.
+// Ohne diesen Test wäre die Vervollständigung im Editor beliebig falsch, ohne
+// dass es jemandem auffiele.
+func TestStandardconfigErfuelltSchema(t *testing.T) {
+	s := compile(t, "config.schema.json", configSchema)
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(defaultConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Validate(doc); err != nil {
+		t.Fatalf("Standardconfig verletzt das eigene Schema:\n%v", err)
+	}
+}
+
+// TestSchemaLehntAbWasDieMaschineAblehnt: Schema und Go-Prüfung dürfen nicht
+// auseinanderlaufen. Was im Editor rot ist, muss auch die CLI ablehnen.
+func TestSchemaLehntAbWasDieMaschineAblehnt(t *testing.T) {
+	s := compile(t, "config.schema.json", configSchema)
+	cases := map[string]string{
+		"unbekanntes feld": `{"version":1,"board":{"states":["a","b"]},"transitions":[],"rollen":{}}`,
+		"gate ohne run":    `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"cmd"}]}]}`,
+		"gate-typ aus M-x": `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","run":"x"}]}]}`,
+		"eine spalte":      `{"version":1,"board":{"states":["a"]},"transitions":[]}`,
+		"doppelte spalte":  `{"version":1,"board":{"states":["a","a"]},"transitions":[]}`,
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			doc, err := jsonschema.UnmarshalJSON(strings.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Validate(doc); err == nil {
+				t.Fatal("das Schema hat angenommen, was die CLI ablehnt")
+			}
+		})
+	}
+}
+
+// TestSchemaKenntAlleFelder fängt die Richtung, die eine Validierung nicht
+// fängt: ein Feld, das es in Go gibt, im Schema aber fehlt. Dann fehlte im
+// Editor die Vervollständigung, ohne dass irgendetwas fehlschlüge.
+func TestSchemaKenntAlleFelder(t *testing.T) {
+	cases := []struct {
+		name   string
+		raw    []byte
+		path   []string
+		goType reflect.Type
+	}{
+		{"config", configSchema, nil, reflect.TypeOf(config.Config{})},
+		{"board", configSchema, []string{"board"}, reflect.TypeOf(config.Board{})},
+		{"transition", configSchema, []string{"transitions", "items"}, reflect.TypeOf(config.Transition{})},
+		{"gate", configSchema, []string{"transitions", "items", "gates", "items"}, reflect.TypeOf(config.Gate{})},
+		{"task", taskSchema, nil, reflect.TypeOf(task.Task{})},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var doc map[string]any
+			if err := json.Unmarshal(tc.raw, &doc); err != nil {
+				t.Fatal(err)
+			}
+			node := doc
+			for _, step := range tc.path {
+				props, _ := node["properties"].(map[string]any)
+				if props == nil {
+					props = node
+				}
+				next, ok := props[step].(map[string]any)
+				if !ok {
+					if next, ok = node[step].(map[string]any); !ok {
+						t.Fatalf("Pfad %v: %q fehlt im Schema", tc.path, step)
+					}
+				}
+				node = next
+			}
+			props, _ := node["properties"].(map[string]any)
+			for i := 0; i < tc.goType.NumField(); i++ {
+				f := tc.goType.Field(i)
+				tag := f.Tag.Get("json")
+				if tag == "" {
+					tag = f.Tag.Get("yaml")
+				}
+				name, _, _ := strings.Cut(tag, ",")
+				if name == "" || name == "-" {
+					continue
+				}
+				if _, ok := props[name]; !ok {
+					t.Errorf("Feld %s.%s (%q) fehlt im Schema — im Editor gäbe es dafür keine Vervollständigung",
+						tc.goType.Name(), f.Name, name)
+				}
+			}
+		})
+	}
+}

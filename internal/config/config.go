@@ -1,0 +1,254 @@
+// Package config lädt und prüft die Projektdefinition.
+//
+// HANDOVER.md §4.1: der kanonische Eingang ist JSON ("alles Weitere im System
+// arbeitet ausschließlich mit dem JSON"). Siehe docs/adr/0002.
+//
+// Die Prüfungen setzen §4.2 durch — "v1 bewusst dumm". Was das Dokument dort
+// ausschließt, wird hier abgelehnt statt stillschweigend erlaubt.
+package config
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/easyt1ger/gewerk/internal/brand"
+)
+
+// Version ist der aktuelle Config-Vertrag.
+const Version = 1
+
+// Config ist die Projektdefinition.
+type Config struct {
+	Schema      string       `json:"$schema,omitempty"`
+	Version     int          `json:"version"`
+	Board       Board        `json:"board"`
+	Transitions []Transition `json:"transitions"`
+}
+
+// Board ist die Spaltenfolge. §4.2: genau ein Start- und ein Endzustand.
+type Board struct {
+	States []string `json:"states"`
+	Start  string   `json:"start"`
+	End    string   `json:"end"`
+}
+
+// Transition ist ein Kantenpaar plus Gates — laut §4.2 ausdrücklich "mehr
+// nicht".
+type Transition struct {
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Assign string `json:"assign,omitempty"`
+	Gates  []Gate `json:"gates,omitempty"`
+	// RequireHuman markiert Übergänge, die ein Mensch auslösen muss (§4.1).
+	RequireHuman bool `json:"requireHuman,omitempty"`
+}
+
+// Gate ist eine Bedingung an einem Übergang.
+//
+// M1 kennt genau einen Typ, `cmd` (§8). Weitere Typen aus §4.3 (schema, judge,
+// quorum) kommen mit späteren Meilensteinen; unbekannte Typen werden hier
+// abgelehnt statt ignoriert, damit eine Config nicht durchrutscht, deren Gate
+// nie läuft.
+type Gate struct {
+	Name string `json:"name,omitempty"`
+	Type string `json:"type"`
+	Run  string `json:"run,omitempty"`
+}
+
+// GateTypeCmd ist der einzige in M1 unterstützte Gate-Typ.
+const GateTypeCmd = "cmd"
+
+// ID liefert den Namen, unter dem das Gate in Events und Fehlern auftaucht.
+func (g Gate) ID() string {
+	if g.Name != "" {
+		return g.Name
+	}
+	return slug(g.Run)
+}
+
+// Load liest die Config unterhalb von root.
+func Load(root string) (*Config, error) {
+	path := Path(root)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("keine Config unter %s — `%s init` ausführen", path, brand.Name)
+		}
+		return nil, fmt.Errorf("config lesen: %w", err)
+	}
+	var c Config
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&c); err != nil {
+		return nil, fmt.Errorf("config lesen (%s): %w", filepath.Base(path), err)
+	}
+	if err := c.normalizeAndValidate(); err != nil {
+		return nil, fmt.Errorf("config ungültig (%s): %w", filepath.Base(path), err)
+	}
+	return &c, nil
+}
+
+// Path ist der Ort der Config innerhalb eines Projekts.
+func Path(root string) string { return filepath.Join(root, brand.Dir, "config.json") }
+
+func (c *Config) normalizeAndValidate() error {
+	if c.Version == 0 {
+		c.Version = Version
+	}
+	if c.Version > Version {
+		return fmt.Errorf("config-version %d ist neuer als dieses Programm (%d) — `%s` aktualisieren",
+			c.Version, Version, brand.Name)
+	}
+	if len(c.Board.States) < 2 {
+		return fmt.Errorf("board.states braucht mindestens zwei Zustände")
+	}
+	seen := map[string]bool{}
+	for _, s := range c.Board.States {
+		if s == "" {
+			return fmt.Errorf("board.states enthält einen leeren Zustand")
+		}
+		if seen[s] {
+			return fmt.Errorf("board.states enthält %q doppelt", s)
+		}
+		seen[s] = true
+	}
+	// §4.2: genau ein Start- und ein Endzustand. Ohne Angabe sind das der
+	// erste und der letzte Eintrag — die Spaltenfolge ist ohnehin geordnet.
+	if c.Board.Start == "" {
+		c.Board.Start = c.Board.States[0]
+	}
+	if c.Board.End == "" {
+		c.Board.End = c.Board.States[len(c.Board.States)-1]
+	}
+	if !seen[c.Board.Start] {
+		return fmt.Errorf("board.start %q ist kein Zustand in board.states", c.Board.Start)
+	}
+	if !seen[c.Board.End] {
+		return fmt.Errorf("board.end %q ist kein Zustand in board.states", c.Board.End)
+	}
+	if c.Board.Start == c.Board.End {
+		return fmt.Errorf("board.start und board.end sind beide %q", c.Board.Start)
+	}
+
+	edge := map[string]bool{}
+	hasOut := map[string]bool{}
+	hasIn := map[string]bool{}
+	for i := range c.Transitions {
+		t := &c.Transitions[i]
+		where := fmt.Sprintf("transitions[%d] (%s -> %s)", i, t.From, t.To)
+		if !seen[t.From] {
+			return fmt.Errorf("%s: %q ist kein Zustand in board.states", where, t.From)
+		}
+		if !seen[t.To] {
+			return fmt.Errorf("%s: %q ist kein Zustand in board.states", where, t.To)
+		}
+		// §4.2: "keine Schleifen im Übergang".
+		if t.From == t.To {
+			return fmt.Errorf("%s: Übergang auf sich selbst", where)
+		}
+		// §4.2: "Genau ein ... Endzustand". Ein Endzustand mit ausgehender
+		// Kante ist keiner.
+		if t.From == c.Board.End {
+			return fmt.Errorf("%s: der Endzustand %q darf keinen ausgehenden Übergang haben",
+				where, c.Board.End)
+		}
+		key := t.From + "\x00" + t.To
+		if edge[key] {
+			return fmt.Errorf("%s: doppelt definiert", where)
+		}
+		edge[key] = true
+		hasOut[t.From] = true
+		hasIn[t.To] = true
+
+		gnames := map[string]bool{}
+		for j := range t.Gates {
+			g := &t.Gates[j]
+			if g.Type == "" {
+				g.Type = GateTypeCmd
+			}
+			if g.Type != GateTypeCmd {
+				return fmt.Errorf("%s: gates[%d]: Typ %q ist in M1 nicht unterstützt (nur %q)",
+					where, j, g.Type, GateTypeCmd)
+			}
+			if strings.TrimSpace(g.Run) == "" {
+				return fmt.Errorf("%s: gates[%d]: `run` fehlt", where, j)
+			}
+			id := g.ID()
+			if id == "" {
+				return fmt.Errorf("%s: gates[%d]: Name lässt sich nicht aus `run` ableiten — `name` setzen", where, j)
+			}
+			// Gate-Namen landen in Events und Fehlern; doppelte Namen an
+			// derselben Kante machen beides mehrdeutig.
+			if gnames[id] {
+				return fmt.Errorf("%s: gates[%d]: Name %q doppelt — `name` setzen", where, j, id)
+			}
+			gnames[id] = true
+		}
+	}
+
+	// Eine Spalte, die niemand erreichen oder verlassen kann, ist fast immer
+	// ein Tippfehler und sonst toter Ballast.
+	var dangling []string
+	for _, s := range c.Board.States {
+		if s != c.Board.Start && !hasIn[s] {
+			dangling = append(dangling, fmt.Sprintf("%q ist nicht erreichbar (kein Übergang führt hin)", s))
+		}
+		if s != c.Board.End && !hasOut[s] {
+			dangling = append(dangling, fmt.Sprintf("%q ist eine Sackgasse (kein Übergang führt weg)", s))
+		}
+	}
+	if len(dangling) > 0 {
+		sort.Strings(dangling)
+		return fmt.Errorf("board unvollständig:\n  - %s", strings.Join(dangling, "\n  - "))
+	}
+	return nil
+}
+
+// Transition sucht die Kante von -> nach.
+func (c *Config) Transition(from, to string) (*Transition, bool) {
+	for i := range c.Transitions {
+		if c.Transitions[i].From == from && c.Transitions[i].To == to {
+			return &c.Transitions[i], true
+		}
+	}
+	return nil, false
+}
+
+// AllowedNext listet die von state erreichbaren Zustände, in Spaltenfolge.
+// Die Reihenfolge kommt aus board.states, nicht aus der Reihenfolge der
+// Übergänge — damit ist sie stabil und für Menschen vorhersagbar.
+func (c *Config) AllowedNext(state string) []string {
+	rank := map[string]int{}
+	for i, s := range c.Board.States {
+		rank[s] = i
+	}
+	var out []string
+	for _, t := range c.Transitions {
+		if t.From == state {
+			out = append(out, t.To)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return rank[out[i]] < rank[out[j]] })
+	return out
+}
+
+// HasState sagt, ob state eine Spalte des Boards ist.
+func (c *Config) HasState(state string) bool {
+	for _, s := range c.Board.States {
+		if s == state {
+			return true
+		}
+	}
+	return false
+}
+
+var slugStrip = regexp.MustCompile(`[^a-z0-9]+`)
+
+func slug(s string) string {
+	return strings.Trim(slugStrip.ReplaceAllString(strings.ToLower(s), "-"), "-")
+}

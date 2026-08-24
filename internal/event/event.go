@@ -1,0 +1,234 @@
+// Package event implementiert das append-only Event-Log.
+//
+// HANDOVER.md §2, Invariante 2: "Das Event-Log ist die Wahrheit. Append-only
+// JSONL. Der Board-Zustand ist eine Projektion darüber. Der `state` im
+// Frontmatter ist ein Cache."
+//
+// Das Format folgt §4.4 (object-centric): ein Event trägt Attribute und eine
+// Liste qualifizierter Relationen zu Objekten. Es gibt bewusst keine Case-ID —
+// die Beziehung Run<->Task ist echt n:m.
+package event
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"syscall"
+	"time"
+)
+
+// Zeitformat des Logs: RFC3339 in UTC mit Millisekunden, wie in §4.4.
+const timeLayout = "2006-01-02T15:04:05.000Z07:00"
+
+// Rel ist eine qualifizierte Relation zu einem Objekt.
+//
+// §4.4: "Qualifier sind bedeutungstragend: charged_to vs. subject löst später
+// Divergenz auf, ohne die Rohdaten anzufassen."
+type Rel struct {
+	Object    string `json:"object"`
+	Qualifier string `json:"qualifier"`
+}
+
+// Event ist ein Eintrag im Log. Die Reihenfolge der JSON-Felder ist fest,
+// damit Zeilen über Läufe hinweg git-diffbar bleiben.
+type Event struct {
+	ID    string         `json:"id"`
+	Type  string         `json:"type"`
+	Time  string         `json:"time"`
+	Attrs map[string]any `json:"attrs,omitempty"`
+	Rel   []Rel          `json:"rel,omitempty"`
+}
+
+// Bekannte Event-Typen in M1. Weitere kommen mit späteren Meilensteinen dazu;
+// unbekannte Typen sind für die Projektion kein Fehler, sondern werden
+// ignoriert — ein älterer Client darf ein neueres Log lesen.
+const (
+	TypeTaskCreated   = "task_created"
+	TypeTaskMoved     = "task_moved"
+	TypeGateEvaluated = "gate_evaluated"
+)
+
+// Objekt-IDs. §4.4 nennt die Objekttypen task, role, run, gate, artifact,
+// context. Die Board-Spalte ist ausdrücklich *kein* Objekt, sondern ein
+// zeitveränderliches Attribut von task.
+func TaskObj(id string) string { return "task-" + id }
+func RoleObj(id string) string { return "role-" + id }
+func GateObj(id string) string { return "gate-" + id }
+func RunObj(id string) string  { return "run-" + id }
+
+// Store ist ein Log unterhalb von dir (typisch `.gewerk/events`).
+type Store struct {
+	dir string
+	now func() time.Time
+}
+
+// NewStore öffnet das Log in dir. now ist injizierbar, damit Tests eine feste
+// Uhr setzen können.
+func NewStore(dir string, now func() time.Time) *Store {
+	if now == nil {
+		now = time.Now
+	}
+	return &Store{dir: dir, now: now}
+}
+
+// fileFor liefert den monatlich rotierten Dateinamen (§3: `2026-08.jsonl`).
+func (s *Store) fileFor(t time.Time) string {
+	return filepath.Join(s.dir, t.UTC().Format("2006-01")+".jsonl")
+}
+
+// Append schreibt ein Event ans Ende des Logs und gibt es mit gesetzter ID
+// zurück. Der Aufrufer liefert Typ, Attribute und Relationen; Zeit und ID
+// vergibt der Store.
+func (s *Store) Append(typ string, attrs map[string]any, rel []Rel) (Event, error) {
+	if err := os.MkdirAll(s.dir, 0o755); err != nil {
+		return Event{}, fmt.Errorf("logverzeichnis anlegen: %w", err)
+	}
+	t := s.now().UTC()
+	path := s.fileFor(t)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return Event{}, fmt.Errorf("log öffnen: %w", err)
+	}
+	defer f.Close()
+
+	// §4.9 sieht parallele Läufe vor. Die Sperre umfasst auch das Ermitteln
+	// des Schreibversatzes, der in die ID eingeht — sonst könnten zwei
+	// gleichzeitige Läufe denselben Versatz sehen.
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+		return Event{}, fmt.Errorf("log sperren: %w", err)
+	}
+	defer syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+
+	offset, err := f.Seek(0, io.SeekEnd)
+	if err != nil {
+		return Event{}, fmt.Errorf("log-ende ermitteln: %w", err)
+	}
+
+	ev := Event{Type: typ, Time: t.Format(timeLayout), Attrs: attrs, Rel: rel}
+	ev.ID = mintID(ev, offset)
+
+	line, err := marshal(ev)
+	if err != nil {
+		return Event{}, fmt.Errorf("event serialisieren: %w", err)
+	}
+	if _, err := f.Write(append(line, '\n')); err != nil {
+		return Event{}, fmt.Errorf("log schreiben: %w", err)
+	}
+	return ev, nil
+}
+
+// mintID bildet die Event-ID aus Inhalt und Schreibversatz.
+//
+// Inhaltsadressierung statt Zufall, damit dieselbe Eingabe dieselbe ID ergibt
+// und Tests ohne Sonderbehandlung auskommen. Der Versatz kommt hinzu, weil
+// Inhalt und Zeitstempel allein nicht eindeutig sind: zwei inhaltsgleiche
+// Events innerhalb derselben Millisekunde ergäben sonst dieselbe ID. Innerhalb
+// einer Logdatei ist der Versatz eindeutig, die ID damit auch.
+//
+// json.Marshal sortiert Map-Schlüssel, die Serialisierung ist also stabil.
+func mintID(ev Event, offset int64) string {
+	ev.ID = ""
+	raw, err := marshal(ev)
+	if err != nil {
+		// Kann nur bei nicht serialisierbaren Attributen passieren; die
+		// stammen ausschließlich aus unserem eigenen Code.
+		panic(fmt.Sprintf("event nicht serialisierbar: %v", err))
+	}
+	sum := sha256.Sum256(fmt.Appendf(raw, "@%d", offset))
+	return "e-" + hex.EncodeToString(sum[:])[:8]
+}
+
+// marshal serialisiert ein Event ohne HTML-Escaping.
+//
+// json.Marshal ersetzt <, > und & durch \u003c und Verwandte. Das Log soll in
+// `git diff` lesbar sein, und ein Übergang "doing -> review" darf dort nicht
+// als "doing -\u003e review" stehen. Map-Schlüssel bleiben sortiert, die
+// Ausgabe also stabil.
+func marshal(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	// Encode hängt ein Zeilenende an; das setzt der Aufrufer selbst.
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// All liest das gesamte Log in Dateireihenfolge. Monatsdateien werden
+// lexikografisch sortiert, was bei `YYYY-MM` der Chronologie entspricht.
+func (s *Store) All() ([]Event, error) {
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("logverzeichnis lesen: %w", err)
+	}
+	var files []string
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".jsonl") {
+			files = append(files, e.Name())
+		}
+	}
+	sort.Strings(files)
+
+	var out []Event
+	for _, name := range files {
+		evs, err := readFile(filepath.Join(s.dir, name))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, evs...)
+	}
+	return out, nil
+}
+
+// Tail liefert die letzten n Events, für das Gate-Protokoll (§4.3).
+func (s *Store) Tail(n int) ([]Event, error) {
+	all, err := s.All()
+	if err != nil {
+		return nil, err
+	}
+	if len(all) > n {
+		all = all[len(all)-n:]
+	}
+	return all, nil
+}
+
+func readFile(path string) ([]Event, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("log lesen: %w", err)
+	}
+	defer f.Close()
+
+	var out []Event
+	sc := bufio.NewScanner(f)
+	// Ein Event kann durch Attribute deutlich über die Standardgrenze
+	// wachsen (Gate-Ausgaben, später Prompt-Metadaten).
+	sc.Buffer(make([]byte, 0, 64*1024), 8*1024*1024)
+	for line := 1; sc.Scan(); line++ {
+		raw := strings.TrimSpace(sc.Text())
+		if raw == "" {
+			continue
+		}
+		var ev Event
+		if err := json.Unmarshal([]byte(raw), &ev); err != nil {
+			return nil, fmt.Errorf("%s:%d: beschädigte Logzeile: %w", filepath.Base(path), line, err)
+		}
+		out = append(out, ev)
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("log lesen: %w", err)
+	}
+	return out, nil
+}

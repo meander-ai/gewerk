@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/easyt1ger/gewerk/config.schema.json",
+  "title": "gewerk Projektdefinition",
+  "description": "Board, Zustandsübergänge und Gates. Der kanonische Eingang des Systems (HANDOVER.md §4.1, docs/adr/0002).",
+  "type": "object",
+  "required": ["version", "board", "transitions"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Verweis auf dieses Schema. Liefert im Editor Vervollständigung und Validierung."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version des Config-Vertrags. Wird von `gewerk migrate` ausgewertet."
+    },
+    "board": {
+      "type": "object",
+      "description": "Die Spalten des Boards. §4.2: genau ein Start- und ein Endzustand.",
+      "required": ["states"],
+      "additionalProperties": false,
+      "properties": {
+        "states": {
+          "type": "array",
+          "description": "Spalten in ihrer Reihenfolge. Die Reihenfolge bestimmt, wie erlaubte Ziele sortiert ausgegeben werden.",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "start": {
+          "type": "string",
+          "description": "Startzustand. Ohne Angabe der erste Eintrag aus states."
+        },
+        "end": {
+          "type": "string",
+          "description": "Endzustand. Ohne Angabe der letzte Eintrag aus states. Darf keinen ausgehenden Übergang haben."
+        }
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "description": "Erlaubte Kanten. §4.2: ein Übergang ist ein Kantenpaar plus Gates, mehr nicht — keine Bedingungen, keine Schleifen, keine Zeit-Trigger.",
+      "items": {
+        "type": "object",
+        "required": ["from", "to"],
+        "additionalProperties": false,
+        "properties": {
+          "from": { "type": "string", "description": "Ausgangsspalte. Muss in board.states stehen." },
+          "to": { "type": "string", "description": "Zielspalte. Muss in board.states stehen und darf nicht gleich `from` sein." },
+          "assign": {
+            "type": "string",
+            "description": "Rolle, der die Aufgabe mit diesem Übergang zufällt. Wird im Event-Log vermerkt."
+          },
+          "requireHuman": {
+            "type": "boolean",
+            "default": false,
+            "description": "Nur ein Mensch darf diesen Übergang auslösen. Agenten erhalten REQUIRES_HUMAN."
+          },
+          "gates": {
+            "type": "array",
+            "description": "Bedingungen, die vor dem Übergang erfüllt sein müssen. Werden in der angegebenen Reihenfolge ausgeführt; das erste Gate, das ablehnt, bricht ab.",
+            "items": {
+              "type": "object",
+              "required": ["run"],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name des Gates in Events und Fehlermeldungen. Ohne Angabe aus `run` abgeleitet."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": ["cmd"],
+                  "default": "cmd",
+                  "description": "Gate-Typ. M1 kennt nur `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist (0 = bestanden). Die Typen schema, judge und quorum aus §4.3 kommen mit späteren Meilensteinen."
+                },
+                "run": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Shell-Zeile, ausgeführt im Projektwurzelverzeichnis. Die Gate-Eingabe (§4.3) liegt als JSON auf stdin; zusätzlich sind GEWERK_TASK, GEWERK_FROM, GEWERK_TO und GEWERK_GATE gesetzt."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,184 @@
+// Package task liest und schreibt Task-Dateien.
+//
+// HANDOVER.md §2, Invariante 1: "Der Framework besitzt das Schema. Systemfelder
+// im Frontmatter ... kommen vom Framework, nicht vom Nutzer. Nutzerdaten leben
+// in einem separaten `meta:`-Block."
+//
+// Diese Invariante wird hier durchgesetzt und nicht bloß dokumentiert: ein
+// unbekanntes Feld auf oberster Ebene ist ein Fehler mit Verweis auf `meta:`.
+package task
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// SchemaVersion ist die Version des Frontmatter-Vertrags (§3: schema.json).
+// Sie wird in jede Task-Datei geschrieben, damit `gewerk migrate` ab Tag eins
+// etwas hat, woran es sich orientieren kann (§8).
+const SchemaVersion = 1
+
+const delim = "---"
+
+// Task ist eine Aufgabe: Systemfelder, Nutzerblock und Prosa.
+type Task struct {
+	ID     string   `yaml:"id"`
+	Title  string   `yaml:"title"`
+	State  string   `yaml:"state"`
+	KB     []string `yaml:"kb,omitempty"`
+	Schema int      `yaml:"schema"`
+
+	// Meta gehört dem Nutzer. Das Framework liest hier nichts und schreibt
+	// hier nichts — es reicht den Block unverändert durch.
+	Meta map[string]any `yaml:"meta,omitempty"`
+
+	// Body ist alles nach dem Frontmatter: die Prosa, die laut §4.8
+	// abschnittsweise über die Lebenszeit der Aufgabe wächst.
+	Body string `yaml:"-"`
+	Path string `yaml:"-"`
+}
+
+// UnmarshalYAML setzt Invariante 1 durch und erlaubt `id: 104` wie `id: "104"`.
+func (t *Task) UnmarshalYAML(node *yaml.Node) error {
+	type plain Task // bricht die Rekursion
+	var p plain
+	if err := node.Decode(&p); err != nil {
+		return err
+	}
+	*t = Task(p)
+
+	if node.Kind != yaml.MappingNode {
+		return fmt.Errorf("frontmatter muss eine Zuordnung sein")
+	}
+	known := map[string]bool{"id": true, "title": true, "state": true, "kb": true, "schema": true, "meta": true}
+	var unknown []string
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		if key := node.Content[i].Value; !known[key] {
+			unknown = append(unknown, key)
+		}
+	}
+	if len(unknown) > 0 {
+		sort.Strings(unknown)
+		return fmt.Errorf(
+			"unbekannte Systemfelder im Frontmatter: %s\n"+
+				"Das Frontmatter-Schema gehört dem Framework. Eigene Felder gehören unter `meta:`",
+			strings.Join(unknown, ", "))
+	}
+	return nil
+}
+
+// Load liest eine Task-Datei.
+func Load(path string) (*Task, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("task lesen: %w", err)
+	}
+	front, body, err := split(string(raw))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	var t Task
+	if err := yaml.Unmarshal([]byte(front), &t); err != nil {
+		return nil, fmt.Errorf("%s: frontmatter: %w", filepath.Base(path), err)
+	}
+	if t.ID == "" {
+		return nil, fmt.Errorf("%s: frontmatter ohne `id`", filepath.Base(path))
+	}
+	t.Body = body
+	t.Path = path
+	return &t, nil
+}
+
+// Save schreibt die Datei zurück. Das Frontmatter wird neu erzeugt, der Body
+// bleibt Byte für Byte erhalten — Prosa gehört der Datei (§6).
+func (t *Task) Save() error {
+	if t.Path == "" {
+		return fmt.Errorf("task ohne pfad")
+	}
+	if t.Schema == 0 {
+		t.Schema = SchemaVersion
+	}
+	front, err := yaml.Marshal(t)
+	if err != nil {
+		return fmt.Errorf("frontmatter serialisieren: %w", err)
+	}
+	body := t.Body
+	if body != "" && !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	out := delim + "\n" + string(front) + delim + "\n" + body
+	if err := os.MkdirAll(filepath.Dir(t.Path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(t.Path, []byte(out), 0o644)
+}
+
+// split trennt Frontmatter und Body.
+func split(raw string) (front, body string, err error) {
+	s := strings.TrimLeft(raw, "\ufeff")
+	if !strings.HasPrefix(s, delim+"\n") && !strings.HasPrefix(s, delim+"\r\n") {
+		return "", "", fmt.Errorf("kein YAML-Frontmatter (Datei muss mit `---` beginnen)")
+	}
+	rest := s[len(delim):]
+	rest = strings.TrimLeft(rest, "\r")
+	rest = strings.TrimPrefix(rest, "\n")
+
+	// Schlusszeile des Frontmatters suchen: `---` allein auf einer Zeile.
+	lines := strings.Split(rest, "\n")
+	for i, ln := range lines {
+		if strings.TrimRight(ln, "\r") == delim {
+			return strings.Join(lines[:i], "\n"), strings.Join(lines[i+1:], "\n"), nil
+		}
+	}
+	return "", "", fmt.Errorf("frontmatter nicht geschlossen (`---` fehlt)")
+}
+
+var slugStrip = regexp.MustCompile(`[^a-z0-9]+`)
+
+// Slug bildet aus einem Titel den Dateinamensanteil (§3:
+// `104-oauth-refresh.md`).
+func Slug(title string) string {
+	s := strings.ToLower(title)
+	for from, to := range map[string]string{"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"} {
+		s = strings.ReplaceAll(s, from, to)
+	}
+	s = slugStrip.ReplaceAllString(s, "-")
+	return strings.Trim(s, "-")
+}
+
+// Find sucht die Datei zu einer ID in dir. Der Dateiname trägt einen Slug, die
+// ID ist der Präfix davor.
+func Find(dir, id string) (*Task, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("task %s nicht gefunden (kein tasks-Verzeichnis)", id)
+		}
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		n := e.Name()
+		if e.IsDir() || !strings.HasSuffix(n, ".md") {
+			continue
+		}
+		if n == id+".md" || strings.HasPrefix(n, id+"-") {
+			names = append(names, n)
+		}
+	}
+	sort.Strings(names)
+	switch len(names) {
+	case 0:
+		return nil, fmt.Errorf("task %s nicht gefunden", id)
+	case 1:
+		return Load(filepath.Join(dir, names[0]))
+	default:
+		return nil, fmt.Errorf("task %s ist mehrdeutig: %s", id, strings.Join(names, ", "))
+	}
+}

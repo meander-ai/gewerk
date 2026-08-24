@@ -1,0 +1,336 @@
+// Package registry definiert die Kommandos einmal als Daten.
+//
+// HANDOVER.md §5.1: "Kommandos werden einmal als Daten definiert; daraus
+// generiert werden: CLI-Parser, MCP-Tool-Schema, HTTP-Routen der UI,
+// Referenzdoku. Parität zwischen UI und CLI ist damit eine Eigenschaft, kein
+// Versprechen."
+//
+// Deshalb steht das hier ab dem ersten Kommando und nicht erst, wenn es die
+// zweite Oberfläche gibt: ein von Hand geschriebener Argumentparser wäre
+// später eine Neuschreibung, und §2, Invariante 3 ("Nur die CLI schreibt
+// Zustand. UI und MCP sind Clients derselben Command-Registry") wäre nicht
+// mehr erzwingbar.
+package registry
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/easyt1ger/gewerk/internal/projection"
+	"github.com/easyt1ger/gewerk/internal/scaffold"
+	"github.com/easyt1ger/gewerk/internal/task"
+)
+
+// ArgType benennt die Art eines Arguments. Die Typen sind bedeutungstragend:
+// aus ihnen entstehen später Vervollständigung, MCP-Schema und Validierung.
+type ArgType string
+
+const (
+	TypeStr      ArgType = "str"
+	TypeTaskRef  ArgType = "taskRef"
+	TypeStateRef ArgType = "stateRef"
+)
+
+// Arg beschreibt ein Argument.
+//
+// Aus Required leitet sich die Aufrufform ab: erforderliche Argumente sind
+// positionell in Deklarationsreihenfolge, optionale sind Flags. Das ist eine
+// Regel über den Daten, keine Sonderbehandlung pro Kommando.
+type Arg struct {
+	Name     string
+	Type     ArgType
+	Required bool
+	Desc     string
+}
+
+// Args sind die aufgelösten Argumente eines Aufrufs.
+type Args map[string]string
+
+// Str liest ein Argument.
+func (a Args) Str(name string) string { return a[name] }
+
+// Ctx ist die Umgebung eines Kommandoaufrufs.
+type Ctx struct {
+	Root    string
+	Project *engine.Project
+	Actor   engine.Actor
+	Now     func() time.Time
+}
+
+// Command ist ein Kommando.
+type Command struct {
+	Name    string
+	Summary string
+	Args    []Arg
+
+	// AgentVisible steuert, ob das Kommando Agenten angeboten wird.
+	// §5.2: "6–8 Verben für Agenten, nicht vierzig. `agentVisible` ist ernst
+	// gemeint; Trefferquote fällt mit der Größe der Werkzeugoberfläche."
+	AgentVisible bool
+
+	// NeedsProject sagt, ob vor dem Aufruf ein Projekt geladen werden muss.
+	NeedsProject bool
+
+	Effect func(*Ctx, Args) (any, error)
+
+	// Human rendert das Ergebnis für Menschen. §5.2: stdout = Daten,
+	// stderr = für Menschen; mit --json entfällt dieser Pfad.
+	Human func(any) string
+}
+
+// Positional liefert die positionellen Argumente in Reihenfolge.
+func (c Command) Positional() []Arg {
+	var out []Arg
+	for _, a := range c.Args {
+		if a.Required {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// Flags liefert die optionalen Argumente, nach Namen sortiert — Go
+// randomisiert Map-Iteration, und die Hilfeausgabe soll stabil sein.
+func (c Command) Flags() []Arg {
+	var out []Arg
+	for _, a := range c.Args {
+		if !a.Required {
+			out = append(out, a)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// Usage beschreibt die Aufrufform, etwa "gewerk task move <task> <to>".
+func (c Command) Usage() string {
+	var b strings.Builder
+	b.WriteString(brand.Name + " " + strings.ReplaceAll(c.Name, ".", " "))
+	for _, a := range c.Positional() {
+		b.WriteString(" <" + a.Name + ">")
+	}
+	for _, a := range c.Flags() {
+		b.WriteString(" [--" + a.Name + " " + string(a.Type) + "]")
+	}
+	return b.String()
+}
+
+// commands ist die Registry. Reihenfolge egal — Lookup und Hilfe sortieren.
+var commands = []Command{
+	{
+		Name:         "init",
+		Summary:      "legt " + brand.Dir + "/ im aktuellen Verzeichnis an",
+		NeedsProject: false,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return scaffold.Init(c.Root)
+		},
+		Human: func(v any) string {
+			r := v.(*scaffold.Result)
+			var b strings.Builder
+			fmt.Fprintf(&b, "%s eingerichtet in %s\n", brand.Name, r.Root)
+			for _, f := range r.Created {
+				fmt.Fprintf(&b, "  angelegt   %s\n", f)
+			}
+			for _, f := range r.Skipped {
+				fmt.Fprintf(&b, "  behalten   %s\n", f)
+			}
+			return b.String()
+		},
+	},
+	{
+		Name:    "task.create",
+		Summary: "legt eine Aufgabe an",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe, etwa 104"},
+			{Name: "title", Type: TypeStr, Required: true, Desc: "Titel in einer Zeile"},
+		},
+		NeedsProject: true,
+		// §4.8: die Beschreibung schreibt ein Mensch beim Anlegen.
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.Create(a.Str("task"), a.Str("title"), c.Actor)
+		},
+		Human: func(v any) string {
+			t := v.(*task.Task)
+			return fmt.Sprintf("angelegt  %s  %q  in %s\n          %s\n", t.ID, t.Title, t.State, t.Path)
+		},
+	},
+	{
+		Name:    "task.move",
+		Summary: "bewegt eine Aufgabe in eine andere Spalte",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
+			{Name: "to", Type: TypeStateRef, Required: true, Desc: "Zielspalte"},
+			{Name: "note", Type: TypeStr, Desc: "Begründung, landet im Event-Log"},
+		},
+		NeedsProject: true,
+		AgentVisible: true,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.Move(a.Str("task"), a.Str("to"), a.Str("note"), c.Actor)
+		},
+		Human: func(v any) string {
+			r := v.(*engine.MoveResult)
+			var b strings.Builder
+			for _, g := range r.Gates {
+				fmt.Fprintf(&b, "  gate %-20s bestanden\n", g.Gate)
+			}
+			fmt.Fprintf(&b, "%s  %s -> %s  (%s)\n", r.Task, r.From, r.To, r.Event)
+			if r.Drift != "" {
+				fmt.Fprintf(&b, "  hinweis: %s\n", r.Drift)
+			}
+			return b.String()
+		},
+	},
+	{
+		Name:    "task.show",
+		Summary: "zeigt eine Aufgabe mit ihrem projizierten Zustand",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
+		},
+		NeedsProject: true,
+		AgentVisible: true,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return showTask(c, a.Str("task"))
+		},
+		Human: func(v any) string {
+			s := v.(*TaskView)
+			var b strings.Builder
+			fmt.Fprintf(&b, "%s  %s\n", s.ID, s.Title)
+			fmt.Fprintf(&b, "  zustand      %s   (aus dem Event-Log)\n", s.State)
+			if s.CachedState != s.State {
+				fmt.Fprintf(&b, "  frontmatter  %s   ABWEICHUNG — das Log gilt\n", s.CachedState)
+			}
+			fmt.Fprintf(&b, "  übergänge    %d\n", s.Moves)
+			fmt.Fprintf(&b, "  weiter nach  %s\n", strings.Join(s.AllowedNext, ", "))
+			if s.Path != "" {
+				fmt.Fprintf(&b, "  datei        %s\n", s.Path)
+			}
+			return b.String()
+		},
+	},
+	{
+		Name:         "board.show",
+		Summary:      "zeigt das Board, projiziert aus dem Event-Log",
+		NeedsProject: true,
+		// §5.2: "Einstiegskommando ist `gewerk next --role=dev --json` — gibt
+		// *einen* Task plus gerenderten Kontext. Nicht `list`. Der Agent
+		// bekommt eine Arbeitsanweisung, keine Auswahl." Ein Board ist genau
+		// die Auswahl, die dort abgelehnt wird; es ist eine Menschenansicht
+		// (§3 legt views/board.md entsprechend an). `next` kommt mit M3.
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return showBoard(c)
+		},
+		Human: func(v any) string {
+			bv := v.(*BoardView)
+			var b strings.Builder
+			for _, col := range bv.Columns {
+				fmt.Fprintf(&b, "%s (%d)\n", col.State, len(col.Tasks))
+				for _, t := range col.Tasks {
+					fmt.Fprintf(&b, "  %-6s %s\n", t.ID, t.Title)
+				}
+			}
+			return b.String()
+		},
+	},
+}
+
+// TaskView ist die Antwort von task.show.
+type TaskView struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// State ist der verbindliche Zustand aus der Projektion.
+	State string `json:"state"`
+	// CachedState ist der Wert im Frontmatter. Beide getrennt auszuweisen ist
+	// der Sinn von Invariante 2 — eine Abweichung muss sichtbar sein.
+	CachedState string   `json:"cached_state"`
+	Moves       int      `json:"moves"`
+	AllowedNext []string `json:"allowed_next"`
+	Path        string   `json:"path,omitempty"`
+}
+
+func showTask(c *Ctx, id string) (*TaskView, error) {
+	board, err := c.Project.Board()
+	if err != nil {
+		return nil, err
+	}
+	pt, ok := board.Task(id)
+	if !ok {
+		return nil, &engine.Error{
+			Code:    engine.CodeNoSuchTask,
+			Message: fmt.Sprintf("task %s ist im Event-Log unbekannt", id),
+			Hint:    fmt.Sprintf("`%s task create %s` legt sie an", brand.Name, id),
+		}
+	}
+	v := &TaskView{
+		ID: pt.ID, Title: pt.Title, State: pt.State, CachedState: pt.State,
+		Moves: pt.Moves, AllowedNext: c.Project.Config.AllowedNext(pt.State),
+	}
+	if t, err := task.Find(c.Project.TasksDir(), id); err == nil {
+		v.CachedState = t.State
+		v.Path = t.Path
+		if t.Title != "" {
+			v.Title = t.Title
+		}
+	}
+	return v, nil
+}
+
+// BoardView ist die Antwort von board.show.
+type BoardView struct {
+	Columns []Column `json:"columns"`
+}
+
+// Column ist eine Spalte. Bewusst eine Liste, keine Map: die Reihenfolge kommt
+// aus board.states und muss stabil bleiben.
+type Column struct {
+	State string             `json:"state"`
+	Tasks []*projection.Task `json:"tasks"`
+}
+
+func showBoard(c *Ctx) (*BoardView, error) {
+	board, err := c.Project.Board()
+	if err != nil {
+		return nil, err
+	}
+	states := c.Project.Config.Board.States
+	grouped := board.ByState(states)
+	v := &BoardView{}
+	for _, s := range states {
+		v.Columns = append(v.Columns, Column{State: s, Tasks: grouped[s]})
+	}
+	return v, nil
+}
+
+// All liefert alle Kommandos, nach Namen sortiert.
+func All() []Command {
+	out := append([]Command(nil), commands...)
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// AgentVisible liefert die Kommandos, die Agenten angeboten werden.
+func AgentVisible() []Command {
+	var out []Command
+	for _, c := range All() {
+		if c.AgentVisible {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// Lookup findet ein Kommando anhand seines Namens ("task.move").
+func Lookup(name string) (Command, bool) {
+	for _, c := range commands {
+		if c.Name == name {
+			return c, true
+		}
+	}
+	return Command{}, false
+}
