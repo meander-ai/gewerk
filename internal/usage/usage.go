@@ -3,10 +3,12 @@
 // HANDOVER.md §4.5 legt drei Regeln fest, die die Form dieses Pakets
 // bestimmen:
 //
-//   - "Token sind Fakten, Geld ist abgeleitet. Niemals nur einen Dollarbetrag
-//     speichern." Hier steht deshalb kein Kostenfeld. Pi meldet zwar Kosten
-//     mit; sie werden verworfen, weil sie an eine Preistabelle gebunden sind,
-//     die zum Zeitpunkt der Auswertung eine andere sein kann.
+//   - "Token sind Fakten, Geld ist abgeleitet. Niemals *nur* einen
+//     Dollarbetrag speichern." Der Betrag des Anbieters wird deshalb
+//     zusätzlich geführt, nie statt der Token: als Gegenprobe für die eigene
+//     Rechnung und als Quelle, aus der `pricing learn` Sätze zurückrechnet.
+//     Verbindlich ist er nie — er entstand mit der Preistabelle des Anbieters
+//     zum Zeitpunkt des Laufs, und die lässt sich später nicht mehr prüfen.
 //   - "Token-Klassen einzeln speichern." Cache-Reads kosten grob ein Zehntel,
 //     Cache-Writes ein Vielfaches — eine naive Input-Summe liegt bei
 //     agentischen Workloads systematisch daneben.
@@ -14,6 +16,8 @@
 //     Aufgaben berührt, nennt sie alle; die Aufteilungsregel gehört in den
 //     Analyseschritt.
 package usage
+
+import "math"
 
 // Record ist ein einzelner Provider-Aufruf.
 //
@@ -36,10 +40,31 @@ type Record struct {
 
 	LatencyMs int `json:"latency_ms,omitempty"`
 
+	// Cost ist die vom Anbieter gemeldete Aufteilung, falls er eine liefert.
+	Cost *Cost `json:"cost,omitempty"`
+
 	// Tasks nennt jede berührte Aufgabe. Mehrere sind erlaubt und werden
 	// nicht aufgeteilt.
 	Tasks []string `json:"tasks,omitempty"`
 }
+
+// Cost ist eine anbietergemeldete Kostenaufteilung.
+//
+// In Mikroeinheiten der Währung (millionstel), als ganze Zahl. Kommazahlen
+// wären hier falsch: das Log ist git-diffbar gedacht (§4.4), und 0.42 kann auf
+// zwei Rechnern als 0.42000000000000004 herauskommen. Unterhalb eines
+// Millionstels ist ohnehin nichts mehr bedeutungstragend.
+type Cost struct {
+	Currency   string `json:"currency,omitempty"`
+	Input      int64  `json:"input_micros,omitempty"`
+	Output     int64  `json:"output_micros,omitempty"`
+	CacheRead  int64  `json:"cache_read_micros,omitempty"`
+	CacheWrite int64  `json:"cache_write_micros,omitempty"`
+	Total      int64  `json:"total_micros,omitempty"`
+}
+
+// Micros wandelt einen Betrag in Mikroeinheiten.
+func Micros(v float64) int64 { return int64(math.Round(v * 1e6)) }
 
 // Compaction ist ein Kontext-Zusammenzug.
 type Compaction struct {

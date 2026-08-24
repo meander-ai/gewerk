@@ -130,6 +130,27 @@ func (p *Project) recordUsage(req runner.Request, rep usage.Report, priceVersion
 		if priceVersion != "" {
 			attrs["pricing_version"] = priceVersion
 		}
+		// Der Betrag des Anbieters, deutlich als solcher benannt. §4.5
+		// verbietet, *nur* einen Dollarbetrag zu speichern — nicht, ihn
+		// zusätzlich zu führen. Er ist die Gegenprobe für die eigene
+		// Rechnung und die Quelle, aus der `pricing learn` Sätze
+		// zurückrechnet; verbindlich sind die Token darüber.
+		if c := u.Cost; c != nil {
+			if c.Currency != "" {
+				attrs["provider_cost_currency"] = c.Currency
+			}
+			for k, v := range map[string]int64{
+				"provider_cost_input_micros":       c.Input,
+				"provider_cost_output_micros":      c.Output,
+				"provider_cost_cache_read_micros":  c.CacheRead,
+				"provider_cost_cache_write_micros": c.CacheWrite,
+				"provider_cost_total_micros":       c.Total,
+			} {
+				if v != 0 {
+					attrs[k] = v
+				}
+			}
+		}
 
 		rel := []event.Rel{
 			{Object: event.RunObj(req.Run), Qualifier: "emitted_by"},

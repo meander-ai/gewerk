@@ -111,3 +111,18 @@ func VersionOf(t *Table) string {
 	}
 	return t.Version
 }
+
+func marshalTable(t *Table) ([]byte, error) {
+	raw, err := json.MarshalIndent(t, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("preistabelle serialisieren: %w", err)
+	}
+	return append(raw, '\n'), nil
+}
+
+func writeFile(path string, raw []byte) error {
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		return fmt.Errorf("preistabelle schreiben: %w", err)
+	}
+	return nil
+}

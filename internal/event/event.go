@@ -62,6 +62,11 @@ const (
 	// TypeCompaction hat laut §4.5 ausdrücklich *nur* eine Relation zum Run
 	// und nie zum Task: sonst verzerrt Kontext-Management die Task-Kosten.
 	TypeCompaction = "compaction"
+	// TypeDriftDetected hält fest, dass das Frontmatter vom Log abwich.
+	// §6 nennt die Häufigkeit davon selbst eine nützliche Prozesskennzahl
+	// ("wie oft wird am Prozess vorbeigearbeitet") — als Rückgabewert allein
+	// wäre sie nicht auswertbar.
+	TypeDriftDetected = "drift_detected"
 )
 
 // Objekt-IDs. §4.4 nennt die Objekttypen task, role, run, gate, artifact,

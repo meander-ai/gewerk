@@ -62,6 +62,11 @@ func ParsePi(r io.Reader, task string) (usage.Report, error) {
 				CacheWrite1h: m.Usage.CacheWrite1h,
 				Reasoning:    m.Usage.Reasoning,
 				Tasks:        []string{task},
+				// Der gemeldete Betrag als Gegenprobe, nie als Ersatz für
+				// die Token. Aus ihm rechnet `pricing learn` später Sätze
+				// zurück — Pi liefert die Aufteilung je Klasse, und damit
+				// ist jede Klasse einzeln erschließbar.
+				Cost: piCost(m.Usage.Cost),
 			})
 		case "compaction_start":
 			compactionOpen = true
@@ -103,11 +108,38 @@ type piMessage struct {
 }
 
 // piUsage spiegelt @earendil-works/pi-ai `Usage`.
+func piCost(c *piCostBreakdown) *usage.Cost {
+	if c == nil {
+		return nil
+	}
+	out := &usage.Cost{
+		Currency:   "USD",
+		Input:      usage.Micros(c.Input),
+		Output:     usage.Micros(c.Output),
+		CacheRead:  usage.Micros(c.CacheRead),
+		CacheWrite: usage.Micros(c.CacheWrite),
+		Total:      usage.Micros(c.Total),
+	}
+	if out.Total == 0 && out.Input == 0 && out.Output == 0 && out.CacheRead == 0 && out.CacheWrite == 0 {
+		return nil
+	}
+	return out
+}
+
+type piCostBreakdown struct {
+	Input      float64 `json:"input"`
+	Output     float64 `json:"output"`
+	CacheRead  float64 `json:"cacheRead"`
+	CacheWrite float64 `json:"cacheWrite"`
+	Total      float64 `json:"total"`
+}
+
 type piUsage struct {
-	Input        int `json:"input"`
-	Output       int `json:"output"`
-	CacheRead    int `json:"cacheRead"`
-	CacheWrite   int `json:"cacheWrite"`
-	CacheWrite1h int `json:"cacheWrite1h"`
-	Reasoning    int `json:"reasoning"`
+	Input        int              `json:"input"`
+	Output       int              `json:"output"`
+	CacheRead    int              `json:"cacheRead"`
+	CacheWrite   int              `json:"cacheWrite"`
+	CacheWrite1h int              `json:"cacheWrite1h"`
+	Reasoning    int              `json:"reasoning"`
+	Cost         *piCostBreakdown `json:"cost"`
 }

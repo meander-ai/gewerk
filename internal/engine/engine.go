@@ -235,6 +235,24 @@ func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
 	// Grund, den Übergang zu verweigern — das Log ist die Wahrheit.
 	t, loadErr := task.Find(p.TasksDir(), id)
 
+	// Abweichung früh festhalten, vor den Gates.
+	//
+	// Zwei Gründe für diese Stelle. Erstens beschreibt das Ereignis den
+	// Zustand *vor* dem Zug; danach geschrieben verwiese es auf eine Spalte,
+	// in der die Aufgabe nicht mehr steht. Zweitens ist die Abweichung auch
+	// dann geschehen, wenn ein Gate den Übergang gleich ablehnt — die
+	// Kennzahl aus §6 soll nicht davon abhängen, ob der Zug gelang.
+	drift := ""
+	if loadErr == nil && t.State != cur.State {
+		drift = fmt.Sprintf("frontmatter stand auf %q, das Log auf %q — Frontmatter folgt dem Log", t.State, cur.State)
+		if _, err := p.Events.Append(event.TypeDriftDetected, map[string]any{
+			"cached": t.State, "actual": cur.State,
+			"actor": actor.Name, "source": "manual_edit",
+		}, relFor(id, actor)); err != nil {
+			fmt.Fprintf(os.Stderr, "warnung: abweichung nicht protokolliert: %v\n", err)
+		}
+	}
+
 	res := &MoveResult{Task: id, From: cur.State, To: to}
 	req := gate.Request{From: cur.State, To: to, Workspace: p.Root}
 	if t != nil {
@@ -296,12 +314,10 @@ func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
 		res.Drift = fmt.Sprintf("keine Task-Datei zu %s gefunden: %v", id, loadErr)
 		return res, nil
 	}
-	if t.State != cur.State {
-		// §6: Handedits werden nicht bekämpft, sondern gemeldet. Das
-		// Aufsaugen per `reconcile` ist ein eigener Meilenstein; hier wird
-		// die Abweichung sichtbar gemacht, nicht verschluckt.
-		res.Drift = fmt.Sprintf("frontmatter stand auf %q, das Log auf %q — Frontmatter folgt dem Log", t.State, cur.State)
-	}
+	// §6: Handedits werden nicht bekämpft, sondern gemeldet. Das Aufsaugen
+	// per `reconcile` ist ein eigener Meilenstein; festgehalten ist die
+	// Abweichung oben bereits als Ereignis.
+	res.Drift = drift
 	t.State = to
 	if err := t.Save(); err != nil {
 		return nil, err

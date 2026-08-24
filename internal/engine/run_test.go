@@ -3,6 +3,7 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -113,29 +114,69 @@ func TestLaufSchreibtNutzungsereignisse(t *testing.T) {
 	}
 }
 
-// TestKeinGeldImLog ist §4.5 wörtlich: "Token sind Fakten, Geld ist
-// abgeleitet. Niemals nur einen Dollarbetrag speichern."
-func TestKeinGeldImLog(t *testing.T) {
+// TestGeldNurBenanntUndGanzzahlig hält die Auslegung von §4.5 fest:
+// "Niemals *nur* einen Dollarbetrag speichern." Der Betrag des Anbieters darf
+// mit ins Log — aber unter einem Namen, der ihn als anbietergemeldet
+// ausweist, und als ganze Mikroeinheit, damit das Log git-diffbar bleibt.
+// Verbindlich sind die Token darüber.
+func TestGeldNurBenanntUndGanzzahlig(t *testing.T) {
 	p := setup(t, "")
 	if _, err := p.Create("1", "Probe", Human()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := execRun(t, p, reportScript); err != nil {
+	script := "printf '%s' '" + `{"usage":[{"model":"claude-opus-5","input":4210,"output":880,` +
+		`"cost":{"currency":"USD","input_micros":21050,"total_micros":43050}}]}` + "'"
+	if _, err := execRun(t, p, script); err != nil {
 		t.Fatal(err)
 	}
+	llm := events(t, p, event.TypeLLMRequest)
+	if len(llm) != 1 {
+		t.Fatalf("%d Ereignisse", len(llm))
+	}
+	a := llm[0].Attrs
+
+	// Jeder Betrag trägt seine Herkunft im Namen.
+	found := 0
+	for k, v := range a {
+		if !strings.Contains(k, "cost") && !strings.Contains(k, "micros") {
+			continue
+		}
+		found++
+		if !strings.HasPrefix(k, "provider_cost_") {
+			t.Errorf("Betrag unter unbenanntem Schlüssel %q — er wäre von einer eigenen Rechnung nicht zu unterscheiden", k)
+		}
+		_ = v
+	}
+	if found == 0 {
+		t.Fatal("kein gemeldeter Betrag im Log")
+	}
+	if num(a["provider_cost_total_micros"]) != 43050 {
+		t.Fatalf("Betrag = %v", a["provider_cost_total_micros"])
+	}
+	// Die Token bleiben die verbindliche Angabe.
+	if num(a["input"]) != 4210 {
+		t.Fatalf("Token verloren: %v", a)
+	}
+	// Und die Preisversion, mit der später gerechnet wird.
+	if a["pricing_version"] == nil {
+		t.Fatal("keine Preisversion — später ist nicht mehr rekonstruierbar, welche Sätze galten")
+	}
+
+	// Entscheidend ist der geschriebene Text, nicht der gelesene Wert: beim
+	// Zurücklesen macht JSON aus jeder Zahl eine Kommazahl. Git sieht die
+	// Datei.
 	raw, err := os.ReadFile(filepath.Join(p.Dir("events"), "2026-08.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	low := strings.ToLower(string(raw))
-	for _, verboten := range []string{`"cost"`, `"usd"`, `"price"`} {
-		if strings.Contains(low, verboten) {
-			t.Fatalf("Geldbetrag im Log: %s", verboten)
-		}
+	microFields := regexp.MustCompile(`"provider_cost_[a-z_]*micros":([^,}]+)`).FindAllStringSubmatch(string(raw), -1)
+	if len(microFields) == 0 {
+		t.Fatal("kein Betrag im geschriebenen Log — die Prüfung liefe ins Leere")
 	}
-	// Stattdessen die Version, mit der später umgerechnet wird.
-	if !strings.Contains(string(raw), "pricing_version") {
-		t.Fatal("keine Preisversion im Log — später ist nicht mehr rekonstruierbar, welche Sätze galten")
+	for _, m := range microFields {
+		if strings.ContainsAny(m[1], ".eE") {
+			t.Errorf("Betrag im Log als Kommazahl geschrieben: %s", m[0])
+		}
 	}
 }
 

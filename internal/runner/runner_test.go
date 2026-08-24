@@ -125,7 +125,7 @@ const piStream = `{"type":"session","version":3,"id":"abc","cwd":"/x"}
 {"type":"agent_start"}
 {"type":"turn_start"}
 {"type":"message_update","usage":{"input":10,"output":1},"assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"Hallo"}}
-{"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-5","usage":{"input":4210,"output":880,"cacheRead":18400,"cacheWrite":2100,"cacheWrite1h":600,"reasoning":310,"totalTokens":25890,"cost":{"total":0.42}},"stopReason":"tool_use"}}
+{"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-5","usage":{"input":4210,"output":880,"cacheRead":18400,"cacheWrite":2100,"cacheWrite1h":600,"reasoning":310,"totalTokens":25890,"cost":{"input":0.31,"output":0.07,"cacheRead":0.04,"cacheWrite":0.0,"total":0.42}},"stopReason":"tool_use"}}
 {"type":"compaction_start"}
 {"type":"compaction_end"}
 {"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-5","responseModel":"claude-opus-5","usage":{"input":900,"output":120,"cacheRead":21000,"cacheWrite":0,"totalTokens":22020},"stopReason":"end_turn"}}
@@ -169,19 +169,46 @@ func TestPiCompaction(t *testing.T) {
 	}
 }
 
-// TestPiKostenWerdenVerworfen ist §4.5 wörtlich: "Token sind Fakten, Geld ist
-// abgeleitet. Niemals nur einen Dollarbetrag speichern." Pi meldet Kosten mit;
-// sie dürfen nicht durchrutschen.
-func TestPiKostenWerdenVerworfen(t *testing.T) {
+// TestPiKostenAlsGegenprobe: §4.5 verbietet, *nur* einen Dollarbetrag zu
+// speichern — nicht, ihn zusätzlich zu führen. Der gemeldete Betrag wird
+// deshalb behalten, aber in Mikroeinheiten als ganze Zahl: das Log ist
+// git-diffbar gedacht, und eine Kommazahl kann auf zwei Rechnern verschieden
+// gerendert werden.
+func TestPiKostenAlsGegenprobe(t *testing.T) {
 	rep, err := ParsePi(strings.NewReader(piStream), "104")
 	if err != nil {
 		t.Fatal(err)
 	}
-	blob := strings.ToLower(dump(t, rep))
-	for _, verboten := range []string{"cost", "0.42", "usd"} {
-		if strings.Contains(blob, verboten) {
-			t.Fatalf("Kostenangabe im Bericht: %q kommt vor in %s", verboten, blob)
-		}
+	c := rep.Usage[0].Cost
+	if c == nil {
+		t.Fatal("kein gemeldeter Betrag übernommen")
+	}
+	// 0.31 USD auf Eingabe -> 310000 Mikroeinheiten.
+	if c.Input != 310000 || c.CacheRead != 40000 || c.Total != 420000 {
+		t.Fatalf("Beträge = %+v", c)
+	}
+	if c.Currency != "USD" {
+		t.Fatalf("Währung = %q", c.Currency)
+	}
+	// Die Token bleiben unabhängig davon die verbindliche Angabe.
+	if rep.Usage[0].Input != 4210 {
+		t.Fatalf("Token verloren: %+v", rep.Usage[0])
+	}
+	// Und nirgends eine Kommazahl.
+	if blob := dump(t, rep); strings.Contains(blob, "0.42") || strings.Contains(blob, "0.31") {
+		t.Fatalf("Betrag als Kommazahl im Bericht: %s", blob)
+	}
+}
+
+// TestPiOhneKosten: meldet der Anbieter nichts, wird auch nichts erfunden.
+func TestPiOhneKosten(t *testing.T) {
+	s := `{"type":"message_end","message":{"role":"assistant","provider":"p","model":"m","usage":{"input":10,"output":2}}}` + "\n"
+	rep, err := ParsePi(strings.NewReader(s), "104")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Usage[0].Cost != nil {
+		t.Fatalf("Betrag aus dem Nichts: %+v", rep.Usage[0].Cost)
 	}
 }
 

@@ -5,8 +5,9 @@
 Board, Workflow und Kontext als lesbare Dateien im Repo. Der Zustand liegt in
 einem append-only Event-Log; das Board ist eine Projektion darüber.
 
-**Stand: M3** — Kern, Kontext-Renderer und Agenten-Anbindung. Keine
-Auswertung, keine Parallelität. Siehe HANDOVER.md §8.
+**Stand: M4 (teilweise)** — Kern, Kontext-Renderer, Agenten-Anbindung und
+Auswertung. Der OCEL-Export steht noch aus. Keine Parallelität.
+Siehe HANDOVER.md §8.
 
 ## Bauen
 
@@ -98,6 +99,63 @@ nächste Agent blind.
 anfällt — den Übergang löst der Agent selbst über die CLI aus, und dort
 prüfen die Gates.
 
+## Auswertung
+
+```sh
+gewerk stats                  # Verweildauer, Gates, Verbrauch, Nacharbeit
+gewerk pricing learn          # Preissätze aus den gemeldeten Beträgen zurückrechnen
+gewerk pricing learn --write  # die eindeutigen übernehmen
+```
+
+`stats` beantwortet fünf Fragen, für die das Log so gebaut ist:
+
+```
+SPALTEN
+               BETRETEN  OFFEN       MEDIAN      LÄNGSTE  LÄNGSTE AUFGABE
+  ready               2      0         4m0s         4m0s  210
+  doing               2      0          10s          10s  104
+
+GATES
+  umsetzungsnotiz      3 Läufe, 1 abgelehnt (33 %)
+                       zuletzt: .gewerk/tasks/104/umsetzung.md fehlt …
+
+VERBRAUCH
+  ROLLE        SPALTE       AUFRUFE        EIN        AUS CACHE-LESEN         GELD
+  dev          doing             2       8420       1760      36800       4.5000
+                            Anbieter meldet: 4.6200 (Gegenprobe, nicht verbindlich)
+
+PROZESS
+  Nacharbeit        0 Rückwärtsschritte
+  Am Prozess vorbei 0 Abweichungen zwischen Frontmatter und Log
+```
+
+Das ist **kein** Process Mining — keine Prozessentdeckung, keine
+Konformitätsprüfung. Warum das eine bewusste Grenze ist, steht in
+[ADR 0010](docs/adr/0010-auswertung-statt-process-mining.md).
+
+Die Zeile darunter ist der Punkt: eigene Rechnung 4,5000, Anbieter meldet
+4,6200. Die Differenz heißt, dass sich ein Preis geändert hat und die Tabelle
+veraltet ist. Ohne die Gegenprobe würde man das nie bemerken.
+
+Ein Betrag erscheint nur, wenn **jeder** Aufruf der Zelle vollständig bepreist
+war. Sonst nennt `stats` die fehlenden Klassen — eine Teilsumme, die wie eine
+Gesamtsumme aussieht, wäre die schlechtere Antwort.
+
+## Preissätze, die man nicht abtippen muss
+
+Der Anbieter meldet die Kosten je Klasse. Aus jedem Paar aus Tokenzahl und
+Betrag lässt sich der Satz zurückrechnen:
+
+```
+MODELL               KLASSE           BISHER BEOBACHTET  GRUNDLAGE
+claude-opus-5        cache_read            —     0.5000* 3 Aufrufe, 1200000 Token
+claude-opus-5        input            5.0000          ?  4 Aufrufe — WIDERSPRUCH: 5.0000 bis 6.0000
+```
+
+Der Widerspruch bleibt stehen und wird auch mit `--write` nicht übernommen:
+Dort hat sich der Preis im Beobachtungszeitraum geändert, und ein Mittelwert
+darüber wäre falscher als keine Zahl — er sähe nur wie eine aus.
+
 ## Was im Log über Kosten steht
 
 ```json
@@ -110,10 +168,15 @@ prüfen die Gates.
         {"object":"task-104","qualifier":"charged_to"}]}
 ```
 
-Kein Geldbetrag — nur die Preisversion, mit der später umgerechnet wird
-(§4.5: "Token sind Fakten, Geld ist abgeleitet"). Die Klassen stehen einzeln,
-weil sie einzeln kosten. `reasoning` ist dabei ein *Teil* von `output`, nicht
-zusätzlich dazu; Aufsummieren zählte doppelt.
+Dazu der vom Anbieter gemeldete Betrag als `provider_cost_*_micros` — unter
+einem Namen, der seine Herkunft trägt, und als ganze Mikroeinheit, damit das
+Log git-diffbar bleibt. §4.5 verbietet, *nur* einen Dollarbetrag zu speichern;
+zusätzlich zu führen ist er die Gegenprobe für die eigene Rechnung.
+
+Verbindlich sind die Token darüber, und die Preisversion sagt, mit welchen
+Sätzen später zu rechnen ist. Die Klassen stehen einzeln, weil sie einzeln
+kosten. `reasoning` ist dabei ein *Teil* von `output`, nicht zusätzlich dazu;
+Aufsummieren zählte doppelt.
 
 `compaction` ist ein eigener Ereignistyp mit Relation **nur zum Lauf** — sonst
 verzerrte Kontext-Management die Kosten der Aufgabe.
@@ -232,8 +295,9 @@ internal/
   proc/              Prozessaufrufe, gemeinsam für Gates und Runner
   gate/              Gate-Protokoll §4.3, Typen `cmd` und `artifact`
   runner/            Agenten-Adapter; hier und nur hier steht Pi-Wissen
-  usage/             Token-Klassen; kein Geldfeld, mit Absicht
-  pricing/           versionierte Preistabelle
+  usage/             Token-Klassen plus gemeldeter Betrag als Gegenprobe
+  pricing/           versionierte Preistabelle, Sätze zurückrechnen
+  stats/             Auswertung des Logs, reine Funktion
   scope/             Rechte: Schnittmenge und Sperrliste, getrennt
   render/            reine Funktion: Eingabe -> Blöcke -> Markdown
   assemble/          sammelt ein, was render braucht; hier lebt jede Unreinheit
@@ -259,21 +323,20 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0006](docs/adr/0006-berechtigungen.md) — der Nullwert ist das Universum
 - [0007](docs/adr/0007-assign-haengt-an-der-ausgehenden-kante.md) — `assign` bindet an die ausgehende Kante
 - [0008](docs/adr/0008-runner-als-prozess.md) — ein Runner ist ein Prozess
+- [0009](docs/adr/0009-anbieterkosten-als-gegenprobe.md) — Anbieterkosten als Gegenprobe
+- [0010](docs/adr/0010-auswertung-statt-process-mining.md) — Aggregatabfragen statt Process Mining
 
-## Als Nächstes
+## Offen
 
-M4 laut HANDOVER.md §8: OCEL-Export und `gewerk cost`. Erfolgskriterium ist,
-dass pm4py den Export öffnet und Kosten pro Rolle und Spalte abfragbar sind.
+**Der OCEL-Export** aus §8/M4 ist nicht gebaut — die Entscheidung darüber steht
+noch aus, siehe [ADR 0010](docs/adr/0010-auswertung-statt-process-mining.md).
+Das Log ist dafür bereits modelliert.
 
-Vorbereitet ist dafür: das Log trägt bereits Token-Klassen einzeln und
-qualifizierte Relationen (`charged_to` gegen `works_on`), sodass sich
-Divergenz erst beim Auswerten auflösen lässt; die Preistabelle ist versioniert
-und jedes Nutzungsereignis nennt ihre Version. Offen bleibt bewusst, welche
-Sätze für Cache-Klassen gelten — sie stehen als `null` in der Tabelle, und die
-Auswertung soll das melden statt darüber hinwegzurechnen.
+**M5** laut §8: Quorum-Gate, Worktree-Isolation, lokales Board-UI als Client
+der Registry.
 
-Eine Einschränkung von M3: Pi hat auf dieser Maschine keine Zugangsdaten, ein
-Lauf mit einem echten Modell fand deshalb nicht statt. Geprüft sind der
-Parser gegen einen aufgezeichneten Strom, das Runner-Protokoll und der
-vollständige Kreis mit einem Runner, der tut, was ein Agent täte. Ungeprüft
-bleibt allein, ob `pi.sh` die Flags richtig setzt.
+**Ein echter Modell-Lauf** hat nie stattgefunden: Pi hatte auf der
+Entwicklungsmaschine keine Zugangsdaten. Geprüft sind der Parser gegen einen
+aufgezeichneten Strom, das Runner-Protokoll und der vollständige Kreis mit
+einem Runner, der tut, was ein Agent täte. Ungeprüft bleibt allein, ob
+`pi.sh` die Flags richtig setzt.

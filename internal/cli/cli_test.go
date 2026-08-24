@@ -674,7 +674,7 @@ func buildBinary(t *testing.T) string {
 // gewerk zurück und soll nichts auspacken müssen.
 func TestUsageAdapter(t *testing.T) {
 	stream := `{"type":"session","version":3}
-{"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-5","usage":{"input":4210,"output":880,"cacheRead":18400,"cacheWrite":2100,"reasoning":310,"cost":{"total":0.42}}}}
+{"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-5","usage":{"input":4210,"output":880,"cacheRead":18400,"cacheWrite":2100,"reasoning":310,"cost":{"input":0.31,"output":0.07,"cacheRead":0.04,"total":0.42}}}}
 {"type":"agent_end"}
 `
 	old := os.Stdin
@@ -712,9 +712,14 @@ func TestUsageAdapter(t *testing.T) {
 	if len(u.Tasks) != 1 || u.Tasks[0] != "104" {
 		t.Fatalf("Zuordnung = %v", u.Tasks)
 	}
-	// §4.5: Pis Kostenangabe darf nicht durchrutschen.
-	if strings.Contains(strings.ToLower(out), "cost") || strings.Contains(out, "0.42") {
-		t.Fatalf("Kostenangabe im Bericht:\n%s", out)
+	// §4.5 verbietet, *nur* einen Betrag zu speichern. Der gemeldete Betrag
+	// wird deshalb durchgereicht — aber in Mikroeinheiten als ganze Zahl,
+	// damit das Log git-diffbar bleibt.
+	if !strings.Contains(out, "total_micros") {
+		t.Fatalf("gemeldeter Betrag fehlt:\n%s", out)
+	}
+	if strings.Contains(out, "0.42") {
+		t.Fatalf("Betrag als Kommazahl:\n%s", out)
 	}
 }
 
@@ -736,5 +741,151 @@ func TestNextTextform(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("Textform nennt %q nicht:\n%s", want, out)
 		}
+	}
+}
+
+// --- M4: stats und pricing learn ---
+
+// m4run schreibt Nutzungsereignisse mit gemeldeten Beträgen ins Log.
+func m4project(t *testing.T) string {
+	root := m3project(t)
+	bin := buildBinary(t)
+	t.Setenv("PATH", filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	// Ein Runner, der Token und die dazu passenden Beträge meldet:
+	// 5 $/M ein, 25 $/M aus, 0,5 $/M Cache-Lesen.
+	runner := `set -eu
+if [ "$GEWERK_STATE" = "ready" ]; then
+  gewerk task move "$GEWERK_TASK" doing --actor "$GEWERK_ROLE" >&2
+fi
+printf '%s' '{"usage":[{"model":"m","provider":"p",` +
+		`"input":200000,"output":40000,"cache_read":600000,` +
+		`"cost":{"currency":"USD","input_micros":1000000,"output_micros":1000000,` +
+		`"cache_read_micros":300000,"total_micros":2300000}}]}'
+`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "runners", "probe.sh"), []byte(runner), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, e := run(t, root, "run", "--task", "104", "--role", "dev"); c != 0 {
+		t.Fatalf("Lauf: %s", e)
+	}
+	return root
+}
+
+// TestStats prüft die Auswertung auf CLI-Ebene.
+func TestStats(t *testing.T) {
+	root := m4project(t)
+	c, out, errb := run(t, root, "stats")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	for _, want := range []string{"SPALTEN", "VERBRAUCH", "PROZESS", "dev", "ready"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("stats nennt %q nicht:\n%s", want, out)
+		}
+	}
+}
+
+// TestStatsJSON: die Auswertung muss auch maschinenlesbar sein, samt der
+// Aufteilungsregel — §4.5 verlangt, dass sie im Analyseschritt fällt, also
+// gehört sie in die Antwort.
+func TestStatsJSON(t *testing.T) {
+	root := m4project(t)
+	_, out, _ := run(t, root, "--json", "stats")
+	var env struct {
+		Data struct {
+			Cost []struct {
+				Role, State string
+				Calls       int
+				Tokens      struct{ Input, Output, CacheRead int }
+				Money       *float64
+				Missing     []string `json:"missing_rates"`
+			} `json:"cost"`
+			SplitRule string `json:"split_rule"`
+			Runs      int    `json:"runs"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatalf("kein gültiges JSON: %v\n%s", err, out)
+	}
+	if env.Data.SplitRule == "" {
+		t.Fatal("die Aufteilungsregel fehlt in der Antwort")
+	}
+	if env.Data.Runs != 1 {
+		t.Fatalf("Läufe = %d", env.Data.Runs)
+	}
+	if len(env.Data.Cost) == 0 {
+		t.Fatalf("kein Verbrauch:\n%s", out)
+	}
+	c := env.Data.Cost[0]
+	if c.Tokens.Input != 200000 {
+		t.Fatalf("Token = %+v", c.Tokens)
+	}
+	// Das Modell "m" steht nicht in der ausgelieferten Preistabelle, also
+	// gibt es keinen Betrag — und das wird gesagt statt geraten.
+	if c.Money != nil {
+		t.Fatalf("Betrag für ein unbepreistes Modell: %v", *c.Money)
+	}
+}
+
+// TestPricingLearn ist der Kreis, den der Nutzer angestoßen hat: aus den
+// gemeldeten Beträgen die Sätze zurückrechnen, die in der Tabelle fehlen.
+func TestPricingLearn(t *testing.T) {
+	root := m4project(t)
+
+	c, out, errb := run(t, root, "pricing", "learn")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	for _, want := range []string{"5.0000", "25.0000", "0.5000", "Nichts geschrieben"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("learn nennt %q nicht:\n%s", want, out)
+		}
+	}
+
+	// Ohne --write bleibt die Tabelle unverändert.
+	before, err := os.ReadFile(filepath.Join(root, brand.Dir, "pricing.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(before), `"m"`) {
+		t.Fatal("die Tabelle wurde ohne --write geändert")
+	}
+
+	// Mit --write werden die Sätze übernommen.
+	if c, out, e := run(t, root, "pricing", "learn", "--write"); c != 0 {
+		t.Fatalf("exit=%d %s %s", c, out, e)
+	}
+	after, err := os.ReadFile(filepath.Join(root, brand.Dir, "pricing.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(after), `"m"`) {
+		t.Fatalf("Sätze nicht übernommen:\n%s", after)
+	}
+
+	// Und danach kann stats rechnen: 1.00 + 1.00 + 0.30 = 2.30
+	_, statsOut, _ := run(t, root, "--json", "stats")
+	var env struct {
+		Data struct {
+			Cost []struct {
+				Money         *float64
+				ProviderMoney *float64 `json:"provider_money"`
+			} `json:"cost"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(statsOut), &env); err != nil {
+		t.Fatal(err)
+	}
+	if len(env.Data.Cost) == 0 || env.Data.Cost[0].Money == nil {
+		t.Fatalf("kein Betrag nach dem Lernen:\n%s", statsOut)
+	}
+	got := *env.Data.Cost[0].Money
+	if got < 2.2999 || got > 2.3001 {
+		t.Fatalf("Betrag = %v, erwartet 2.30", got)
+	}
+	// Und die Gegenprobe des Anbieters steht daneben.
+	if env.Data.Cost[0].ProviderMoney == nil {
+		t.Fatal("keine Gegenprobe des Anbieters")
 	}
 }

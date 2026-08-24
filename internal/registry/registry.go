@@ -286,6 +286,25 @@ var commands = []Command{
 		Human: usageHuman,
 	},
 	{
+		Name:    "pricing.learn",
+		Summary: "rechnet Preissätze aus den gemeldeten Beträgen zurück",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die widerspruchsfreien Sätze in die Tabelle übernehmen"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect:       doPricingLearn,
+		Human:        learnHuman,
+	},
+	{
+		Name:         "stats",
+		Summary:      "wertet das Event-Log aus: Verweildauer, Gates, Verbrauch, Nacharbeit",
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect:       doStats,
+		Human:        statsHuman,
+	},
+	{
 		Name:         "board.show",
 		Summary:      "zeigt das Board, projiziert aus dem Event-Log",
 		NeedsProject: true,
