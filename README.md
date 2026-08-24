@@ -5,15 +5,16 @@
 Board, Workflow und Kontext als lesbare Dateien im Repo. Der Zustand liegt in
 einem append-only Event-Log; das Board ist eine Projektion darüber.
 
-**Stand: M4 (teilweise)** — Kern, Kontext-Renderer, Agenten-Anbindung und
-Auswertung. Der OCEL-Export steht noch aus. Keine Parallelität.
-Siehe HANDOVER.md §8.
+**Stand: M4** — Kern, Kontext-Renderer, Agenten-Anbindung und Auswertung
+samt OCEL-Export. Keine Parallelität. Siehe HANDOVER.md §8.
 
 ## Bauen
 
 ```sh
-go build -o gewerk ./cmd/gewerk
+go build -o gewerk ./cmd/gewerk              # 6,1 MB
+go build -tags sqlite -o gewerk ./cmd/gewerk # 12,2 MB, kann den OCEL-Export als SQLite
 go test ./...
+go test -tags sqlite ./...
 ```
 
 ## Der Kreis in sechs Zeilen
@@ -140,6 +141,32 @@ veraltet ist. Ohne die Gegenprobe würde man das nie bemerken.
 Ein Betrag erscheint nur, wenn **jeder** Aufruf der Zelle vollständig bepreist
 war. Sonst nennt `stats` die fehlenden Klassen — eine Teilsumme, die wie eine
 Gesamtsumme aussieht, wäre die schlechtere Antwort.
+
+## Export für fremde Werkzeuge
+
+```sh
+gewerk ocel export                     # OCEL 2.0 als JSON
+gewerk ocel export --format sqlite     # braucht ein Binary mit -tags sqlite
+```
+
+Eine reine Projektion — es entsteht nichts, was nicht schon im Log steht, und
+eine vorhandene Datei wird ersetzt statt fortgeschrieben.
+
+Erhalten bleibt dabei das, wofür §4.4 das Log so modelliert: die Board-Spalte
+als zeitveränderliches Attribut der Aufgabe.
+
+```
+task-104
+  1970-01-01T00:00:00.000Z  state = backlog     <- Anfangswert
+  2026-08-24T19:17:32.252Z  state = ready
+  2026-08-24T19:17:32.257Z  state = doing
+```
+
+Damit bleibt „in welcher Spalte stand die Aufgabe bei diesem Aufruf" auch
+außerhalb von gewerk beantwortbar.
+
+SQLite liegt hinter einem Baumarkierer, weil der Treiber das Binary von 6,1
+auf 12,2 MB verdoppelt — siehe [ADR 0011](docs/adr/0011-ocel-export.md).
 
 ## Preissätze, die man nicht abtippen muss
 
@@ -298,6 +325,7 @@ internal/
   usage/             Token-Klassen plus gemeldeter Betrag als Gegenprobe
   pricing/           versionierte Preistabelle, Sätze zurückrechnen
   stats/             Auswertung des Logs, reine Funktion
+  ocel/              Projektion auf OCEL 2.0; JSON immer, SQLite auf Wunsch
   scope/             Rechte: Schnittmenge und Sperrliste, getrennt
   render/            reine Funktion: Eingabe -> Blöcke -> Markdown
   assemble/          sammelt ein, was render braucht; hier lebt jede Unreinheit
@@ -325,12 +353,9 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0008](docs/adr/0008-runner-als-prozess.md) — ein Runner ist ein Prozess
 - [0009](docs/adr/0009-anbieterkosten-als-gegenprobe.md) — Anbieterkosten als Gegenprobe
 - [0010](docs/adr/0010-auswertung-statt-process-mining.md) — Aggregatabfragen statt Process Mining
+- [0011](docs/adr/0011-ocel-export.md) — OCEL-Export: JSON als Standard, SQLite optional
 
 ## Offen
-
-**Der OCEL-Export** aus §8/M4 ist nicht gebaut — die Entscheidung darüber steht
-noch aus, siehe [ADR 0010](docs/adr/0010-auswertung-statt-process-mining.md).
-Das Log ist dafür bereits modelliert.
 
 **M5** laut §8: Quorum-Gate, Worktree-Isolation, lokales Board-UI als Client
 der Registry.

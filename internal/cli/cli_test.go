@@ -926,3 +926,98 @@ printf '%s' '{"usage":[{"model":"m","input":1000,"output":10,"tasks":["104","7"]
 		}
 	}
 }
+
+// TestOcelExport prüft den Export auf CLI-Ebene.
+func TestOcelExport(t *testing.T) {
+	root := m4project(t)
+	c, out, errb := run(t, root, "ocel", "export")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	if !strings.Contains(out, "json") {
+		t.Fatalf("kein Format genannt:\n%s", out)
+	}
+
+	raw, err := os.ReadFile(filepath.Join(root, "ocel.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log struct {
+		EventTypes  []struct{ Name string } `json:"eventTypes"`
+		ObjectTypes []struct{ Name string } `json:"objectTypes"`
+		Events      []struct {
+			ID, Type, Time string
+			Relationships  []struct{ ObjectID, Qualifier string }
+		} `json:"events"`
+		Objects []struct {
+			ID, Type   string
+			Attributes []struct {
+				Name, Time string
+				Value      any
+			}
+		} `json:"objects"`
+	}
+	if err := json.Unmarshal(raw, &log); err != nil {
+		t.Fatalf("kein gültiges OCEL-JSON: %v", err)
+	}
+	if len(log.Events) == 0 || len(log.Objects) == 0 {
+		t.Fatalf("leerer Export: %d Ereignisse, %d Objekte", len(log.Events), len(log.Objects))
+	}
+	// Die vier Ebenen des Standards.
+	if len(log.EventTypes) == 0 || len(log.ObjectTypes) == 0 {
+		t.Fatal("Typlisten fehlen")
+	}
+	// Und die Spaltengeschichte der Aufgabe (§4.4).
+	for _, o := range log.Objects {
+		if o.Type != "task" {
+			continue
+		}
+		states := 0
+		for _, a := range o.Attributes {
+			if a.Name == "state" {
+				states++
+			}
+		}
+		if states < 2 {
+			t.Fatalf("Aufgabe %s hat %d Zustandseinträge — die Spaltengeschichte fehlt", o.ID, states)
+		}
+		return
+	}
+	t.Fatal("keine Aufgabe im Export")
+}
+
+// TestOcelExportIstEineProjektion: zweimal exportieren ergibt dasselbe, und
+// eine vorhandene Datei wird ersetzt statt fortgeschrieben.
+func TestOcelExportIstEineProjektion(t *testing.T) {
+	root := m4project(t)
+	path := filepath.Join(root, "ocel.json")
+
+	if c, _, e := run(t, root, "ocel", "export"); c != 0 {
+		t.Fatal(e)
+	}
+	first, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, _, e := run(t, root, "ocel", "export"); c != 0 {
+		t.Fatal(e)
+	}
+	second, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(first) != string(second) {
+		t.Fatal("zwei Exporte desselben Logs weichen ab")
+	}
+}
+
+func TestOcelUnbekanntesFormat(t *testing.T) {
+	root := m4project(t)
+	c, _, errb := run(t, root, "ocel", "export", "--format", "xml")
+	if c == 0 {
+		t.Fatal("unbekanntes Format angenommen")
+	}
+	if !strings.Contains(errb, "json") {
+		t.Fatalf("stderr = %q", errb)
+	}
+}

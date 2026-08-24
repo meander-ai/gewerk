@@ -305,6 +305,18 @@ var commands = []Command{
 		Human:        statsHuman,
 	},
 	{
+		Name:    "ocel.export",
+		Summary: "schreibt das Log als OCEL 2.0 (SQLite) für fremde Werkzeuge",
+		Args: []Arg{
+			{Name: "format", Type: TypeStr, Desc: "json (Standard) oder sqlite"},
+			{Name: "out", Type: TypeStr, Desc: "Zieldatei (Standard: " + DefaultExport + ".<format>)"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect:       doOcelExport,
+		Human:        ocelHuman,
+	},
+	{
 		Name:         "board.show",
 		Summary:      "zeigt das Board, projiziert aus dem Event-Log",
 		NeedsProject: true,
