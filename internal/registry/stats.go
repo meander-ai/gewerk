@@ -68,6 +68,9 @@ func statsHuman(val any) string {
 			if c.ProviderMoney != nil {
 				fmt.Fprintf(&b, "  %-25s Anbieter meldet: %.4f (Gegenprobe, nicht verbindlich)\n",
 					"", *c.ProviderMoney)
+			} else if len(c.ProviderCurrencies) > 0 {
+				fmt.Fprintf(&b, "  %-25s keine Gegenprobe: Beträge in %s\n",
+					"", strings.Join(c.ProviderCurrencies, ", "))
 			}
 		}
 	}

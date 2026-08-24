@@ -89,7 +89,14 @@ type Cost struct {
 
 	// ProviderMoney ist die Summe der vom Anbieter gemeldeten Beträge, als
 	// Gegenprobe. Nie die verbindliche Zahl.
+	//
+	// Sie bleibt leer, wenn in dieser Zelle mehrere Währungen vorkommen oder
+	// eine, die nicht die der Preistabelle ist. Eine Summe über zwei
+	// Währungen stünde neben der eigenen Rechnung und sähe aus wie eine
+	// Gegenprobe — dort richtet eine falsche Zahl den größten Schaden an.
 	ProviderMoney *float64 `json:"provider_money,omitempty"`
+	// ProviderCurrencies nennt die Währungen, falls es mehr als eine war.
+	ProviderCurrencies []string `json:"provider_currencies,omitempty"`
 }
 
 // Report ist die vollständige Auswertung.
@@ -166,6 +173,7 @@ func Compute(evs []event.Event, cfg *config.Config, table *pricing.Table) Report
 	costs := map[costKey]*Cost{}
 	providerMicros := map[costKey]int64{}
 	money := map[costKey]float64{}
+	currencies := map[costKey]map[string]bool{}
 	priced := map[costKey]bool{}
 	missing := map[costKey]map[string]bool{}
 
@@ -273,7 +281,17 @@ func Compute(evs []event.Event, cfg *config.Config, table *pricing.Table) Report
 				}
 				c.Calls++
 				c.Tokens.add(e)
-				providerMicros[k] += attrInt64(e, "provider_cost_total_micros")
+				if m := attrInt64(e, "provider_cost_total_micros"); m > 0 {
+					providerMicros[k] += m
+					cur := attrString(e, "provider_cost_currency")
+					if cur == "" {
+						cur = rep.Currency
+					}
+					if currencies[k] == nil {
+						currencies[k] = map[string]bool{}
+					}
+					currencies[k][cur] = true
+				}
 
 				m, lacking := deriveEvent(e, table)
 				if len(lacking) > 0 {
@@ -328,8 +346,16 @@ func Compute(evs []event.Event, cfg *config.Config, table *pricing.Table) Report
 			c.Missing = sortedKeys(missing[k])
 		}
 		if m := providerMicros[k]; m > 0 {
-			v := float64(m) / 1e6
-			c.ProviderMoney = &v
+			seen := sortedKeys(currencies[k])
+			switch {
+			case len(seen) == 1 && (rep.Currency == "" || seen[0] == rep.Currency):
+				v := float64(m) / 1e6
+				c.ProviderMoney = &v
+			default:
+				// Gemischt oder fremd: keine Gegenprobe, aber die Währungen
+				// werden genannt, damit der Grund sichtbar ist.
+				c.ProviderCurrencies = seen
+			}
 		}
 		rep.Cost = append(rep.Cost, *c)
 	}

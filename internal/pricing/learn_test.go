@@ -175,3 +175,48 @@ func TestApplySchreibtNurEindeutiges(t *testing.T) {
 		t.Fatalf("%d Sätze beim zweiten Lauf", n)
 	}
 }
+
+// TestFremdeWaehrungWirdNichtVerrechnet: aus einem Euro-Betrag einen
+// Dollarsatz zurückzurechnen ergäbe eine Zahl, die wie ein Satz aussieht.
+func TestFremdeWaehrungWirdNichtVerrechnet(t *testing.T) {
+	eur := call("m", map[string]int{"cache_read": 400000},
+		map[string]int64{"cache_read": at(400000, 0.4)}, "")
+	eur.Attrs["provider_cost_currency"] = "EUR"
+	usd := call("m", map[string]int{"cache_read": 400000},
+		map[string]int64{"cache_read": at(400000, 0.5)}, "")
+	usd.Attrs["provider_cost_currency"] = "USD"
+
+	res := Learn([]event.Event{eur, usd}, table())
+	if res.SkippedCurrency != 1 {
+		t.Fatalf("SkippedCurrency = %d", res.SkippedCurrency)
+	}
+	if len(res.OtherCurrencies) != 1 || res.OtherCurrencies[0] != "EUR" {
+		t.Fatalf("OtherCurrencies = %v", res.OtherCurrencies)
+	}
+	cr := find(t, res, "m", "cache_read")
+	if cr.Conflict {
+		t.Fatal("die Euro-Beobachtung hat einen Widerspruch erzeugt")
+	}
+	if round(cr.Rate) != 0.5 {
+		t.Fatalf("Satz = %v — die fremde Währung ist eingeflossen", cr.Rate)
+	}
+	if cr.Samples != 1 {
+		t.Fatalf("Beobachtungen = %d, erwartet 1", cr.Samples)
+	}
+}
+
+// TestOhneWaehrungsangabe: ältere Adapter melden keine. Ihre Daten zu
+// verwerfen wäre die schlechtere Wahl als die Währung der Tabelle zu
+// unterstellen.
+func TestOhneWaehrungsangabe(t *testing.T) {
+	res := Learn([]event.Event{
+		call("m", map[string]int{"cache_read": 400000},
+			map[string]int64{"cache_read": at(400000, 0.5)}, ""),
+	}, table())
+	if res.SkippedCurrency != 0 {
+		t.Fatalf("SkippedCurrency = %d", res.SkippedCurrency)
+	}
+	if cr := find(t, res, "m", "cache_read"); round(cr.Rate) != 0.5 {
+		t.Fatalf("Satz = %v", cr.Rate)
+	}
+}

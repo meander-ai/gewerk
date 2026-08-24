@@ -83,6 +83,10 @@ func learnHuman(val any) string {
 	if v.Skipped > 0 {
 		fmt.Fprintf(&b, "%d Aufrufe ohne gemeldeten Betrag übergangen.\n", v.Skipped)
 	}
+	if v.SkippedCurrency > 0 {
+		fmt.Fprintf(&b, "%d Aufrufe in anderer Währung übergangen (%s); die Tabelle führt %s.\n",
+			v.SkippedCurrency, strings.Join(v.OtherCurrencies, ", "), v.Currency)
+	}
 	if v.Written > 0 {
 		fmt.Fprintf(&b, "\n%d Sätze übernommen nach %s.\n", v.Written, v.Path)
 		b.WriteString("Vor dem Einchecken ansehen: die Zahlen stammen vom Anbieter, nicht von einer Rechnung.\n")

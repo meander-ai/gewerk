@@ -76,6 +76,12 @@ type LearnResult struct {
 	Proposals []Proposal `json:"proposals"`
 	// Skipped zählt Nutzungsereignisse ohne gemeldeten Betrag.
 	Skipped int `json:"skipped_without_cost"`
+	// SkippedCurrency zählt Beträge in einer anderen Währung als der der
+	// Tabelle. Sie fließen in nichts ein: aus Euro einen Dollarsatz
+	// zurückzurechnen ergäbe eine Zahl, die wie ein Satz aussieht.
+	SkippedCurrency int `json:"skipped_wrong_currency"`
+	// OtherCurrencies nennt die dabei gesehenen Währungen.
+	OtherCurrencies []string `json:"other_currencies,omitempty"`
 }
 
 type bucket struct {
@@ -108,6 +114,7 @@ func Learn(evs []event.Event, table *Table) LearnResult {
 	}
 
 	buckets := map[string]*bucket{}
+	others := map[string]bool{}
 	for _, e := range evs {
 		if e.Type != event.TypeLLMRequest {
 			continue
@@ -118,6 +125,14 @@ func Learn(evs []event.Event, table *Table) LearnResult {
 		}
 		if !hasAnyCost(e) {
 			res.Skipped++
+			continue
+		}
+		// Eine fremde Währung ist keine Grundlage. Fehlt die Angabe, wird
+		// die der Tabelle unterstellt — ältere Adapter melden keine, und
+		// deren Daten zu verwerfen wäre die schlechtere Wahl.
+		if cur := attrString(e, "provider_cost_currency"); cur != "" && cur != res.Currency {
+			res.SkippedCurrency++
+			others[cur] = true
 			continue
 		}
 		for _, c := range classes {
@@ -146,6 +161,8 @@ func Learn(evs []event.Event, table *Table) LearnResult {
 			}
 		}
 	}
+
+	res.OtherCurrencies = keysOf(others)
 
 	for _, key := range sortedKeys(buckets) {
 		b := buckets[key]

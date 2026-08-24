@@ -889,3 +889,40 @@ func TestPricingLearn(t *testing.T) {
 		t.Fatal("keine Gegenprobe des Anbieters")
 	}
 }
+
+// TestStatsNenntDieAufteilungsregel: ADR 0010 macht daraus eine tragende
+// Zusage — §4.5 verlangt, die Regel erst im Analyseschritt zu wählen, also
+// muss ein Leser sie in der Ausgabe finden statt sie zu erraten.
+func TestStatsNenntDieAufteilungsregel(t *testing.T) {
+	root := m3project(t)
+	bin := buildBinary(t)
+	t.Setenv("PATH", filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	// Ein Runner, dessen Aufruf zwei Aufgaben berührt.
+	runner := `set -eu
+printf '%s' '{"usage":[{"model":"m","input":1000,"output":10,"tasks":["104","7"]}]}'
+`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "runners", "probe.sh"), []byte(runner), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, e := run(t, root, "task", "create", "7", "Zweite"); c != 0 {
+		t.Fatal(e)
+	}
+	if c, _, e := run(t, root, "run", "--task", "104", "--role", "dev"); c != 0 {
+		t.Fatalf("Lauf: %s", e)
+	}
+
+	c, out, errb := run(t, root, "stats")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	if !strings.Contains(out, "mehr als eine Aufgabe berührt") {
+		t.Fatalf("die Divergenz wird nicht gemeldet:\n%s", out)
+	}
+	// Die Regel selbst, umgebrochen ausgegeben.
+	for _, want := range []string{"voll zugerechnet", "Genauigkeit zu erfinden"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("die Aufteilungsregel fehlt im Text (%q):\n%s", want, out)
+		}
+	}
+}

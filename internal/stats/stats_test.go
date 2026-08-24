@@ -305,3 +305,41 @@ func TestUnbepreistesModellWirdGezaehlt(t *testing.T) {
 		t.Fatalf("Unpriced = %d", r.Unpriced)
 	}
 }
+
+// TestGemischteWaehrungKeineGegenprobe: eine Summe über zwei Währungen stünde
+// neben der eigenen Rechnung und sähe aus wie eine Gegenprobe. Dort richtet
+// eine falsche Zahl den größten Schaden an.
+func TestGemischteWaehrungKeineGegenprobe(t *testing.T) {
+	mk := func(currency string, micros int64) event.Event {
+		e := llm("r1", "dev", []string{"1"}, map[string]any{
+			"input": 1000, "provider_cost_total_micros": micros}, "t")
+		if currency != "" {
+			e.Attrs["provider_cost_currency"] = currency
+		}
+		return e
+	}
+	base := []event.Event{created("1", "doing", "t"), runStarted("r1", "1", "doing", "t")}
+
+	// Eine Währung, die der Tabelle: Gegenprobe erscheint.
+	r := Compute(append(base, mk("USD", 1000000)), board(), priced())
+	c := cost(t, r, "dev", "doing")
+	if c.ProviderMoney == nil || *c.ProviderMoney != 1.0 {
+		t.Fatalf("Gegenprobe = %v", c.ProviderMoney)
+	}
+
+	// Zwei Währungen: keine Gegenprobe, aber der Grund wird genannt.
+	r = Compute(append(base, mk("USD", 1000000), mk("EUR", 900000)), board(), priced())
+	c = cost(t, r, "dev", "doing")
+	if c.ProviderMoney != nil {
+		t.Fatalf("Summe über zwei Währungen ausgewiesen: %v", *c.ProviderMoney)
+	}
+	if len(c.ProviderCurrencies) != 2 {
+		t.Fatalf("Währungen = %v", c.ProviderCurrencies)
+	}
+
+	// Eine fremde Währung allein: ebenfalls keine Gegenprobe.
+	r = Compute(append(base, mk("EUR", 900000)), board(), priced())
+	if c := cost(t, r, "dev", "doing"); c.ProviderMoney != nil {
+		t.Fatalf("fremde Währung als Gegenprobe ausgewiesen: %v", *c.ProviderMoney)
+	}
+}
