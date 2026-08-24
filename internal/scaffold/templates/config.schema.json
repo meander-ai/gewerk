@@ -4,7 +4,11 @@
   "title": "gewerk Projektdefinition",
   "description": "Board, Zustandsübergänge und Gates. Der kanonische Eingang des Systems (HANDOVER.md §4.1, docs/adr/0002).",
   "type": "object",
-  "required": ["version", "board", "transitions"],
+  "required": [
+    "version",
+    "board",
+    "transitions"
+  ],
   "additionalProperties": false,
   "properties": {
     "$schema": {
@@ -19,7 +23,9 @@
     "board": {
       "type": "object",
       "description": "Die Spalten des Boards. §4.2: genau ein Start- und ein Endzustand.",
-      "required": ["states"],
+      "required": [
+        "states"
+      ],
       "additionalProperties": false,
       "properties": {
         "states": {
@@ -27,7 +33,10 @@
           "description": "Spalten in ihrer Reihenfolge. Die Reihenfolge bestimmt, wie erlaubte Ziele sortiert ausgegeben werden.",
           "minItems": 2,
           "uniqueItems": true,
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "start": {
           "type": "string",
@@ -44,11 +53,20 @@
       "description": "Erlaubte Kanten. §4.2: ein Übergang ist ein Kantenpaar plus Gates, mehr nicht — keine Bedingungen, keine Schleifen, keine Zeit-Trigger.",
       "items": {
         "type": "object",
-        "required": ["from", "to"],
+        "required": [
+          "from",
+          "to"
+        ],
         "additionalProperties": false,
         "properties": {
-          "from": { "type": "string", "description": "Ausgangsspalte. Muss in board.states stehen." },
-          "to": { "type": "string", "description": "Zielspalte. Muss in board.states stehen und darf nicht gleich `from` sein." },
+          "from": {
+            "type": "string",
+            "description": "Ausgangsspalte. Muss in board.states stehen."
+          },
+          "to": {
+            "type": "string",
+            "description": "Zielspalte. Muss in board.states stehen und darf nicht gleich `from` sein."
+          },
           "assign": {
             "type": "string",
             "description": "Rolle, der die Aufgabe mit diesem Übergang zufällt. Wird im Event-Log vermerkt."
@@ -63,7 +81,9 @@
             "description": "Bedingungen, die vor dem Übergang erfüllt sein müssen. Werden in der angegebenen Reihenfolge ausgeführt; das erste Gate, das ablehnt, bricht ab.",
             "items": {
               "type": "object",
-              "required": ["run"],
+              "required": [
+                "run"
+              ],
               "additionalProperties": false,
               "properties": {
                 "name": {
@@ -72,7 +92,9 @@
                 },
                 "type": {
                   "type": "string",
-                  "enum": ["cmd"],
+                  "enum": [
+                    "cmd"
+                  ],
                   "default": "cmd",
                   "description": "Gate-Typ. M1 kennt nur `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist (0 = bestanden). Die Typen schema, judge und quorum aus §4.3 kommen mit späteren Meilensteinen."
                 },
@@ -80,6 +102,147 @@
                   "type": "string",
                   "minLength": 1,
                   "description": "Shell-Zeile, ausgeführt im Projektwurzelverzeichnis. Die Gate-Eingabe (§4.3) liegt als JSON auf stdin; zusätzlich sind GEWERK_TASK, GEWERK_FROM, GEWERK_TO und GEWERK_GATE gesetzt."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "deny": {
+      "type": "array",
+      "description": "Projektweite Sperrliste. Die Sicherheitsgrenze (§4.6) — getrennt von scope, weil sie alles überstimmt und keine Ebene sie zurücknehmen kann. Rollen dürfen nur ergänzen.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "scopes": {
+      "type": "object",
+      "description": "Benannte Pfadmengen, flach und kombinierbar (§4.6). Ein Scope verweist nie auf einen anderen; zum Kombinieren dienen bundles.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "read": {
+            "type": "array",
+            "description": "Lesbare Pfade als Glob-Muster, relativ zur Projektwurzel. ** trifft über Verzeichnisgrenzen hinweg.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "write": {
+            "type": "array",
+            "description": "Beschreibbare Pfade. Schreibrecht schließt Leserecht ein.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "bundles": {
+      "type": "object",
+      "description": "Benannte Zusammenstellungen von Scopes. Damit werden die Achsen aus §4.6 (Gewerk, Funktion) ausgedrückt — komponiert, nicht vererbt. Ein Bundle enthält nur Scopes, keine anderen Bundles.",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "states": {
+      "type": "object",
+      "description": "Die dritte Achse aus §4.6: Einschränkungen, die nur in einer bestimmten Spalte gelten. Was hier fehlt, schränkt nicht ein.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "readonly": {
+            "type": "boolean",
+            "default": false,
+            "description": "Nimmt in dieser Spalte jedes Schreibrecht. `context --explain` weist die Wirkung als Folgezeile aus."
+          },
+          "grant": {
+            "type": "array",
+            "description": "Verengt zusätzlich, was sichtbar ist. Schnittmenge mit dem Grant der Rolle — Berechtigungen verengen sich nur (§2, Invariante 5).",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "roles": {
+      "type": "object",
+      "description": "Die Rollen. Eine Rolle komponiert Scopes und Bundles; sie erbt nichts.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grant": {
+            "type": "array",
+            "description": "Scopes oder Bundles. Untereinander vereinigt — die Rolle bekommt alle. Verengt wird erst zwischen den Achsen (Rolle gegen Zustand).",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "deny": {
+            "type": "array",
+            "description": "Ergänzt die projektweite Sperrliste. Es gibt keine Gegenrichtung.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "layers": {
+            "type": "array",
+            "description": "Die Bausteine des gerenderten Kontexts, in Reihenfolge stabil → flüchtig (§4.7). Die Reihenfolge ist nicht kosmetisch: ein identisches Präfix über viele Läufe lässt den Prompt-Cache greifen.",
+            "items": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "kb",
+                    "workflow",
+                    "roleBrief",
+                    "taskSections",
+                    "taskRefs",
+                    "lastRejection"
+                  ],
+                  "description": "Art des Bausteins (§4.7). kb und roleBrief sind stabil und bilden das cachefähige Präfix; taskSections, taskRefs und lastRejection hängen an der Aufgabe."
+                },
+                "paths": {
+                  "type": "array",
+                  "description": "Nur für kb: Glob-Muster der aufzunehmenden Dokumente.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Nur für roleBrief: Pfad der Rollenbeschreibung."
+                },
+                "sections": {
+                  "type": "array",
+                  "description": "Nur für taskSections: welche Abschnitte der Task-Datei sichtbar sind (§4.8).",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
                 }
               }
             }

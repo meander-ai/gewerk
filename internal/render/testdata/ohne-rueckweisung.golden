@@ -1,0 +1,55 @@
+# Rolle: frontend-dev
+
+## Wissensbasis
+
+### docs/conventions/naming.md
+
+# Benennung
+
+Deutsche Bezeichner in der Domäne.
+
+### docs/glossary/Refresh-Token.md
+
+# Refresh-Token
+
+Langlebiges Token.
+
+## Workflow
+
+Spalten: backlog -> ready -> doing -> review -> done
+Aktuelle Spalte: doing
+Erlaubte nächste Spalten: review
+Bedingungen für den Übergang: review: tests
+
+## Rollenbeschreibung
+
+### roles/frontend-dev.md
+
+Du baust die Weboberfläche.
+
+## Aufgabe
+
+### Beschreibung
+
+Refresh-Token laufen nach 30 Tagen ab.
+
+### Akzeptanzkriterien
+
+- [ ] Ablauf wird erneuert
+- [ ] Fehlerfall geloggt
+
+### Architektur-Notiz
+
+(noch nicht geschrieben)
+
+## Verweise aus der Aufgabe
+
+### docs/adr/0012-auth.md
+
+# Auth
+
+Entscheidung.
+
+## Auftrag
+
+Aufgabe 104 — OAuth Refresh

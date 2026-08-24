@@ -1,0 +1,178 @@
+package config
+
+import (
+	"strings"
+	"testing"
+)
+
+const board = `"board":{"states":["backlog","doing","review","done"]},
+ "transitions":[{"from":"backlog","to":"doing"},{"from":"doing","to":"review"},
+                {"from":"review","to":"doing"},{"from":"review","to":"done"}]`
+
+func load(t *testing.T, extra string) *Config {
+	t.Helper()
+	c, err := Load(write(t, "{\"version\":1,"+board+","+extra+"}"))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	return c
+}
+
+const scopes = `"scopes":{
+   "glossary":{"read":["docs/glossary/**"]},
+   "adr":{"read":["docs/adr/**"]},
+   "brain":{"read":["brain/**"]},
+   "webCode":{"write":["src/web/**"]}},
+ "bundles":{"frontend":["glossary","adr","webCode"],"analysis":["glossary","brain"]}`
+
+// TestAccessVereinigtInnerhalbDerRolle: die Scopes einer Rolle werden
+// *vereinigt*. §4.6 zeigt `grant: gewerk.frontend` als eine Liste — die Rolle
+// bekommt alle darin. Verengt wird erst zwischen den Achsen.
+func TestAccessVereinigtInnerhalbDerRolle(t *testing.T) {
+	c := load(t, scopes+`,"roles":{"fe":{"grant":["frontend"]}}`)
+	a, err := c.Access("fe", "doing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"docs/glossary/T.md", "docs/adr/0001.md", "src/web/app.ts"} {
+		if !a.CanRead(p) {
+			t.Errorf("%q ist nicht lesbar, obwohl im Bundle", p)
+		}
+	}
+	if a.CanRead("brain/x.md") {
+		t.Error("brain ist lesbar, gehört aber zu einem anderen Bundle")
+	}
+	// Schreibrecht schließt Leserecht ein, aber nicht umgekehrt.
+	if !a.CanWrite("src/web/app.ts") {
+		t.Error("kein Schreibrecht auf src/web")
+	}
+	if a.CanWrite("docs/adr/0001.md") {
+		t.Error("Schreibrecht auf einen reinen Lese-Scope")
+	}
+}
+
+// TestZustandVerengt ist die dritte Achse aus §4.6 und die Wirkung, die §5.3
+// als Folgezeile zeigt.
+func TestZustandVerengt(t *testing.T) {
+	c := load(t, scopes+`,"states":{"review":{"readonly":true}},
+	              "roles":{"fe":{"grant":["frontend"]}}`)
+	doing, _ := c.Access("fe", "doing")
+	review, _ := c.Access("fe", "review")
+
+	if !doing.CanWrite("src/web/app.ts") {
+		t.Fatal("in doing fehlt das Schreibrecht")
+	}
+	if review.CanWrite("src/web/app.ts") {
+		t.Fatal("readonly im Zustand review hat das Schreibrecht nicht genommen")
+	}
+	// Lesen bleibt unberührt: readonly nimmt Schreibrechte, keine Sicht.
+	if !review.CanRead("src/web/app.ts") {
+		t.Fatal("readonly hat auch das Leserecht genommen")
+	}
+	// Und das Muster bleibt für die Erklärung erhalten (§5.3).
+	if len(c.RoleWritePatterns("fe")) != 1 {
+		t.Fatal("das Schreibmuster ist nach der Verengung nicht mehr erklärbar")
+	}
+}
+
+// TestZustandsGrantVerengtZusaetzlich prüft die Schnittmenge über die Achsen.
+func TestZustandsGrantVerengtZusaetzlich(t *testing.T) {
+	c := load(t, scopes+`,"states":{"review":{"grant":["adr"]}},
+	              "roles":{"fe":{"grant":["frontend"]}}`)
+	a, _ := c.Access("fe", "review")
+	if !a.CanRead("docs/adr/0001.md") {
+		t.Fatal("der Zustands-Scope hat auch sich selbst ausgeschlossen")
+	}
+	if a.CanRead("docs/glossary/T.md") {
+		t.Fatal("der Zustand hat nicht verengt — glossary liegt außerhalb seines Grants")
+	}
+}
+
+// TestRolleOhneGrantSiehtNichts: §4.6 nennt als Standard für scope "eng".
+func TestRolleOhneGrantSiehtNichts(t *testing.T) {
+	c := load(t, scopes+`,"roles":{"leer":{}}`)
+	a, _ := c.Access("leer", "doing")
+	if a.CanRead("docs/adr/0001.md") {
+		t.Fatal("eine Rolle ohne grant sieht etwas")
+	}
+}
+
+// TestDenyIstNichtVerhandelbar: §4.6 — deny "überstimmt alles", und eine
+// Rolle kann nur ergänzen, nie zurücknehmen.
+func TestDenyIstNichtVerhandelbar(t *testing.T) {
+	c := load(t, scopes+`,"deny":["**/.env*"],
+	              "roles":{"fe":{"grant":["frontend"],"deny":["src/web/geheim/**"]}}`)
+	a, _ := c.Access("fe", "doing")
+	if a.CanRead(".env.local") {
+		t.Fatal("projektweites deny wurde nicht angewandt")
+	}
+	if a.CanWrite("src/web/geheim/x.ts") {
+		t.Fatal("rollen-deny wurde nicht angewandt")
+	}
+	if !a.CanWrite("src/web/app.ts") {
+		t.Fatal("deny hat zu viel gesperrt")
+	}
+}
+
+// TestScopeOwnersFindetRueckwaerts liefert den Grund, den §5.3 für eine
+// verworfene Datei verlangt: nicht "fehlt", sondern welcher Scope sie
+// hereingelassen hätte.
+func TestScopeOwnersFindetRueckwaerts(t *testing.T) {
+	c := load(t, scopes+`,"roles":{"fe":{"grant":["frontend"]}}`)
+	owners := c.ScopeOwners("brain/patterns/forms.md")
+	if strings.Join(owners, ",") != "brain" {
+		t.Fatalf("ScopeOwners = %v, erwartet [brain]", owners)
+	}
+	if b := c.BundlesWith("brain"); strings.Join(b, ",") != "analysis" {
+		t.Fatalf("BundlesWith(brain) = %v", b)
+	}
+	if owners := c.ScopeOwners("irgendwo/sonst.md"); len(owners) != 0 {
+		t.Fatalf("ScopeOwners für einen ungedeckten Pfad = %v", owners)
+	}
+}
+
+func TestRollenConfigWirdGeprueft(t *testing.T) {
+	cases := map[string]struct{ cfg, want string }{
+		"scope und bundle gleich benannt": {
+			`"scopes":{"x":{"read":["a/**"]}},"bundles":{"x":["x"]}`, "zugleich Scope und Bundle"},
+		"bundle zeigt ins Leere": {
+			`"scopes":{"a":{"read":["a/**"]}},"bundles":{"b":["fehlt"]}`, "kein Scope"},
+		"grant zeigt ins Leere": {
+			`"roles":{"r":{"grant":["fehlt"]}}`, "weder ein Scope noch ein Bundle"},
+		"leerer scope": {
+			`"scopes":{"a":{}}`, "ist leer"},
+		"zustand ist keine spalte": {
+			`"states":{"gibtsnicht":{"readonly":true}}`, "keine Spalte"},
+		"unbekannter layer": {
+			`"roles":{"r":{"layers":[{"type":"telepathie"}]}}`, "unbekannter Layer-Typ"},
+		"kb ohne paths": {
+			`"roles":{"r":{"layers":[{"type":"kb"}]}}`, "braucht `paths`"},
+		"roleBrief ohne path": {
+			`"roles":{"r":{"layers":[{"type":"roleBrief"}]}}`, "braucht `path`"},
+		"kaputtes muster": {
+			`"scopes":{"a":{"read":["docs/[["]}}`, "ungültiges Muster"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := Load(write(t, "{\"version\":1,"+board+","+tc.cfg+"}"))
+			if err == nil {
+				t.Fatalf("angenommen, erwartet Ablehnung mit %q", tc.want)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("Fehler = %q, erwartet enthält %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// TestM1ConfigLaedtWeiter: die neuen Felder sind optional, der Vertrag bleibt
+// additiv (§8 — eine nicht-migrierbare Version wäre das Ende des Projekts).
+func TestM1ConfigLaedtWeiter(t *testing.T) {
+	c := load(t, `"deny":[]`)
+	if len(c.Roles) != 0 {
+		t.Fatal("Rollen aus dem Nichts")
+	}
+	if _, err := c.Access("gibtsnicht", "doing"); err == nil {
+		t.Fatal("Access für eine undefinierte Rolle hat funktioniert")
+	}
+}

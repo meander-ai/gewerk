@@ -28,6 +28,14 @@ type Config struct {
 	Version     int          `json:"version"`
 	Board       Board        `json:"board"`
 	Transitions []Transition `json:"transitions"`
+
+	// Ab M2. Alle optional: eine Config aus M1 lädt unverändert weiter, und
+	// der Vertrag bleibt damit additiv statt migrationspflichtig (§8).
+	Deny    []string              `json:"deny,omitempty"`
+	Scopes  map[string]Scope      `json:"scopes,omitempty"`
+	Bundles map[string][]string   `json:"bundles,omitempty"`
+	States  map[string]StateScope `json:"states,omitempty"`
+	Roles   map[string]Role       `json:"roles,omitempty"`
 }
 
 // Board ist die Spaltenfolge. §4.2: genau ein Start- und ein Endzustand.
@@ -206,7 +214,7 @@ func (c *Config) normalizeAndValidate() error {
 		sort.Strings(dangling)
 		return fmt.Errorf("board unvollständig:\n  - %s", strings.Join(dangling, "\n  - "))
 	}
-	return nil
+	return c.validateRoles()
 }
 
 // Transition sucht die Kante von -> nach.

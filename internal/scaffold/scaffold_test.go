@@ -147,6 +147,10 @@ func TestSchemaKenntAlleFelder(t *testing.T) {
 		{"board", configSchema, []string{"board"}, reflect.TypeOf(config.Board{})},
 		{"transition", configSchema, []string{"transitions", "items"}, reflect.TypeOf(config.Transition{})},
 		{"gate", configSchema, []string{"transitions", "items", "gates", "items"}, reflect.TypeOf(config.Gate{})},
+		{"scope", configSchema, []string{"scopes", "additionalProperties"}, reflect.TypeOf(config.Scope{})},
+		{"stateScope", configSchema, []string{"states", "additionalProperties"}, reflect.TypeOf(config.StateScope{})},
+		{"role", configSchema, []string{"roles", "additionalProperties"}, reflect.TypeOf(config.Role{})},
+		{"layer", configSchema, []string{"roles", "additionalProperties", "layers", "items"}, reflect.TypeOf(config.LayerSpec{})},
 		{"task", taskSchema, nil, reflect.TypeOf(task.Task{})},
 	}
 	for _, tc := range cases {

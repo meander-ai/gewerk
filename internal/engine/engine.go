@@ -27,6 +27,7 @@ import (
 const (
 	CodeNoSuchTask       = "NO_SUCH_TASK"
 	CodeNoSuchState      = "NO_SUCH_STATE"
+	CodeNoSuchRole       = "NO_SUCH_ROLE"
 	CodeNoSuchTransition = "NO_SUCH_TRANSITION"
 	CodeGateFailed       = "GATE_FAILED"
 	CodeGateBroken       = "GATE_BROKEN"

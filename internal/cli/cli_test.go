@@ -247,3 +247,177 @@ func TestBoardKommtAusDemLog(t *testing.T) {
 		t.Fatalf("104 steht in %q — das gefälschte Frontmatter hat das Board bestimmt", where["104"])
 	}
 }
+
+// --- M2: context ---
+
+const m2cfg = `{
+ "version":1,
+ "board":{"states":["backlog","ready","design","doing","review","done"]},
+ "transitions":[{"from":"backlog","to":"ready"},{"from":"ready","to":"design"},
+   {"from":"ready","to":"doing"},{"from":"design","to":"doing"},
+   {"from":"doing","to":"review"},{"from":"review","to":"doing"},
+   {"from":"review","to":"done"}],
+ "deny":["**/.env*"],
+ "scopes":{"adr":{"read":["docs/adr/**"]},"brain":{"read":["brain/**"]},
+           "webCode":{"write":["src/web/**"]}},
+ "bundles":{"frontend":["adr","webCode"],"analysis":["brain"]},
+ "states":{"review":{"readonly":true}},
+ "roles":{"fe":{"grant":["frontend"],"layers":[
+   {"type":"kb","paths":["docs/adr/**"]},
+   {"type":"workflow"},
+   {"type":"taskSections","sections":["Beschreibung"]}]}}}`
+
+// m2project richtet ein Projekt mit Rollen und Scopes ein.
+func m2project(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	write := func(name, body string) {
+		p := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(brand.Dir, "config.json"), m2cfg)
+	write("docs/adr/0012-auth.md", "# Auth\n\nEntschieden.\n")
+	write("brain/patterns/x.md", "# Rohmaterial\n")
+	write(".env.local", "SECRET=x\n")
+	if c, _, e := run(t, root, "task", "create", "104", "OAuth Refresh"); c != 0 {
+		t.Fatalf("task create: %s", e)
+	}
+	return root
+}
+
+// TestContextFlagform prüft die Aufrufform aus §5.3 wörtlich:
+// `gewerk context --task 104 --role frontend-dev --explain`.
+func TestContextFlagform(t *testing.T) {
+	root := m2project(t)
+	c, out, errb := run(t, root, "context", "--task", "104", "--role", "fe")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	if !strings.Contains(out, "# Rolle: fe") {
+		t.Fatalf("kein gerenderter Kontext:\n%s", out)
+	}
+	// Dieselben Argumente positionell müssen ebenfalls gelten.
+	c2, out2, _ := run(t, root, "context", "104", "fe")
+	if c2 != 0 || out2 != out {
+		t.Fatalf("positionelle Form weicht ab (exit=%d)", c2)
+	}
+}
+
+// TestContextIstWiederholbar ist das Erfolgskriterium aus §8/M2 auf
+// CLI-Ebene: gleiche Eingabe, byte-identische Ausgabe.
+func TestContextIstWiederholbar(t *testing.T) {
+	root := m2project(t)
+	_, want, _ := run(t, root, "context", "--task", "104", "--role", "fe")
+	if strings.TrimSpace(want) == "" {
+		t.Fatal("leerer Kontext")
+	}
+	for i := 0; i < 20; i++ {
+		if _, got, _ := run(t, root, "context", "--task", "104", "--role", "fe"); got != want {
+			t.Fatalf("Durchlauf %d weicht ab", i)
+		}
+	}
+}
+
+// TestContextExplain prüft die Form aus §5.3: eine Zeile pro Entscheidung,
+// mit Verwerfungsgrund.
+func TestContextExplain(t *testing.T) {
+	root := m2project(t)
+	c, out, errb := run(t, root, "context", "--task", "104", "--role", "fe", "--explain")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	for _, want := range []string{
+		"docs/adr/0012-auth.md", // aufgenommen
+		"brain/patterns/x.md",   // verworfen, mit Grund
+		"nur brain über analysis",
+		".env.local",
+		"deny:",
+		"src/web/**", // Schreibrecht als Muster, nicht als Dateiliste
+		"cachefähigen Präfix",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("--explain nennt %q nicht:\n%s", want, out)
+		}
+	}
+	// Ohne --explain darf davon nichts erscheinen.
+	_, plain, _ := run(t, root, "context", "--task", "104", "--role", "fe")
+	if strings.Contains(plain, "deny:") {
+		t.Fatal("der gerenderte Kontext enthält den Erklärbericht")
+	}
+}
+
+// TestContextExplainFolgezeile: in review nimmt der Zustand das Schreibrecht,
+// und §5.3 zeigt das als zweite Zeile zum selben Eintrag.
+func TestContextExplainFolgezeile(t *testing.T) {
+	root := m2project(t)
+	for _, to := range []string{"ready", "doing", "review"} {
+		if c, _, e := run(t, root, "task", "move", "104", to); c != 0 {
+			t.Fatalf("move %s: %s", to, e)
+		}
+	}
+	_, out, _ := run(t, root, "context", "--task", "104", "--role", "fe", "--explain")
+	if !strings.Contains(out, "schreibgeschützt: state=review") {
+		t.Fatalf("keine Folgezeile zur Einschränkung:\n%s", out)
+	}
+}
+
+func TestContextJSON(t *testing.T) {
+	root := m2project(t)
+	_, out, _ := run(t, root, "--json", "context", "--task", "104", "--role", "fe", "--explain")
+	var env struct {
+		OK   bool `json:"ok"`
+		Data struct {
+			Markdown     string `json:"markdown"`
+			StableTokens int    `json:"stable_tokens"`
+			Tokens       int    `json:"tokens"`
+			Explain      *struct {
+				Files []struct {
+					Path, Mark string
+				} `json:"files"`
+			} `json:"explain"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatalf("kein Envelope: %v\n%s", err, out)
+	}
+	if !env.OK || env.Data.Markdown == "" || env.Data.Explain == nil {
+		t.Fatalf("Envelope = %+v", env.Data)
+	}
+	if env.Data.StableTokens > env.Data.Tokens {
+		t.Fatalf("stabil %d > gesamt %d", env.Data.StableTokens, env.Data.Tokens)
+	}
+	// Ohne --explain fehlt der Bericht.
+	_, out2, _ := run(t, root, "--json", "context", "--task", "104", "--role", "fe")
+	if strings.Contains(out2, `"explain"`) {
+		t.Fatal("Bericht ohne --explain im JSON")
+	}
+}
+
+func TestContextUnbekannteRolle(t *testing.T) {
+	root := m2project(t)
+	c, out, _ := run(t, root, "--json", "context", "--task", "104", "--role", "gibtsnicht")
+	if c == 0 {
+		t.Fatal("unbekannte Rolle akzeptiert")
+	}
+	if !strings.Contains(out, "NO_SUCH_ROLE") || !strings.Contains(out, "fe") {
+		t.Fatalf("Fehler nennt weder Code noch die bekannten Rollen:\n%s", out)
+	}
+}
+
+// TestSchalterNimmtKeinenWert: --explain ist ein Schalter.
+func TestSchalterNimmtKeinenWert(t *testing.T) {
+	root := m2project(t)
+	c, _, errb := run(t, root, "context", "104", "fe", "--explain=ja")
+	if c != 2 || !strings.Contains(errb, "Schalter") {
+		t.Fatalf("exit=%d stderr=%q", c, errb)
+	}
+}

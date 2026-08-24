@@ -39,7 +39,6 @@ type Envelope struct {
 type options struct {
 	jsonOut bool
 	actor   string
-	role    string
 	dir     string
 	help    bool
 	version bool
@@ -100,12 +99,14 @@ func setup(cmd registry.Command, opts options, now func() time.Time) (*registry.
 		}
 		dir = wd
 	}
-	actor := engine.Actor{Name: opts.actor, Role: opts.role}
-	if actor.Name == "" {
-		// Ohne Angabe handelt ein Mensch. Ein Agent muss sich ausweisen —
-		// so wirkt requireHuman (§4.1) auch dann, wenn ein Runner das Flag
-		// vergisst, nur eben zugunsten des Menschen.
-		actor = engine.Human()
+	// Ohne Angabe handelt ein Mensch. Ein Agent muss sich ausweisen — so
+	// wirkt requireHuman (§4.1) auch dann, wenn ein Runner das Flag vergisst,
+	// nur eben zugunsten des Menschen.
+	actor := engine.Human()
+	if opts.actor != "" && opts.actor != "human" {
+		// Wer nicht Mensch ist, handelt als Rolle. Ein zweites Flag dafür
+		// wäre redundant und kollidierte mit `context --role` aus §5.3.
+		actor = engine.Actor{Name: opts.actor, Role: opts.actor}
 	}
 	c := &registry.Ctx{Actor: actor, Now: now}
 	if !cmd.NeedsProject {
@@ -160,7 +161,7 @@ func writeJSON(w io.Writer, v any) {
 // Kommandoargumente sieht.
 var globalFlags = map[string]bool{ // name -> braucht Wert
 	"--json": false, "--help": false, "-h": false, "--version": false,
-	"--actor": true, "--role": true, "-C": true,
+	"--actor": true, "-C": true,
 }
 
 func parseGlobals(argv []string) (options, []string, error) {
@@ -191,8 +192,6 @@ func parseGlobals(argv []string) (options, []string, error) {
 			o.version = true
 		case "--actor":
 			o.actor = value
-		case "--role":
-			o.role = value
 		case "-C":
 			o.dir = value
 		}
@@ -238,16 +237,31 @@ func bind(cmd registry.Command, tokens []string) (registry.Args, error) {
 		byName[a.Name] = a
 	}
 	positional := cmd.Positional()
-	next := 0
+
+	// Erforderliche Argumente dürfen positionell *oder* benannt kommen.
+	// §5.3 schreibt `context --task 104 --role frontend-dev`, während
+	// `task move 104 doing` positionell gemeint ist; beide Formen müssen
+	// gelten, also füllt eine positionelle Angabe den nächsten noch
+	// offenen Platz.
+	filled := map[string]bool{}
+	nextSlot := func() (registry.Arg, bool) {
+		for _, a := range positional {
+			if !filled[a.Name] {
+				return a, true
+			}
+		}
+		return registry.Arg{}, false
+	}
 
 	for i := 0; i < len(tokens); i++ {
 		t := tokens[i]
 		if !strings.HasPrefix(t, "--") {
-			if next >= len(positional) {
+			slot, ok := nextSlot()
+			if !ok {
 				return nil, fmt.Errorf("zu viele Argumente: %q\n  %s", t, cmd.Usage())
 			}
-			args[positional[next].Name] = t
-			next++
+			args[slot.Name] = t
+			filled[slot.Name] = true
 			continue
 		}
 		name, inline, hasInline := strings.Cut(strings.TrimPrefix(t, "--"), "=")
@@ -255,8 +269,12 @@ func bind(cmd registry.Command, tokens []string) (registry.Args, error) {
 		if !ok {
 			return nil, fmt.Errorf("unbekanntes Flag --%s für %s\n  %s", name, cmd.Name, cmd.Usage())
 		}
-		if spec.Required {
-			return nil, fmt.Errorf("--%s ist ein positionelles Argument\n  %s", name, cmd.Usage())
+		if spec.Type == registry.TypeFlag {
+			if hasInline {
+				return nil, fmt.Errorf("--%s ist ein Schalter und nimmt keinen Wert", name)
+			}
+			args[name] = "true"
+			continue
 		}
 		value := inline
 		if !hasInline {
@@ -267,12 +285,16 @@ func bind(cmd registry.Command, tokens []string) (registry.Args, error) {
 			value = tokens[i]
 		}
 		args[name] = value
+		filled[name] = true
 	}
-	if next < len(positional) {
-		var missing []string
-		for _, a := range positional[next:] {
+
+	var missing []string
+	for _, a := range positional {
+		if !filled[a.Name] {
 			missing = append(missing, "<"+a.Name+">")
 		}
+	}
+	if len(missing) > 0 {
 		return nil, fmt.Errorf("fehlende Argumente: %s\n  %s", strings.Join(missing, " "), cmd.Usage())
 	}
 	return args, nil
@@ -291,8 +313,7 @@ func printHelp(w io.Writer) {
 	fmt.Fprintf(w, "\n  * auch für Agenten sichtbar\n")
 	fmt.Fprintf(w, "\nGlobale Flags:\n")
 	fmt.Fprintf(w, "  --json           Ausgabe als {ok, data, error} auf stdout\n")
-	fmt.Fprintf(w, "  --actor <name>   Akteur des Aufrufs (Standard: human)\n")
-	fmt.Fprintf(w, "  --role <name>    Rolle, unter der gehandelt wird\n")
+	fmt.Fprintf(w, "  --actor <name>   Akteur des Aufrufs; zugleich seine Rolle (Standard: human)\n")
 	fmt.Fprintf(w, "  -C <verzeichnis> Verzeichnis, in dem gearbeitet wird\n")
 }
 

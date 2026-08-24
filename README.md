@@ -5,8 +5,8 @@
 Board, Workflow und Kontext als lesbare Dateien im Repo. Der Zustand liegt in
 einem append-only Event-Log; das Board ist eine Projektion darüber.
 
-**Stand: M1** — der Kern schließt den Kreis. Kein Kontext-Renderer, keine
-Agenten-Anbindung, keine Auswertung. Siehe HANDOVER.md §8.
+**Stand: M2** — Kern und Kontext-Renderer. Keine Agenten-Anbindung, keine
+Auswertung, keine Parallelität. Siehe HANDOVER.md §8.
 
 ## Bauen
 
@@ -24,6 +24,11 @@ gewerk task move 104 ready
 gewerk task move 104 doing
 gewerk task move 104 review     # läuft durch die Gates dieser Kante
 gewerk board show
+```
+
+```sh
+gewerk context --task 104 --role frontend-dev            # der gerenderte Kontext
+gewerk context --task 104 --role frontend-dev --explain  # welche Regel was entschieden hat
 ```
 
 Jedes Kommando kennt `--json` und antwortet dann im Envelope `{ok, data, error}`
@@ -64,6 +69,68 @@ Ein Gate hängt an einer Kante:
 Exitcode 0 heißt bestanden. Warum das von §4.3 abweicht, steht in
 [ADR 0004](docs/adr/0004-cmd-gate-exitcode.md).
 
+## Was `--explain` beantwortet
+
+Die erste Frage nach jedem schiefgelaufenen Lauf ist „was hat er eigentlich
+gesehen". Eine Zeile pro Entscheidung, mit Verwerfungsgrund:
+
+```
+brain/patterns/forms.md         --  nicht in scope (nur brain über analysis)
+docs/adr/0012-auth.md           ok  task.kb[] -> bundle:frontend -> scope.adr   ~20 tok
+docs/glossary/Refresh-Token.md  ok  layer.kb -> bundle:frontend -> scope.glossary   ~20 tok
+src/web/**                      ok  bundle:frontend -> scope.webCode -> write
+                                !!  schreibgeschützt: state=review
+.env.local                      --  deny: projekt
+infra/main.tf                   --  deny: role.frontend-dev
+
+                                ~193 tok gerendert, davon ~108 tok im cachefähigen Präfix
+```
+
+Vorbild ist der CSS-Inspektor, nicht die Kaskade: das berechnete Ergebnis plus
+jede Regel, die mitgesprochen hat. Die Zeile zu `src/web/**` trägt zwei
+Entscheidungen — die Gewährung und ihre Rücknahme durch den Zustand.
+
+Die Zeile zu `brain/` beantwortet die andere Hälfte der Frage: nicht nur, was
+drin ist, sondern warum etwas *nicht* drin ist. Dafür sucht der Bericht
+rückwärts über alle Scopes des Projekts, auch die, die diese Rolle nicht hat.
+
+## Rechte: zwei Mechanismen, die nie derselbe sein dürfen
+
+```json
+"deny": ["**/.env*", ".gewerk/events/**"],
+"scopes": {
+  "adr":     { "read":  ["docs/adr/**"] },
+  "webCode": { "write": ["src/web/**"] }
+},
+"bundles": { "frontend": ["adr", "webCode"] },
+"states":  { "review": { "readonly": true } },
+"roles": {
+  "frontend-dev": {
+    "grant": ["frontend"],
+    "deny":  ["infra/**"],
+    "layers": [
+      { "type": "kb", "paths": ["docs/conventions/**"] },
+      { "type": "workflow" },
+      { "type": "roleBrief", "path": "roles/frontend-dev.md" },
+      { "type": "taskSections", "sections": ["Beschreibung", "Akzeptanzkriterien"] },
+      { "type": "taskRefs" },
+      { "type": "lastRejection" }
+    ]
+  }
+}
+```
+
+`scope` ist Kontextkuration und wird geschnitten. `deny` ist die
+Sicherheitsgrenze und wird vereinigt. Es gibt kein `allow` und kein `widen` —
+dass es die nicht gibt, ist die Zusage aus Invariante 5. Warum der Nullwert
+dabei das Universum ist und nicht die leere Menge, steht in
+[ADR 0006](docs/adr/0006-berechtigungen.md).
+
+Die Layer-Reihenfolge ist stabil → flüchtig. Das ist nicht kosmetisch: ein
+identisches Präfix über viele Läufe lässt den Prompt-Cache greifen, und das
+ist laut §4.7 der größte einzelne Kostenhebel im System. `--explain` weist
+deshalb aus, wie groß das Präfix tatsächlich ist.
+
 ## Der Punkt, an dem alles hängt
 
 Der `state` im Frontmatter ist ein **Cache**, nicht die Wahrheit. Wer ihn von
@@ -91,6 +158,9 @@ internal/
   event/             append-only JSONL
   projection/        events -> Board-Zustand (die Wahrheit)
   gate/              Gate-Protokoll §4.3, Typ `cmd`
+  scope/             Rechte: Schnittmenge und Sperrliste, getrennt
+  render/            reine Funktion: Eingabe -> Blöcke -> Markdown
+  assemble/          sammelt ein, was render braucht; hier lebt jede Unreinheit
   engine/            Zustandsmaschine
   registry/          Kommandos einmal als Daten (§5.1)
   cli/               Parser und Envelope, erzeugt aus der Registry
@@ -109,11 +179,16 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0002](docs/adr/0002-config-json-schema.md) — Config ist JSON, Typisierung aus JSON Schema
 - [0003](docs/adr/0003-strenge-der-zustandsmaschine.md) — was die Zustandsmaschine ablehnt
 - [0004](docs/adr/0004-cmd-gate-exitcode.md) — `cmd` ist ein Adapter, nicht ein Protokoll-Gate
+- [0005](docs/adr/0005-rendering-format.md) — Blockliste ist die Schnittstelle, Markdown eine Serialisierung
+- [0006](docs/adr/0006-berechtigungen.md) — der Nullwert ist das Universum
 
 ## Als Nächstes
 
-M2 laut HANDOVER.md §8: `gewerk context --explain`, Layer, Scopes, `deny`.
-Erfolgskriterium ist byte-identische Ausgabe bei gleicher Eingabe
-(Golden-File-Tests). Vorbereitet ist dafür bereits, dass jede Stelle, an der
-eine Map die Ausgabe berührt, explizit sortiert — Go randomisiert die
-Map-Iteration, und das fällt sonst erst an flatterhaften Goldens auf.
+M3 laut HANDOVER.md §8: `gewerk next`, Pi-Adapter, Usage-Events,
+Artefakt-Write-Gate. Erfolgskriterium ist, dass ein Task ohne menschliches
+Zutun von `ready` nach `review` läuft.
+
+Vorbereitet ist dafür: `context` rendert bereits die Arbeitsanweisung, die
+`next` mitliefern soll; die Command-Registry nimmt `next` als weiteren
+Eintrag auf; und der Renderer ist rein, sodass sich der von einem Lauf
+gesehene Kontext nachträglich exakt rekonstruieren lässt.

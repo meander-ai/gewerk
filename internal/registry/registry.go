@@ -33,6 +33,8 @@ const (
 	TypeStr      ArgType = "str"
 	TypeTaskRef  ArgType = "taskRef"
 	TypeStateRef ArgType = "stateRef"
+	// TypeFlag ist ein Schalter ohne Wert.
+	TypeFlag ArgType = "flag"
 )
 
 // Arg beschreibt ein Argument.
@@ -52,6 +54,9 @@ type Args map[string]string
 
 // Str liest ein Argument.
 func (a Args) Str(name string) string { return a[name] }
+
+// Flag liest einen Schalter.
+func (a Args) Flag(name string) bool { return a[name] == "true" }
 
 // Ctx ist die Umgebung eines Kommandoaufrufs.
 type Ctx struct {
@@ -114,6 +119,10 @@ func (c Command) Usage() string {
 		b.WriteString(" <" + a.Name + ">")
 	}
 	for _, a := range c.Flags() {
+		if a.Type == TypeFlag {
+			b.WriteString(" [--" + a.Name + "]")
+			continue
+		}
 		b.WriteString(" [--" + a.Name + " " + string(a.Type) + "]")
 	}
 	return b.String()
@@ -212,6 +221,25 @@ var commands = []Command{
 			}
 			return b.String()
 		},
+	},
+	{
+		Name:    "context",
+		Summary: "rendert den Kontext einer Aufgabe für eine Rolle",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
+			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, für die gerendert wird"},
+			{Name: "explain", Type: TypeFlag, Desc: "statt des Kontexts zeigen, welche Regel was entschieden hat"},
+		},
+		NeedsProject: true,
+		// §5.2 lässt Agenten eine Arbeitsanweisung bekommen, keine Auswahl.
+		// `context` rendert genau diese Anweisung — aber der Einstieg dafür
+		// ist `next` (M3), das den Kontext gleich mitliefert. Bis dahin ist
+		// dies ein Werkzeug für Menschen und für den Runner.
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return showContext(c, a)
+		},
+		Human: contextHuman,
 	},
 	{
 		Name:         "board.show",
