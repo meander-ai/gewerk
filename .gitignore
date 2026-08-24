@@ -1,2 +1,4 @@
 /gewerk
 *.out
+/ocel.json
+/ocel.sqlite

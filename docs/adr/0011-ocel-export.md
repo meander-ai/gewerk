@@ -76,6 +76,21 @@ Ebenso bleiben die Qualifier erhalten. §4.4 nennt sie bedeutungstragend
 („`charged_to` vs. `subject` löst später Divergenz auf"); gingen sie verloren,
 wäre der Export eine Liste statt eines Modells.
 
+## Objekt-zu-Objekt: eine Beziehung, nicht null
+
+OCEL kennt neben E2O auch Beziehungen zwischen Objekten. Die Tabelle leer zu
+lassen wäre spezifikationskonform gewesen — es gibt hier aber echte Daten
+dafür: **ein Lauf ist an seine Aufgabe gebunden, und zwar dauerhaft.** Nicht
+nur im Augenblick von `run_started`, sondern über seine ganze Lebenszeit.
+
+Als reine Ereignisbeziehung ginge das verloren: `event_object` sagt, dass der
+Startvorgang die Aufgabe berührt hat, nicht dass der Lauf *für* sie da ist.
+§4.4 führt `run` und `task` als getrennte Objekttypen genau deshalb.
+
+Weitere O2O-Beziehungen gibt es derzeit nicht. Rolle und Gate stehen in keiner
+dauerhaften Beziehung zu einem einzelnen Objekt — sie treten je Ereignis auf,
+und dort gehören sie hin.
+
 ## Abnahme
 
 §8 nennt als Kriterium „pm4py öffnet den Export". Der Auftraggeber möchte

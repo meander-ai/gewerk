@@ -167,3 +167,18 @@ func TestTabellennamenBleibenEindeutig(t *testing.T) {
 		t.Fatalf("%d verschiedene Namen für drei Typen", len(seen))
 	}
 }
+
+// TestObjektbeziehungenLandenInDerTabelle: object_object leer zu lassen wäre
+// spezifikationskonform, aber es gibt hier echte O2O-Daten.
+func TestObjektbeziehungenLandenInDerTabelle(t *testing.T) {
+	db := export(t)
+	var src, tgt, qual string
+	if err := db.QueryRow(
+		`SELECT ocel_source_id, ocel_target_id, ocel_qualifier FROM object_object`).
+		Scan(&src, &tgt, &qual); err != nil {
+		t.Fatal(err)
+	}
+	if src != "run-r1" || tgt != "task-104" || qual != "works_on" {
+		t.Fatalf("Beziehung = %s -> %s (%s)", src, tgt, qual)
+	}
+}

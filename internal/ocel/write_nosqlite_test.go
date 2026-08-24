@@ -29,7 +29,7 @@ func TestJSONGehtImmer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Events != 4 || res.Objects != 3 {
+	if res.Events != 5 || res.Objects != 3 {
 		t.Fatalf("Ergebnis = %+v", res)
 	}
 }

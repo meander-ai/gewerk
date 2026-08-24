@@ -33,14 +33,16 @@ func Formats() []string {
 
 // Result berichtet, was exportiert wurde.
 type Result struct {
-	Path        string   `json:"path"`
-	Format      string   `json:"format"`
-	Events      int      `json:"events"`
-	Objects     int      `json:"objects"`
-	Relations   int      `json:"relations"`
-	EventTypes  []string `json:"event_types"`
-	ObjectTypes []string `json:"object_types"`
-	Skipped     int      `json:"skipped"`
+	Path      string `json:"path"`
+	Format    string `json:"format"`
+	Events    int    `json:"events"`
+	Objects   int    `json:"objects"`
+	Relations int    `json:"relations"`
+	// ObjectRelations sind Objekt-zu-Objekt-Beziehungen (O2O).
+	ObjectRelations int      `json:"object_relations"`
+	EventTypes      []string `json:"event_types"`
+	ObjectTypes     []string `json:"object_types"`
+	Skipped         int      `json:"skipped"`
 }
 
 // Write schreibt das Modell in eines der Formate.
@@ -49,6 +51,9 @@ func Write(log *Log, path, format string) (*Result, error) {
 		Events: len(log.Events), Objects: len(log.Objects)}
 	for _, e := range log.Events {
 		res.Relations += len(e.Relationships)
+	}
+	for _, o := range log.Objects {
+		res.ObjectRelations += len(o.Relationships)
 	}
 	for _, t := range log.EventTypes {
 		res.EventTypes = append(res.EventTypes, t.Name)

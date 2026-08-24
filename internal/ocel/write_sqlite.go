@@ -220,6 +220,13 @@ func writeSQLite(log *Log, path string) error {
 				return err
 			}
 		}
+		for _, r := range o.Relationships {
+			if _, err := tx.Exec(
+				`INSERT INTO "object_object" ("ocel_source_id","ocel_target_id","ocel_qualifier") VALUES (?,?,?)`,
+				o.ID, r.ObjectID, r.Qualifier); err != nil {
+				return fmt.Errorf("objektbeziehung %s->%s: %w", o.ID, r.ObjectID, err)
+			}
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

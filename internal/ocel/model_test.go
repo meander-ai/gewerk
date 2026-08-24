@@ -2,6 +2,8 @@ package ocel
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,6 +16,12 @@ func sub(id string) []event.Rel {
 
 func sample() []event.Event {
 	return []event.Event{
+		{ID: "e0", Type: event.TypeRunStarted, Time: "2026-08-01T12:10:00.000Z",
+			Attrs: map[string]any{"role": "dev", "runner": "probe", "state": "doing"},
+			Rel: []event.Rel{
+				{Object: event.RunObj("r1"), Qualifier: "subject"},
+				{Object: event.TaskObj("104"), Qualifier: "works_on"},
+			}},
 		{ID: "e1", Type: event.TypeTaskCreated, Time: "2026-08-01T10:00:00.000Z",
 			Attrs: map[string]any{"title": "OAuth", "state": "backlog"}, Rel: sub("104")},
 		{ID: "e2", Type: event.TypeTaskMoved, Time: "2026-08-01T11:00:00.000Z",
@@ -208,5 +216,64 @@ func TestReinUndWiederholbar(t *testing.T) {
 		if string(again) != string(first) {
 			t.Fatalf("Durchlauf %d weicht ab", i)
 		}
+	}
+}
+
+// TestLaufIstAnSeineAufgabeGebunden ist die Objekt-zu-Objekt-Beziehung. Ein
+// Lauf gehört zu seiner Aufgabe dauerhaft, nicht nur im Augenblick des
+// Starts; als reine Ereignisbeziehung ginge das verloren. §4.4 führt `run`
+// und `task` als getrennte Objekttypen genau dafür.
+func TestLaufIstAnSeineAufgabeGebunden(t *testing.T) {
+	log := Project(sample())
+	run := objectOf(t, log, "run-r1")
+	if len(run.Relationships) != 1 {
+		t.Fatalf("Beziehungen = %+v", run.Relationships)
+	}
+	r := run.Relationships[0]
+	if r.ObjectID != "task-104" || r.Qualifier != "works_on" {
+		t.Fatalf("Beziehung = %+v", r)
+	}
+	// Andere Objekte bekommen keine erfunden.
+	if o := objectOf(t, log, "task-104"); len(o.Relationships) != 0 {
+		t.Fatalf("Aufgabe hat Beziehungen aus dem Nichts: %+v", o.Relationships)
+	}
+}
+
+// TestSchreibenIstBytegleich: zwei Aufrufe von Write über dasselbe Modell
+// müssen dieselbe Datei ergeben. Der heikle Fall ist ein Attribut, das kein
+// Skalar ist — es wird als JSON abgelegt, und dort entscheidet die
+// Schlüsselreihenfolge über die Bytes.
+func TestSchreibenIstBytegleich(t *testing.T) {
+	evs := append(sample(), event.Event{
+		ID: "e9", Type: event.TypeGateEvaluated, Time: "2026-08-01T13:00:00.000Z",
+		Attrs: map[string]any{
+			"gate": "tests",
+			"evidence": map[string]any{
+				"zeile": "rot", "code": 1, "datei": "x.go", "spalte": 7, "grund": "leer",
+			},
+		},
+	})
+	write := func() []byte {
+		path := filepath.Join(t.TempDir(), "ocel.json")
+		if _, err := Write(Project(evs), path, FormatJSON); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	want := write()
+	for i := 0; i < 20; i++ {
+		if got := write(); string(got) != string(want) {
+			t.Fatalf("Durchlauf %d weicht ab", i)
+		}
+	}
+	// Der Wert steht als eingebettetes JSON in einer Zeichenkette und ist
+	// deshalb escaped — genau das ist der Fall, der die Bytegleichheit
+	// gefährden würde, wenn die Schlüsselreihenfolge schwankte.
+	if !strings.Contains(string(want), `\"code\":1`) {
+		t.Fatalf("das nicht-skalare Attribut fehlt im Export:\n%s", want)
 	}
 }

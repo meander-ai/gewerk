@@ -147,6 +147,8 @@ type objectDraft struct {
 	typ     string
 	initial map[string]any
 	history []ObjAttr
+	// rels sind Beziehungen zu anderen Objekten (O2O).
+	rels []Rel
 }
 
 // Project bildet das Log auf das OCEL-Modell ab. Reine Funktion.
@@ -212,6 +214,7 @@ func Project(evs []event.Event) *Log {
 			obj.Attributes = append(obj.Attributes, ObjAttr{Name: k, Time: Epoch, Value: v})
 		}
 		obj.Attributes = append(obj.Attributes, d.history...)
+		obj.Relationships = d.rels
 		log.Objects = append(log.Objects, obj)
 	}
 
@@ -264,6 +267,16 @@ func recordHistory(drafts map[string]*objectDraft, attrs map[string]*typeAttrs, 
 			"role": ev.Attrs["role"], "runner": ev.Attrs["runner"],
 			"started_in": ev.Attrs["state"],
 		})
+		// Objekt-zu-Objekt: ein Lauf ist an seine Aufgabe gebunden, und zwar
+		// dauerhaft — nicht nur im Augenblick des Starts. Genau dafür führt
+		// §4.4 `run` und `task` als getrennte Objekttypen. Als reine
+		// Ereignisbeziehung ginge verloren, dass die Bindung über den ganzen
+		// Lauf gilt.
+		for _, r := range ev.Rel {
+			if r.Qualifier == "works_on" {
+				d.rels = append(d.rels, Rel{ObjectID: r.Object, Qualifier: r.Qualifier})
+			}
+		}
 	case event.TypeRunFinished:
 		change("finished", at)
 	}

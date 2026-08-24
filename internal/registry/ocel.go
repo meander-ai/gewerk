@@ -62,7 +62,8 @@ func ocelHuman(val any) string {
 		r.Events, len(r.EventTypes), strings.Join(r.EventTypes, ", "))
 	fmt.Fprintf(&b, "  %d Objekte in %d Typen: %s\n",
 		r.Objects, len(r.ObjectTypes), strings.Join(r.ObjectTypes, ", "))
-	fmt.Fprintf(&b, "  %d Beziehungen\n", r.Relations)
+	fmt.Fprintf(&b, "  %d Ereignis-Objekt-Beziehungen, %d Objekt-Objekt-Beziehungen\n",
+		r.Relations, r.ObjectRelations)
 	if r.Skipped > 0 {
 		fmt.Fprintf(&b, "  %d Ereignisse ohne auswertbaren Zeitstempel übergangen\n", r.Skipped)
 	}
