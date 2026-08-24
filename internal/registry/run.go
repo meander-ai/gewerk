@@ -1,0 +1,104 @@
+package registry
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/easyt1ger/gewerk/internal/runner"
+)
+
+func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
+	id, roleName := a.Str("task"), a.Str("role")
+	cfg := c.Project.Config
+
+	role, ok := cfg.Roles[roleName]
+	if !ok {
+		return nil, &engine.Error{
+			Code:    engine.CodeNoSuchRole,
+			Message: fmt.Sprintf("rolle %q ist nicht definiert", roleName),
+			Hint:    "bekannt: " + strings.Join(cfg.RoleNames(), ", "),
+		}
+	}
+	name, spec, err := cfg.RunnerFor(roleName)
+	if err != nil {
+		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error(),
+			Hint: "ein Runner ist ein Prozess; siehe `runners` in der Config"}
+	}
+	timeout := runner.DefaultTimeout
+	if spec.Timeout != "" {
+		if d, err := time.ParseDuration(spec.Timeout); err == nil {
+			timeout = d
+		}
+	}
+
+	b, err := buildBundle(c, id, roleName)
+	if err != nil {
+		return nil, err
+	}
+	allowed := cfg.AllowedNext(b.State)
+
+	return c.Project.ExecuteRun(
+		runner.Spec{Name: name, Command: spec.Run, Timeout: timeout},
+		runner.Request{
+			Task: id, Title: b.Task.Title, Role: roleName, State: b.State,
+			Context:     b.Markdown,
+			AllowedNext: allowed,
+			Artifacts:   requiredArtifacts(c, id, b.State, allowed),
+			Commands:    role.Commands,
+		},
+		c.Actor,
+	)
+}
+
+func runHuman(val any) string {
+	v := val.(*engine.RunResult)
+	var b strings.Builder
+	fmt.Fprintf(&b, "lauf %s  task %s  rolle %s  (%s, %s)\n", v.Run, v.Task, v.Role, v.Runner, v.Duration)
+	u := v.Usage
+	if u.Calls > 0 {
+		fmt.Fprintf(&b, "  %d Aufrufe   ein %d  aus %d  cache-lesen %d  cache-schreiben %d\n",
+			u.Calls, u.Input, u.Output, u.CacheRead, u.CacheWrite)
+		if u.Reasoning > 0 {
+			fmt.Fprintf(&b, "               davon denkend %d (Teil von aus)\n", u.Reasoning)
+		}
+	} else {
+		b.WriteString("  keine Nutzungsdaten gemeldet\n")
+	}
+	if v.Note != "" {
+		fmt.Fprintf(&b, "  hinweis: %s\n", v.Note)
+	}
+	fmt.Fprintf(&b, "  die Aufgabe steht in %s; der Übergang ist Sache des Agenten\n", v.State)
+	return b.String()
+}
+
+// doUsage wandelt den Ereignisstrom eines Agenten in einen Nutzungsbericht.
+//
+// Gedacht für Runner-Adapter, die den Strom eines Agenten weiterreichen, statt
+// selbst zu rechnen — siehe .gewerk/runners/pi.sh.
+func doUsage(c *Ctx, a Args) (any, error) {
+	from := a.Str("from")
+	if from != "pi" {
+		return nil, &engine.Error{
+			Code:    engine.CodeInternal,
+			Message: fmt.Sprintf("unbekanntes Format %q", from),
+			Hint:    "bekannt: pi",
+		}
+	}
+	rep, err := runner.ParsePi(os.Stdin, a.Str("task"))
+	if err != nil {
+		return nil, err
+	}
+	return rep, nil
+}
+
+func usageHuman(val any) string {
+	raw, err := json.MarshalIndent(val, "", "  ")
+	if err != nil {
+		return ""
+	}
+	return string(raw) + "\n"
+}

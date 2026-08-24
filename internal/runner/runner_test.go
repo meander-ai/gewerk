@@ -1,0 +1,219 @@
+package runner
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// script legt ein Runner-Skript an und liefert die Spec dazu.
+func script(t *testing.T, body string) (Spec, string) {
+	t.Helper()
+	dir := t.TempDir()
+	p := filepath.Join(dir, "runner.sh")
+	if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return Spec{Name: "probe", Command: "sh " + p, Timeout: 10 * time.Second}, dir
+}
+
+func req(dir string) Request {
+	return Request{
+		Task: "104", Role: "dev", State: "doing", Workspace: dir,
+		Context: "# Rolle: dev\n", AllowedNext: []string{"review"},
+		Artifacts: []Artifact{{Path: ".gewerk/tasks/104/umsetzung.md", For: "review"}},
+	}
+}
+
+func TestBerichtWirdGelesen(t *testing.T) {
+	spec, dir := script(t, `cat <<'EOF'
+{"usage":[{"model":"claude-opus-5","provider":"anthropic",
+  "input":100,"output":20,"cache_read":5,"cache_write":3,"reasoning":7}],
+ "note":"fertig"}
+EOF`)
+	res, err := Run(spec, req(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Report.Usage) != 1 {
+		t.Fatalf("Usage = %+v", res.Report.Usage)
+	}
+	u := res.Report.Usage[0]
+	if u.Input != 100 || u.CacheRead != 5 || u.Reasoning != 7 {
+		t.Fatalf("Klassen falsch gelesen: %+v", u)
+	}
+	if res.Report.Note != "fertig" {
+		t.Fatalf("Note = %q", res.Report.Note)
+	}
+}
+
+// TestUmgebungUndStdin: der Adapter muss den Bezug greifen können, ohne JSON
+// zu parsen — deshalb beides.
+func TestUmgebungUndStdin(t *testing.T) {
+	spec, dir := script(t, `
+cat > eingabe.json
+test "$GEWERK_TASK" = 104
+test "$GEWERK_ROLE" = dev
+test "$GEWERK_ALLOWED_NEXT" = review
+test "$GEWERK_ARTIFACT" = ".gewerk/tasks/104/umsetzung.md"
+test -f "$GEWERK_CONTEXT_FILE" 2>/dev/null || true
+echo '{}'`)
+	r := req(dir)
+	r.ContextFile = filepath.Join(dir, "ctx.md")
+	if _, err := Run(spec, r); err != nil {
+		t.Fatalf("Umgebung unvollständig: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "eingabe.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"task":"104"`, `"context"`, `"allowed_next"`, `"artifacts"`} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("stdin ohne %s", want)
+		}
+	}
+}
+
+// TestExitcodeIstEinDefekt: anders als bei einem `cmd`-Gate fällt ein Runner
+// kein Urteil. Ein Fehlschlag ist sein eigener, nicht der der Aufgabe.
+func TestExitcodeIstEinDefekt(t *testing.T) {
+	spec, dir := script(t, "echo kaputt >&2; exit 3")
+	_, err := Run(spec, req(dir))
+	if err == nil {
+		t.Fatal("Exitcode 3 wurde nicht als Defekt gemeldet")
+	}
+	if !strings.Contains(err.Error(), "kaputt") {
+		t.Fatalf("Fehler ohne Ausgabe des Runners: %v", err)
+	}
+}
+
+func TestUnlesbarerBericht(t *testing.T) {
+	spec, dir := script(t, "echo 'kein json'")
+	if _, err := Run(spec, req(dir)); err == nil {
+		t.Fatal("unlesbare Ausgabe angenommen")
+	}
+}
+
+// TestBerichtIstFreiwillig: nicht jeder Adapter kann Nutzungsdaten liefern.
+// Der Lauf gilt trotzdem als geschehen.
+func TestBerichtIstFreiwillig(t *testing.T) {
+	spec, dir := script(t, "true")
+	res, err := Run(spec, req(dir))
+	if err != nil {
+		t.Fatalf("Runner ohne Bericht abgelehnt: %v", err)
+	}
+	if len(res.Report.Usage) != 0 {
+		t.Fatal("Usage aus dem Nichts")
+	}
+}
+
+func TestTimeout(t *testing.T) {
+	spec, dir := script(t, "sleep 30")
+	spec.Timeout = 100 * time.Millisecond
+	if _, err := Run(spec, req(dir)); err == nil || !strings.Contains(err.Error(), "abgebrochen") {
+		t.Fatalf("Fehler = %v", err)
+	}
+}
+
+// --- Pi-Adapter ---
+
+// piStream ist ein aufgezeichneter Ausschnitt aus `pi --mode json`.
+const piStream = `{"type":"session","version":3,"id":"abc","cwd":"/x"}
+{"type":"agent_start"}
+{"type":"turn_start"}
+{"type":"message_update","usage":{"input":10,"output":1},"assistantMessageEvent":{"type":"text_delta","contentIndex":0,"delta":"Hallo"}}
+{"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-5","usage":{"input":4210,"output":880,"cacheRead":18400,"cacheWrite":2100,"cacheWrite1h":600,"reasoning":310,"totalTokens":25890,"cost":{"total":0.42}},"stopReason":"tool_use"}}
+{"type":"compaction_start"}
+{"type":"compaction_end"}
+{"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-5","responseModel":"claude-opus-5","usage":{"input":900,"output":120,"cacheRead":21000,"cacheWrite":0,"totalTokens":22020},"stopReason":"end_turn"}}
+{"type":"agent_end","messages":[]}
+`
+
+// TestPiJeNachrichtEinAufruf: das kumulative `usage` an `message_update` darf
+// nicht genommen werden — es addiert sich über die Nachrichten auf. Gezählt
+// wird die abgeschlossene Nachricht, die ihre eigene Nutzung trägt.
+func TestPiJeNachrichtEinAufruf(t *testing.T) {
+	rep, err := ParsePi(strings.NewReader(piStream), "104")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Usage) != 2 {
+		t.Fatalf("%d Aufrufe, erwartet 2: %+v", len(rep.Usage), rep.Usage)
+	}
+	a := rep.Usage[0]
+	if a.Input != 4210 || a.Output != 880 || a.CacheRead != 18400 || a.CacheWrite != 2100 {
+		t.Fatalf("Klassen falsch: %+v", a)
+	}
+	// Teilmengen werden getrennt geführt, nicht addiert.
+	if a.Reasoning != 310 || a.CacheWrite1h != 600 {
+		t.Fatalf("Teilmengen falsch: %+v", a)
+	}
+	if a.Model != "claude-opus-5" || a.Provider != "anthropic" {
+		t.Fatalf("Herkunft falsch: %+v", a)
+	}
+	if len(a.Tasks) != 1 || a.Tasks[0] != "104" {
+		t.Fatalf("Zuordnung fehlt: %+v", a.Tasks)
+	}
+}
+
+func TestPiCompaction(t *testing.T) {
+	rep, err := ParsePi(strings.NewReader(piStream), "104")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Compactions) != 1 {
+		t.Fatalf("%d Compactions, erwartet 1", len(rep.Compactions))
+	}
+}
+
+// TestPiKostenWerdenVerworfen ist §4.5 wörtlich: "Token sind Fakten, Geld ist
+// abgeleitet. Niemals nur einen Dollarbetrag speichern." Pi meldet Kosten mit;
+// sie dürfen nicht durchrutschen.
+func TestPiKostenWerdenVerworfen(t *testing.T) {
+	rep, err := ParsePi(strings.NewReader(piStream), "104")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blob := strings.ToLower(dump(t, rep))
+	for _, verboten := range []string{"cost", "0.42", "usd"} {
+		if strings.Contains(blob, verboten) {
+			t.Fatalf("Kostenangabe im Bericht: %q kommt vor in %s", verboten, blob)
+		}
+	}
+}
+
+// TestPiUeberlebtSchrott: eine kaputte Zeile im Strom darf den ganzen Bericht
+// nicht verwerfen — der Lauf hat stattgefunden.
+func TestPiUeberlebtSchrott(t *testing.T) {
+	mixed := "nicht json\n{kaputt\n" + piStream
+	rep, err := ParsePi(strings.NewReader(mixed), "104")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Usage) != 2 {
+		t.Fatalf("%d Aufrufe nach beschädigten Zeilen", len(rep.Usage))
+	}
+}
+
+func TestPiIgnoriertNichtAssistant(t *testing.T) {
+	s := `{"type":"message_end","message":{"role":"user","usage":{"input":5}}}` + "\n"
+	rep, err := ParsePi(strings.NewReader(s), "104")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Usage) != 0 {
+		t.Fatalf("Nutzerbeitrag als Provider-Aufruf gezählt: %+v", rep.Usage)
+	}
+}
+
+func dump(t *testing.T, v any) string {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}

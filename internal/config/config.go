@@ -36,6 +36,9 @@ type Config struct {
 	Bundles map[string][]string   `json:"bundles,omitempty"`
 	States  map[string]StateScope `json:"states,omitempty"`
 	Roles   map[string]Role       `json:"roles,omitempty"`
+
+	// Ab M3.
+	Runners map[string]Runner `json:"runners,omitempty"`
 }
 
 // Board ist die Spaltenfolge. §4.2: genau ein Start- und ein Endzustand.
@@ -66,15 +69,28 @@ type Gate struct {
 	Name string `json:"name,omitempty"`
 	Type string `json:"type"`
 	Run  string `json:"run,omitempty"`
+	// Artifact ist der Dateiname im Artefaktverzeichnis der Aufgabe,
+	// für Gates vom Typ `artifact`.
+	Artifact string `json:"artifact,omitempty"`
+	// Sections sind die Abschnitte, die darin stehen müssen.
+	Sections []string `json:"sections,omitempty"`
 }
 
-// GateTypeCmd ist der einzige in M1 unterstützte Gate-Typ.
-const GateTypeCmd = "cmd"
+// Die unterstützten Gate-Typen.
+const (
+	// GateTypeCmd ist eine Shell-Zeile, deren Exitcode das Urteil ist.
+	GateTypeCmd = "cmd"
+	// GateTypeArtifact prüft die Ergebnisdatei eines Laufs (§4.8).
+	GateTypeArtifact = "artifact"
+)
 
 // ID liefert den Namen, unter dem das Gate in Events und Fehlern auftaucht.
 func (g Gate) ID() string {
 	if g.Name != "" {
 		return g.Name
+	}
+	if g.Type == GateTypeArtifact {
+		return slug(g.Artifact)
 	}
 	return slug(g.Run)
 }
@@ -179,12 +195,30 @@ func (c *Config) normalizeAndValidate() error {
 			if g.Type == "" {
 				g.Type = GateTypeCmd
 			}
-			if g.Type != GateTypeCmd {
-				return fmt.Errorf("%s: gates[%d]: Typ %q ist in M1 nicht unterstützt (nur %q)",
-					where, j, g.Type, GateTypeCmd)
-			}
-			if strings.TrimSpace(g.Run) == "" {
-				return fmt.Errorf("%s: gates[%d]: `run` fehlt", where, j)
+			switch g.Type {
+			case GateTypeCmd:
+				if strings.TrimSpace(g.Run) == "" {
+					return fmt.Errorf("%s: gates[%d]: `run` fehlt", where, j)
+				}
+				if g.Artifact != "" || len(g.Sections) != 0 {
+					return fmt.Errorf("%s: gates[%d]: `artifact`/`sections` gehören zum Typ %q", where, j, GateTypeArtifact)
+				}
+			case GateTypeArtifact:
+				if strings.TrimSpace(g.Artifact) == "" {
+					return fmt.Errorf("%s: gates[%d]: `artifact` fehlt", where, j)
+				}
+				if strings.ContainsAny(g.Artifact, "/\\") || strings.Contains(g.Artifact, "..") {
+					// Der Name adressiert eine Datei im Artefaktverzeichnis
+					// der Aufgabe, keinen Pfad. Alles andere führte aus
+					// diesem Verzeichnis heraus.
+					return fmt.Errorf("%s: gates[%d]: `artifact` ist ein Dateiname, kein Pfad", where, j)
+				}
+				if g.Run != "" {
+					return fmt.Errorf("%s: gates[%d]: `run` gehört zum Typ %q", where, j, GateTypeCmd)
+				}
+			default:
+				return fmt.Errorf("%s: gates[%d]: unbekannter Gate-Typ %q (bekannt: %q, %q)",
+					where, j, g.Type, GateTypeCmd, GateTypeArtifact)
 			}
 			id := g.ID()
 			if id == "" {

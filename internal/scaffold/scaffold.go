@@ -19,6 +19,15 @@ var configSchema []byte
 //go:embed templates/schema.json
 var taskSchema []byte
 
+//go:embed templates/pricing.schema.json
+var pricingSchema []byte
+
+//go:embed templates/pricing.json
+var defaultPricing []byte
+
+//go:embed templates/runners/pi.sh
+var piRunner []byte
+
 // Result berichtet, was init getan hat.
 type Result struct {
 	Root    string   `json:"root"`
@@ -38,7 +47,7 @@ func Init(root string) (*Result, error) {
 	base := filepath.Join(root, brand.Dir)
 
 	// §3: das Verzeichnislayout im Zielprojekt.
-	for _, d := range []string{"", "tasks", "events", "gates", "views"} {
+	for _, d := range []string{"", "tasks", "events", "gates", "views", "runners"} {
 		if err := os.MkdirAll(filepath.Join(base, d), 0o755); err != nil {
 			return nil, fmt.Errorf("verzeichnis anlegen: %w", err)
 		}
@@ -61,6 +70,7 @@ func Init(root string) (*Result, error) {
 	}{
 		{"config.schema.json", configSchema},
 		{"schema.json", taskSchema},
+		{"pricing.schema.json", pricingSchema},
 	} {
 		path := filepath.Join(base, f.name)
 		if err := os.WriteFile(path, f.data, 0o644); err != nil {
@@ -69,15 +79,38 @@ func Init(root string) (*Result, error) {
 		res.Created = append(res.Created, rel(root, path))
 	}
 
-	// Nutzer-eigene Datei: niemals überschreiben.
-	cfgPath := filepath.Join(base, "config.json")
-	if _, err := os.Stat(cfgPath); err == nil {
-		res.Skipped = append(res.Skipped, rel(root, cfgPath))
+	// Der Adapter gehört dem Nutzer: er entscheidet Modell und Werkzeuge.
+	if err := os.MkdirAll(filepath.Join(base, "runners"), 0o755); err != nil {
+		return nil, err
+	}
+	piPath := filepath.Join(base, "runners", "pi.sh")
+	if _, err := os.Stat(piPath); err == nil {
+		res.Skipped = append(res.Skipped, rel(root, piPath))
 	} else {
-		if err := os.WriteFile(cfgPath, defaultConfig, 0o644); err != nil {
+		if err := os.WriteFile(piPath, piRunner, 0o755); err != nil {
 			return nil, err
 		}
-		res.Created = append(res.Created, rel(root, cfgPath))
+		res.Created = append(res.Created, rel(root, piPath))
+	}
+
+	// Nutzer-eigene Dateien: niemals überschreiben. Die Preistabelle gehört
+	// dazu — wer Sätze nachgetragen hat, soll sie behalten.
+	for _, f := range []struct {
+		name string
+		data []byte
+	}{
+		{"config.json", defaultConfig},
+		{"pricing.json", defaultPricing},
+	} {
+		path := filepath.Join(base, f.name)
+		if _, err := os.Stat(path); err == nil {
+			res.Skipped = append(res.Skipped, rel(root, path))
+			continue
+		}
+		if err := os.WriteFile(path, f.data, 0o644); err != nil {
+			return nil, err
+		}
+		res.Created = append(res.Created, rel(root, path))
 	}
 	return res, nil
 }

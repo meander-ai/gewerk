@@ -1,0 +1,173 @@
+package engine
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/easyt1ger/gewerk/internal/event"
+	"github.com/easyt1ger/gewerk/internal/pricing"
+	"github.com/easyt1ger/gewerk/internal/runner"
+	"github.com/easyt1ger/gewerk/internal/usage"
+)
+
+// RunResult beschreibt einen ausgeführten Lauf.
+type RunResult struct {
+	Run      string       `json:"run"`
+	Task     string       `json:"task"`
+	Role     string       `json:"role"`
+	State    string       `json:"state"`
+	Runner   string       `json:"runner"`
+	Usage    usage.Totals `json:"usage"`
+	Note     string       `json:"note,omitempty"`
+	Duration string       `json:"duration"`
+	Output   string       `json:"output,omitempty"`
+}
+
+// ExecuteRun startet einen Agenten und schreibt, was dabei anfällt, ins Log.
+//
+// Der Lauf bewegt die Aufgabe nicht. §4.8 ist dabei ausdrücklich: es gibt
+// keinen Orchestrator. Der Agent löst den Übergang selbst über die CLI aus,
+// und erst dort prüfen die Gates — darunter das Artefakt-Gate, das seine
+// Ergebnisdatei verlangt.
+func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) (*RunResult, error) {
+	req.Run = mintRunID(req.Task, req.Role, p.now())
+	req.Workspace = p.Root
+
+	// Der Kontext zusätzlich als Datei: manche Runner erwarten einen Pfad
+	// statt eines Stroms. Er liegt außerhalb des Projekts, damit er weder in
+	// Git noch in die Sperrlisten hineinragt — rekonstruierbar ist er
+	// ohnehin jederzeit, weil das Rendern rein ist (§2, Invariante 4).
+	if req.Context != "" {
+		f, err := os.CreateTemp("", "gewerk-context-*.md")
+		if err != nil {
+			return nil, fmt.Errorf("kontextdatei anlegen: %w", err)
+		}
+		defer os.Remove(f.Name())
+		if _, err := f.WriteString(req.Context); err != nil {
+			f.Close()
+			return nil, fmt.Errorf("kontextdatei schreiben: %w", err)
+		}
+		f.Close()
+		req.ContextFile = f.Name()
+	}
+
+	table, err := pricing.Load(p.Root)
+	if err != nil {
+		return nil, err
+	}
+	priceVersion := pricing.VersionOf(table)
+
+	runRel := []event.Rel{
+		{Object: event.RunObj(req.Run), Qualifier: "subject"},
+		{Object: event.TaskObj(req.Task), Qualifier: "works_on"},
+		{Object: event.RoleObj(req.Role), Qualifier: "acting_as"},
+	}
+	if _, err := p.Events.Append(event.TypeRunStarted, map[string]any{
+		"role": req.Role, "state": req.State, "runner": spec.Name, "actor": actor.Name,
+	}, runRel); err != nil {
+		return nil, err
+	}
+
+	res, runErr := runner.Run(spec, req)
+
+	out := &RunResult{Run: req.Run, Task: req.Task, Role: req.Role, State: req.State, Runner: spec.Name}
+	if res != nil {
+		p.recordUsage(req, res.Report, priceVersion)
+		out.Usage = usage.Sum(res.Report.Usage)
+		out.Note = res.Report.Note
+		out.Output = res.Output
+		out.Duration = res.Duration.Round(time.Millisecond).String()
+	}
+
+	finish := map[string]any{"role": req.Role, "runner": spec.Name, "actor": actor.Name}
+	if runErr != nil {
+		finish["ok"] = false
+		finish["error"] = runErr.Error()
+	} else {
+		finish["ok"] = true
+		finish["calls"] = out.Usage.Calls
+	}
+	if _, err := p.Events.Append(event.TypeRunFinished, finish, runRel); err != nil {
+		return nil, err
+	}
+	if runErr != nil {
+		return nil, &Error{Code: CodeRunFailed, Message: runErr.Error(),
+			Hint: "der Runner selbst ist gescheitert; die Aufgabe steht unverändert in " + req.State}
+	}
+	return out, nil
+}
+
+// recordUsage schreibt die Nutzungsereignisse.
+//
+// §4.5 in drei Punkten: Token-Klassen einzeln, kein Geldbetrag im Log (nur
+// die Preisversion, damit später umgerechnet werden kann), und Divergenz
+// nicht beim Schreiben auflösen — ein Aufruf, der mehrere Aufgaben berührt,
+// trägt alle Relationen.
+func (p *Project) recordUsage(req runner.Request, rep usage.Report, priceVersion string) {
+	for _, u := range rep.Usage {
+		attrs := map[string]any{
+			"model":       u.Model,
+			"input":       u.Input,
+			"output":      u.Output,
+			"cache_read":  u.CacheRead,
+			"cache_write": u.CacheWrite,
+			"acting_role": req.Role,
+		}
+		if u.Provider != "" {
+			attrs["provider"] = u.Provider
+		}
+		if u.CacheWrite1h > 0 {
+			attrs["cache_write_1h"] = u.CacheWrite1h
+		}
+		if u.Reasoning > 0 {
+			attrs["reasoning"] = u.Reasoning
+		}
+		if u.LatencyMs > 0 {
+			attrs["latency_ms"] = u.LatencyMs
+		}
+		if priceVersion != "" {
+			attrs["pricing_version"] = priceVersion
+		}
+
+		rel := []event.Rel{
+			{Object: event.RunObj(req.Run), Qualifier: "emitted_by"},
+			{Object: event.RoleObj(req.Role), Qualifier: "acting_as"},
+		}
+		tasks := u.Tasks
+		if len(tasks) == 0 {
+			tasks = []string{req.Task}
+		}
+		for _, t := range tasks {
+			rel = append(rel, event.Rel{Object: event.TaskObj(t), Qualifier: "charged_to"})
+		}
+		if _, err := p.Events.Append(event.TypeLLMRequest, attrs, rel); err != nil {
+			fmt.Fprintf(os.Stderr, "warnung: nutzungsereignis nicht geschrieben: %v\n", err)
+		}
+	}
+
+	for _, c := range rep.Compactions {
+		attrs := map[string]any{}
+		if c.Before > 0 {
+			attrs["tokens_before"] = c.Before
+		}
+		if c.After > 0 {
+			attrs["tokens_after"] = c.After
+		}
+		// §4.5: "Compaction ist ein eigener Event-Typ mit Relation nur zum
+		// `run`, nie zum Task. Sonst verzerrt Kontext-Management die
+		// Task-Kosten." Deshalb hier bewusst keine Task-Relation.
+		if _, err := p.Events.Append(event.TypeCompaction, attrs,
+			[]event.Rel{{Object: event.RunObj(req.Run), Qualifier: "emitted_by"}}); err != nil {
+			fmt.Fprintf(os.Stderr, "warnung: compaction-ereignis nicht geschrieben: %v\n", err)
+		}
+	}
+}
+
+// mintRunID bildet eine Lauf-Kennung aus Aufgabe, Rolle und Zeit.
+func mintRunID(task, role string, t time.Time) string {
+	sum := sha256.Sum256([]byte(task + "\x00" + role + "\x00" + t.UTC().Format(time.RFC3339Nano)))
+	return hex.EncodeToString(sum[:])[:6]
+}

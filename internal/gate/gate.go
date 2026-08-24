@@ -9,18 +9,13 @@
 package gate
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
-	"os/exec"
-	"strings"
+	"strconv"
 	"time"
 
 	"github.com/easyt1ger/gewerk/internal/config"
 	"github.com/easyt1ger/gewerk/internal/event"
+	"github.com/easyt1ger/gewerk/internal/proc"
 )
 
 // Timeout begrenzt die Laufzeit eines Gates. Ein hängendes Gate blockiert
@@ -61,54 +56,45 @@ type Result struct {
 // auf Shell-Konventionen, kein Protokoll-Gate. Sobald `exec` dazukommt, gilt
 // dort das Protokoll wörtlich.
 func Run(g config.Gate, req Request) (Result, error) {
-	if g.Type != config.GateTypeCmd {
-		return Result{}, fmt.Errorf("gate %q: Typ %q wird nicht unterstützt", g.ID(), g.Type)
+	switch g.Type {
+	case config.GateTypeCmd:
+		return runCmd(g, req)
+	case config.GateTypeArtifact:
+		return runArtifact(g, req)
 	}
+	return Result{}, fmt.Errorf("gate %q: Typ %q wird nicht unterstützt", g.ID(), g.Type)
+}
 
-	stdin, err := json.Marshal(req)
+func runCmd(g config.Gate, req Request) (Result, error) {
+
+	out, err := proc.Run(proc.Call{
+		Name:    "gate " + strconv.Quote(g.ID()),
+		Command: g.Run,
+		Dir:     req.Workspace,
+		Stdin:   req,
+		Env: map[string]string{
+			"GEWERK_TASK": taskID(req.Task),
+			"GEWERK_FROM": req.From,
+			"GEWERK_TO":   req.To,
+			"GEWERK_GATE": g.ID(),
+		},
+		Timeout: Timeout,
+	})
 	if err != nil {
-		return Result{}, fmt.Errorf("gate %q: eingabe serialisieren: %w", g.ID(), err)
+		// Nicht startbar oder Zeitüberschreitung: das Gate selbst ist kaputt,
+		// nicht die Aufgabe.
+		return Result{}, err
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), Timeout)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, "sh", "-c", g.Run)
-	cmd.Dir = req.Workspace
-	cmd.Stdin = bytes.NewReader(stdin)
-	// Task-Bezug auch in die Umgebung, damit ein Shell-Gate ihn ohne
-	// JSON-Parsing greifen kann.
-	cmd.Env = append(os.Environ(),
-		"GEWERK_TASK="+taskID(req.Task),
-		"GEWERK_FROM="+req.From,
-		"GEWERK_TO="+req.To,
-		"GEWERK_GATE="+g.ID(),
-	)
-	var out bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &out
-
-	runErr := cmd.Run()
 	res := Result{Gate: g.ID()}
-
-	if ctx.Err() == context.DeadlineExceeded {
-		// Ein Timeout ist ein Defekt des Gates, kein Urteil.
-		return Result{}, fmt.Errorf("gate %q: nach %s abgebrochen", g.ID(), Timeout)
-	}
-	if runErr == nil {
+	if out.OK() {
 		res.Pass = true
 		res.Reason = "ok"
 		return res, nil
 	}
-	var ee *exec.ExitError
-	if !errors.As(runErr, &ee) {
-		// Konnte gar nicht starten (Shell fehlt, Verzeichnis weg): das Gate
-		// selbst ist kaputt, nicht die Aufgabe.
-		return Result{}, fmt.Errorf("gate %q: %w", g.ID(), runErr)
-	}
 	res.Pass = false
-	res.Reason = fmt.Sprintf("`%s` endete mit Exitcode %d", g.Run, ee.ExitCode())
-	if tail := lastLines(out.String(), 20); tail != "" {
+	res.Reason = fmt.Sprintf("`%s` endete mit Exitcode %d", g.Run, out.ExitCode)
+	if tail := out.Tail(20); tail != "" {
 		res.Evidence = []any{tail}
 	}
 	return res, nil
@@ -125,21 +111,4 @@ func taskID(t any) string {
 		return v.TaskID()
 	}
 	return ""
-}
-
-// lastLines gibt die letzten n nicht-leeren Zeilen zurück. Gate-Ausgaben
-// landen im Event-Log; die vollständige Ausgabe eines Testlaufs gehört dort
-// nicht hinein, die letzten Zeilen mit der Fehlermeldung schon.
-func lastLines(s string, n int) string {
-	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
-	var keep []string
-	for _, l := range lines {
-		if strings.TrimSpace(l) != "" {
-			keep = append(keep, l)
-		}
-	}
-	if len(keep) > n {
-		keep = keep[len(keep)-n:]
-	}
-	return strings.Join(keep, "\n")
 }

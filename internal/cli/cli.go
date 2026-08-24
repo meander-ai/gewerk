@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/easyt1ger/gewerk/internal/config"
 	"github.com/easyt1ger/gewerk/internal/engine"
 	"github.com/easyt1ger/gewerk/internal/registry"
 )
@@ -42,6 +43,15 @@ type options struct {
 	dir     string
 	help    bool
 	version bool
+}
+
+func init() {
+	// Damit die Config einen Tippfehler in `commands` beim Laden meldet und
+	// nicht erst als stille Verweigerung zur Laufzeit.
+	config.SetCommandCheck(func(name string) bool {
+		_, ok := registry.Lookup(name)
+		return ok
+	})
 }
 
 // Run führt einen Aufruf aus und gibt den Exitcode zurück.
@@ -121,8 +131,40 @@ func setup(cmd registry.Command, opts options, now func() time.Time) (*registry.
 	if err != nil {
 		return nil, err
 	}
+	if err := permit(p, actor, cmd); err != nil {
+		return nil, err
+	}
 	c.Root, c.Project = root, p
 	return c, nil
+}
+
+// permit prüft die Werkzeugoberfläche einer Rolle (§4.6: `commands`).
+//
+// Die Prüfung steht hier und nicht in den einzelnen Effekten. Sonst wäre sie
+// eine Sache des Erinnerns: ein neu hinzugefügtes Kommando wäre standardmäßig
+// ungeschützt statt standardmäßig geschützt.
+//
+// Für Menschen gilt sie nicht — sie ist eine Beschränkung der Agenten-Fläche,
+// keine Rechteverwaltung für Personen. Ein Akteur, der sich als Rolle
+// ausweist, die es nicht gibt, wird abgewiesen und nicht durchgelassen.
+func permit(p *engine.Project, actor engine.Actor, cmd registry.Command) error {
+	if actor.IsHuman() {
+		return nil
+	}
+	if p.Config.MayRun(actor.Role, cmd.Name) {
+		return nil
+	}
+	hint := fmt.Sprintf("die Rolle %q darf: %s", actor.Role,
+		strings.Join(p.Config.Roles[actor.Role].Commands, ", "))
+	if _, known := p.Config.Roles[actor.Role]; !known {
+		hint = fmt.Sprintf("die Rolle %q ist nicht definiert (bekannt: %s)",
+			actor.Role, strings.Join(p.Config.RoleNames(), ", "))
+	}
+	return &engine.Error{
+		Code:    engine.CodeCommandDenied,
+		Message: fmt.Sprintf("%q darf %q nicht aufrufen", actor.Name, cmd.Name),
+		Hint:    hint,
+	}
 }
 
 func fail(stdout, stderr io.Writer, opts options, e *engine.Error) int {

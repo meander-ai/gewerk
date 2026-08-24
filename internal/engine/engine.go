@@ -28,6 +28,9 @@ const (
 	CodeNoSuchTask       = "NO_SUCH_TASK"
 	CodeNoSuchState      = "NO_SUCH_STATE"
 	CodeNoSuchRole       = "NO_SUCH_ROLE"
+	CodeRunFailed        = "RUN_FAILED"
+	CodeCommandDenied    = "COMMAND_DENIED"
+	CodeNothingToDo      = "NOTHING_TO_DO"
 	CodeNoSuchTransition = "NO_SUCH_TRANSITION"
 	CodeGateFailed       = "GATE_FAILED"
 	CodeGateBroken       = "GATE_BROKEN"
@@ -70,6 +73,7 @@ type Project struct {
 	Root   string
 	Config *config.Config
 	Events *event.Store
+	now    func() time.Time
 }
 
 // Dir gibt einen Pfad unterhalb von `.gewerk/` zurück.
@@ -110,7 +114,10 @@ func Open(root string, now func() time.Time) (*Project, error) {
 	if err != nil {
 		return nil, &Error{Code: CodeConfigInvalid, Message: err.Error()}
 	}
-	p := &Project{Root: root, Config: cfg}
+	if now == nil {
+		now = time.Now
+	}
+	p := &Project{Root: root, Config: cfg, now: now}
 	p.Events = event.NewStore(p.Dir("events"), now)
 	return p, nil
 }
@@ -234,9 +241,11 @@ func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
 		req.Task = map[string]any{
 			"id": t.ID, "title": t.Title, "state": cur.State,
 			"path": relPath(p.Root, t.Path), "kb": t.KB, "meta": t.Meta,
+			"artifacts": relPath(p.Root, ArtifactDir(p.TasksDir(), id)),
 		}
 	} else {
-		req.Task = map[string]any{"id": id, "state": cur.State}
+		req.Task = map[string]any{"id": id, "state": cur.State,
+			"artifacts": relPath(p.Root, ArtifactDir(p.TasksDir(), id))}
 	}
 	if tail, err := p.Events.Tail(gate.TailSize); err == nil {
 		req.EventLogTail = tail
@@ -332,6 +341,11 @@ func allowedExcept(c *config.Config, state, except string) []string {
 	}
 	return out
 }
+
+// ArtifactDir ist das Verzeichnis für die Ergebnisdateien einer Aufgabe
+// (§3: `tasks/104/`). §2, Invariante 6: ein Lauf schreibt genau eine Datei
+// darin, die kein anderer Lauf anfasst.
+func ArtifactDir(tasksDir, id string) string { return filepath.Join(tasksDir, id) }
 
 // relFor baut die Relationen, die jedes task-bezogene Event trägt.
 //

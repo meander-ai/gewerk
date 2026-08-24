@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,14 +16,18 @@ import (
 )
 
 // run führt einen Aufruf in root aus und liefert Exitcode, stdout, stderr.
+// testTick zählt die Sekunden des Test-Takts hoch.
+var testTick atomic.Int64
+
 func run(t *testing.T, root string, argv ...string) (int, string, string) {
 	t.Helper()
 	var out, errb bytes.Buffer
-	tick, _ := time.Parse(time.RFC3339, "2026-08-23T10:00:00Z")
+	// Ein über alle Aufrufe fortlaufender Takt. Würde er je Aufruf neu
+	// beginnen, trügen alle Aufgaben denselben Zeitstempel und die Frage
+	// "welche wartet am längsten" wäre nicht prüfbar.
 	now := func() time.Time {
-		cur := tick
-		tick = tick.Add(time.Second)
-		return cur
+		base, _ := time.Parse(time.RFC3339, "2026-08-23T10:00:00Z")
+		return base.Add(time.Duration(testTick.Add(1)) * time.Second)
 	}
 	argv = append([]string{"-C", root}, argv...)
 	c := Run(argv, &out, &errb, now)
@@ -167,7 +173,9 @@ func TestAgentflaeche(t *testing.T) {
 	if len(got) > 8 {
 		t.Fatalf("%d agentensichtbare Kommandos — §5.2 nennt 6 bis 8", len(got))
 	}
-	want := "task.move,task.show"
+	// §5.2 nennt `next` ausdrücklich das Einstiegskommando für Agenten.
+	// `board show` bleibt draußen: das wäre die Auswahl, die §5.2 ablehnt.
+	want := "next,task.move,task.show"
 	if strings.Join(got, ",") != want {
 		t.Fatalf("Agentenfläche = %v, erwartet [%s]", got, want)
 	}
@@ -419,5 +427,302 @@ func TestSchalterNimmtKeinenWert(t *testing.T) {
 	c, _, errb := run(t, root, "context", "104", "fe", "--explain=ja")
 	if c != 2 || !strings.Contains(errb, "Schalter") {
 		t.Fatalf("exit=%d stderr=%q", c, errb)
+	}
+}
+
+// --- M3: next, run, Kommandobeschränkung ---
+
+const m3cfg = `{
+ "version":1,
+ "board":{"states":["backlog","ready","doing","review","done"]},
+ "transitions":[
+   {"from":"backlog","to":"ready"},
+   {"from":"ready","to":"doing","assign":"dev"},
+   {"from":"doing","to":"review","assign":"dev","gates":[
+     {"name":"notiz","type":"artifact","artifact":"umsetzung.md","sections":["Umsetzungsnotiz"]}]},
+   {"from":"review","to":"doing"},
+   {"from":"review","to":"done","requireHuman":true}],
+ "scopes":{"adr":{"read":["docs/adr/**"]},"art":{"write":[".gewerk/tasks/**"]}},
+ "bundles":{"arbeit":["adr","art"]},
+ "runners":{"probe":{"run":"sh .gewerk/runners/probe.sh","timeout":"1m"}},
+ "roles":{"dev":{
+   "grant":["arbeit"],
+   "runner":"probe",
+   "commands":["task.move","task.show","next"],
+   "layers":[{"type":"kb","paths":["docs/adr/**"]},{"type":"workflow"},
+             {"type":"taskSections","sections":["Beschreibung"]}]}}}`
+
+// probeRunner tut, was ein Agent täte: Ergebnis schreiben, dann übergeben.
+const probeRunner = `set -eu
+if [ "$GEWERK_STATE" = "ready" ]; then
+  gewerk task move "$GEWERK_TASK" doing --actor "$GEWERK_ROLE" >&2
+  echo '{"usage":[{"model":"m","input":10,"output":2}]}'
+  exit 0
+fi
+mkdir -p ".gewerk/tasks/$GEWERK_TASK"
+printf '# U\n\n## Umsetzungsnotiz\n\nGetan.\n' > "$GEWERK_ARTIFACT"
+gewerk task move "$GEWERK_TASK" review --actor "$GEWERK_ROLE" >&2
+echo '{"usage":[{"model":"m","input":20,"output":4}]}'
+`
+
+func m3project(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	write := func(name, body string, mode os.FileMode) {
+		p := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(brand.Dir, "config.json"), m3cfg, 0o644)
+	write(filepath.Join(brand.Dir, "runners", "probe.sh"), probeRunner, 0o755)
+	write("docs/adr/0012.md", "# Auth\n", 0o644)
+	if c, _, e := run(t, root, "task", "create", "104", "OAuth"); c != 0 {
+		t.Fatalf("task create: %s", e)
+	}
+	if c, _, e := run(t, root, "task", "move", "104", "ready"); c != 0 {
+		t.Fatalf("move: %s", e)
+	}
+	return root
+}
+
+// TestNextGibtGenauEineAufgabe prüft §5.2: "gibt *einen* Task plus gerenderten
+// Kontext. Nicht `list`."
+func TestNextGibtGenauEineAufgabe(t *testing.T) {
+	root := m3project(t)
+	c, out, errb := run(t, root, "--json", "next", "--role", "dev")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	var env struct {
+		Data struct {
+			Task        string   `json:"task"`
+			State       string   `json:"state"`
+			Context     string   `json:"context"`
+			AllowedNext []string `json:"allowed_next"`
+			Artifacts   []struct {
+				Path     string   `json:"path"`
+				Sections []string `json:"sections"`
+				For      string   `json:"for"`
+			} `json:"artifacts"`
+			Commands []string `json:"commands"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatalf("kein gültiges JSON: %v\n%s", err, out)
+	}
+	d := env.Data
+	if d.Task != "104" || d.State != "ready" {
+		t.Fatalf("Antwort = %+v", d)
+	}
+	if !strings.Contains(d.Context, "# Rolle: dev") {
+		t.Fatal("kein gerenderter Kontext")
+	}
+	if strings.Join(d.Commands, ",") != "task.move,task.show,next" {
+		t.Fatalf("Werkzeugoberfläche = %v", d.Commands)
+	}
+}
+
+// TestNextNenntDasVerlangteArtefakt: ohne diese Auskunft erführe der Agent
+// erst am abgelehnten Übergang, was zu schreiben war (§4.8).
+func TestNextNenntDasVerlangteArtefakt(t *testing.T) {
+	root := m3project(t)
+	if c, _, e := run(t, root, "task", "move", "104", "doing"); c != 0 {
+		t.Fatal(e)
+	}
+	_, out, _ := run(t, root, "--json", "next", "--role", "dev")
+	for _, want := range []string{"umsetzung.md", "Umsetzungsnotiz", `"for": "review"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("next nennt %q nicht:\n%s", want, out)
+		}
+	}
+}
+
+// TestNextWaehltDieAeltesteAufgabe hält die Auswahlregel fest.
+func TestNextWaehltDieAeltesteAufgabe(t *testing.T) {
+	root := m3project(t)
+	for _, id := range []string{"7", "300"} {
+		if c, _, e := run(t, root, "task", "create", id, "Weitere "+id); c != 0 {
+			t.Fatal(e)
+		}
+		if c, _, e := run(t, root, "task", "move", id, "ready"); c != 0 {
+			t.Fatal(e)
+		}
+	}
+	// 104 kam zuerst nach ready und muss deshalb zuerst drankommen —
+	// nicht die kleinste Kennung (7).
+	_, out, _ := run(t, root, "--json", "next", "--role", "dev")
+	if !strings.Contains(out, `"task": "104"`) {
+		t.Fatalf("nicht die am längsten wartende Aufgabe:\n%s", out)
+	}
+}
+
+func TestNextOhneArbeit(t *testing.T) {
+	root := m3project(t)
+	c, out, _ := run(t, root, "--json", "next", "--role", "dev")
+	if c != 0 {
+		t.Fatal(out)
+	}
+	// Nach review handelt dev nicht mehr.
+	for _, to := range []string{"doing", "review"} {
+		if c, _, e := run(t, root, "task", "move", "104", to); c != 0 && to == "doing" {
+			t.Fatal(e)
+		}
+	}
+	if c, _, _ := run(t, root, "task", "move", "104", "review"); c == 0 {
+		t.Fatal("Übergang ohne Artefakt gelang")
+	}
+}
+
+// TestKommandoBeschraenkung ist §4.6: die Werkzeugoberfläche einer Rolle.
+func TestKommandoBeschraenkung(t *testing.T) {
+	root := m3project(t)
+	// Erlaubt.
+	if c, _, e := run(t, root, "--actor", "dev", "task", "show", "104"); c != 0 {
+		t.Fatalf("erlaubtes Kommando abgewiesen: %s", e)
+	}
+	// Nicht erlaubt.
+	c, out, _ := run(t, root, "--json", "--actor", "dev", "task", "create", "999", "Schummel")
+	if c == 0 {
+		t.Fatal("nicht erlaubtes Kommando ausgeführt")
+	}
+	if !strings.Contains(out, "COMMAND_DENIED") {
+		t.Fatalf("Fehler = %s", out)
+	}
+	// Ein Mensch ist davon nicht betroffen.
+	if c, _, e := run(t, root, "task", "create", "999", "Von Hand"); c != 0 {
+		t.Fatalf("Mensch abgewiesen: %s", e)
+	}
+	// Eine erfundene Rolle scheitert, statt durchgelassen zu werden.
+	c, out, _ = run(t, root, "--json", "--actor", "erfunden", "task", "show", "104")
+	if c == 0 || !strings.Contains(out, "COMMAND_DENIED") {
+		t.Fatalf("unbekannte Rolle durchgelassen: exit=%d %s", c, out)
+	}
+}
+
+// TestM3 ist das Erfolgskriterium aus §8: "ein Task läuft ohne menschliches
+// Zutun von `ready` nach `review`."
+func TestM3(t *testing.T) {
+	root := m3project(t)
+	bin := buildBinary(t)
+	t.Setenv("PATH", filepath.Dir(bin)+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	state := func() string {
+		_, out, _ := run(t, root, "--json", "task", "show", "104")
+		var env struct {
+			Data struct{ State string } `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(out), &env); err != nil {
+			t.Fatal(err)
+		}
+		return env.Data.State
+	}
+	if got := state(); got != "ready" {
+		t.Fatalf("Ausgangslage = %q", got)
+	}
+
+	for i := 0; i < 4; i++ {
+		c, _, _ := run(t, root, "--json", "next", "--role", "dev")
+		if c != 0 {
+			break // für dev liegt nichts mehr an
+		}
+		if c, _, e := run(t, root, "run", "--task", "104", "--role", "dev"); c != 0 {
+			t.Fatalf("Lauf %d gescheitert: %s", i, e)
+		}
+	}
+	if got := state(); got != "review" {
+		t.Fatalf("Endzustand = %q, erwartet review", got)
+	}
+}
+
+// buildBinary baut die CLI, damit ein Runner-Skript sie aufrufen kann.
+// §2, Invariante 3: der Agent schreibt Zustand ausschließlich über die CLI —
+// ohne echtes Binary im PATH ließe sich das nicht prüfen.
+func buildBinary(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	out := filepath.Join(dir, brand.Name)
+	cmd := exec.Command("go", "build", "-o", out, "github.com/easyt1ger/gewerk/cmd/gewerk")
+	if raw, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("Binary bauen: %v\n%s", err, raw)
+	}
+	return out
+}
+
+// TestUsageAdapter prüft den Pfad, auf den sich das ausgelieferte pi.sh
+// verlässt: Pis Ereignisstrom hinein, nackter Nutzungsbericht heraus. Ein
+// Envelope wäre hier falsch — das Skript leitet die Ausgabe unverändert an
+// gewerk zurück und soll nichts auspacken müssen.
+func TestUsageAdapter(t *testing.T) {
+	stream := `{"type":"session","version":3}
+{"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-opus-5","usage":{"input":4210,"output":880,"cacheRead":18400,"cacheWrite":2100,"reasoning":310,"cost":{"total":0.42}}}}
+{"type":"agent_end"}
+`
+	old := os.Stdin
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdin = r
+	defer func() { os.Stdin = old }()
+	go func() { _, _ = w.WriteString(stream); w.Close() }()
+
+	c, out, errb := run(t, t.TempDir(), "usage", "--from", "pi", "--task", "104")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	var rep struct {
+		Usage []struct {
+			Model, Provider string
+			Input, Output   int
+			CacheRead       int `json:"cache_read"`
+			Reasoning       int
+			Tasks           []string
+		} `json:"usage"`
+	}
+	if err := json.Unmarshal([]byte(out), &rep); err != nil {
+		t.Fatalf("Ausgabe ist kein nackter Bericht: %v\n%s", err, out)
+	}
+	if len(rep.Usage) != 1 {
+		t.Fatalf("%d Aufrufe", len(rep.Usage))
+	}
+	u := rep.Usage[0]
+	if u.Input != 4210 || u.CacheRead != 18400 || u.Reasoning != 310 {
+		t.Fatalf("Klassen = %+v", u)
+	}
+	if len(u.Tasks) != 1 || u.Tasks[0] != "104" {
+		t.Fatalf("Zuordnung = %v", u.Tasks)
+	}
+	// §4.5: Pis Kostenangabe darf nicht durchrutschen.
+	if strings.Contains(strings.ToLower(out), "cost") || strings.Contains(out, "0.42") {
+		t.Fatalf("Kostenangabe im Bericht:\n%s", out)
+	}
+}
+
+func TestUsageUnbekanntesFormat(t *testing.T) {
+	c, _, errb := run(t, t.TempDir(), "usage", "--from", "irgendwas")
+	if c == 0 || !strings.Contains(errb, "bekannt: pi") {
+		t.Fatalf("exit=%d stderr=%q", c, errb)
+	}
+}
+
+// TestNextTextform: die Menschenform muss nennen, was zu tun ist.
+func TestNextTextform(t *testing.T) {
+	root := m3project(t)
+	c, out, errb := run(t, root, "next", "--role", "dev")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	for _, want := range []string{"104", "rolle", "weiter nach", "# Rolle: dev"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("Textform nennt %q nicht:\n%s", want, out)
+		}
 	}
 }

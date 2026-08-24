@@ -1,0 +1,255 @@
+package engine
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/easyt1ger/gewerk/internal/event"
+	"github.com/easyt1ger/gewerk/internal/runner"
+)
+
+func runnerScript(t *testing.T, body string) runner.Spec {
+	t.Helper()
+	p := filepath.Join(t.TempDir(), "r.sh")
+	if err := os.WriteFile(p, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return runner.Spec{Name: "probe", Command: "sh " + p, Timeout: 10 * time.Second}
+}
+
+func events(t *testing.T, p *Project, typ string) []event.Event {
+	t.Helper()
+	all, err := p.Events.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []event.Event
+	for _, e := range all {
+		if e.Type == typ {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// num liest eine Zahl aus einem Attribut. Aus dem Log gelesen sind Zahlen
+// float64, frisch geschrieben int — geprüft wird der Wert, nicht die
+// Darstellung.
+func num(v any) int {
+	switch n := v.(type) {
+	case int:
+		return n
+	case float64:
+		return int(n)
+	}
+	return -1
+}
+
+func quals(e event.Event) map[string]string {
+	m := map[string]string{}
+	for _, r := range e.Rel {
+		m[r.Qualifier] = r.Object
+	}
+	return m
+}
+
+const report = `{"usage":[{"model":"claude-opus-5","provider":"anthropic",
+  "input":4210,"output":880,"cache_read":18400,"cache_write":2100,
+  "cache_write_1h":600,"reasoning":310,"latency_ms":7300}],
+ "compactions":[{"tokens_before":120000,"tokens_after":31000}],
+ "note":"fertig"}`
+
+func execRun(t *testing.T, p *Project, body string) (*RunResult, error) {
+	t.Helper()
+	return p.ExecuteRun(runnerScript(t, body),
+		runner.Request{Task: "1", Role: "dev", State: "doing", Context: "# Rolle: dev\n"},
+		Actor{Name: "human"})
+}
+
+// TestLaufSchreibtNutzungsereignisse prüft §4.4 und §4.5 zusammen.
+func TestLaufSchreibtNutzungsereignisse(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	res, err := execRun(t, p, "cat <<'EOF'\n"+report+"\nEOF")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Usage.Calls != 1 || res.Usage.Input != 4210 {
+		t.Fatalf("Summen = %+v", res.Usage)
+	}
+
+	llm := events(t, p, event.TypeLLMRequest)
+	if len(llm) != 1 {
+		t.Fatalf("%d llm_request-Ereignisse", len(llm))
+	}
+	a := llm[0].Attrs
+	// §4.5: Token-Klassen einzeln.
+	for k, want := range map[string]int{
+		"input": 4210, "output": 880, "cache_read": 18400,
+		"cache_write": 2100, "cache_write_1h": 600, "reasoning": 310,
+	} {
+		if got := num(a[k]); got != want {
+			t.Errorf("attrs[%q] = %v, erwartet %d", k, a[k], want)
+		}
+	}
+	// §4.4: die Relationen aus dem Beispiel.
+	q := quals(llm[0])
+	if !strings.HasPrefix(q["emitted_by"], "run-") {
+		t.Errorf("emitted_by = %q", q["emitted_by"])
+	}
+	if q["charged_to"] != "task-1" {
+		t.Errorf("charged_to = %q", q["charged_to"])
+	}
+	if q["acting_as"] != "role-dev" {
+		t.Errorf("acting_as = %q", q["acting_as"])
+	}
+}
+
+// TestKeinGeldImLog ist §4.5 wörtlich: "Token sind Fakten, Geld ist
+// abgeleitet. Niemals nur einen Dollarbetrag speichern."
+func TestKeinGeldImLog(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := execRun(t, p, "cat <<'EOF'\n"+report+"\nEOF"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(p.Dir("events"), "2026-08.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	low := strings.ToLower(string(raw))
+	for _, verboten := range []string{`"cost"`, `"usd"`, `"price"`} {
+		if strings.Contains(low, verboten) {
+			t.Fatalf("Geldbetrag im Log: %s", verboten)
+		}
+	}
+	// Stattdessen die Version, mit der später umgerechnet wird.
+	if !strings.Contains(string(raw), "pricing_version") {
+		t.Fatal("keine Preisversion im Log — später ist nicht mehr rekonstruierbar, welche Sätze galten")
+	}
+}
+
+// TestCompactionKenntNurDenLauf ist §4.5: "Compaction ist ein eigener
+// Event-Typ mit Relation nur zum `run`, nie zum Task. Sonst verzerrt
+// Kontext-Management die Task-Kosten."
+func TestCompactionKenntNurDenLauf(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := execRun(t, p, "cat <<'EOF'\n"+report+"\nEOF"); err != nil {
+		t.Fatal(err)
+	}
+	comp := events(t, p, event.TypeCompaction)
+	if len(comp) != 1 {
+		t.Fatalf("%d compaction-Ereignisse", len(comp))
+	}
+	for _, r := range comp[0].Rel {
+		if !strings.HasPrefix(r.Object, "run-") {
+			t.Fatalf("compaction hat eine Relation zu %q — nur der Lauf ist erlaubt", r.Object)
+		}
+	}
+}
+
+// TestDivergenzBleibtStehen: ein Aufruf, der mehrere Aufgaben berührt, trägt
+// alle Relationen. §4.5: "Divergenz nicht beim Schreiben auflösen."
+func TestDivergenzBleibtStehen(t *testing.T) {
+	p := setup(t, "")
+	for _, id := range []string{"1", "2"} {
+		if _, err := p.Create(id, "Probe "+id, Human()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	body := `cat <<'EOF'
+{"usage":[{"model":"m","input":10,"output":2,"tasks":["1","2"]}]}
+EOF`
+	if _, err := execRun(t, p, body); err != nil {
+		t.Fatal(err)
+	}
+	llm := events(t, p, event.TypeLLMRequest)
+	var charged []string
+	for _, r := range llm[0].Rel {
+		if r.Qualifier == "charged_to" {
+			charged = append(charged, r.Object)
+		}
+	}
+	if strings.Join(charged, ",") != "task-1,task-2" {
+		t.Fatalf("charged_to = %v — die Aufteilung gehört in den Analyseschritt, nicht ins Log", charged)
+	}
+}
+
+// TestLaufBewegtNichts: §4.8 — es gibt keinen Orchestrator. Der Lauf zeichnet
+// auf, der Übergang ist Sache des Agenten.
+func TestLaufBewegtNichts(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	before := mustState(t, p, "1")
+	if _, err := execRun(t, p, "echo '{}'"); err != nil {
+		t.Fatal(err)
+	}
+	if after := mustState(t, p, "1"); after != before {
+		t.Fatalf("der Lauf hat die Aufgabe von %q nach %q bewegt", before, after)
+	}
+}
+
+// TestKaputterRunnerWirdProtokolliert: auch ein gescheiterter Lauf hinterlässt
+// Anfang und Ende im Log — sonst wäre nicht auswertbar, wie oft Läufe
+// scheitern.
+func TestKaputterRunnerWirdProtokolliert(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	_, err := execRun(t, p, "echo kaputt >&2; exit 4")
+	if err == nil {
+		t.Fatal("gescheiterter Runner wurde nicht gemeldet")
+	}
+	if code(t, err) != CodeRunFailed {
+		t.Fatalf("Code = %s", code(t, err))
+	}
+	if n := len(events(t, p, event.TypeRunStarted)); n != 1 {
+		t.Fatalf("%d run_started", n)
+	}
+	fin := events(t, p, event.TypeRunFinished)
+	if len(fin) != 1 {
+		t.Fatalf("%d run_finished", len(fin))
+	}
+	if fin[0].Attrs["ok"] != false {
+		t.Fatalf("Abschluss = %v", fin[0].Attrs)
+	}
+}
+
+// TestKontextdateiVerschwindet: der Kontext liegt außerhalb des Projekts und
+// wird nicht zurückgelassen. Rekonstruierbar ist er ohnehin, weil das Rendern
+// rein ist (Invariante 4).
+func TestKontextdateiVerschwindet(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := execRun(t, p, `printf '{"note":"%s"}' "$GEWERK_CONTEXT_FILE"`); err != nil {
+		t.Fatal(err)
+	}
+	fin := events(t, p, event.TypeRunFinished)
+	_ = fin
+	// Die Datei aus dem Bericht darf nicht mehr existieren.
+	res, err := execRun(t, p, `printf '{"note":"%s"}' "$GEWERK_CONTEXT_FILE"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Note == "" {
+		t.Fatal("kein Pfad gemeldet")
+	}
+	if _, err := os.Stat(res.Note); err == nil {
+		t.Fatalf("Kontextdatei %s liegt noch herum", res.Note)
+	}
+}

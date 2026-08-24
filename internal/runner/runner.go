@@ -1,0 +1,136 @@
+// Package runner startet einen Agenten für einen Lauf.
+//
+// Ein Runner ist ein Prozess, kein eingebauter Anbieter — dieselbe Bauform,
+// die §4.3 für Gates wählt, und aus demselben Grund: das Framework muss nichts
+// über Sprachen, Modelle oder Werkzeugoberflächen wissen. §7 verlangt genau
+// das ("Runner-Adapter halten: Claude Code und andere müssen später ohne
+// Kernumbau anschließbar sein").
+//
+//	stdin:  { run, task, role, state, context, allowed_next, artifact, … }
+//	stdout: { usage: [...], compactions: [...], note }
+//	exit:   0 = gelaufen, != 0 = der Runner ist kaputt
+//
+// Anders als bei `cmd`-Gates ist ein Exitcode ungleich null hier *kein*
+// Urteil. Ein Runner fällt keine Entscheidung über die Aufgabe; das tun die
+// Gates beim Übergang, den der Agent selbst über die CLI auslöst.
+package runner
+
+import (
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/easyt1ger/gewerk/internal/proc"
+	"github.com/easyt1ger/gewerk/internal/usage"
+)
+
+// DefaultTimeout begrenzt einen Lauf. Großzügig, weil ein Agent lange
+// arbeiten darf — aber nicht unbegrenzt, sonst hängt das Board an einem
+// Prozess, den niemand mehr beobachtet.
+const DefaultTimeout = 30 * time.Minute
+
+// Artifact beschreibt die Ergebnisdatei, die der Lauf schreiben muss.
+//
+// §4.8: "Jeder Lauf endet mit einem vorgeschriebenen Artefakt-Write." Damit
+// der Agent das erfüllen kann, muss er wissen, was verlangt ist — die Angabe
+// stammt aus dem Artefakt-Gate der Kante, die er nehmen soll.
+type Artifact struct {
+	Path     string   `json:"path"`
+	Sections []string `json:"sections,omitempty"`
+	// For nennt die Zielspalte, für die dieses Artefakt verlangt wird.
+	For string `json:"for"`
+}
+
+// Request ist die Eingabe eines Runners.
+type Request struct {
+	Run       string `json:"run"`
+	Task      string `json:"task"`
+	Title     string `json:"title,omitempty"`
+	Role      string `json:"role"`
+	State     string `json:"state"`
+	Workspace string `json:"workspace"`
+
+	// Context ist der gerenderte Kontext (§4.7).
+	Context string `json:"context"`
+	// ContextFile ist derselbe Text als Datei, für Runner, die einen Pfad
+	// erwarten statt eines Stroms.
+	ContextFile string `json:"context_file,omitempty"`
+
+	AllowedNext []string   `json:"allowed_next"`
+	Artifacts   []Artifact `json:"artifacts,omitempty"`
+	// Commands nennt die Kommandos, die die Rolle aufrufen darf (§4.6).
+	Commands []string `json:"commands,omitempty"`
+}
+
+// Result ist das, was nach einem Lauf feststeht.
+type Result struct {
+	Report   usage.Report
+	Output   string
+	Duration time.Duration
+}
+
+// Spec ist die Konfiguration eines Runners.
+type Spec struct {
+	Name    string
+	Command string
+	Timeout time.Duration
+}
+
+// Run führt den Runner aus.
+//
+// Der Fehler bedeutet immer: der Runner selbst hat versagt (nicht startbar,
+// Zeitüberschreitung, Exitcode ungleich null, unlesbare Ausgabe). Was die
+// Aufgabe angeht, entscheidet nicht der Runner, sondern das Gate am Übergang.
+func Run(s Spec, req Request) (*Result, error) {
+	timeout := s.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+	started := time.Now()
+	out, err := proc.Run(proc.Call{
+		Name:    "runner " + strconv.Quote(s.Name),
+		Command: s.Command,
+		Dir:     req.Workspace,
+		Stdin:   req,
+		Env: map[string]string{
+			"GEWERK_RUN":          req.Run,
+			"GEWERK_TASK":         req.Task,
+			"GEWERK_ROLE":         req.Role,
+			"GEWERK_STATE":        req.State,
+			"GEWERK_CONTEXT_FILE": req.ContextFile,
+			"GEWERK_ALLOWED_NEXT": strings.Join(req.AllowedNext, ","),
+			"GEWERK_ARTIFACT":     firstArtifact(req.Artifacts),
+		},
+		Timeout: timeout,
+	})
+	elapsed := time.Since(started)
+	if err != nil {
+		return nil, err
+	}
+	if !out.OK() {
+		return nil, fmt.Errorf("runner %q endete mit Exitcode %d\n%s",
+			s.Name, out.ExitCode, out.Tail(20))
+	}
+
+	res := &Result{Output: out.Tail(20), Duration: elapsed}
+	trimmed := strings.TrimSpace(string(out.Stdout))
+	if trimmed == "" {
+		// Ein Runner ohne Bericht ist erlaubt: nicht jeder Adapter kann
+		// Nutzungsdaten liefern. Der Lauf gilt trotzdem als geschehen.
+		return res, nil
+	}
+	if err := json.Unmarshal([]byte(trimmed), &res.Report); err != nil {
+		return nil, fmt.Errorf("runner %q: Ausgabe ist kein Nutzungsbericht: %w\n%s",
+			s.Name, err, out.Tail(5))
+	}
+	return res, nil
+}
+
+func firstArtifact(as []Artifact) string {
+	if len(as) == 0 {
+		return ""
+	}
+	return as[0].Path
+}

@@ -81,9 +81,6 @@
             "description": "Bedingungen, die vor dem Übergang erfüllt sein müssen. Werden in der angegebenen Reihenfolge ausgeführt; das erste Gate, das ablehnt, bricht ab.",
             "items": {
               "type": "object",
-              "required": [
-                "run"
-              ],
               "additionalProperties": false,
               "properties": {
                 "name": {
@@ -93,17 +90,89 @@
                 "type": {
                   "type": "string",
                   "enum": [
-                    "cmd"
+                    "cmd",
+                    "artifact"
                   ],
                   "default": "cmd",
-                  "description": "Gate-Typ. M1 kennt nur `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist (0 = bestanden). Die Typen schema, judge und quorum aus §4.3 kommen mit späteren Meilensteinen."
+                  "description": "Gate-Typ. `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist (0 = bestanden). `artifact`: prüft die Ergebnisdatei eines Laufs auf Existenz und Struktur (§4.8) — ohne sie startet der nächste Agent blind. Die Typen schema, judge und quorum aus §4.3 kommen mit späteren Meilensteinen."
                 },
                 "run": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Shell-Zeile, ausgeführt im Projektwurzelverzeichnis. Die Gate-Eingabe (§4.3) liegt als JSON auf stdin; zusätzlich sind GEWERK_TASK, GEWERK_FROM, GEWERK_TO und GEWERK_GATE gesetzt."
+                  "description": "Nur für `cmd`: Shell-Zeile, ausgeführt im Projektwurzelverzeichnis. Die Gate-Eingabe (§4.3) liegt als JSON auf stdin; zusätzlich sind GEWERK_TASK, GEWERK_FROM, GEWERK_TO und GEWERK_GATE gesetzt."
+                },
+                "artifact": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Nur für `artifact`: Dateiname im Artefaktverzeichnis der Aufgabe (.gewerk/tasks/<id>/). Ein Dateiname, kein Pfad."
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Nur für `artifact`: Überschriften, die in der Datei stehen und Text enthalten müssen. Eine leere Überschrift zählt als fehlend."
                 }
-              }
+              },
+              "anyOf": [
+                {
+                  "required": [
+                    "run"
+                  ]
+                },
+                {
+                  "required": [
+                    "artifact"
+                  ]
+                }
+              ],
+              "allOf": [
+                {
+                  "if": {
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "cmd"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "run"
+                    ],
+                    "not": {
+                      "required": [
+                        "artifact"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "artifact"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "artifact"
+                    ],
+                    "not": {
+                      "required": [
+                        "run"
+                      ]
+                    }
+                  }
+                }
+              ]
             }
           }
         }
@@ -246,6 +315,40 @@
                 }
               }
             }
+          },
+          "runner": {
+            "type": "string",
+            "description": "Adapter aus `runners`, mit dem `gewerk run` diese Rolle ausführt."
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Die Kommandos, die diese Rolle aufrufen darf (§4.6). Leer heißt: keines. §5.2 rät zu sechs bis acht Verben — die Trefferquote fällt mit der Größe der Werkzeugoberfläche."
+          }
+        }
+      }
+    },
+    "runners": {
+      "type": "object",
+      "description": "Agenten-Adapter (§7). Ein Runner ist ein Prozess, kein eingebauter Anbieter — dieselbe Bauform wie ein Gate, damit das Framework nichts über Modelle oder Werkzeugoberflächen wissen muss. Er bekommt die Lauf-Beschreibung als JSON auf stdin und schreibt einen Nutzungsbericht auf stdout.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "run"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "run": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Shell-Zeile, ausgeführt im Projektwurzelverzeichnis. Zusätzlich zu stdin sind GEWERK_RUN, GEWERK_TASK, GEWERK_ROLE, GEWERK_STATE, GEWERK_CONTEXT_FILE, GEWERK_ALLOWED_NEXT und GEWERK_ARTIFACT gesetzt."
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Höchstlaufzeit als Dauer, etwa \"30m\". Ohne Angabe 30 Minuten."
           }
         }
       }

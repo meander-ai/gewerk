@@ -30,10 +30,18 @@ type ContextView struct {
 	explain bool
 }
 
-func showContext(c *Ctx, a Args) (*ContextView, error) {
-	id := a.Str("task")
-	roleName := a.Str("role")
+// bundle ist der aufgebaute Kontext einer Aufgabe für eine Rolle. `context`,
+// `next` und `run` brauchen dasselbe; hier steht es einmal.
+type bundle struct {
+	Task     *task.Task
+	State    string
+	Markdown string
+	Blocks   []render.Block
+	Explain  *assemble.Report
+	Tokens   int
+}
 
+func buildBundle(c *Ctx, id, roleName string) (*bundle, error) {
 	board, err := c.Project.Board()
 	if err != nil {
 		return nil, err
@@ -70,7 +78,6 @@ func showContext(c *Ctx, a Args) (*ContextView, error) {
 	if err != nil {
 		return nil, err
 	}
-
 	res, err := assemble.Build(assemble.Request{
 		Tree: tree, Config: c.Project.Config, Task: tk,
 		State: pt.State, Role: roleName, Events: evs,
@@ -79,19 +86,31 @@ func showContext(c *Ctx, a Args) (*ContextView, error) {
 		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error()}
 	}
 
-	blocks := render.Blocks(res.Input)
-	v := &ContextView{
-		Task: id, Role: roleName, State: pt.State,
-		Markdown:     render.Markdown(res.Input),
-		Blocks:       blocks,
-		StableTokens: res.Explain.StableTokens,
-		explain:      a.Flag("explain"),
+	b := &bundle{
+		Task: tk, State: pt.State,
+		Markdown: render.Markdown(res.Input),
+		Blocks:   render.Blocks(res.Input),
+		Explain:  res.Explain,
 	}
-	for _, b := range blocks {
-		v.Tokens += b.Tokens()
+	for _, blk := range b.Blocks {
+		b.Tokens += blk.Tokens()
+	}
+	return b, nil
+}
+
+func showContext(c *Ctx, a Args) (*ContextView, error) {
+	b, err := buildBundle(c, a.Str("task"), a.Str("role"))
+	if err != nil {
+		return nil, err
+	}
+	v := &ContextView{
+		Task: a.Str("task"), Role: a.Str("role"), State: b.State,
+		Markdown: b.Markdown, Blocks: b.Blocks,
+		Tokens: b.Tokens, StableTokens: b.Explain.StableTokens,
+		explain: a.Flag("explain"),
 	}
 	if v.explain {
-		v.Explain = res.Explain
+		v.Explain = b.Explain
 	}
 	return v, nil
 }

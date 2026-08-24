@@ -13,6 +13,7 @@ import (
 
 	"github.com/easyt1ger/gewerk/internal/brand"
 	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/easyt1ger/gewerk/internal/pricing"
 	"github.com/easyt1ger/gewerk/internal/task"
 )
 
@@ -24,6 +25,7 @@ func TestInitLegtLayoutAn(t *testing.T) {
 	// §3: das Verzeichnislayout im Zielprojekt.
 	for _, p := range []string{
 		"config.json", "config.schema.json", "schema.json",
+		"pricing.json", "pricing.schema.json",
 		"tasks", "events", "gates", "views",
 	} {
 		if _, err := os.Stat(filepath.Join(root, brand.Dir, p)); err != nil {
@@ -60,8 +62,9 @@ func TestInitIstWiederholbar(t *testing.T) {
 	if string(got) != eigen {
 		t.Fatalf("eigene Config wurde überschrieben:\n%s", got)
 	}
-	if len(res.Skipped) != 1 {
-		t.Fatalf("skipped = %v, erwartet die Config", res.Skipped)
+	// Beide nutzer-eigenen Dateien bleiben unangetastet.
+	if strings.Join(res.Skipped, ",") != ".gewerk/runners/pi.sh,.gewerk/config.json,.gewerk/pricing.json" {
+		t.Fatalf("skipped = %v", res.Skipped)
 	}
 }
 
@@ -98,6 +101,58 @@ func compile(t *testing.T, name string, raw []byte) *jsonschema.Schema {
 // ausgelieferte Beispielconfig wird gegen das ausgelieferte Schema validiert.
 // Ohne diesen Test wäre die Vervollständigung im Editor beliebig falsch, ohne
 // dass es jemandem auffiele.
+// TestPreistabelleErfuelltSchema: dieselbe Zusage wie für die Config — was
+// init ausliefert, muss durch das mitgelieferte Schema kommen.
+func TestPreistabelleErfuelltSchema(t *testing.T) {
+	s := compile(t, "pricing.schema.json", pricingSchema)
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(defaultPricing))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Validate(doc); err != nil {
+		t.Fatalf("Preistabelle verletzt das eigene Schema:\n%v", err)
+	}
+}
+
+// TestPreistabelleLaedt prüft, was M3 von ihr braucht: die Version, die in
+// jedes Nutzungsereignis gestempelt wird.
+func TestPreistabelleLaedt(t *testing.T) {
+	root := t.TempDir()
+	if _, err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	tab, err := pricing.Load(root)
+	if err != nil {
+		t.Fatalf("Preistabelle wird von der eigenen Prüfung abgelehnt: %v", err)
+	}
+	if tab == nil || tab.Version == "" {
+		t.Fatal("keine Version")
+	}
+	// §4.5: Sätze, die niemand nachgeschlagen hat, bleiben null statt geraten.
+	r, ok := tab.Models["claude-opus-5"]
+	if !ok || r.Input == nil || r.Output == nil {
+		t.Fatalf("Grundsätze fehlen: %+v", r)
+	}
+	if r.CacheRead != nil || r.CacheWrite != nil {
+		t.Fatal("Cache-Sätze sind gefüllt — sie waren nicht belegt und sollen null bleiben")
+	}
+}
+
+// TestFehlendePreistabelleIstKeinFehler: ein Lauf soll nicht daran scheitern,
+// dass niemand Preise gepflegt hat.
+func TestFehlendePreistabelleIstKeinFehler(t *testing.T) {
+	tab, err := pricing.Load(t.TempDir())
+	if err != nil {
+		t.Fatalf("fehlende Tabelle als Fehler gemeldet: %v", err)
+	}
+	if tab != nil {
+		t.Fatal("Tabelle aus dem Nichts")
+	}
+	if pricing.VersionOf(nil) != "" {
+		t.Fatal("Version aus dem Nichts")
+	}
+}
+
 func TestStandardconfigErfuelltSchema(t *testing.T) {
 	s := compile(t, "config.schema.json", configSchema)
 	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(defaultConfig))
@@ -150,6 +205,8 @@ func TestSchemaKenntAlleFelder(t *testing.T) {
 		{"scope", configSchema, []string{"scopes", "additionalProperties"}, reflect.TypeOf(config.Scope{})},
 		{"stateScope", configSchema, []string{"states", "additionalProperties"}, reflect.TypeOf(config.StateScope{})},
 		{"role", configSchema, []string{"roles", "additionalProperties"}, reflect.TypeOf(config.Role{})},
+		{"runner", configSchema, []string{"runners", "additionalProperties"}, reflect.TypeOf(config.Runner{})},
+		{"gate", configSchema, []string{"transitions", "items", "gates", "items"}, reflect.TypeOf(config.Gate{})},
 		{"layer", configSchema, []string{"roles", "additionalProperties", "layers", "items"}, reflect.TypeOf(config.LayerSpec{})},
 		{"task", taskSchema, nil, reflect.TypeOf(task.Task{})},
 	}

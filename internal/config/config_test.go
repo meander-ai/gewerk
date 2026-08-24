@@ -79,10 +79,33 @@ func TestRejects(t *testing.T) {
 			"kein Zustand",
 		},
 		{
-			// M1 kennt nur cmd; ein Gate, das nie läuft, darf nicht durchrutschen.
+			// Ein Gate-Typ aus einem späteren Meilenstein darf nicht
+			// durchrutschen — es liefe nie und niemandem fiele es auf.
 			"gate-typ aus spaeterem meilenstein",
 			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","run":"x"}]}]}`,
-			"nicht unterstützt",
+			"unbekannter Gate-Typ",
+		},
+		{
+			"artefakt-gate ohne dateinamen",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"artifact"}]}]}`,
+			"`artifact` fehlt",
+		},
+		{
+			// Der Name adressiert eine Datei im Artefaktverzeichnis der
+			// Aufgabe. Ein Pfad führte da heraus.
+			"artefakt-gate mit pfad",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"artifact","artifact":"../../etc/passwd"}]}]}`,
+			"Dateiname, kein Pfad",
+		},
+		{
+			"artefakt-gate mit run",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"artifact","artifact":"d.md","run":"x"}]}]}`,
+			"`run` gehört zum Typ",
+		},
+		{
+			"cmd-gate mit artefaktfeldern",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"cmd","run":"x","artifact":"d.md"}]}]}`,
+			"gehören zum Typ",
 		},
 		{
 			"gate ohne run",

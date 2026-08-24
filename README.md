@@ -5,7 +5,7 @@
 Board, Workflow und Kontext als lesbare Dateien im Repo. Der Zustand liegt in
 einem append-only Event-Log; das Board ist eine Projektion darüber.
 
-**Stand: M2** — Kern und Kontext-Renderer. Keine Agenten-Anbindung, keine
+**Stand: M3** — Kern, Kontext-Renderer und Agenten-Anbindung. Keine
 Auswertung, keine Parallelität. Siehe HANDOVER.md §8.
 
 ## Bauen
@@ -68,6 +68,78 @@ Ein Gate hängt an einer Kante:
 
 Exitcode 0 heißt bestanden. Warum das von §4.3 abweicht, steht in
 [ADR 0004](docs/adr/0004-cmd-gate-exitcode.md).
+
+## Ein Lauf ohne menschliches Zutun
+
+```sh
+gewerk next --role dev --json     # eine Aufgabe plus Kontext — keine Auswahl
+gewerk run --task 104 --role dev  # startet den Agenten, zeichnet auf
+```
+
+`next` gibt genau *einen* Task. §5.2 lehnt eine Liste ausdrücklich ab: der
+Agent bekommt eine Arbeitsanweisung. Die Antwort nennt auch, was zu schreiben
+ist:
+
+```
+104  OAuth Refresh
+  rolle        dev
+  spalte       doing
+  weiter nach  review
+  zu schreiben .gewerk/tasks/104/umsetzung.md  (für review)
+               Abschnitte: Umsetzungsnotiz
+```
+
+Ohne diese Datei lehnt das Artefakt-Gate den Übergang ab. Das ist die
+tragende Bedingung dafür, dass es ohne Orchestrator geht (§4.8): kein Lauf
+endet, ohne sein Ergebnis ins Dokument zu schreiben, sonst startet der
+nächste Agent blind.
+
+`gewerk run` bewegt nichts. Es startet den Agenten und schreibt auf, was
+anfällt — den Übergang löst der Agent selbst über die CLI aus, und dort
+prüfen die Gates.
+
+## Was im Log über Kosten steht
+
+```json
+{"type":"llm_request","attrs":{
+   "model":"claude-opus-5","provider":"anthropic",
+   "input":4210,"output":880,"cache_read":18400,"cache_write":2100,
+   "reasoning":310,"pricing_version":"2026-06"},
+ "rel":[{"object":"run-ee04c8","qualifier":"emitted_by"},
+        {"object":"role-dev","qualifier":"acting_as"},
+        {"object":"task-104","qualifier":"charged_to"}]}
+```
+
+Kein Geldbetrag — nur die Preisversion, mit der später umgerechnet wird
+(§4.5: "Token sind Fakten, Geld ist abgeleitet"). Die Klassen stehen einzeln,
+weil sie einzeln kosten. `reasoning` ist dabei ein *Teil* von `output`, nicht
+zusätzlich dazu; Aufsummieren zählte doppelt.
+
+`compaction` ist ein eigener Ereignistyp mit Relation **nur zum Lauf** — sonst
+verzerrte Kontext-Management die Kosten der Aufgabe.
+
+## Agenten anschließen
+
+Ein Runner ist ein Prozess, wie ein Gate:
+
+```json
+"runners": { "pi": { "run": "sh .gewerk/runners/pi.sh", "timeout": "30m" } },
+"roles": {
+  "dev": {
+    "runner":   "pi",
+    "commands": ["task.move", "task.show", "next"]
+  }
+}
+```
+
+`commands` ist die Werkzeugoberfläche der Rolle. Sie wird an einer Stelle
+geprüft, vor jedem Kommando — ein neu hinzugefügtes Kommando ist damit
+standardmäßig geschützt statt standardmäßig offen.
+
+`init` legt `.gewerk/runners/pi.sh` an und überschreibt es nie: Modell,
+Denktiefe und Werkzeugwahl sind deine Entscheidungen. Ein Adapter für einen
+anderen Agenten ist eine weitere Datei — siehe
+[ADR 0008](docs/adr/0008-runner-als-prozess.md).
 
 ## Was `--explain` beantwortet
 
@@ -157,7 +229,11 @@ internal/
   task/              Frontmatter; setzt Invariante 1 durch
   event/             append-only JSONL
   projection/        events -> Board-Zustand (die Wahrheit)
-  gate/              Gate-Protokoll §4.3, Typ `cmd`
+  proc/              Prozessaufrufe, gemeinsam für Gates und Runner
+  gate/              Gate-Protokoll §4.3, Typen `cmd` und `artifact`
+  runner/            Agenten-Adapter; hier und nur hier steht Pi-Wissen
+  usage/             Token-Klassen; kein Geldfeld, mit Absicht
+  pricing/           versionierte Preistabelle
   scope/             Rechte: Schnittmenge und Sperrliste, getrennt
   render/            reine Funktion: Eingabe -> Blöcke -> Markdown
   assemble/          sammelt ein, was render braucht; hier lebt jede Unreinheit
@@ -181,14 +257,23 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0004](docs/adr/0004-cmd-gate-exitcode.md) — `cmd` ist ein Adapter, nicht ein Protokoll-Gate
 - [0005](docs/adr/0005-rendering-format.md) — Blockliste ist die Schnittstelle, Markdown eine Serialisierung
 - [0006](docs/adr/0006-berechtigungen.md) — der Nullwert ist das Universum
+- [0007](docs/adr/0007-assign-haengt-an-der-ausgehenden-kante.md) — `assign` bindet an die ausgehende Kante
+- [0008](docs/adr/0008-runner-als-prozess.md) — ein Runner ist ein Prozess
 
 ## Als Nächstes
 
-M3 laut HANDOVER.md §8: `gewerk next`, Pi-Adapter, Usage-Events,
-Artefakt-Write-Gate. Erfolgskriterium ist, dass ein Task ohne menschliches
-Zutun von `ready` nach `review` läuft.
+M4 laut HANDOVER.md §8: OCEL-Export und `gewerk cost`. Erfolgskriterium ist,
+dass pm4py den Export öffnet und Kosten pro Rolle und Spalte abfragbar sind.
 
-Vorbereitet ist dafür: `context` rendert bereits die Arbeitsanweisung, die
-`next` mitliefern soll; die Command-Registry nimmt `next` als weiteren
-Eintrag auf; und der Renderer ist rein, sodass sich der von einem Lauf
-gesehene Kontext nachträglich exakt rekonstruieren lässt.
+Vorbereitet ist dafür: das Log trägt bereits Token-Klassen einzeln und
+qualifizierte Relationen (`charged_to` gegen `works_on`), sodass sich
+Divergenz erst beim Auswerten auflösen lässt; die Preistabelle ist versioniert
+und jedes Nutzungsereignis nennt ihre Version. Offen bleibt bewusst, welche
+Sätze für Cache-Klassen gelten — sie stehen als `null` in der Tabelle, und die
+Auswertung soll das melden statt darüber hinwegzurechnen.
+
+Eine Einschränkung von M3: Pi hat auf dieser Maschine keine Zugangsdaten, ein
+Lauf mit einem echten Modell fand deshalb nicht statt. Geprüft sind der
+Parser gegen einen aufgezeichneten Strom, das Runner-Protokoll und der
+vollständige Kreis mit einem Runner, der tut, was ein Agent täte. Ungeprüft
+bleibt allein, ob `pi.sh` die Flags richtig setzt.

@@ -54,6 +54,14 @@ const (
 	TypeTaskCreated   = "task_created"
 	TypeTaskMoved     = "task_moved"
 	TypeGateEvaluated = "gate_evaluated"
+
+	// Ab M3.
+	TypeRunStarted  = "run_started"
+	TypeRunFinished = "run_finished"
+	TypeLLMRequest  = "llm_request"
+	// TypeCompaction hat laut §4.5 ausdrücklich *nur* eine Relation zum Run
+	// und nie zum Task: sonst verzerrt Kontext-Management die Task-Kosten.
+	TypeCompaction = "compaction"
 )
 
 // Objekt-IDs. §4.4 nennt die Objekttypen task, role, run, gate, artifact,

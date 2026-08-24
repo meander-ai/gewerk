@@ -176,3 +176,80 @@ func TestM1ConfigLaedtWeiter(t *testing.T) {
 		t.Fatal("Access für eine undefinierte Rolle hat funktioniert")
 	}
 }
+
+// --- M3 ---
+
+const m3 = scopes + `,
+ "runners":{"probe":{"run":"sh x.sh","timeout":"5m"}},
+ "roles":{"dev":{"grant":["frontend"],"runner":"probe","commands":["task.move","next"]}}`
+
+// TestKommandoflaeche ist §4.6: die Werkzeugoberfläche einer Rolle. Standard
+// ist eng — wer nichts nennt, darf nichts.
+func TestKommandoflaeche(t *testing.T) {
+	c := load(t, m3)
+	if !c.MayRun("dev", "task.move") {
+		t.Error("erlaubtes Kommando verweigert")
+	}
+	if c.MayRun("dev", "task.create") {
+		t.Error("nicht genanntes Kommando erlaubt")
+	}
+	if c.MayRun("gibtsnicht", "task.move") {
+		t.Error("unbekannte Rolle darf etwas — sie muss zufallen, nicht aufgehen")
+	}
+	leer := load(t, scopes+`,"roles":{"stumm":{"grant":["frontend"]}}`)
+	if leer.MayRun("stumm", "task.move") {
+		t.Error("Rolle ohne `commands` darf etwas")
+	}
+}
+
+func TestRunnerAufloesung(t *testing.T) {
+	c := load(t, m3)
+	name, r, err := c.RunnerFor("dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name != "probe" || r.Run != "sh x.sh" || r.Timeout != "5m" {
+		t.Fatalf("Runner = %q %+v", name, r)
+	}
+	if _, _, err := c.RunnerFor("gibtsnicht"); err == nil {
+		t.Error("Runner für unbekannte Rolle aufgelöst")
+	}
+	ohne := load(t, scopes+`,"roles":{"stumm":{"grant":["frontend"]}}`)
+	if _, _, err := ohne.RunnerFor("stumm"); err == nil {
+		t.Error("Rolle ohne `runner` aufgelöst")
+	}
+}
+
+func TestM3ConfigWirdGeprueft(t *testing.T) {
+	cases := map[string]struct{ cfg, want string }{
+		"runner ohne run": {
+			`"runners":{"r":{}}`, "`run` fehlt"},
+		"runner mit unsinniger dauer": {
+			`"runners":{"r":{"run":"x","timeout":"bald"}}`, "keine Dauer"},
+		"rolle zeigt auf fehlenden runner": {
+			`"roles":{"r":{"runner":"weg"}}`, "Runner \"weg\" ist nicht definiert"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := Load(write(t, "{\"version\":1,"+board+","+tc.cfg+"}"))
+			if err == nil {
+				t.Fatalf("angenommen, erwartet Ablehnung mit %q", tc.want)
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("Fehler = %q", err)
+			}
+		})
+	}
+}
+
+// TestUnbekanntesKommandoInDerRolle: ein Tippfehler in `commands` soll beim
+// Laden auffallen und nicht als stille Verweigerung zur Laufzeit.
+func TestUnbekanntesKommandoInDerRolle(t *testing.T) {
+	SetCommandCheck(func(name string) bool { return name == "task.move" })
+	defer SetCommandCheck(func(string) bool { return true })
+
+	_, err := Load(write(t, "{\"version\":1,"+board+`,"roles":{"r":{"commands":["task.mvoe"]}}}`))
+	if err == nil || !strings.Contains(err.Error(), "kein Kommando") {
+		t.Fatalf("Fehler = %v", err)
+	}
+}

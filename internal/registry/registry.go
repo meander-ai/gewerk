@@ -242,6 +242,50 @@ var commands = []Command{
 		Human: contextHuman,
 	},
 	{
+		Name:    "next",
+		Summary: "gibt genau eine Aufgabe samt Kontext für eine Rolle",
+		Args: []Arg{
+			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, für die gesucht wird"},
+		},
+		NeedsProject: true,
+		// §5.2: das Einstiegskommando für Agenten.
+		AgentVisible: true,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return showNext(c, a)
+		},
+		Human: nextHuman,
+	},
+	{
+		Name:    "run",
+		Summary: "führt einen Lauf für eine Aufgabe und Rolle aus",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
+			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, unter der gelaufen wird"},
+		},
+		NeedsProject: true,
+		// Läufe löst ein Mensch aus (§4.8: kein Orchestrator). Ein Agent, der
+		// Läufe starten dürfte, wäre einer.
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return doRun(c, a)
+		},
+		Human: runHuman,
+	},
+	{
+		Name:    "usage",
+		Summary: "wandelt den Ereignisstrom eines Agenten in einen Nutzungsbericht",
+		Args: []Arg{
+			{Name: "from", Type: TypeStr, Required: true, Desc: "Format des Stroms, etwa `pi`"},
+			{Name: "task", Type: TypeTaskRef, Desc: "Aufgabe, der die Aufrufe zugerechnet werden"},
+		},
+		NeedsProject: false,
+		AgentVisible: false,
+		Effect:       doUsage,
+		// Die Textform ist hier der nackte Bericht: Adapter-Skripte leiten
+		// ihn unverändert weiter und sollen keinen Envelope auspacken müssen.
+		Human: usageHuman,
+	},
+	{
 		Name:         "board.show",
 		Summary:      "zeigt das Board, projiziert aus dem Event-Log",
 		NeedsProject: true,

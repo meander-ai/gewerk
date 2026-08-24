@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/bmatcuk/doublestar/v4"
 
@@ -60,6 +61,90 @@ type Role struct {
 	// §4.6 — deny ist "nur zentral änderbar" und "überstimmt alles".
 	Deny   []string    `json:"deny,omitempty"`
 	Layers []LayerSpec `json:"layers,omitempty"`
+
+	// Runner nennt den Adapter, mit dem `gewerk run` diese Rolle ausführt.
+	Runner string `json:"runner,omitempty"`
+	// Commands ist die Werkzeugoberfläche der Rolle (§4.6). Leer heißt: die
+	// Rolle darf kein Kommando aufrufen — §4.6 nennt als Standard "eng", und
+	// eine Rolle, die alles darf, wäre keine Rolle.
+	Commands []string `json:"commands,omitempty"`
+}
+
+// Runner ist ein Agenten-Adapter (§7).
+type Runner struct {
+	Run string `json:"run"`
+	// Timeout als Dauer, etwa "30m". Leer heißt: der Vorgabewert.
+	Timeout string `json:"timeout,omitempty"`
+}
+
+// MayRun sagt, ob eine Rolle ein Kommando aufrufen darf.
+//
+// Fällt die Rolle weg oder ist sie unbekannt, ist die Antwort nein. §4.6
+// verlangt Verengung; eine unbekannte Rolle darf nicht mehr dürfen als eine
+// bekannte mit leerer Liste.
+func (c *Config) MayRun(roleName, command string) bool {
+	r, ok := c.Roles[roleName]
+	if !ok {
+		return false
+	}
+	for _, allowed := range r.Commands {
+		if allowed == command {
+			return true
+		}
+	}
+	return false
+}
+
+// RunnerFor liefert den Adapter einer Rolle.
+func (c *Config) RunnerFor(roleName string) (string, Runner, error) {
+	r, ok := c.Roles[roleName]
+	if !ok {
+		return "", Runner{}, fmt.Errorf("rolle %q ist nicht definiert", roleName)
+	}
+	if r.Runner == "" {
+		return "", Runner{}, fmt.Errorf("rolle %q hat keinen `runner`", roleName)
+	}
+	run, ok := c.Runners[r.Runner]
+	if !ok {
+		return "", Runner{}, fmt.Errorf("rolle %q verweist auf den Runner %q, den es nicht gibt", roleName, r.Runner)
+	}
+	return r.Runner, run, nil
+}
+
+// RoleActsIn sagt, ob eine Rolle in dieser Spalte etwas zu tun hat.
+//
+// `assign` bindet an die *ausgehende* Kante: `{"from":"ready","to":"doing",
+// "assign":"dev"}` heißt "diesen Übergang führt der dev aus", nicht "wer in
+// doing landet, gehört dem dev".
+//
+// §4.1 zeigt `assign` ohne zu sagen, an welchem Ende es hängt. Entschieden
+// wird es durch §8: das Erfolgskriterium von M3 lautet, dass eine Aufgabe
+// "ohne menschliches Zutun von `ready` nach `review`" läuft. Unter der anderen
+// Lesart wäre in `ready` niemand zuständig und das Kriterium unerreichbar.
+// Siehe docs/adr/0007.
+//
+// Bewusst ein Prädikat und keine Funktion "die zuständige Rolle": aus einer
+// Spalte können mehrere Kanten mit verschiedenen Rollen führen — aus `ready`
+// etwa der Analyst nach `design` und der Entwickler nach `doing`. Das ist
+// nicht mehrdeutig, sondern schlicht Arbeit für beide.
+func (c *Config) RoleActsIn(state, role string) bool {
+	for _, t := range c.Transitions {
+		if t.From == state && t.Assign == role {
+			return true
+		}
+	}
+	return false
+}
+
+// StatesFor nennt die Spalten, in denen eine Rolle etwas zu tun hat.
+func (c *Config) StatesFor(role string) []string {
+	var out []string
+	for _, s := range c.Board.States {
+		if c.RoleActsIn(s, role) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // resolveGrant löst Scope- und Bundle-Namen zu Mustern auf.
@@ -246,8 +331,28 @@ func (c *Config) validateRoles() error {
 			return fmt.Errorf("states.%s: %w", name, err)
 		}
 	}
+	for _, name := range sortedKeys(c.Runners) {
+		if strings.TrimSpace(c.Runners[name].Run) == "" {
+			return fmt.Errorf("runner %q: `run` fehlt", name)
+		}
+		if d := c.Runners[name].Timeout; d != "" {
+			if _, err := time.ParseDuration(d); err != nil {
+				return fmt.Errorf("runner %q: `timeout` %q ist keine Dauer (etwa \"30m\"): %w", name, d, err)
+			}
+		}
+	}
 	for _, name := range c.RoleNames() {
 		r := c.Roles[name]
+		if r.Runner != "" {
+			if _, ok := c.Runners[r.Runner]; !ok {
+				return fmt.Errorf("rolle %q: Runner %q ist nicht definiert", name, r.Runner)
+			}
+		}
+		for _, cmd := range r.Commands {
+			if !knownCommand(cmd) {
+				return fmt.Errorf("rolle %q: %q ist kein Kommando", name, cmd)
+			}
+		}
 		if _, _, err := c.resolveGrant(r.Grant, "role."+name); err != nil {
 			return fmt.Errorf("rolle %q: %w", name, err)
 		}
@@ -356,4 +461,17 @@ func (c *Config) RoleRead(roleName string) scope.Set {
 		return scope.Empty()
 	}
 	return scope.Of(read...)
+}
+
+// knownCommand wird von der Registry gesetzt. Die Config kann nicht direkt auf
+// sie zugreifen — die Registry braucht die Config —, deshalb dieser Haken.
+// Ohne ihn ließe sich ein Tippfehler in `commands` erst zur Laufzeit
+// bemerken, und dann als stille Verweigerung.
+var knownCommand = func(string) bool { return true }
+
+// SetCommandCheck hinterlegt die Prüfung. Wird beim Start einmal aufgerufen.
+func SetCommandCheck(f func(string) bool) {
+	if f != nil {
+		knownCommand = f
+	}
 }

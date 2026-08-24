@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/easyt1ger/gewerk/pricing.schema.json",
+  "title": "gewerk Preistabelle",
+  "description": "Versionierte Umrechnung von Token in Geld (HANDOVER.md §4.5). Token werden im Event-Log als Fakten festgehalten; diese Tabelle wird erst beim Auswerten herangezogen. Ein `null`-Satz heißt: nicht nachgeschlagen. Die Auswertung rät nicht darüber hinweg, sondern meldet die Lücke.",
+  "type": "object",
+  "required": ["version", "currency", "per", "models"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Kennung dieser Tabelle. Jedes llm_request-Event trägt sie, damit später nachvollziehbar bleibt, welche Sätze zum Zeitpunkt des Laufs galten."
+    },
+    "source": { "type": "string", "description": "Woher die Sätze stammen. Beim Aktualisieren nachschlagen." },
+    "checked": { "type": "string", "description": "Wann die Sätze zuletzt geprüft wurden (JJJJ-MM-TT)." },
+    "currency": { "type": "string", "minLength": 1 },
+    "per": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Bezugsmenge der Sätze, üblicherweise 1000000 Token."
+    },
+    "models": {
+      "type": "object",
+      "description": "Sätze je Modell. Die Klassen werden einzeln geführt, weil sie einzeln kosten — Cache-Reads grob ein Zehntel, Cache-Writes ein Vielfaches.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "input":          { "type": ["number", "null"], "minimum": 0 },
+          "output":         { "type": ["number", "null"], "minimum": 0, "description": "Gilt für alle Ausgabetoken, Denktoken eingeschlossen — `reasoning` ist eine Teilmenge von `output`, kein Zusatz." },
+          "cache_read":     { "type": ["number", "null"], "minimum": 0 },
+          "cache_write":    { "type": ["number", "null"], "minimum": 0, "description": "Satz für Cache-Writes mit Standardvorhaltung." },
+          "cache_write_1h": { "type": ["number", "null"], "minimum": 0, "description": "Satz für den Anteil mit einstündiger Vorhaltung. Teilmenge von cache_write." }
+        }
+      }
+    }
+  }
+}
