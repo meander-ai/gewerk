@@ -629,11 +629,23 @@ func TestM3(t *testing.T) {
 	}
 
 	for i := 0; i < 4; i++ {
-		c, _, _ := run(t, root, "--json", "next", "--role", "dev")
+		c, out, _ := run(t, root, "--json", "next", "--role", "dev")
 		if c != 0 {
 			break // für dev liegt nichts mehr an
 		}
-		if c, _, e := run(t, root, "run", "--task", "104", "--role", "dev"); c != 0 {
+		// Die Aufgabe kommt aus der Antwort. Sie hier selbst zu benennen
+		// hieße, `run` zweimal zu prüfen statt die Auswahl von `next` —
+		// und genau die trägt das Erfolgskriterium.
+		var env struct {
+			Data struct{ Task string } `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(out), &env); err != nil {
+			t.Fatal(err)
+		}
+		if env.Data.Task == "" {
+			t.Fatalf("Durchlauf %d: next nennt keine Aufgabe:\n%s", i, out)
+		}
+		if c, _, e := run(t, root, "run", "--task", env.Data.Task, "--role", "dev"); c != 0 {
 			t.Fatalf("Lauf %d gescheitert: %s", i, e)
 		}
 	}

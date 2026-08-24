@@ -35,13 +35,22 @@ CLI geschrieben."
 # --append-system-prompt nimmt einen Dateipfad und hängt den Inhalt an.
 # Der Kontext steht damit im stabilen Teil des Prompts — §4.7 nennt das
 # gemeinsame Präfix den größten einzelnen Kostenhebel.
-pi --print --mode json \
-   --model "$MODEL" \
-   --thinking "$THINKING" \
-   --append-system-prompt "$GEWERK_CONTEXT_FILE" \
-   -- "$prompt" > "$stream" || true
+# Der Exitcode wird festgehalten und am Ende durchgereicht. Ihn zu
+# verschlucken wäre die schlimmere Variante: ein gescheiterter Aufruf (falsches
+# Modell, fehlende Zugangsdaten, Drosselung) sähe im Log aus wie ein Lauf, der
+# stattfand und nichts verbraucht hat.
+if pi --print --mode json \
+      --model "$MODEL" \
+      --thinking "$THINKING" \
+      --append-system-prompt "$GEWERK_CONTEXT_FILE" \
+      -- "$prompt" > "$stream"; then
+  rc=0
+else
+  rc=$?
+fi
 
 # Nutzungsdaten zur Laufzeit aus dem Strom dieses Laufs, nicht nachträglich
 # aus gespeicherten Sessions rekonstruiert (§7) — sonst fehlte die Zuordnung
-# zur Aufgabe.
+# zur Aufgabe. Auch bei einem Fehlschlag: was verbraucht wurde, ist verbraucht.
 gewerk usage --from pi --task "$GEWERK_TASK" < "$stream"
+exit "$rc"

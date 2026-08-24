@@ -109,22 +109,29 @@ func Run(s Spec, req Request) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	res := &Result{Output: out.Tail(20), Duration: elapsed}
+
+	// Der Bericht wird auch bei einem Fehlschlag gelesen. §4.5: Token sind
+	// Fakten — ein Lauf, der auf halber Strecke scheitert, hat trotzdem
+	// gekostet, und diese Kosten gehören ins Log. Der Fehler wird zusätzlich
+	// zurückgegeben, nicht statt des Berichts.
+	if trimmed := strings.TrimSpace(string(out.Stdout)); trimmed != "" {
+		if err := json.Unmarshal([]byte(trimmed), &res.Report); err != nil {
+			if out.OK() {
+				return nil, fmt.Errorf("runner %q: Ausgabe ist kein Nutzungsbericht: %w\n%s",
+					s.Name, err, out.Tail(5))
+			}
+			// Bei einem Fehlschlag ist unlesbare Ausgabe zu erwarten und
+			// nicht der eigentliche Befund.
+			res.Report = usage.Report{}
+		}
+	}
 	if !out.OK() {
-		return nil, fmt.Errorf("runner %q endete mit Exitcode %d\n%s",
+		return res, fmt.Errorf("runner %q endete mit Exitcode %d\n%s",
 			s.Name, out.ExitCode, out.Tail(20))
 	}
-
-	res := &Result{Output: out.Tail(20), Duration: elapsed}
-	trimmed := strings.TrimSpace(string(out.Stdout))
-	if trimmed == "" {
-		// Ein Runner ohne Bericht ist erlaubt: nicht jeder Adapter kann
-		// Nutzungsdaten liefern. Der Lauf gilt trotzdem als geschehen.
-		return res, nil
-	}
-	if err := json.Unmarshal([]byte(trimmed), &res.Report); err != nil {
-		return nil, fmt.Errorf("runner %q: Ausgabe ist kein Nutzungsbericht: %w\n%s",
-			s.Name, err, out.Tail(5))
-	}
+	// Ein Runner ohne Bericht ist erlaubt: nicht jeder Adapter kann
+	// Nutzungsdaten liefern. Der Lauf gilt trotzdem als geschehen.
 	return res, nil
 }
 

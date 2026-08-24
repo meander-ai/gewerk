@@ -114,7 +114,6 @@ func (p *Project) recordUsage(req runner.Request, rep usage.Report, priceVersion
 			"output":      u.Output,
 			"cache_read":  u.CacheRead,
 			"cache_write": u.CacheWrite,
-			"acting_role": req.Role,
 		}
 		if u.Provider != "" {
 			attrs["provider"] = u.Provider

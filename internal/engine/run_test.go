@@ -62,6 +62,9 @@ const report = `{"usage":[{"model":"claude-opus-5","provider":"anthropic",
  "compactions":[{"tokens_before":120000,"tokens_after":31000}],
  "note":"fertig"}`
 
+// reportScript gibt den Beispielbericht aus.
+var reportScript = "printf '%s' '" + report + "'"
+
 func execRun(t *testing.T, p *Project, body string) (*RunResult, error) {
 	t.Helper()
 	return p.ExecuteRun(runnerScript(t, body),
@@ -75,7 +78,7 @@ func TestLaufSchreibtNutzungsereignisse(t *testing.T) {
 	if _, err := p.Create("1", "Probe", Human()); err != nil {
 		t.Fatal(err)
 	}
-	res, err := execRun(t, p, "cat <<'EOF'\n"+report+"\nEOF")
+	res, err := execRun(t, p, reportScript)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +120,7 @@ func TestKeinGeldImLog(t *testing.T) {
 	if _, err := p.Create("1", "Probe", Human()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := execRun(t, p, "cat <<'EOF'\n"+report+"\nEOF"); err != nil {
+	if _, err := execRun(t, p, reportScript); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(p.Dir("events"), "2026-08.jsonl"))
@@ -144,7 +147,7 @@ func TestCompactionKenntNurDenLauf(t *testing.T) {
 	if _, err := p.Create("1", "Probe", Human()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := execRun(t, p, "cat <<'EOF'\n"+report+"\nEOF"); err != nil {
+	if _, err := execRun(t, p, reportScript); err != nil {
 		t.Fatal(err)
 	}
 	comp := events(t, p, event.TypeCompaction)
@@ -236,12 +239,6 @@ func TestKontextdateiVerschwindet(t *testing.T) {
 	if _, err := p.Create("1", "Probe", Human()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := execRun(t, p, `printf '{"note":"%s"}' "$GEWERK_CONTEXT_FILE"`); err != nil {
-		t.Fatal(err)
-	}
-	fin := events(t, p, event.TypeRunFinished)
-	_ = fin
-	// Die Datei aus dem Bericht darf nicht mehr existieren.
 	res, err := execRun(t, p, `printf '{"note":"%s"}' "$GEWERK_CONTEXT_FILE"`)
 	if err != nil {
 		t.Fatal(err)
@@ -251,5 +248,50 @@ func TestKontextdateiVerschwindet(t *testing.T) {
 	}
 	if _, err := os.Stat(res.Note); err == nil {
 		t.Fatalf("Kontextdatei %s liegt noch herum", res.Note)
+	}
+}
+
+// TestGescheiterterLaufBehaeltSeineNutzung: §4.5 — Token sind Fakten. Ein
+// Lauf, der auf halber Strecke scheitert, hat trotzdem gekostet, und diese
+// Kosten gehören ins Log. Sonst sähe ein misslungener Lauf aus wie einer, der
+// nichts verbraucht hat.
+func TestGescheiterterLaufBehaeltSeineNutzung(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	body := "printf '%s' '" + `{"usage":[{"model":"m","input":900,"output":40}]}` + "'\n" +
+		"echo abgebrochen >&2\nexit 5\n"
+	if _, err := execRun(t, p, body); err == nil {
+		t.Fatal("Fehlschlag nicht gemeldet")
+	}
+	llm := events(t, p, event.TypeLLMRequest)
+	if len(llm) != 1 {
+		t.Fatalf("%d Nutzungsereignisse — die Kosten des Fehlschlags fehlen im Log", len(llm))
+	}
+	if num(llm[0].Attrs["input"]) != 900 {
+		t.Fatalf("attrs = %v", llm[0].Attrs)
+	}
+}
+
+// TestRolleNurAlsRelation: §4.4 führt die Rolle als Relation. Sie zusätzlich
+// als Attribut zu schreiben ließe eine Auswertung nach Attribut und eine nach
+// Relation nach einer Umbenennung auseinanderlaufen.
+func TestRolleNurAlsRelation(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := execRun(t, p, reportScript); err != nil {
+		t.Fatal(err)
+	}
+	llm := events(t, p, event.TypeLLMRequest)
+	for k := range llm[0].Attrs {
+		if strings.Contains(k, "role") {
+			t.Fatalf("Rolle steht als Attribut %q im Log, nicht nur als Relation", k)
+		}
+	}
+	if quals(llm[0])["acting_as"] != "role-dev" {
+		t.Fatal("Rolle fehlt als Relation")
 	}
 }
