@@ -34,6 +34,9 @@ const MaxDocBytes = 256 * 1024
 type Tree struct {
 	Root  string
 	Files []string
+	// Symlinks sind die übersprungenen Verweise. Sie werden mitgeführt,
+	// damit --explain sie melden kann, statt sie verschwinden zu lassen.
+	Symlinks []string
 }
 
 // skipDirs sind Verzeichnisse, die nie zum Kontext beitragen und deren
@@ -42,7 +45,7 @@ var skipDirs = map[string]bool{".git": true, "node_modules": true, "vendor": tru
 
 // Walk liest den Dateibaum.
 func Walk(root string) (*Tree, error) {
-	var files []string
+	var files, links []string
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -63,7 +66,9 @@ func Walk(root string) (*Tree, error) {
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
 			// Symlinks werden nicht verfolgt: sie könnten aus dem Projekt
-			// hinausführen und damit an jeder Sperre vorbei.
+			// hinausführen und damit an jeder Sperre vorbei. Gemeldet werden
+			// sie trotzdem.
+			links = append(links, rel)
 			return nil
 		}
 		files = append(files, rel)
@@ -73,7 +78,8 @@ func Walk(root string) (*Tree, error) {
 		return nil, fmt.Errorf("dateibaum lesen: %w", err)
 	}
 	sort.Strings(files)
-	return &Tree{Root: root, Files: files}, nil
+	sort.Strings(links)
+	return &Tree{Root: root, Files: files, Symlinks: links}, nil
 }
 
 // Match liefert alle Dateien, auf die eines der Muster passt, sortiert.
@@ -119,7 +125,8 @@ func Build(req Request) (*Result, error) {
 		return nil, err
 	}
 
-	rep := &Report{Task: req.Task.ID, Role: req.Role, State: req.State, cfg: req.Config}
+	rep := &Report{Task: req.Task.ID, Role: req.Role, State: req.State,
+		cfg: req.Config, roleRead: req.Config.RoleRead(req.Role)}
 	in := render.Input{
 		Role: req.Role,
 		Task: render.Task{
@@ -188,7 +195,7 @@ func collect(t *Tree, pats []scope.Pattern, access scope.Access, rep *Report, se
 			continue
 		}
 		if !access.Read.Contains(f) {
-			rep.add(Entry{Path: f, Mark: MarkOut, Reason: notInScope(rep.cfg, f)})
+			rep.add(Entry{Path: f, Mark: MarkOut, Reason: rep.reasonOut(f)})
 			continue
 		}
 		content, err := readDoc(filepath.Join(t.Root, f))

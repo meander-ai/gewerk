@@ -3,11 +3,13 @@ package assemble
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/easyt1ger/gewerk/internal/config"
 	"github.com/easyt1ger/gewerk/internal/event"
+	"github.com/easyt1ger/gewerk/internal/render"
 	"github.com/easyt1ger/gewerk/internal/task"
 )
 
@@ -99,7 +101,10 @@ func docPaths(res *Result, layer string) []string {
 }
 
 func entry(res *Result, path string) (Entry, bool) {
-	for _, e := range append(append([]Entry{}, res.Explain.Files...), res.Explain.Denied...) {
+	all := append([]Entry{}, res.Explain.Files...)
+	all = append(all, res.Explain.Missed...)
+	all = append(all, res.Explain.Denied...)
+	for _, e := range all {
 		if e.Path == path {
 			return e, true
 		}
@@ -277,5 +282,121 @@ func TestUnbekannteRolle(t *testing.T) {
 	_, err := Build(Request{Tree: tree, Config: c, Task: newTask("1", "", nil), State: "doing", Role: "gibtsnicht"})
 	if err == nil || !strings.Contains(err.Error(), "nicht definiert") {
 		t.Fatalf("Fehler = %v", err)
+	}
+}
+
+// TestBuildIstStabil schließt die Lücke zwischen den beiden Hälften, die
+// einzeln geprüft sind: Walk liefert eine feste Reihenfolge, und render ist
+// rein. Was dazwischen liegt — Build — muss aus demselben Verzeichnis
+// zweimal dieselbe Eingabe erzeugen, sonst ist die Reinheit des Renderers
+// wertlos.
+func TestBuildIstStabil(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".gewerk"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".gewerk", "config.json"), []byte(cfgFull), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range files {
+		p := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, err := config.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk := newTask("1", "## Beschreibung\n\nText.\n", []string{"docs/adr/0012-auth"})
+
+	once := func() render.Input {
+		tree, err := Walk(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := Build(Request{Tree: tree, Config: c, Task: tk, State: "doing", Role: "fe"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Input
+	}
+
+	want := once()
+	for i := 0; i < 10; i++ {
+		if !reflect.DeepEqual(once(), want) {
+			t.Fatalf("Durchlauf %d erzeugt eine andere Renderer-Eingabe", i)
+		}
+	}
+	// Und aus derselben Eingabe muss derselbe Text fallen.
+	if render.Markdown(want) != render.Markdown(once()) {
+		t.Fatal("gleiche Eingabe, verschiedener Text")
+	}
+}
+
+// TestZustandsverengungWirdAlsSolcheGemeldet: eine Datei, die die Rolle
+// grundsätzlich sehen dürfte und die erst der Zustand wegnimmt, braucht eine
+// andere Begründung als eine, die der Rolle nie gehörte. Sonst prüft der
+// Leser seinen Grant, während die Ursache im Zustand liegt.
+func TestZustandsverengungWirdAlsSolcheGemeldet(t *testing.T) {
+	cfg := strings.Replace(cfgFull,
+		`"states":{"review":{"readonly":true}}`,
+		`"states":{"review":{"grant":["adr"]}}`, 1)
+	cfg = strings.Replace(cfg,
+		`{"type":"kb","paths":["docs/glossary/**"]}`,
+		`{"type":"kb","paths":["docs/**"]}`, 1)
+
+	tree, c := fixture(t, cfg, files)
+	res, err := Build(Request{Tree: tree, Config: c, Task: newTask("1", "", nil), State: "review", Role: "fe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, ok := entry(res, "docs/glossary/Token.md")
+	if !ok {
+		t.Fatal("die verengte Datei fehlt im Bericht")
+	}
+	if !strings.Contains(e.Reason, "state=review") {
+		t.Fatalf("Grund nennt den Zustand nicht: %q", e.Reason)
+	}
+	// Gegenprobe: brain gehörte der Rolle nie und muss weiter auf den
+	// fehlenden Scope verweisen, nicht auf den Zustand.
+	if e, ok := entry(res, "brain/patterns/x.md"); ok && strings.Contains(e.Reason, "state=") {
+		t.Fatalf("ein nie gewährter Pfad wird dem Zustand angelastet: %q", e.Reason)
+	}
+}
+
+// TestSymlinkWirdGemeldet: ein übersprungener Verweis darf nicht
+// stillschweigend fehlen. --explain beantwortet die Frage "was hat er
+// eigentlich gesehen" — ein verlinktes docs/, das nicht im Kontext landet,
+// gehört dazu.
+func TestSymlinkWirdGemeldet(t *testing.T) {
+	tree, c := fixture(t, cfgFull, files)
+	target := filepath.Join(tree.Root, "docs", "adr", "0012-auth.md")
+	link := filepath.Join(tree.Root, "docs", "glossary", "Verweis.md")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("Symlinks nicht verfügbar: %v", err)
+	}
+	tree, err := Walk(tree.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tree.Symlinks) != 1 {
+		t.Fatalf("Symlinks = %v", tree.Symlinks)
+	}
+	for _, f := range tree.Files {
+		if f == "docs/glossary/Verweis.md" {
+			t.Fatal("dem Symlink wurde gefolgt")
+		}
+	}
+	res, err := Build(Request{Tree: tree, Config: c, Task: newTask("1", "", nil), State: "doing", Role: "fe"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, ok := entry(res, "docs/glossary/Verweis.md")
+	if !ok || !strings.Contains(e.Reason, "symlink") {
+		t.Fatalf("Symlink nicht gemeldet: %+v", e)
 	}
 }

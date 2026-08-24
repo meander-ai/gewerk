@@ -68,8 +68,9 @@ type Report struct {
 	// §4.7 nennt das cachefähige Präfix den größten Kostenhebel im System.
 	StableTokens int `json:"stable_tokens"`
 
-	cfg  *config.Config
-	seen map[string]bool
+	cfg      *config.Config
+	roleRead scope.Set
+	seen     map[string]bool
 }
 
 func (r *Report) add(e Entry) {
@@ -83,12 +84,24 @@ func (r *Report) add(e Entry) {
 	r.Files = append(r.Files, e)
 }
 
-// notInScope nennt den Grund, aus dem eine Datei draußen bleibt — und zwar
-// nicht bloß "fehlt", sondern welcher Scope sie hereingelassen hätte.
+// reasonOut nennt den Grund, aus dem eine Datei draußen bleibt — und zwar
+// nicht bloß "fehlt", sondern welche Regel sie ausgeschlossen hat.
 //
 // §5.3 verlangt genau das: "brain/patterns/forms.md -- nicht in scope
 // (analysis-only)". Dafür braucht es eine Rückwärtssuche über *alle* Scopes,
 // auch die, welche die fragende Rolle nicht hat.
+//
+// Zwei Fälle, die sich anfühlen wie einer und es nicht sind: die Rolle hatte
+// den Pfad nie — oder sie hätte ihn, und der Zustand hat ihn genommen. Beide
+// gleich zu melden wäre die falsche Auskunft: der Leser prüfte seinen Grant,
+// während die Ursache im Zustand liegt.
+func (r *Report) reasonOut(path string) string {
+	if r.cfg != nil && r.roleRead.Contains(path) {
+		return fmt.Sprintf("nicht in scope (state=%s verengt; die Rolle hätte den Pfad)", r.State)
+	}
+	return notInScope(r.cfg, path)
+}
+
 func notInScope(c *config.Config, path string) string {
 	if c == nil {
 		return "nicht in scope"
@@ -149,13 +162,27 @@ func (r *Report) finish(c *config.Config, t *Tree, access scope.Access, state st
 		}
 		missed++
 		if len(r.Missed) < MaxMissLines {
-			r.Missed = append(r.Missed, Entry{Path: f, Mark: MarkOut, Reason: notInScope(c, f)})
+			r.Missed = append(r.Missed, Entry{Path: f, Mark: MarkOut, Reason: r.reasonOut(f)})
 		}
 	}
 	if missed > len(r.Missed) {
 		r.Missed = append(r.Missed, Entry{
 			Path: fmt.Sprintf("… und %d weitere", missed-len(r.Missed)),
 			Mark: MarkOut, Reason: "nicht in scope",
+		})
+	}
+
+	// Übersprungene Symlinks bekommen eine Zeile, sofern ein Scope sie
+	// abdeckt. Sie stillschweigend wegzulassen wäre derselbe Fehler wie oben:
+	// ein ganzes verlinktes docs/ fehlte im Kontext, und das Kommando, dessen
+	// Aufgabe "was hat er eigentlich gesehen" ist, sagte nichts dazu.
+	for _, l := range t.Symlinks {
+		if r.seen[l] || len(c.ScopeOwners(l)) == 0 {
+			continue
+		}
+		r.Missed = append(r.Missed, Entry{
+			Path: l, Mark: MarkOut,
+			Reason: "symlink wird nicht verfolgt (könnte aus dem Projekt hinausführen)",
 		})
 	}
 

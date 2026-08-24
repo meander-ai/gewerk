@@ -337,3 +337,23 @@ func (c *Config) RoleWritePatterns(roleName string) []scope.Pattern {
 	})
 	return write
 }
+
+// RoleRead liefert das Leseset einer Rolle, bevor die Zustands-Achse es
+// verengt.
+//
+// Wird für die Begründung in `context --explain` gebraucht: eine Datei, die
+// die Rolle grundsätzlich sehen dürfte und die erst der Zustand wegnimmt,
+// braucht eine andere Auskunft als eine, die der Rolle nie gehörte. Ohne die
+// Unterscheidung schiebt der Bericht es auf den Grant, und der Leser sucht
+// den Fehler an der falschen Stelle.
+func (c *Config) RoleRead(roleName string) scope.Set {
+	role, ok := c.Roles[roleName]
+	if !ok || len(role.Grant) == 0 {
+		return scope.Empty()
+	}
+	read, _, err := c.resolveGrant(role.Grant, "role."+roleName)
+	if err != nil {
+		return scope.Empty()
+	}
+	return scope.Of(read...)
+}
