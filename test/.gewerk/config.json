@@ -11,7 +11,7 @@
     { "from": "ready", "to": "design", "assign": "analyst" },
     { "from": "ready", "to": "doing", "assign": "dev" },
     { "from": "design", "to": "doing", "assign": "dev" },
-    { "from": "doing", "to": "review", "gates": [] },
+    { "from": "doing", "to": "review" },
     { "from": "review", "to": "doing" },
     { "from": "review", "to": "done", "requireHuman": true }
   ]
