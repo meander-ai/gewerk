@@ -1360,3 +1360,26 @@ func TestSpaltenaenderungIstNichtsFuerAgenten(t *testing.T) {
 		}
 	}
 }
+
+// TestHilfeZuEinemKommandoGehtVor: `board add --help` fragt nach der
+// Aufrufform. Sie mit "fehlende Argumente" zu beantworten wäre die Antwort auf
+// eine Frage, die niemand gestellt hat — sie fehlen ja genau deshalb.
+func TestHilfeZuEinemKommandoGehtVor(t *testing.T) {
+	root := project(t)
+	for _, tc := range []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"board", "add", "--help"}, "gewerk board add <state>"},
+		{[]string{"board", "remove", "--help"}, "gewerk board remove <state>"},
+		{[]string{"task", "move", "--help"}, "gewerk task move <task> <to>"},
+	} {
+		c, out, e := run(t, root, tc.argv...)
+		if c != 0 {
+			t.Errorf("%v: exit = %d (%s)", tc.argv, c, e)
+		}
+		if !strings.HasPrefix(out, tc.want) {
+			t.Errorf("%v: Ausgabe beginnt nicht mit %q:\n%s", tc.argv, tc.want, out)
+		}
+	}
+}

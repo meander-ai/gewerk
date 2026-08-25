@@ -92,6 +92,13 @@ func Run(argv []string, stdout, stderr io.Writer, now func() time.Time) int {
 	}
 
 	cmd, args, perr := resolve(rest)
+	// Die Hilfe zu einem Kommando steht vor dem Bindefehler: `board add
+	// --help` fragt nach der Aufrufform und soll sie bekommen, statt zu
+	// hören, dass ein Argument fehlt — es fehlt ja genau deshalb.
+	if opts.help && cmd.Name != "" {
+		printCommandHelp(stdout, cmd)
+		return exitOK
+	}
 	if perr != nil {
 		if opts.help || len(rest) == 0 {
 			printHelp(stdout)
@@ -100,10 +107,6 @@ func Run(argv []string, stdout, stderr io.Writer, now func() time.Time) int {
 		fmt.Fprintln(stderr, perr)
 		fmt.Fprintf(stderr, "\n`%s --help` listet die Kommandos.\n", brand.Name)
 		return exitUsage
-	}
-	if opts.help {
-		printCommandHelp(stdout, cmd)
-		return exitOK
 	}
 
 	ctx, err := setup(cmd, opts, now)
