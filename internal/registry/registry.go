@@ -319,7 +319,7 @@ var commands = []Command{
 	},
 	{
 		Name:    "ocel.export",
-		Summary: "schreibt das Log als OCEL 2.0 (SQLite) für fremde Werkzeuge",
+		Summary: "schreibt das Log als OCEL 2.0 für fremde Werkzeuge",
 		Args: []Arg{
 			{Name: "format", Type: TypeStr, Desc: "json (Standard) oder sqlite"},
 			{Name: "out", Type: TypeStr, Desc: "Zieldatei (Standard: " + DefaultExport + ".<format>)"},

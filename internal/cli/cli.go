@@ -22,7 +22,7 @@ import (
 )
 
 // Version des Programms.
-const Version = "0.1.0-m1"
+const Version = "0.5.0"
 
 // Exitcodes.
 const (
