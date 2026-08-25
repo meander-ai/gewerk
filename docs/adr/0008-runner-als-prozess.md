@@ -96,10 +96,58 @@ damit sagen: *ich lief, aber das Modell hat nicht geantwortet.* Das ist etwas
 anderes als ein kaputter Runner, und die beiden Hinweise halten es
 auseinander — beim einen ist der Adapter zu prüfen, beim anderen der Anbieter.
 
-Ein Lauf, der bis zum Ende durchläuft, steht weiterhin aus: dafür braucht das
-Konto Guthaben für Drittanwendungen (claude.ai/settings/usage). Pis Doku sagt
-es vorab: Nutzung durch fremde Harnesses zieht aus *extra usage* und wird pro
-Token abgerechnet, nicht gegen die Kontingente des Plans.
+## Nachtrag: der vollständige Lauf, und zwei weitere Fehler
+
+Am 2026-08-25 lief der Kreis erstmals ganz durch — mit einem lokalen Modell
+über Ollama (`qwen3:14b`, GPU). Der Agent schrieb sein Artefakt, rief selbst
+`gewerk task move` auf, das Artefakt-Gate prüfte und ließ durch:
+
+```
+-> write  .gewerk/tasks/1/umsetzung.md  "## Umsetzungsnotiz\n…"
+-> bash   gewerk task move 1 review --actor dev
+   => gate notiz  bestanden
+   => 1  doing -> review
+```
+
+Der Weg dahin förderte zwei Fehler im ausgelieferten Adapter zutage, die
+kein Test gefunden hätte:
+
+**Der Kontext wurde zweimal gesendet.** Das Runner-Protokoll legt die
+Lauf-Beschreibung als JSON auf stdin — und `pi` liest stdin und stellt es der
+Nutzernachricht voran. Der gerenderte Kontext landete damit ein zweites Mal im
+Prompt: einmal im stabilen Präfix, wo er hingehört, und einmal als JSON-Klumpen
+im flüchtigen Teil. Das verdoppelt die Eingabetoken und zerschlägt genau den
+Prompt-Cache, den §4.7 „den größten einzelnen Kostenhebel im System" nennt.
+`pi.sh` schließt stdin jetzt mit `< /dev/null`; alles Nötige steht in den
+GEWERK_*-Variablen.
+
+**Der Agent erfuhr nicht, welche Abschnitte verlangt sind.** Die Umgebung
+nannte den Dateinamen, nicht die Struktur. Das Modell schrieb die Datei mit
+richtigem Inhalt, aber ohne Überschrift — und das Gate lehnte zu Recht ab. Der
+Agent konnte die Bedingung nicht erfüllen, weil er sie nicht kannte. Es gibt
+jetzt `GEWERK_ARTIFACT_SECTIONS`, und `pi.sh` nennt sie im Prompt.
+
+Beides ist die Sorte Fehler, die nur ein echter Lauf zeigt: der erste hätte im
+Betrieb still das Doppelte gekostet, der zweite hätte jeden Übergang blockiert.
+
+## Zur Modellwahl
+
+Der Kreis verlangt zwei mechanische Handlungen: eine Datei schreiben und ein
+Kommando aufrufen. Erprobt wurde:
+
+| Modell | Werkzeugaufrufe | Anweisung befolgt |
+|---|---|---|
+| `qwen2.5-coder:7b` | nein — gibt sie als Text aus | — |
+| `llama3.1:8b` | ja | unzuverlässig, Überschrift falsch platziert |
+| `qwen3:14b` | ja | ja |
+
+`qwen2.5-coder` meldet in Ollama die Fähigkeit `tools`, gibt den Aufruf aber
+als Fließtext aus (erkennbar daran, dass es Name und Beschreibung des
+Werkzeugs zu einem Namen verklebt). Die gemeldete Fähigkeit sagt also nichts.
+
+Ein Lauf gegen ein Modell der Anthropic-API steht weiterhin aus: dafür braucht
+das Konto Guthaben für Drittanwendungen (claude.ai/settings/usage). Für die
+Prüfung des Adapters ist das nicht mehr nötig.
 
 ## Konsequenzen
 

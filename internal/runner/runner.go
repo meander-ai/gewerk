@@ -95,13 +95,14 @@ func Run(s Spec, req Request) (*Result, error) {
 		Dir:     req.Workspace,
 		Stdin:   req,
 		Env: map[string]string{
-			"GEWERK_RUN":          req.Run,
-			"GEWERK_TASK":         req.Task,
-			"GEWERK_ROLE":         req.Role,
-			"GEWERK_STATE":        req.State,
-			"GEWERK_CONTEXT_FILE": req.ContextFile,
-			"GEWERK_ALLOWED_NEXT": strings.Join(req.AllowedNext, ","),
-			"GEWERK_ARTIFACT":     firstArtifact(req.Artifacts),
+			"GEWERK_RUN":               req.Run,
+			"GEWERK_TASK":              req.Task,
+			"GEWERK_ROLE":              req.Role,
+			"GEWERK_STATE":             req.State,
+			"GEWERK_CONTEXT_FILE":      req.ContextFile,
+			"GEWERK_ALLOWED_NEXT":      strings.Join(req.AllowedNext, ","),
+			"GEWERK_ARTIFACT":          firstArtifact(req.Artifacts),
+			"GEWERK_ARTIFACT_SECTIONS": firstSections(req.Artifacts),
 		},
 		Timeout: timeout,
 	})
@@ -140,4 +141,17 @@ func firstArtifact(as []Artifact) string {
 		return ""
 	}
 	return as[0].Path
+}
+
+// firstSections nennt die Abschnitte, die im Artefakt stehen müssen.
+//
+// Ohne sie kann ein Agent die Bedingung nicht erfüllen: er erfährt erst am
+// abgelehnten Übergang, dass eine Überschrift verlangt war. Genau das ist beim
+// ersten Lauf mit einem echten Modell passiert — die Datei wurde geschrieben,
+// die Überschrift fehlte, und das Gate lehnte zu Recht ab.
+func firstSections(as []Artifact) string {
+	if len(as) == 0 {
+		return ""
+	}
+	return strings.Join(as[0].Sections, ", ")
 }

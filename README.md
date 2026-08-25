@@ -360,9 +360,9 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 **M5** laut §8: Quorum-Gate, Worktree-Isolation, lokales Board-UI als Client
 der Registry.
 
-**Ein Lauf bis zum Ende** steht aus. Der Adapter ist inzwischen gegen ein
-echtes Modell gefahren worden — die Flags stimmen, die Anfrage geht raus —,
-aber das Konto brauchte Guthaben für Drittanwendungen. Was der Versuch
-zutage förderte, steht als Nachtrag in
-[ADR 0008](docs/adr/0008-runner-als-prozess.md): Pi endet mit Exitcode 0,
-auch wenn der Modellaufruf scheitert.
+**Der Kreis ist durchgelaufen** — mit einem lokalen Modell über Ollama. Der
+Agent schrieb sein Artefakt, rief selbst `gewerk task move` auf, das Gate
+prüfte und ließ durch. Drei Fehler kamen dabei ans Licht, die kein Test
+gefunden hätte; sie stehen als Nachträge in
+[ADR 0008](docs/adr/0008-runner-als-prozess.md), zusammen mit einer Tabelle,
+welche lokalen Modelle den Kreis tatsächlich schaffen.

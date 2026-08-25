@@ -293,3 +293,37 @@ func TestPiOhneFehlerMeldetKeinen(t *testing.T) {
 		t.Fatalf("Fehler aus dem Nichts: %v", rep.Errors)
 	}
 }
+
+// TestAbschnitteStehenInDerUmgebung: ohne sie kann ein Agent die Bedingung des
+// Artefakt-Gates nicht erfüllen — er erfährt erst am abgelehnten Übergang,
+// dass eine Überschrift verlangt war. Genau das ist beim ersten Lauf mit einem
+// echten Modell passiert: die Datei wurde geschrieben, die Überschrift fehlte.
+func TestAbschnitteStehenInDerUmgebung(t *testing.T) {
+	spec, dir := script(t, `
+test "$GEWERK_ARTIFACT" = ".gewerk/tasks/104/umsetzung.md"
+test "$GEWERK_ARTIFACT_SECTIONS" = "Umsetzungsnotiz, Offene Punkte"
+echo '{}'`)
+	r := req(dir)
+	r.Artifacts = []Artifact{{
+		Path:     ".gewerk/tasks/104/umsetzung.md",
+		Sections: []string{"Umsetzungsnotiz", "Offene Punkte"},
+		For:      "review",
+	}}
+	if _, err := Run(spec, r); err != nil {
+		t.Fatalf("Abschnitte fehlen in der Umgebung: %v", err)
+	}
+}
+
+// TestOhneArtefaktKeineAbschnitte: verlangt die Kante nichts, steht auch
+// nichts in der Umgebung.
+func TestOhneArtefaktKeineAbschnitte(t *testing.T) {
+	spec, dir := script(t, `
+test -z "$GEWERK_ARTIFACT"
+test -z "$GEWERK_ARTIFACT_SECTIONS"
+echo '{}'`)
+	r := req(dir)
+	r.Artifacts = nil
+	if _, err := Run(spec, r); err != nil {
+		t.Fatalf("leere Angaben nicht leer: %v", err)
+	}
+}
