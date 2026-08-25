@@ -402,6 +402,12 @@ Kommandos, `registry` nichts über Argumentsyntax. §5.1 verlangt, dass später
 MCP und UI Clients derselben Registry werden — deshalb gibt es sie ab dem
 ersten Kommando und nicht ab dem zweiten Frontend.
 
+## Nachschlagen
+
+- **[Glossar](docs/GLOSSAR.md)** — 63 Begriffe: was sie bedeuten, wo sie im
+  HANDOVER.md herkommen, und warum sie so geschnitten sind. Samt einer Liste
+  der Begriffe, die es bewusst *nicht* gibt.
+
 ## Entscheidungen
 
 - [0001](docs/adr/0001-runtime.md) — Implementierungssprache: Go

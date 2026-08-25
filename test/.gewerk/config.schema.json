@@ -1,0 +1,435 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/easyt1ger/gewerk/config.schema.json",
+  "title": "gewerk Projektdefinition",
+  "description": "Board, Zustandsübergänge und Gates. Der kanonische Eingang des Systems (HANDOVER.md §4.1, docs/adr/0002).",
+  "type": "object",
+  "required": [
+    "version",
+    "board",
+    "transitions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Verweis auf dieses Schema. Liefert im Editor Vervollständigung und Validierung."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version des Config-Vertrags. Wird von `gewerk migrate` ausgewertet."
+    },
+    "board": {
+      "type": "object",
+      "description": "Die Spalten des Boards. §4.2: genau ein Start- und ein Endzustand.",
+      "required": [
+        "states"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "states": {
+          "type": "array",
+          "description": "Spalten in ihrer Reihenfolge. Die Reihenfolge bestimmt, wie erlaubte Ziele sortiert ausgegeben werden.",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "start": {
+          "type": "string",
+          "description": "Startzustand. Ohne Angabe der erste Eintrag aus states."
+        },
+        "end": {
+          "type": "string",
+          "description": "Endzustand. Ohne Angabe der letzte Eintrag aus states. Darf keinen ausgehenden Übergang haben."
+        }
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "description": "Erlaubte Kanten. §4.2: ein Übergang ist ein Kantenpaar plus Gates, mehr nicht — keine Bedingungen, keine Schleifen, keine Zeit-Trigger.",
+      "items": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Ausgangsspalte. Muss in board.states stehen."
+          },
+          "to": {
+            "type": "string",
+            "description": "Zielspalte. Muss in board.states stehen und darf nicht gleich `from` sein."
+          },
+          "assign": {
+            "type": "string",
+            "description": "Rolle, der die Aufgabe mit diesem Übergang zufällt. Wird im Event-Log vermerkt."
+          },
+          "requireHuman": {
+            "type": "boolean",
+            "default": false,
+            "description": "Nur ein Mensch darf diesen Übergang auslösen. Agenten erhalten REQUIRES_HUMAN."
+          },
+          "gates": {
+            "type": "array",
+            "description": "Bedingungen, die vor dem Übergang erfüllt sein müssen. Werden in der angegebenen Reihenfolge ausgeführt; das erste Gate, das ablehnt, bricht ab.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Name des Gates in Events und Fehlermeldungen. Ohne Angabe aus `run` abgeleitet."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "cmd",
+                    "artifact",
+                    "quorum"
+                  ],
+                  "default": "cmd",
+                  "description": "Gate-Typ. `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist. `artifact`: prüft die Ergebnisdatei eines Laufs (§4.8). `quorum`: fasst die Ergebnisse mehrerer Perspektiven zusammen (§4.3, §4.9) und setzt einen `fanout` an derselben Kante voraus. Die Typen schema und judge aus §4.3 kommen später."
+                },
+                "run": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Nur für `cmd`: Shell-Zeile, ausgeführt im Projektwurzelverzeichnis. Die Gate-Eingabe (§4.3) liegt als JSON auf stdin; zusätzlich sind GEWERK_TASK, GEWERK_FROM, GEWERK_TO und GEWERK_GATE gesetzt."
+                },
+                "artifact": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Für `artifact`: Dateiname im Artefaktverzeichnis der Aufgabe. Für `quorum`: Namensmuster mit ${role}, das je Perspektive eingesetzt wird — ohne den Platzhalter teilten sich alle eine Datei."
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Nur für `artifact`: Überschriften, die in der Datei stehen und Text enthalten müssen. Eine leere Überschrift zählt als fehlend."
+                },
+                "require": {
+                  "type": "string",
+                  "description": "Nur für `quorum`: \"all\" (jede Rolle des Fanouts) oder eine Zahl. \"all\" meint die Rollen, die *heute* im Fanout stehen — die Config ist der Vertrag, die Dateien auf der Platte sind ihr Niederschlag."
+                },
+                "blockOn": {
+                  "type": "string",
+                  "enum": [
+                    "any_reject"
+                  ],
+                  "description": "Nur für `quorum`: hält eine einzelne Ablehnung den Übergang auf, auch wenn die Zahl erreicht ist."
+                },
+                "reject": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Nur für `quorum` mit `blockOn`: die Zeichenkette, an der eine Ablehnung im Befund erkannt wird."
+                }
+              },
+              "anyOf": [
+                {
+                  "required": [
+                    "run"
+                  ]
+                },
+                {
+                  "required": [
+                    "artifact"
+                  ]
+                }
+              ],
+              "allOf": [
+                {
+                  "if": {
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "cmd"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "run"
+                    ],
+                    "not": {
+                      "required": [
+                        "artifact"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "artifact"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "artifact"
+                    ],
+                    "not": {
+                      "required": [
+                        "run"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "quorum"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "artifact"
+                    ],
+                    "not": {
+                      "required": [
+                        "run"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "fanout": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Rollen, die vor diesem Übergang jede für sich ein Ergebnis schreiben (§4.9). Die Ausgangsspalte bekommt damit Teilzustände — \"2 von 3\" —, sie wird nicht zu drei Spalten. Jede Perspektive sieht die Befunde der anderen nicht; das ist nicht abschaltbar."
+          }
+        }
+      }
+    },
+    "deny": {
+      "type": "array",
+      "description": "Projektweite Sperrliste. Die Sicherheitsgrenze (§4.6) — getrennt von scope, weil sie alles überstimmt und keine Ebene sie zurücknehmen kann. Rollen dürfen nur ergänzen.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "scopes": {
+      "type": "object",
+      "description": "Benannte Pfadmengen, flach und kombinierbar (§4.6). Ein Scope verweist nie auf einen anderen; zum Kombinieren dienen bundles.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "read": {
+            "type": "array",
+            "description": "Lesbare Pfade als Glob-Muster, relativ zur Projektwurzel. ** trifft über Verzeichnisgrenzen hinweg.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "write": {
+            "type": "array",
+            "description": "Beschreibbare Pfade. Schreibrecht schließt Leserecht ein.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "bundles": {
+      "type": "object",
+      "description": "Benannte Zusammenstellungen von Scopes. Damit werden die Achsen aus §4.6 (Gewerk, Funktion) ausgedrückt — komponiert, nicht vererbt. Ein Bundle enthält nur Scopes, keine anderen Bundles.",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "states": {
+      "type": "object",
+      "description": "Die dritte Achse aus §4.6: Einschränkungen, die nur in einer bestimmten Spalte gelten. Was hier fehlt, schränkt nicht ein.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "readonly": {
+            "type": "boolean",
+            "default": false,
+            "description": "Nimmt in dieser Spalte jedes Schreibrecht. `context --explain` weist die Wirkung als Folgezeile aus."
+          },
+          "grant": {
+            "type": "array",
+            "description": "Verengt zusätzlich, was sichtbar ist. Schnittmenge mit dem Grant der Rolle — Berechtigungen verengen sich nur (§2, Invariante 5).",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "roles": {
+      "type": "object",
+      "description": "Die Rollen. Eine Rolle komponiert Scopes und Bundles; sie erbt nichts.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "grant": {
+            "type": "array",
+            "description": "Scopes oder Bundles. Untereinander vereinigt — die Rolle bekommt alle. Verengt wird erst zwischen den Achsen (Rolle gegen Zustand).",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "deny": {
+            "type": "array",
+            "description": "Ergänzt die projektweite Sperrliste. Es gibt keine Gegenrichtung.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "layers": {
+            "type": "array",
+            "description": "Die Bausteine des gerenderten Kontexts, in Reihenfolge stabil → flüchtig (§4.7). Die Reihenfolge ist nicht kosmetisch: ein identisches Präfix über viele Läufe lässt den Prompt-Cache greifen.",
+            "items": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "kb",
+                    "workflow",
+                    "roleBrief",
+                    "taskSections",
+                    "taskRefs",
+                    "lastRejection"
+                  ],
+                  "description": "Art des Bausteins (§4.7). kb und roleBrief sind stabil und bilden das cachefähige Präfix; taskSections, taskRefs und lastRejection hängen an der Aufgabe."
+                },
+                "paths": {
+                  "type": "array",
+                  "description": "Nur für kb: Glob-Muster der aufzunehmenden Dokumente.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "path": {
+                  "type": "string",
+                  "description": "Nur für roleBrief: Pfad der Rollenbeschreibung."
+                },
+                "sections": {
+                  "type": "array",
+                  "description": "Nur für taskSections: welche Abschnitte der Task-Datei sichtbar sind (§4.8).",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          },
+          "runner": {
+            "type": "string",
+            "description": "Adapter aus `runners`, mit dem `gewerk run` diese Rolle ausführt."
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Die Kommandos, die diese Rolle aufrufen darf (§4.6). Leer heißt: keines. §5.2 rät zu sechs bis acht Verben — die Trefferquote fällt mit der Größe der Werkzeugoberfläche."
+          },
+          "isolation": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
+            "description": "Worin ein Lauf dieser Rolle arbeitet (§4.9). Ohne Angabe: im Projekt selbst — wer nicht schreibt, braucht keine Isolation. Der Code wandert in den Worktree, der Zustand nicht: Event-Log, Config und Artefakte bleiben im echten Projekt.",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "worktree"
+                ],
+                "description": "Nur `worktree`. Worktrees kosten Plattenplatz und Setup-Zeit; §4.9 rät, sie nicht in den Kern zu legen."
+              },
+              "path": {
+                "type": "string",
+                "description": "Ort des Worktrees, relativ zum Projekt. ${id} wird durch die Aufgabenkennung ersetzt. Vorgabe: .worktrees/${id}"
+              },
+              "branch": {
+                "type": "string",
+                "description": "Zweig, der angelegt wird. ${id} wird ersetzt. Vorgabe: task/${id}"
+              },
+              "base": {
+                "type": "string",
+                "description": "Ausgangspunkt des Zweigs. Leer heißt HEAD."
+              }
+            }
+          }
+        }
+      }
+    },
+    "runners": {
+      "type": "object",
+      "description": "Agenten-Adapter (§7). Ein Runner ist ein Prozess, kein eingebauter Anbieter — dieselbe Bauform wie ein Gate, damit das Framework nichts über Modelle oder Werkzeugoberflächen wissen muss. Er bekommt die Lauf-Beschreibung als JSON auf stdin und schreibt einen Nutzungsbericht auf stdout.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "run"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "run": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Shell-Zeile, ausgeführt im Arbeitsverzeichnis des Laufs. Zusätzlich zu stdin sind GEWERK_ROOT, GEWERK_WORKSPACE, GEWERK_RUN, GEWERK_TASK, GEWERK_ROLE, GEWERK_STATE, GEWERK_CONTEXT_FILE, GEWERK_ALLOWED_NEXT, GEWERK_ARTIFACT und GEWERK_ARTIFACT_SECTIONS gesetzt. ${root} und ${workspace} werden eingesetzt. Bei Isolation (§4.9) ist das Arbeitsverzeichnis ein Worktree — Adapter-Skripte unter .gewerk/ sollten deshalb über ${root} angesprochen werden, sonst läuft der eingecheckte statt des bearbeiteten Stands."
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Höchstlaufzeit als Dauer, etwa \"30m\". Ohne Angabe 30 Minuten."
+          }
+        }
+      }
+    }
+  }
+}
