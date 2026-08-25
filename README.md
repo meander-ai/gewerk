@@ -5,8 +5,7 @@
 Board, Workflow und Kontext als lesbare Dateien im Repo. Der Zustand liegt in
 einem append-only Event-Log; das Board ist eine Projektion darüber.
 
-**Stand: M4** — Kern, Kontext-Renderer, Agenten-Anbindung und Auswertung
-samt OCEL-Export. Keine Parallelität. Siehe HANDOVER.md §8.
+**Stand: M5** — alle fünf Meilensteine aus HANDOVER.md §8.
 
 ## Bauen
 
@@ -99,6 +98,66 @@ nächste Agent blind.
 `gewerk run` bewegt nichts. Es startet den Agenten und schreibt auf, was
 anfällt — den Übergang löst der Agent selbst über die CLI aus, und dort
 prüfen die Gates.
+
+## Parallele Reviews
+
+```json
+{ "from": "review", "to": "done",
+  "fanout": ["reviewer-security", "reviewer-a11y"],
+  "gates": [{ "type": "quorum", "artifact": "review.${role}.md",
+              "require": "all", "blockOn": "any_reject", "reject": "ABGELEHNT" }],
+  "requireHuman": true }
+```
+
+`review` bleibt **eine** Spalte mit Teilzuständen, nicht drei:
+
+```
+104  OAuth Refresh
+  zustand      review
+  perspektiven 1 von 2  (offen: a11y)
+```
+
+Jede Perspektive sieht die Befunde der anderen **nicht** — das ist der Grund,
+warum das Verfahren etwas taugt, und es ist nicht abschaltbar:
+
+```
+.gewerk/tasks/104/review.a11y.md  --  deny: fanout: fremde Perspektive
+.gewerk/tasks/104/review.sec.md   ok  layer.kb -> bundle:pruefen -> scope.alles
+```
+
+Die Sperre läuft über `deny`, nicht über den Scope. Wer seinen Scope
+weitstellt, weil ihm Kontext fehlt, holt sich die Nachbarbefunde damit nicht
+zurück — siehe [ADR 0012](docs/adr/0012-fanout-und-quorum.md).
+
+## Isolation
+
+```json
+"roles": { "dev": { "isolation": { "type": "worktree", "base": "main" } } }
+```
+
+Der Code wandert in einen Git-Worktree, der Zustand nicht: Event-Log, Config
+und Artefakte bleiben im echten Projekt. Andernfalls gäbe es nach drei
+parallelen Läufen vier Logs, die nichts voneinander wissen — und keine
+Wahrheit mehr, sondern vier. Siehe
+[ADR 0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md).
+
+Zurückführen ist Menschensache (§4.9). Der Worktree bleibt stehen; die Ausgabe
+nennt Pfad und Zweig.
+
+## Das Board
+
+```sh
+gewerk ui                    # http://127.0.0.1:7777
+```
+
+Es hat keinen eigenen Schreibpfad. Jede Route entsteht aus der
+Command-Registry — `task.move` wird zu `/api/task/move` —, und ein Test zählt
+die Registry durch und verlangt, dass keine Route fehlt. Damit ist Invariante 3
+eine Eigenschaft und keine Behauptung
+([ADR 0014](docs/adr/0014-ui-ist-ein-client.md)).
+
+Gebunden wird nur auf die Rückschleife: keine Anmeldung, jeder Aufruf schreibt
+Zustand.
 
 ## Auswertung
 
@@ -326,6 +385,8 @@ internal/
   pricing/           versionierte Preistabelle, Sätze zurückrechnen
   stats/             Auswertung des Logs, reine Funktion
   ocel/              Projektion auf OCEL 2.0; JSON immer, SQLite auf Wunsch
+  worktree/          Isolation als Eigenschaft der Ausführungsschicht
+  ui/                das Board; kennt keinen Kommandonamen
   scope/             Rechte: Schnittmenge und Sperrliste, getrennt
   render/            reine Funktion: Eingabe -> Blöcke -> Markdown
   assemble/          sammelt ein, was render braucht; hier lebt jede Unreinheit
@@ -354,11 +415,20 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0009](docs/adr/0009-anbieterkosten-als-gegenprobe.md) — Anbieterkosten als Gegenprobe
 - [0010](docs/adr/0010-auswertung-statt-process-mining.md) — Aggregatabfragen statt Process Mining
 - [0011](docs/adr/0011-ocel-export.md) — OCEL-Export: JSON als Standard, SQLite optional
+- [0012](docs/adr/0012-fanout-und-quorum.md) — Perspektiven sehen einander nicht
+- [0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md) — bei Isolation wandert der Code, nicht der Zustand
+- [0014](docs/adr/0014-ui-ist-ein-client.md) — das Board hat keinen eigenen Schreibpfad
 
 ## Offen
 
-**M5** laut §8: Quorum-Gate, Worktree-Isolation, lokales Board-UI als Client
-der Registry.
+**Aus §4.9 nicht gebaut:** das Gate auf disjunkte Scopes, das dort als
+billigere Alternative zu Worktrees genannt wird. Begründet in
+[ADR 0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md).
+
+**Aus §4.3 nicht gebaut:** die Gate-Typen `schema` und `judge`.
+
+**Aus §6 nicht gebaut:** `gewerk reconcile`. Die Abweichung wird erkannt und
+als Ereignis festgehalten, aufgesogen wird sie noch nicht.
 
 **Der Kreis ist durchgelaufen** — mit einem lokalen Modell über Ollama. Der
 Agent schrieb sein Artefakt, rief selbst `gewerk task move` auf, das Gate

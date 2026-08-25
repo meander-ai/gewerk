@@ -80,6 +80,11 @@ type Command struct {
 	// NeedsProject sagt, ob vor dem Aufruf ein Projekt geladen werden muss.
 	NeedsProject bool
 
+	// NeedsStdin markiert Kommandos, die einen Datenstrom lesen. Über HTTP
+	// gibt es den nicht; die UI weist sie ab, statt sie ins Leere laufen zu
+	// lassen.
+	NeedsStdin bool
+
 	Effect func(*Ctx, Args) (any, error)
 
 	// Human rendert das Ergebnis für Menschen. §5.2: stdout = Daten,
@@ -286,6 +291,7 @@ var commands = []Command{
 			{Name: "task", Type: TypeTaskRef, Desc: "Aufgabe, der die Aufrufe zugerechnet werden"},
 		},
 		NeedsProject: false,
+		NeedsStdin:   true,
 		AgentVisible: false,
 		Effect:       doUsage,
 		// Die Textform ist hier der nackte Bericht: Adapter-Skripte leiten
@@ -322,6 +328,19 @@ var commands = []Command{
 		AgentVisible: false,
 		Effect:       doOcelExport,
 		Human:        ocelHuman,
+	},
+	{
+		Name:    "ui",
+		Summary: "startet das lokale Board — ein Client derselben Registry",
+		Args: []Arg{
+			{Name: "addr", Type: TypeStr, Desc: "Adresse (Standard: 127.0.0.1:7777)"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return startUI(c, a)
+		},
+		Human: uiHuman,
 	},
 	{
 		Name:         "board.show",

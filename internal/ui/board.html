@@ -1,0 +1,75 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>{{.Brand}}</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem; max-width: 1100px; }
+  h1 { font-size: 1.3rem; margin: 0 0 .2rem; }
+  .root { color: #777; font-size: .85rem; margin-bottom: 1.5rem; }
+  .board { display: flex; gap: 1rem; align-items: flex-start; overflow-x: auto; }
+  .col { flex: 1 0 12rem; border: 1px solid #8884; border-radius: 6px; }
+  .col h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em;
+            margin: 0; padding: .6rem .8rem; border-bottom: 1px solid #8884; color: #777; }
+  .task { padding: .7rem .8rem; border-bottom: 1px solid #8882; }
+  .task:last-child { border-bottom: 0; }
+  .id { font-family: ui-monospace, monospace; font-size: .8rem; color: #777; }
+  .fanout { font-size: .78rem; color: #777; }
+  .moves { margin-top: .4rem; display: flex; gap: .3rem; flex-wrap: wrap; }
+  button { font: inherit; font-size: .8rem; padding: .15rem .5rem; cursor: pointer; }
+  .empty { padding: .7rem .8rem; color: #999; font-size: .85rem; }
+  .err { background: #f004; padding: .6rem .8rem; border-radius: 4px; margin-bottom: 1rem; }
+  #out { margin-top: 1.5rem; white-space: pre-wrap; font-family: ui-monospace, monospace;
+         font-size: .8rem; color: #777; }
+</style>
+
+<h1>{{.Brand}}</h1>
+<div class="root">{{.Root}}</div>
+{{if .Err}}<div class="err">{{.Err}}</div>{{end}}
+
+<div class="board">
+{{range .Columns}}
+  <div class="col">
+    <h2>{{.State}} ({{len .Tasks}})</h2>
+    {{if not .Tasks}}<div class="empty">—</div>{{end}}
+    {{$state := .State}}
+    {{range .Tasks}}
+      <div class="task">
+        <div><span class="id">{{.ID}}</span> {{.Title}}</div>
+        {{with index $.Fanout .ID}}
+          <div class="fanout">Perspektiven {{.Have}} von {{.Total}}{{if .Open}} — offen: {{range $i, $r := .Open}}{{if $i}}, {{end}}{{$r}}{{end}}{{end}}</div>
+        {{end}}
+        <div class="moves">
+          {{range index $.Moves .ID}}
+            <button onclick="move('{{$.Brand}}', '{{$state}}', '{{.}}')" data-task="{{$.Brand}}">{{.}}</button>
+          {{end}}
+        </div>
+      </div>
+    {{end}}
+  </div>
+{{end}}
+</div>
+
+<div id="out"></div>
+
+<script>
+// Jeder Knopf ruft eine Route auf, die aus der Registry entstanden ist.
+// Die Seite kennt keinen Schreibpfad an der Registry vorbei.
+async function post(route, body) {
+  const r = await fetch(route, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body || {})
+  });
+  return r.json();
+}
+function move(_brand, from, to) {
+  const el = event.target.closest('.task');
+  const task = el.querySelector('.id').textContent;
+  post('/api/task/move', {task: task, to: to}).then(res => {
+    if (res.ok) { location.reload(); return; }
+    const e = res.error || {};
+    document.getElementById('out').textContent =
+      e.code + ': ' + e.message + (e.hint ? '\n  ' + e.hint : '');
+  });
+}
+</script>

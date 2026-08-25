@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/easyt1ger/gewerk/internal/config"
 	"github.com/easyt1ger/gewerk/internal/engine"
 	"github.com/easyt1ger/gewerk/internal/registry"
+	"github.com/easyt1ger/gewerk/internal/ui"
 )
 
 // Version des Programms.
@@ -52,6 +54,29 @@ func init() {
 		_, ok := registry.Lookup(name)
 		return ok
 	})
+	// Das Board ist ein Client der Registry, nicht ihr Bestandteil. Hier
+	// werden die beiden verbunden — an der einzigen Stelle, die ohnehin
+	// beides kennt.
+	registry.SetUIServer(serveBoard)
+}
+
+// serveBoard startet das lokale Board.
+func serveBoard(root, addr string, now func() time.Time) (string, error) {
+	ln, err := ui.Listen(addr)
+	if err != nil {
+		return "", err
+	}
+	defer ln.Close()
+	// Die Adresse gehört auf stderr: stdout trägt Daten (§5.2), und der
+	// Server liefert erst am Ende welche.
+	fmt.Fprintf(os.Stderr, "Board läuft auf http://%s\n", ln.Addr())
+	fmt.Fprintln(os.Stderr, "Beenden mit Strg-C.")
+
+	srv := &ui.Server{Root: root, Now: now}
+	if err := http.Serve(ln, srv.Handler()); err != nil {
+		return ln.Addr().String(), err
+	}
+	return ln.Addr().String(), nil
 }
 
 // Run führt einen Aufruf aus und gibt den Exitcode zurück.
