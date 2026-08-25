@@ -1021,3 +1021,204 @@ func TestOcelUnbekanntesFormat(t *testing.T) {
 		t.Fatalf("stderr = %q", errb)
 	}
 }
+
+// --- M5: Fanout, Quorum, Teilzustände ---
+
+const fanoutCfg = `{
+ "version":1,
+ "board":{"states":["backlog","ready","doing","review","done"]},
+ "transitions":[
+   {"from":"backlog","to":"ready"},
+   {"from":"ready","to":"doing","assign":"dev"},
+   {"from":"doing","to":"review","assign":"dev"},
+   {"from":"review","to":"doing"},
+   {"from":"review","to":"done","fanout":["sec","a11y"],
+    "gates":[{"name":"quorum","type":"quorum","artifact":"review.${role}.md",
+              "require":"all","blockOn":"any_reject","reject":"ABGELEHNT"}]}],
+ "scopes":{"alles":{"read":["**"]},"art":{"write":[".gewerk/tasks/**"]}},
+ "bundles":{"weit":["alles","art"]},
+ "roles":{
+   "dev":{"grant":["weit"],"commands":["task.move","next"]},
+   "sec":{"grant":["weit"],"commands":["task.move","next"],
+          "layers":[{"type":"kb","paths":[".gewerk/tasks/**/review.*.md"]}]},
+   "a11y":{"grant":["weit"],"commands":["task.move","next"],
+           "layers":[{"type":"kb","paths":[".gewerk/tasks/**/review.*.md"]}]}}}`
+
+func fanoutProject(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(fanoutCfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, e := run(t, root, "task", "create", "104", "OAuth"); c != 0 {
+		t.Fatalf("create: %s", e)
+	}
+	for _, s := range []string{"ready", "doing", "review"} {
+		if c, _, e := run(t, root, "task", "move", "104", s); c != 0 {
+			t.Fatalf("move %s: %s", s, e)
+		}
+	}
+	return root
+}
+
+func befund(t *testing.T, root, role, inhalt string) {
+	t.Helper()
+	dir := filepath.Join(root, brand.Dir, "tasks", "104")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "review."+role+".md"), []byte(inhalt), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestFanoutIstEineSpalte prüft §4.9: "`review` ist eine Spalte mit
+// Teilzuständen ('2 von 3'), nicht drei Spalten."
+func TestFanoutIstEineSpalte(t *testing.T) {
+	root := fanoutProject(t)
+	_, out, _ := run(t, root, "--json", "task", "show", "104")
+	var env struct {
+		Data struct {
+			State  string `json:"state"`
+			Fanout *struct {
+				Have, Total int
+				Open        []string
+			} `json:"fanout"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatal(err)
+	}
+	if env.Data.State != "review" {
+		t.Fatalf("Spalte = %q", env.Data.State)
+	}
+	if env.Data.Fanout == nil || env.Data.Fanout.Total != 2 || env.Data.Fanout.Have != 0 {
+		t.Fatalf("Teilzustand = %+v", env.Data.Fanout)
+	}
+
+	befund(t, root, "sec", "Keine Einwände.\n")
+	_, out, _ = run(t, root, "--json", "task", "show", "104")
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatal(err)
+	}
+	if env.Data.Fanout.Have != 1 || strings.Join(env.Data.Fanout.Open, ",") != "a11y" {
+		t.Fatalf("Teilzustand nach einem Befund = %+v", env.Data.Fanout)
+	}
+}
+
+// TestQuorumHaeltDenUebergangAuf: Datei-Existenz ist der
+// Koordinationsmechanismus (§4.9).
+func TestQuorumHaeltDenUebergangAuf(t *testing.T) {
+	root := fanoutProject(t)
+
+	c, _, errb := run(t, root, "task", "move", "104", "done")
+	if c == 0 {
+		t.Fatal("Übergang ohne Befunde zugelassen")
+	}
+	if !strings.Contains(errb, "0 von 2") || !strings.Contains(errb, "a11y") {
+		t.Fatalf("stderr nennt den Stand nicht: %q", errb)
+	}
+
+	befund(t, root, "sec", "Keine Einwände.\n")
+	if c, _, errb := run(t, root, "task", "move", "104", "done"); c == 0 {
+		t.Fatal("Übergang mit einem von zwei Befunden zugelassen")
+	} else if !strings.Contains(errb, "1 von 2") {
+		t.Fatalf("stderr = %q", errb)
+	}
+
+	// Eine Ablehnung hält auf, auch wenn die Zahl erreicht ist.
+	befund(t, root, "a11y", "Kontrast zu niedrig. ABGELEHNT\n")
+	c, _, errb = run(t, root, "task", "move", "104", "done")
+	if c == 0 {
+		t.Fatal("Übergang trotz Ablehnung zugelassen")
+	}
+	if !strings.Contains(errb, "abgelehnt von: a11y") {
+		t.Fatalf("stderr = %q", errb)
+	}
+
+	befund(t, root, "a11y", "Nachgebessert, in Ordnung.\n")
+	if c, _, errb := run(t, root, "task", "move", "104", "done"); c != 0 {
+		t.Fatalf("vollständiges Quorum abgelehnt: %s", errb)
+	}
+}
+
+// TestNextUeberspringtGelieferte: eine Perspektive, die schon geliefert hat,
+// ist mit der Aufgabe fertig — auch wenn die Spalte noch wartet.
+func TestNextUeberspringtGelieferte(t *testing.T) {
+	root := fanoutProject(t)
+	for _, r := range []string{"sec", "a11y"} {
+		if c, _, e := run(t, root, "next", "--role", r); c != 0 {
+			t.Fatalf("%s findet nichts: %s", r, e)
+		}
+	}
+	befund(t, root, "sec", "Keine Einwände.\n")
+
+	c, _, errb := run(t, root, "next", "--role", "sec")
+	if c == 0 {
+		t.Fatal("sec bekommt die Aufgabe erneut, obwohl geliefert")
+	}
+	if !strings.Contains(errb, "NOTHING_TO_DO") {
+		t.Fatalf("stderr = %q", errb)
+	}
+	if c, _, e := run(t, root, "next", "--role", "a11y"); c != 0 {
+		t.Fatalf("a11y findet nichts mehr: %s", e)
+	}
+}
+
+// TestNextNenntDenEigenenBefund: jede Perspektive schreibt ihre eigene Datei.
+func TestNextNenntDenEigenenBefund(t *testing.T) {
+	root := fanoutProject(t)
+	for _, r := range []string{"sec", "a11y"} {
+		_, out, _ := run(t, root, "--json", "next", "--role", r)
+		if !strings.Contains(out, "review."+r+".md") {
+			t.Errorf("%s soll review.%s.md schreiben:\n%s", r, r, out)
+		}
+		other := "a11y"
+		if r == "a11y" {
+			other = "sec"
+		}
+		if strings.Contains(out, "review."+other+".md") {
+			t.Errorf("%s bekommt das Artefakt von %s genannt", r, other)
+		}
+	}
+}
+
+// TestKeinAnkereffekt ist der konkrete Qualitätsvorteil aus §4.9 — und der
+// Test ist so gebaut, dass er die Sperre wirklich fordert: die Rolle hat
+// `read: ["**"]` und einen Layer, der ausdrücklich *alle* Befunde anfordert.
+func TestKeinAnkereffekt(t *testing.T) {
+	root := fanoutProject(t)
+	befund(t, root, "sec", "GEHEIM-SEC\n")
+	befund(t, root, "a11y", "GEHEIM-A11Y\n")
+
+	_, ctx, errb := run(t, root, "context", "--task", "104", "--role", "sec")
+	if strings.TrimSpace(ctx) == "" {
+		t.Fatalf("leerer Kontext: %s", errb)
+	}
+	if strings.Contains(ctx, "GEHEIM-A11Y") {
+		t.Fatalf("Ankereffekt: der fremde Befund steht im Kontext:\n%s", ctx)
+	}
+	if !strings.Contains(ctx, "GEHEIM-SEC") {
+		t.Fatalf("der eigene Befund fehlt:\n%s", ctx)
+	}
+
+	// Und --explain nennt den Grund, statt die Datei nur wegzulassen.
+	_, exp, _ := run(t, root, "context", "--task", "104", "--role", "sec", "--explain")
+	if !strings.Contains(exp, "fremde Perspektive") {
+		t.Fatalf("--explain begründet die Sperre nicht:\n%s", exp)
+	}
+}
+
+// TestBoardZeigtTeilzustand.
+func TestBoardZeigtTeilzustand(t *testing.T) {
+	root := fanoutProject(t)
+	befund(t, root, "sec", "gut\n")
+	_, out, _ := run(t, root, "board", "show")
+	if !strings.Contains(out, "[1 von 2]") {
+		t.Fatalf("Board zeigt den Teilzustand nicht:\n%s", out)
+	}
+}

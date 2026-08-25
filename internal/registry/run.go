@@ -47,7 +47,7 @@ func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
 			Task: id, Title: b.Task.Title, Role: roleName, State: b.State,
 			Context:     b.Markdown,
 			AllowedNext: allowed,
-			Artifacts:   requiredArtifacts(c, id, b.State, allowed),
+			Artifacts:   requiredArtifacts(c, id, b.State, roleName, allowed),
 			Commands:    role.Commands,
 		},
 		c.Actor,

@@ -216,6 +216,13 @@ var commands = []Command{
 			}
 			fmt.Fprintf(&b, "  übergänge    %d\n", s.Moves)
 			fmt.Fprintf(&b, "  weiter nach  %s\n", strings.Join(s.AllowedNext, ", "))
+			if f := s.Fanout; f != nil {
+				fmt.Fprintf(&b, "  perspektiven %d von %d", f.Have, f.Total)
+				if len(f.Open) > 0 {
+					fmt.Fprintf(&b, "  (offen: %s)", strings.Join(f.Open, ", "))
+				}
+				b.WriteByte('\n')
+			}
 			if s.Path != "" {
 				fmt.Fprintf(&b, "  datei        %s\n", s.Path)
 			}
@@ -335,7 +342,11 @@ var commands = []Command{
 			for _, col := range bv.Columns {
 				fmt.Fprintf(&b, "%s (%d)\n", col.State, len(col.Tasks))
 				for _, t := range col.Tasks {
-					fmt.Fprintf(&b, "  %-6s %s\n", t.ID, t.Title)
+					fmt.Fprintf(&b, "  %-6s %s", t.ID, t.Title)
+					if f := bv.Fanout[t.ID]; f != nil {
+						fmt.Fprintf(&b, "   [%d von %d]", f.Have, f.Total)
+					}
+					b.WriteByte('\n')
 				}
 			}
 			return b.String()
@@ -355,6 +366,8 @@ type TaskView struct {
 	Moves       int      `json:"moves"`
 	AllowedNext []string `json:"allowed_next"`
 	Path        string   `json:"path,omitempty"`
+	// Fanout zeigt den Teilzustand einer Spalte mit mehreren Perspektiven.
+	Fanout *FanoutView `json:"fanout,omitempty"`
 }
 
 func showTask(c *Ctx, id string) (*TaskView, error) {
@@ -373,6 +386,7 @@ func showTask(c *Ctx, id string) (*TaskView, error) {
 	v := &TaskView{
 		ID: pt.ID, Title: pt.Title, State: pt.State, CachedState: pt.State,
 		Moves: pt.Moves, AllowedNext: c.Project.Config.AllowedNext(pt.State),
+		Fanout: fanoutView(c, pt.ID, pt.State),
 	}
 	if t, err := task.Find(c.Project.TasksDir(), id); err == nil {
 		v.CachedState = t.State
@@ -387,6 +401,8 @@ func showTask(c *Ctx, id string) (*TaskView, error) {
 // BoardView ist die Antwort von board.show.
 type BoardView struct {
 	Columns []Column `json:"columns"`
+	// Fanout je Aufgabe, sofern ihre Spalte Perspektiven hat.
+	Fanout map[string]*FanoutView `json:"fanout,omitempty"`
 }
 
 // Column ist eine Spalte. Bewusst eine Liste, keine Map: die Reihenfolge kommt
@@ -406,6 +422,17 @@ func showBoard(c *Ctx) (*BoardView, error) {
 	v := &BoardView{}
 	for _, s := range states {
 		v.Columns = append(v.Columns, Column{State: s, Tasks: grouped[s]})
+		if len(c.Project.Config.FanoutIn(s)) == 0 {
+			continue
+		}
+		for _, t := range grouped[s] {
+			if f := fanoutView(c, t.ID, s); f != nil {
+				if v.Fanout == nil {
+					v.Fanout = map[string]*FanoutView{}
+				}
+				v.Fanout[t.ID] = f
+			}
+		}
 	}
 	return v, nil
 }

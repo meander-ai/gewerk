@@ -72,6 +72,13 @@ func (b *Board) Task(id string) (*Task, bool) {
 	return t, ok
 }
 
+// Drop entfernt eine Aufgabe aus der Sicht.
+//
+// Gebraucht beim Suchen der nächsten Aufgabe: eine Perspektive, die schon
+// geliefert hat, soll übersprungen werden, ohne dass die Auswahlregel davon
+// wissen muss.
+func (b *Board) Drop(id string) { delete(b.tasks, id) }
+
 // Tasks liefert alle Aufgaben, nach ID sortiert.
 //
 // Die Sortierung ist nicht kosmetisch: Go randomisiert die Iteration über

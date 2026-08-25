@@ -2,6 +2,7 @@ package registry
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/easyt1ger/gewerk/internal/brand"
 	"github.com/easyt1ger/gewerk/internal/config"
 	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/easyt1ger/gewerk/internal/gate"
 	"github.com/easyt1ger/gewerk/internal/projection"
 	"github.com/easyt1ger/gewerk/internal/runner"
 )
@@ -33,6 +35,18 @@ type NextView struct {
 
 	// Waiting sagt, seit wann die Aufgabe in dieser Spalte liegt.
 	Waiting string `json:"waiting_since,omitempty"`
+
+	// Fanout beschreibt den Teilzustand einer Spalte mit mehreren
+	// Perspektiven (§4.9: "eine Spalte mit Teilzuständen, nicht drei
+	// Spalten").
+	Fanout *FanoutView `json:"fanout,omitempty"`
+}
+
+// FanoutView ist der Stand der Perspektiven.
+type FanoutView struct {
+	Have  int      `json:"have"`
+	Total int      `json:"total"`
+	Open  []string `json:"open,omitempty"`
 }
 
 // pickNext wählt genau eine Aufgabe.
@@ -45,6 +59,24 @@ type NextView struct {
 // Ereignisstapel in dieselbe Spalte gekommen sein und tragen dann denselben
 // Zeitstempel; ohne zweites Kriterium hinge die Antwort daran, in welcher
 // Reihenfolge die Projektion sie gerade liefert.
+// delivered sagt, ob eine Perspektive für diese Aufgabe schon geliefert hat.
+//
+// §4.9: "Datei-Existenz ist der Koordinationsmechanismus, keine Sperren
+// nötig." Genau darauf beruht das hier — es wird nachgesehen, nicht gesperrt.
+func delivered(c *Ctx, id, state, role string) bool {
+	tr, ok := c.Project.Config.FanoutRole(state, role)
+	if !ok {
+		return false
+	}
+	g, ok := tr.QuorumGate()
+	if !ok {
+		return false
+	}
+	dir := engine.ArtifactDir(c.Project.TasksDir(), id)
+	raw, err := os.ReadFile(filepath.Join(dir, g.ArtifactFor(role)))
+	return err == nil && strings.TrimSpace(string(raw)) != ""
+}
+
 func pickNext(board *projection.Board, cfg *config.Config, role string) *projection.Task {
 	// Board.Tasks() ist bereits nach Kennung sortiert. Eine *stabile*
 	// Sortierung nach Wartezeit lässt diese Ordnung als Gleichstandsregel
@@ -78,6 +110,12 @@ func showNext(c *Ctx, a Args) (*NextView, error) {
 		return nil, err
 	}
 	pick := pickNext(board, cfg, roleName)
+	// Eine Perspektive, die schon geliefert hat, ist mit dieser Aufgabe
+	// fertig — auch wenn die Spalte noch auf die anderen wartet.
+	for pick != nil && delivered(c, pick.ID, pick.State, roleName) {
+		board.Drop(pick.ID)
+		pick = pickNext(board, cfg, roleName)
+	}
 	if pick == nil {
 		return nil, &engine.Error{
 			Code:    engine.CodeNothingToDo,
@@ -96,10 +134,38 @@ func showNext(c *Ctx, a Args) (*NextView, error) {
 		Task: pick.ID, Title: b.Task.Title, Role: roleName, State: b.State,
 		Context: b.Markdown, Tokens: b.Tokens,
 		AllowedNext: allowed,
-		Artifacts:   requiredArtifacts(c, pick.ID, b.State, allowed),
+		Artifacts:   requiredArtifacts(c, pick.ID, b.State, roleName, allowed),
 		Commands:    role.Commands,
 		Waiting:     pick.Updated,
+		Fanout:      fanoutView(c, pick.ID, b.State),
 	}, nil
+}
+
+// fanoutView liest den Teilzustand einer Spalte ab.
+func fanoutView(c *Ctx, id, state string) *FanoutView {
+	trs := c.Project.Config.FanoutIn(state)
+	if len(trs) == 0 {
+		return nil
+	}
+	tr := trs[0]
+	g, ok := tr.QuorumGate()
+	if !ok {
+		return nil
+	}
+	dir := engine.ArtifactDir(c.Project.TasksDir(), id)
+	rel, err := filepath.Rel(c.Project.Root, dir)
+	if err != nil {
+		rel = dir
+	}
+	vs := gate.Tally(g, tr, c.Project.Root, rel)
+	have, total := gate.Progress(vs)
+	v := &FanoutView{Have: have, Total: total}
+	for _, x := range vs {
+		if !x.Present {
+			v.Open = append(v.Open, x.Role)
+		}
+	}
+	return v
 }
 
 // requiredArtifacts liest aus den Artefakt-Gates der ausgehenden Kanten ab,
@@ -107,7 +173,7 @@ func showNext(c *Ctx, a Args) (*NextView, error) {
 //
 // Ohne diese Auskunft könnte der Agent die Bedingung nicht erfüllen: er
 // erführe erst beim abgelehnten Übergang, was verlangt war.
-func requiredArtifacts(c *Ctx, id, state string, allowed []string) []runner.Artifact {
+func requiredArtifacts(c *Ctx, id, state, role string, allowed []string) []runner.Artifact {
 	dir := engine.ArtifactDir(c.Project.TasksDir(), id)
 	rel, err := filepath.Rel(c.Project.Root, dir)
 	if err != nil {
@@ -120,14 +186,25 @@ func requiredArtifacts(c *Ctx, id, state string, allowed []string) []runner.Arti
 			continue
 		}
 		for _, g := range tr.Gates {
-			if g.Type != config.GateTypeArtifact {
-				continue
+			switch g.Type {
+			case config.GateTypeArtifact:
+				out = append(out, runner.Artifact{
+					Path:     filepath.ToSlash(filepath.Join(rel, g.Artifact)),
+					Sections: g.Sections,
+					For:      to,
+				})
+			case config.GateTypeQuorum:
+				// Jede Perspektive schreibt ihre eigene Datei. Welche das
+				// ist, hängt an der Rolle, für die gerendert wird.
+				if _, mine := c.Project.Config.FanoutRole(state, role); !mine {
+					continue
+				}
+				out = append(out, runner.Artifact{
+					Path:     filepath.ToSlash(filepath.Join(rel, g.ArtifactFor(role))),
+					Sections: g.Sections,
+					For:      to,
+				})
 			}
-			out = append(out, runner.Artifact{
-				Path:     filepath.ToSlash(filepath.Join(rel, g.Artifact)),
-				Sections: g.Sections,
-				For:      to,
-			})
 		}
 	}
 	return out
@@ -140,6 +217,13 @@ func nextHuman(val any) string {
 	fmt.Fprintf(&b, "  rolle        %s\n", v.Role)
 	fmt.Fprintf(&b, "  spalte       %s\n", v.State)
 	fmt.Fprintf(&b, "  weiter nach  %s\n", strings.Join(v.AllowedNext, ", "))
+	if f := v.Fanout; f != nil {
+		fmt.Fprintf(&b, "  perspektiven %d von %d", f.Have, f.Total)
+		if len(f.Open) > 0 {
+			fmt.Fprintf(&b, "  (offen: %s)", strings.Join(f.Open, ", "))
+		}
+		b.WriteByte('\n')
+	}
 	for _, art := range v.Artifacts {
 		fmt.Fprintf(&b, "  zu schreiben %s  (für %s)\n", art.Path, art.For)
 		if len(art.Sections) > 0 {

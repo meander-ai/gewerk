@@ -31,6 +31,10 @@ type Request struct {
 	To           string        `json:"to"`
 	Workspace    string        `json:"workspace"`
 	EventLogTail []event.Event `json:"event_log_tail"`
+
+	// Transition ist die Kante, an der geprüft wird. Ein Quorum-Gate braucht
+	// sie, weil der Fanout dort steht und nicht am Gate.
+	Transition config.Transition `json:"-"`
 }
 
 // TailSize ist die Anzahl Events, die ein Gate im `event_log_tail` sieht.
@@ -61,6 +65,8 @@ func Run(g config.Gate, req Request) (Result, error) {
 		return runCmd(g, req)
 	case config.GateTypeArtifact:
 		return runArtifact(g, req)
+	case config.GateTypeQuorum:
+		return runQuorum(g, req.Transition, req)
 	}
 	return Result{}, fmt.Errorf("gate %q: Typ %q wird nicht unterstützt", g.ID(), g.Type)
 }

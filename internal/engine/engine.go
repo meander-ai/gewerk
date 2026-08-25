@@ -254,7 +254,7 @@ func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
 	}
 
 	res := &MoveResult{Task: id, From: cur.State, To: to}
-	req := gate.Request{From: cur.State, To: to, Workspace: p.Root}
+	req := gate.Request{From: cur.State, To: to, Workspace: p.Root, Transition: *tr}
 	if t != nil {
 		req.Task = map[string]any{
 			"id": t.ID, "title": t.Title, "state": cur.State,

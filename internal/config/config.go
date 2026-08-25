@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/easyt1ger/gewerk/internal/brand"
@@ -54,7 +55,11 @@ type Transition struct {
 	From   string `json:"from"`
 	To     string `json:"to"`
 	Assign string `json:"assign,omitempty"`
-	Gates  []Gate `json:"gates,omitempty"`
+	// Fanout nennt Rollen, die vor diesem Übergang jede für sich ein
+	// Ergebnis schreiben (§4.9). Die Ausgangsspalte bekommt damit
+	// Teilzustände — "2 von 3" —, sie wird nicht zu drei Spalten.
+	Fanout []string `json:"fanout,omitempty"`
+	Gates  []Gate   `json:"gates,omitempty"`
 	// RequireHuman markiert Übergänge, die ein Mensch auslösen muss (§4.1).
 	RequireHuman bool `json:"requireHuman,omitempty"`
 }
@@ -74,6 +79,14 @@ type Gate struct {
 	Artifact string `json:"artifact,omitempty"`
 	// Sections sind die Abschnitte, die darin stehen müssen.
 	Sections []string `json:"sections,omitempty"`
+
+	// Require gilt für `quorum`: "all" oder eine Zahl.
+	Require string `json:"require,omitempty"`
+	// BlockOn gilt für `quorum`: "any_reject" oder leer.
+	BlockOn string `json:"blockOn,omitempty"`
+	// Reject ist die Zeichenkette, an der ein ablehnendes Ergebnis erkannt
+	// wird.
+	Reject string `json:"reject,omitempty"`
 }
 
 // Die unterstützten Gate-Typen.
@@ -82,7 +95,60 @@ const (
 	GateTypeCmd = "cmd"
 	// GateTypeArtifact prüft die Ergebnisdatei eines Laufs (§4.8).
 	GateTypeArtifact = "artifact"
+	// GateTypeQuorum fasst die Ergebnisdateien mehrerer Perspektiven
+	// zusammen (§4.3, §4.9).
+	GateTypeQuorum = "quorum"
 )
+
+// RolePlaceholder steht im Artefaktnamen eines Fanouts für die Rolle.
+// Dieselbe Schreibweise wie `${id}` in §4.6.
+const RolePlaceholder = "${role}"
+
+// RequireAll heißt: jede Rolle des Fanouts muss geliefert haben.
+const RequireAll = "all"
+
+// BlockOnAnyReject heißt: eine einzige Ablehnung hält den Übergang auf.
+const BlockOnAnyReject = "any_reject"
+
+// checkRequire prüft die Quorum-Schwelle.
+func checkRequire(require string, fanout int) error {
+	if require == "" || require == RequireAll {
+		return nil
+	}
+	n, err := strconv.Atoi(require)
+	if err != nil {
+		return fmt.Errorf("`require` ist weder %q noch eine Zahl: %q", RequireAll, require)
+	}
+	if n < 1 {
+		return fmt.Errorf("`require` muss mindestens 1 sein")
+	}
+	if n > fanout {
+		return fmt.Errorf("`require` ist %d, aber der Fanout hat nur %d Rollen", n, fanout)
+	}
+	return nil
+}
+
+// Needed sagt, wie viele Ergebnisse dieses Gate verlangt.
+//
+// "all" heißt: jede Rolle, die *heute* im Fanout steht. Die Config ist der
+// Vertrag, die Dateien auf der Platte sind ihr Niederschlag — wird eine Rolle
+// aus dem Fanout entfernt, sinkt die Schwelle sofort. Andernfalls hinge das
+// Urteil an einer Vorgeschichte, die in der Config nicht sichtbar ist.
+func (g Gate) Needed(fanout int) int {
+	if g.Require == "" || g.Require == RequireAll {
+		return fanout
+	}
+	n, err := strconv.Atoi(g.Require)
+	if err != nil || n < 1 {
+		return fanout
+	}
+	return n
+}
+
+// ArtifactFor setzt die Rolle in den Artefaktnamen ein.
+func (g Gate) ArtifactFor(role string) string {
+	return strings.ReplaceAll(g.Artifact, RolePlaceholder, role)
+}
 
 // ID liefert den Namen, unter dem das Gate in Events und Fehlern auftaucht.
 func (g Gate) ID() string {
@@ -91,6 +157,11 @@ func (g Gate) ID() string {
 	}
 	if g.Type == GateTypeArtifact {
 		return slug(g.Artifact)
+	}
+	if g.Type == GateTypeQuorum {
+		// Der Platzhalter gehört nicht in den Namen: das Gate steht für alle
+		// Perspektiven zusammen, nicht für eine.
+		return slug(strings.ReplaceAll(g.Artifact, RolePlaceholder, ""))
 	}
 	return slug(g.Run)
 }
@@ -181,6 +252,14 @@ func (c *Config) normalizeAndValidate() error {
 			return fmt.Errorf("%s: der Endzustand %q darf keinen ausgehenden Übergang haben",
 				where, c.Board.End)
 		}
+		seenRole := map[string]bool{}
+		for _, r := range t.Fanout {
+			if seenRole[r] {
+				return fmt.Errorf("%s: `fanout` nennt %q doppelt", where, r)
+			}
+			seenRole[r] = true
+		}
+
 		key := t.From + "\x00" + t.To
 		if edge[key] {
 			return fmt.Errorf("%s: doppelt definiert", where)
@@ -203,6 +282,36 @@ func (c *Config) normalizeAndValidate() error {
 				if g.Artifact != "" || len(g.Sections) != 0 {
 					return fmt.Errorf("%s: gates[%d]: `artifact`/`sections` gehören zum Typ %q", where, j, GateTypeArtifact)
 				}
+			case GateTypeQuorum:
+				if len(t.Fanout) == 0 {
+					return fmt.Errorf("%s: gates[%d]: `quorum` ohne `fanout` — es gäbe nichts zusammenzufassen", where, j)
+				}
+				if strings.TrimSpace(g.Artifact) == "" {
+					return fmt.Errorf("%s: gates[%d]: `artifact` fehlt", where, j)
+				}
+				if len(t.Fanout) > 1 && !strings.Contains(g.Artifact, RolePlaceholder) {
+					// Ohne Platzhalter schrieben alle Perspektiven in
+					// dieselbe Datei und überschrieben einander.
+					return fmt.Errorf("%s: gates[%d]: `artifact` braucht %s, sonst teilen sich die Perspektiven eine Datei",
+						where, j, RolePlaceholder)
+				}
+				if strings.ContainsAny(strings.ReplaceAll(g.Artifact, RolePlaceholder, ""), "/\\") ||
+					strings.Contains(g.Artifact, "..") {
+					return fmt.Errorf("%s: gates[%d]: `artifact` ist ein Dateiname, kein Pfad", where, j)
+				}
+				if err := checkRequire(g.Require, len(t.Fanout)); err != nil {
+					return fmt.Errorf("%s: gates[%d]: %w", where, j, err)
+				}
+				if g.BlockOn != "" && g.BlockOn != BlockOnAnyReject {
+					return fmt.Errorf("%s: gates[%d]: `blockOn` kennt nur %q", where, j, BlockOnAnyReject)
+				}
+				if g.BlockOn != "" && strings.TrimSpace(g.Reject) == "" {
+					return fmt.Errorf("%s: gates[%d]: `blockOn` braucht `reject` — woran sonst wäre eine Ablehnung zu erkennen",
+						where, j)
+				}
+				if g.Run != "" || len(g.Sections) > 0 {
+					return fmt.Errorf("%s: gates[%d]: `run`/`sections` gehören zu anderen Typen", where, j)
+				}
 			case GateTypeArtifact:
 				if strings.TrimSpace(g.Artifact) == "" {
 					return fmt.Errorf("%s: gates[%d]: `artifact` fehlt", where, j)
@@ -216,9 +325,12 @@ func (c *Config) normalizeAndValidate() error {
 				if g.Run != "" {
 					return fmt.Errorf("%s: gates[%d]: `run` gehört zum Typ %q", where, j, GateTypeCmd)
 				}
+				if g.Require != "" || g.BlockOn != "" {
+					return fmt.Errorf("%s: gates[%d]: `require`/`blockOn` gehören zum Typ %q", where, j, GateTypeQuorum)
+				}
 			default:
-				return fmt.Errorf("%s: gates[%d]: unbekannter Gate-Typ %q (bekannt: %q, %q)",
-					where, j, g.Type, GateTypeCmd, GateTypeArtifact)
+				return fmt.Errorf("%s: gates[%d]: unbekannter Gate-Typ %q (bekannt: %q, %q, %q)",
+					where, j, g.Type, GateTypeCmd, GateTypeArtifact, GateTypeQuorum)
 			}
 			id := g.ID()
 			if id == "" {

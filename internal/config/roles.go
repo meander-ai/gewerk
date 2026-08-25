@@ -8,6 +8,7 @@ import (
 
 	"github.com/bmatcuk/doublestar/v4"
 
+	"github.com/easyt1ger/gewerk/internal/brand"
 	"github.com/easyt1ger/gewerk/internal/scope"
 )
 
@@ -129,8 +130,18 @@ func (c *Config) RunnerFor(roleName string) (string, Runner, error) {
 // nicht mehrdeutig, sondern schlicht Arbeit für beide.
 func (c *Config) RoleActsIn(state, role string) bool {
 	for _, t := range c.Transitions {
-		if t.From == state && t.Assign == role {
+		if t.From != state {
+			continue
+		}
+		if t.Assign == role {
 			return true
+		}
+		// Eine Perspektive im Fanout handelt ebenfalls in dieser Spalte —
+		// §4.9: sie arbeiten *in* der Spalte, nicht in eigenen.
+		for _, r := range t.Fanout {
+			if r == role {
+				return true
+			}
 		}
 	}
 	return false
@@ -228,8 +239,42 @@ func (c *Config) Access(roleName, state string) (scope.Access, error) {
 	return scope.Access{
 		Read:  scope.Intersect(roleRead, stateRead),
 		Write: scope.Intersect(roleWrite, stateWrite),
-		Deny:  scope.Union(c.denySet(), denyOf(role.Deny, "role."+roleName)),
+		Deny: scope.Union(
+			c.denySet(),
+			denyOf(role.Deny, "role."+roleName),
+			c.siblingDeny(state, roleName),
+		),
 	}, nil
+}
+
+// siblingDeny sperrt die Befunde der anderen Perspektiven eines Fanouts.
+//
+// §4.9 nennt es den konkreten Qualitätsvorteil des orchestratorfreien
+// Ansatzes: "Jeder Reviewer bekommt seine Perspektive gerendert **ohne** die
+// Befunde der anderen. Sonst Ankereffekte — drei Varianten desselben
+// Arguments statt drei Perspektiven."
+//
+// Bewusst über `deny` und nicht über eine Scope-Verengung. §4.6 nennt deny
+// "nur zentral änderbar" und "überstimmt alles" — genau das ist hier
+// verlangt: wer seinen Scope weitstellt, weil ihm Kontext fehlt, darf die
+// Nachbarbefunde damit nicht versehentlich wieder hereinlassen. Es gibt auch
+// keinen Schalter dafür; die Sperre ist nicht verhandelbar.
+//
+// Das Muster deckt alle Aufgaben ab, nicht nur die gerade bearbeitete: die
+// Befunde einer *anderen* Aufgabe wären derselbe Ankereffekt.
+func (c *Config) siblingDeny(state, roleName string) scope.Deny {
+	siblings := c.SiblingArtifacts(state, roleName)
+	if len(siblings) == 0 {
+		return scope.Deny{}
+	}
+	ps := make([]scope.Pattern, 0, len(siblings))
+	for _, name := range siblings {
+		ps = append(ps, scope.Pattern{
+			Glob:   brand.Dir + "/tasks/**/" + name,
+			Source: "fanout: fremde Perspektive",
+		})
+	}
+	return scope.NewDeny(ps...)
 }
 
 func (c *Config) denySet() scope.Deny { return denyOf(c.Deny, "projekt") }
@@ -338,6 +383,16 @@ func (c *Config) validateRoles() error {
 		if d := c.Runners[name].Timeout; d != "" {
 			if _, err := time.ParseDuration(d); err != nil {
 				return fmt.Errorf("runner %q: `timeout` %q ist keine Dauer (etwa \"30m\"): %w", name, d, err)
+			}
+		}
+	}
+	if len(c.Roles) > 0 {
+		for i, t := range c.Transitions {
+			for _, r := range t.Fanout {
+				if _, ok := c.Roles[r]; !ok {
+					return fmt.Errorf("transitions[%d] (%s -> %s): `fanout` nennt die Rolle %q, die es nicht gibt",
+						i, t.From, t.To, r)
+				}
 			}
 		}
 	}
@@ -474,4 +529,72 @@ func SetCommandCheck(f func(string) bool) {
 	if f != nil {
 		knownCommand = f
 	}
+}
+
+// FanoutIn liefert die Übergänge aus einer Spalte, die einen Fanout tragen.
+//
+// §4.9: "`review` ist eine Spalte mit Teilzuständen ('2 von 3'), nicht drei
+// Spalten." Die Perspektiven arbeiten also *in* der Spalte, nicht in eigenen.
+func (c *Config) FanoutIn(state string) []Transition {
+	var out []Transition
+	for _, t := range c.Transitions {
+		if t.From == state && len(t.Fanout) > 0 {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// FanoutRole sucht den Übergang, in dessen Fanout die Rolle steht.
+func (c *Config) FanoutRole(state, role string) (Transition, bool) {
+	for _, t := range c.FanoutIn(state) {
+		for _, r := range t.Fanout {
+			if r == role {
+				return t, true
+			}
+		}
+	}
+	return Transition{}, false
+}
+
+// QuorumGate liefert das Quorum-Gate eines Übergangs, falls es eines gibt.
+func (t Transition) QuorumGate() (Gate, bool) {
+	for _, g := range t.Gates {
+		if g.Type == GateTypeQuorum {
+			return g, true
+		}
+	}
+	return Gate{}, false
+}
+
+// SiblingArtifacts nennt die Artefakte der *anderen* Perspektiven eines
+// Fanouts.
+//
+// §4.9 begründet, warum das gebraucht wird: "Jeder Reviewer bekommt seine
+// Perspektive gerendert **ohne** die Befunde der anderen. Sonst Ankereffekte —
+// drei Varianten desselben Arguments statt drei Perspektiven. Das ist der
+// konkrete Qualitätsvorteil des orchestratorfreien Ansatzes."
+//
+// Die Liste wird zur Sperrliste, nicht zu einer Scope-Verengung: §4.6 nennt
+// deny "nur zentral änderbar" und "überstimmt alles". Wer seinen Scope
+// weitstellt, darf die Nachbarbefunde damit nicht versehentlich wieder
+// hereinlassen.
+func (c *Config) SiblingArtifacts(state, role string) []string {
+	t, ok := c.FanoutRole(state, role)
+	if !ok {
+		return nil
+	}
+	g, ok := t.QuorumGate()
+	if !ok {
+		return nil
+	}
+	var out []string
+	for _, other := range t.Fanout {
+		if other == role {
+			continue
+		}
+		out = append(out, g.ArtifactFor(other))
+	}
+	sort.Strings(out)
+	return out
 }

@@ -91,10 +91,11 @@
                   "type": "string",
                   "enum": [
                     "cmd",
-                    "artifact"
+                    "artifact",
+                    "quorum"
                   ],
                   "default": "cmd",
-                  "description": "Gate-Typ. `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist (0 = bestanden). `artifact`: prüft die Ergebnisdatei eines Laufs auf Existenz und Struktur (§4.8) — ohne sie startet der nächste Agent blind. Die Typen schema, judge und quorum aus §4.3 kommen mit späteren Meilensteinen."
+                  "description": "Gate-Typ. `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist. `artifact`: prüft die Ergebnisdatei eines Laufs (§4.8). `quorum`: fasst die Ergebnisse mehrerer Perspektiven zusammen (§4.3, §4.9) und setzt einen `fanout` an derselben Kante voraus. Die Typen schema und judge aus §4.3 kommen später."
                 },
                 "run": {
                   "type": "string",
@@ -104,7 +105,7 @@
                 "artifact": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Nur für `artifact`: Dateiname im Artefaktverzeichnis der Aufgabe (.gewerk/tasks/<id>/). Ein Dateiname, kein Pfad."
+                  "description": "Für `artifact`: Dateiname im Artefaktverzeichnis der Aufgabe. Für `quorum`: Namensmuster mit ${role}, das je Perspektive eingesetzt wird — ohne den Platzhalter teilten sich alle eine Datei."
                 },
                 "sections": {
                   "type": "array",
@@ -113,6 +114,22 @@
                     "minLength": 1
                   },
                   "description": "Nur für `artifact`: Überschriften, die in der Datei stehen und Text enthalten müssen. Eine leere Überschrift zählt als fehlend."
+                },
+                "require": {
+                  "type": "string",
+                  "description": "Nur für `quorum`: \"all\" (jede Rolle des Fanouts) oder eine Zahl. \"all\" meint die Rollen, die *heute* im Fanout stehen — die Config ist der Vertrag, die Dateien auf der Platte sind ihr Niederschlag."
+                },
+                "blockOn": {
+                  "type": "string",
+                  "enum": [
+                    "any_reject"
+                  ],
+                  "description": "Nur für `quorum`: hält eine einzelne Ablehnung den Übergang auf, auch wenn die Zahl erreicht ist."
+                },
+                "reject": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Nur für `quorum` mit `blockOn`: die Zeichenkette, an der eine Ablehnung im Befund erkannt wird."
                 }
               },
               "anyOf": [
@@ -171,9 +188,41 @@
                       ]
                     }
                   }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "const": "quorum"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "artifact"
+                    ],
+                    "not": {
+                      "required": [
+                        "run"
+                      ]
+                    }
+                  }
                 }
               ]
             }
+          },
+          "fanout": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Rollen, die vor diesem Übergang jede für sich ein Ergebnis schreiben (§4.9). Die Ausgangsspalte bekommt damit Teilzustände — \"2 von 3\" —, sie wird nicht zu drei Spalten. Jede Perspektive sieht die Befunde der anderen nicht; das ist nicht abschaltbar."
           }
         }
       }
