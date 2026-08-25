@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/easyt1ger/gewerk/internal/engine"
 	"github.com/easyt1ger/gewerk/internal/registry"
 )
 
@@ -23,7 +24,17 @@ type boardData struct {
 	// Moves nennt je Aufgabe die erlaubten Ziele — die Knöpfe der Seite
 	// entstehen daraus und nicht aus einer festen Liste.
 	Moves map[string][]string
-	Err   string
+	// Start und End dürfen nicht entfallen (§4.2: genau einer von jedem).
+	// Die Seite blendet die Knöpfe aus, statt sie anzubieten und den Server
+	// nein sagen zu lassen.
+	Start string
+	End   string
+	// States ist die Spaltenfolge — das Ziel, das beim Abräumen zur Wahl
+	// steht.
+	States []string
+	// Stranded sind Aufgaben in Spalten, die board.states nicht mehr kennt.
+	Stranded []engine.StrandedColumn
+	Err      string
 }
 
 // board rendert das Board.
@@ -62,7 +73,10 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request) {
 		render(w, d)
 		return
 	}
-	d.Columns, d.Fanout = bv.Columns, bv.Fanout
+	d.Columns, d.Fanout, d.Stranded = bv.Columns, bv.Fanout, bv.Stranded
+	d.Start = ctx.Project.Config.Board.Start
+	d.End = ctx.Project.Config.Board.End
+	d.States = ctx.Project.Config.Board.States
 	for _, col := range bv.Columns {
 		for _, t := range col.Tasks {
 			d.Moves[t.ID] = ctx.Project.Config.AllowedNext(col.State)

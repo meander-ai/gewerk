@@ -216,7 +216,12 @@ func Compute(evs []event.Event, cfg *config.Config, table *pricing.Table) Report
 			leave(id, at)
 			entered[to]++
 			now[id] = &stay{state: to, since: at, ok: ok}
-			if rank[to] < rank[from] {
+			// §6 zählt mit Nacharbeit, "wie oft wird am Prozess vorbei
+			// gearbeitet". Ein Umzug aus einer entfernten Spalte zeigt zwar
+			// rückwärts, ist aber kein Rückschritt *im* Prozess — der Prozess
+			// selbst wurde geändert. Ihn mitzuzählen machte jede
+			// Boardänderung zu einer Reihe gescheiterter Reviews.
+			if rank[to] < rank[from] && attrString(e, "source") != event.SourceBoardEdit {
 				rep.Rework++
 				reworked[id] = true
 			}

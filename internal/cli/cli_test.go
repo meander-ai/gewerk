@@ -1222,3 +1222,141 @@ func TestBoardZeigtTeilzustand(t *testing.T) {
 		t.Fatalf("Board zeigt den Teilzustand nicht:\n%s", out)
 	}
 }
+
+// TestSpalteEinfuegenUndEntfernen ist der Weg, nach dem gefragt wurde: mit dem
+// kleinsten Board anfangen und Bereiche selbst dazunehmen.
+func TestSpalteEinfuegenUndEntfernen(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	// Das kleinste Board, das §4.2 zulässt: ein Start, ein Ende.
+	cfg := filepath.Join(root, brand.Dir, "config.json")
+	if err := os.WriteFile(cfg, []byte(`{
+  "$schema": "./config.schema.json",
+  "version": 1,
+  "board": {
+    "states": ["backlog", "done"]
+  },
+  "transitions": [
+    { "from": "backlog", "to": "done" }
+  ]
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if c, _, e := run(t, root, "board", "add", "doing"); c != 0 {
+		t.Fatalf("board add: %s", e)
+	}
+	if c, _, e := run(t, root, "board", "add", "review", "--after", "doing"); c != 0 {
+		t.Fatalf("board add --after: %s", e)
+	}
+	c, out, _ := run(t, root, "--json", "board", "show")
+	if c != 0 {
+		t.Fatalf("board show: %s", out)
+	}
+	var env struct {
+		Data struct {
+			Columns []struct{ State string } `json:"columns"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatal(err)
+	}
+	var states []string
+	for _, col := range env.Data.Columns {
+		states = append(states, col.State)
+	}
+	if got := strings.Join(states, ","); got != "backlog,doing,review,done" {
+		t.Fatalf("board = %s", got)
+	}
+
+	// Und der Kreis läuft durch das selbstgebaute Board.
+	for _, step := range [][]string{
+		{"task", "create", "1", "Test"},
+		{"task", "move", "1", "doing"},
+		{"task", "move", "1", "review"},
+		{"task", "move", "1", "done"},
+	} {
+		if c, _, e := run(t, root, step...); c != 0 {
+			t.Fatalf("%v: %s", step, e)
+		}
+	}
+
+	// Die geschriebene Config bleibt lesbar — kein aufgeblähtes JSON.
+	raw, err := os.ReadFile(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(raw), "\n"); n > 16 {
+		t.Errorf("die Config ist auf %d Zeilen gewachsen:\n%s", n, raw)
+	}
+	if !strings.Contains(string(raw), `"states": ["backlog", "doing", "review", "done"]`) {
+		t.Errorf("die Spaltenliste steht nicht mehr auf einer Zeile:\n%s", raw)
+	}
+}
+
+// TestGestrandeteAufgabeFuehrtZurueck: der Fehler zeigt auf die Config, nicht
+// auf den Zug — und nennt beide Wege hinaus.
+func TestGestrandeteAufgabeFuehrtZurueck(t *testing.T) {
+	root := project(t)
+	for _, to := range []string{"ready", "doing"} {
+		if c, _, e := run(t, root, "task", "move", "104", to); c != 0 {
+			t.Fatalf("move %s: %s", to, e)
+		}
+	}
+	// Von Hand aus board.states gestrichen.
+	cfg := filepath.Join(root, brand.Dir, "config.json")
+	if err := os.WriteFile(cfg, []byte(`{"board":{"states":["backlog","ready","review","done"]},
+	  "transitions":[{"from":"backlog","to":"ready"},{"from":"ready","to":"review"},
+	  {"from":"review","to":"done"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Das Board verschweigt die Aufgabe nicht mehr.
+	c, out, _ := run(t, root, "board", "show")
+	if c != 0 {
+		t.Fatal(out)
+	}
+	if !strings.Contains(out, "gestrandet") || !strings.Contains(out, "104") {
+		t.Fatalf("board show meldet nichts:\n%s", out)
+	}
+
+	c, _, errOut := run(t, root, "task", "move", "104", "review")
+	if c == 0 {
+		t.Fatal("der Zug war erlaubt")
+	}
+	if !strings.Contains(errOut, "TASK_STRANDED") {
+		t.Fatalf("stderr = %s", errOut)
+	}
+	if !strings.Contains(errOut, "board add doing") || !strings.Contains(errOut, "board remove doing") {
+		t.Fatalf("die Handlungsanweisung nennt nicht beide Wege:\n%s", errOut)
+	}
+
+	// Der genannte Weg funktioniert.
+	if c, _, e := run(t, root, "board", "remove", "doing", "--to", "ready"); c != 0 {
+		t.Fatalf("board remove: %s", e)
+	}
+	if c, out, _ := run(t, root, "board", "show"); c != 0 || strings.Contains(out, "gestrandet") {
+		t.Fatalf("immer noch gestrandet:\n%s", out)
+	}
+	if c, _, e := run(t, root, "task", "move", "104", "review"); c != 0 {
+		t.Fatalf("move nach der Reparatur: %s", e)
+	}
+}
+
+// TestSpaltenaenderungIstNichtsFuerAgenten — §5.2: der Agent bekommt eine
+// Arbeitsanweisung, nicht die Werkbank, auf der sie entsteht.
+func TestSpaltenaenderungIstNichtsFuerAgenten(t *testing.T) {
+	for _, name := range []string{"board.add", "board.remove"} {
+		cmd, ok := registry.Lookup(name)
+		if !ok {
+			t.Fatalf("%s fehlt in der Registry", name)
+		}
+		if cmd.AgentVisible {
+			t.Errorf("%s ist für Agenten sichtbar", name)
+		}
+	}
+}

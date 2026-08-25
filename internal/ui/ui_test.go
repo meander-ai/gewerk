@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -248,4 +249,103 @@ func TestNurRueckschleife(t *testing.T) {
 		t.Fatalf("Rückschleife abgelehnt: %v", err)
 	}
 	ln.Close()
+}
+
+// get liest die Board-Seite.
+func get(t *testing.T, s *httptest.Server) string {
+	t.Helper()
+	resp, err := http.Get(s.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// TestSpaltenLassenSichUeberDasBoardAendern: `board add` und `board remove`
+// sind Kommandos der Registry und damit ohne Zutun über HTTP erreichbar. Der
+// Test hält fest, dass die Seite sie auch wirklich anbietet — eine Route, die
+// niemand aufruft, ist keine Oberfläche.
+func TestSpaltenLassenSichUeberDasBoardAendern(t *testing.T) {
+	s, _ := server(t)
+
+	if code, env := post(t, s, Route("board.add"), map[string]any{"state": "deploy"}); code != http.StatusOK {
+		t.Fatalf("board.add: %d %+v", code, env.Error)
+	}
+	page := get(t, s)
+	if !strings.Contains(page, "deploy") {
+		t.Error("die neue Spalte steht nicht auf der Seite")
+	}
+	for _, want := range []string{"/api/board/add", "/api/board/remove", "addState(", "removeState("} {
+		if !strings.Contains(page, want) {
+			t.Errorf("die Seite kennt %q nicht", want)
+		}
+	}
+
+	if code, env := post(t, s, Route("board.remove"), map[string]any{"state": "deploy"}); code != http.StatusOK {
+		t.Fatalf("board.remove: %d %+v", code, env.Error)
+	}
+	if strings.Contains(get(t, s), ">deploy") {
+		t.Error("die Spalte steht nach dem Entfernen noch auf der Seite")
+	}
+}
+
+// TestStartUndEndeSindNichtEntfernbar — die Seite bietet gar nicht erst an,
+// was §4.2 ausschließt.
+func TestStartUndEndeSindNichtEntfernbar(t *testing.T) {
+	s, _ := server(t)
+	page := get(t, s)
+	for _, forbidden := range []string{"removeState('backlog'", "removeState('done'"} {
+		if strings.Contains(page, forbidden) {
+			t.Errorf("die Seite bietet %s an", forbidden)
+		}
+	}
+	if !strings.Contains(page, "removeState('doing'") {
+		t.Error("die Seite bietet für doing keinen Knopf an")
+	}
+}
+
+// TestGestrandeteStehenAufDerSeite: was das Board nicht zeigen kann, muss es
+// wenigstens melden.
+func TestGestrandeteStehenAufDerSeite(t *testing.T) {
+	s, root := server(t)
+	for _, step := range []map[string]any{
+		{"task": "1", "title": "Test"},
+	} {
+		if code, env := post(t, s, Route("task.create"), step); code != http.StatusOK {
+			t.Fatalf("create: %d %+v", code, env.Error)
+		}
+	}
+	for _, to := range []string{"ready", "doing"} {
+		if code, env := post(t, s, Route("task.move"), map[string]any{"task": "1", "to": to}); code != http.StatusOK {
+			t.Fatalf("move %s: %d %+v", to, code, env.Error)
+		}
+	}
+	// Von Hand aus der Config entfernt — der Weg, auf dem der Schaden entsteht.
+	cfg := `{"board":{"states":["backlog","ready","review","done"]},"transitions":[
+	  {"from":"backlog","to":"ready"},{"from":"ready","to":"review"},{"from":"review","to":"done"}]}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	page := get(t, s)
+	if !strings.Contains(page, "gestrandet") {
+		t.Fatal("die Seite meldet die gestrandete Spalte nicht")
+	}
+	if !strings.Contains(page, "recoverState(") {
+		t.Error("die Seite bietet keinen Weg zurück an")
+	}
+
+	// Und der angebotene Weg führt tatsächlich hinaus.
+	if code, env := post(t, s, Route("board.remove"),
+		map[string]any{"state": "doing", "to": "ready"}); code != http.StatusOK {
+		t.Fatalf("board.remove: %d %+v", code, env.Error)
+	}
+	if strings.Contains(get(t, s), "gestrandet") {
+		t.Error("die Meldung steht noch da, obwohl abgeräumt wurde")
+	}
 }

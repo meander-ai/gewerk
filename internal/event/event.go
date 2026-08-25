@@ -69,6 +69,22 @@ const (
 	TypeDriftDetected = "drift_detected"
 )
 
+// Werte des Attributs `source`. Es sagt, woher ein Ereignis stammt — nicht als
+// Buchhaltung, sondern weil die Auswertung Züge unterscheiden muss, die im
+// Prozess geschehen sind, von solchen, die am Prozess geschehen sind.
+const (
+	// SourceCLI ist der Normalfall: jemand hat ein Kommando aufgerufen.
+	SourceCLI = "cli"
+	// SourceManualEdit steht an Abweichungen, die beim Vergleich mit dem
+	// Frontmatter auffielen.
+	SourceManualEdit = "manual_edit"
+	// SourceBoardEdit steht an Zügen, die aus einer Spaltenänderung stammen.
+	// Ein solcher Zug läuft über keine Kante — es gibt keine, die Spalte
+	// verschwindet ja gerade. Er ist deshalb auch kein Rückschritt im
+	// Prozess, selbst wenn er rückwärts zeigt.
+	SourceBoardEdit = "board_edit"
+)
+
 // Objekt-IDs. §4.4 nennt die Objekttypen task, role, run, gate, artifact,
 // context. Die Board-Spalte ist ausdrücklich *kein* Objekt, sondern ein
 // zeitveränderliches Attribut von task.

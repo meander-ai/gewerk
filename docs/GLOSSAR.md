@@ -38,6 +38,29 @@ Die erste und letzte Spalte. Ohne Angabe der erste und letzte Eintrag aus
 `board.states`. Der Endzustand darf **keine ausgehende Kante** haben; sonst
 wäre er keiner.
 
+Beide lassen sich nicht mit `board remove` entfernen — §4.2 verlangt genau
+einen von jedem, und welcher der nächste sein soll, weiß nur der Nutzer.
+
+### Gestrandet (stranded)
+Eine Aufgabe in einer Spalte, die `board.states` nicht mehr kennt. Entsteht,
+wenn jemand die Config von Hand kürzt, ohne die Aufgaben darin abzuräumen: sie
+stehen im → Event-Log, aber auf keinem Board, und aus einem unbekannten Zustand
+führt keine → Kante.
+
+`board show` meldet sie unter dem Board, `task move` antwortet mit
+`TASK_STRANDED`. Zurück führen zwei Wege, beide in der Handlungsanweisung:
+`board add <spalte>` holt die Spalte wieder, `board remove <spalte> --to
+<ziel>` räumt sie ab. Siehe
+[ADR 0015](adr/0015-spalten-aendern-ohne-die-config-zu-verlieren.md).
+
+### Eigenschaften wandern mit dem Ziel
+Die Regel, nach der `board add` und `board remove` fremde Kanten umhängen.
+Gates, `assign` und `requireHuman` beschreiben, was beim *Ankommen* gilt, und
+bleiben deshalb an der Kante, die ihr ursprüngliches Ziel behält:
+`review --requireHuman--> done` wird durch `board add deploy` zu
+`review --> deploy --requireHuman--> done`. Beim Entfernen gilt dieselbe Regel
+rückwärts, weshalb sich `add x` und `remove x` byteweise aufheben.
+
 ### Aufgabe (task)
 Eine Arbeitseinheit. Besteht aus einer Datei
 (`.gewerk/tasks/104-oauth-refresh.md`) und einem Verzeichnis für ihre

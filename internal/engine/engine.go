@@ -25,8 +25,14 @@ import (
 // Fehlercodes. §5.2 verlangt "Fehler mit Handlungsanweisung" — der Code ist
 // maschinenlesbar, Hint und AllowedNext sagen dem Agenten, was er tun kann.
 const (
-	CodeNoSuchTask       = "NO_SUCH_TASK"
-	CodeNoSuchState      = "NO_SUCH_STATE"
+	CodeNoSuchTask  = "NO_SUCH_TASK"
+	CodeNoSuchState = "NO_SUCH_STATE"
+	// CodeStateNotEmpty hält eine Spaltenänderung auf, die Aufgaben
+	// zurücklassen würde.
+	CodeStateNotEmpty = "STATE_NOT_EMPTY"
+	// CodeTaskStranded meldet eine Aufgabe in einer Spalte, die es nicht
+	// mehr gibt.
+	CodeTaskStranded     = "TASK_STRANDED"
 	CodeNoSuchRole       = "NO_SUCH_ROLE"
 	CodeRunFailed        = "RUN_FAILED"
 	CodeCommandDenied    = "COMMAND_DENIED"
@@ -151,7 +157,7 @@ func (p *Project) Create(id, title string, actor Actor) (*task.Task, error) {
 
 	start := p.Config.Board.Start
 	if _, err := p.Events.Append(event.TypeTaskCreated,
-		map[string]any{"title": title, "state": start, "actor": actor.Name, "source": "cli"},
+		map[string]any{"title": title, "state": start, "actor": actor.Name, "source": event.SourceCLI},
 		relFor(id, actor)); err != nil {
 		return nil, err
 	}
@@ -206,6 +212,17 @@ func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
 			fmt.Sprintf("`%s task create %s` legt sie an", brand.Name, id),
 			"task %s ist im Event-Log unbekannt", id)
 	}
+	// Eine Aufgabe kann in einer Spalte stehen, die aus der Config
+	// verschwunden ist — von Hand entfernt, ohne sie abzuräumen. Ohne diese
+	// Prüfung bekäme der Aufrufer NO_SUCH_TRANSITION zu sehen und suchte den
+	// Fehler bei seinem Zug statt bei der Config.
+	if !p.Config.HasState(cur.State) {
+		return nil, &Error{
+			Code:    CodeTaskStranded,
+			Message: fmt.Sprintf("task %s steht in %q, und diese Spalte gibt es im Board nicht mehr", id, cur.State),
+			Hint:    strandedHint(cur.State),
+		}
+	}
 	if !p.Config.HasState(to) {
 		return nil, &Error{
 			Code:        CodeNoSuchState,
@@ -247,7 +264,7 @@ func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
 		drift = fmt.Sprintf("frontmatter stand auf %q, das Log auf %q — Frontmatter folgt dem Log", t.State, cur.State)
 		if _, err := p.Events.Append(event.TypeDriftDetected, map[string]any{
 			"cached": t.State, "actual": cur.State,
-			"actor": actor.Name, "source": "manual_edit",
+			"actor": actor.Name, "source": event.SourceManualEdit,
 		}, relFor(id, actor)); err != nil {
 			fmt.Fprintf(os.Stderr, "warnung: abweichung nicht protokolliert: %v\n", err)
 		}
@@ -291,7 +308,7 @@ func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
 		}
 	}
 
-	attrs := map[string]any{"from": cur.State, "to": to, "actor": actor.Name, "source": "cli"}
+	attrs := map[string]any{"from": cur.State, "to": to, "actor": actor.Name, "source": event.SourceCLI}
 	if note != "" {
 		attrs["note"] = note
 	}

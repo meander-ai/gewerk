@@ -144,7 +144,86 @@ Wahrheit mehr, sondern vier. Siehe
 Zurückführen ist Menschensache (§4.9). Der Worktree bleibt stehen; die Ausgabe
 nennt Pfad und Zweig.
 
-## Das Board
+## Das Board wächst mit
+
+Nichts am Board ist fest verdrahtet: `board.states` und `transitions` stehen in
+`.gewerk/config.json`, und kein Spaltenname steht im Programmtext. Das Minimum
+sind zwei Spalten — §4.2 verlangt genau einen Start- und einen Endzustand.
+
+```sh
+gewerk board add doing                  # vor dem Endzustand
+gewerk board add review --after doing
+gewerk board remove design --to doing   # nimmt die Aufgaben mit
+```
+
+Beide verdrahten mit. Eine Spalte ohne Kanten wäre keine gültige Config, und die
+Kante, die aufgeschnitten wird, trägt womöglich etwas:
+
+```
+vorher:   review --requireHuman--> done
+gewerk board add deploy
+nachher:  review --> deploy --requireHuman--> done
+```
+
+**Eigenschaften wandern mit dem Ziel.** Gates, `assign` und `requireHuman`
+beschreiben, was beim *Ankommen* gilt — wer eine Spalte vor `done` schiebt, will
+nicht, dass der einzige menschliche Kontrollpunkt unbemerkt eine Spalte früher
+greift. Beim Entfernen gilt dieselbe Regel rückwärts, weshalb `add x` und
+`remove x` einander byteweise aufheben. Jede berührte Kante steht in der
+Ausgabe; das Kommando ändert eine Datei, nach deren Inhalt niemand gefragt hat.
+
+Geschrieben wird nur die Änderung: `board` und `transitions` werden ersetzt,
+jeder andere Eintrag der Datei bleibt buchstäblich stehen — mit seinem Platz,
+seinen Schlüsseln und seinen Zeilenumbrüchen. Der Unterschied nach einem
+`board add` in einer Config mit Rollen, Scopes und Runnern:
+
+```diff
+-    "states": ["backlog", "doing", "review", "done"]
++    "states": ["backlog", "doing", "staging", "review", "done"]
+-    { "from": "doing", "to": "review", "fanout": ["sec", "perf"] },
++    { "from": "doing", "to": "staging" },
++    { "from": "staging", "to": "review", "fanout": ["sec", "perf"] },
+```
+
+Mehr nicht ([ADR 0015](docs/adr/0015-spalten-aendern-ohne-die-config-zu-verlieren.md)).
+
+### Wenn eine Spalte von Hand verschwindet
+
+`.gewerk/config.json` ist eine Datei, die man im Editor öffnet. Wer dort eine
+Spalte streicht, in der noch Aufgaben stehen, verliert sie beinahe: sie stehen
+im Log, aber auf keinem Board, und aus einem Zustand, den die Config nicht
+kennt, führt keine Kante.
+
+```
+$ gewerk board show
+backlog (0)
+done (0)
+
+gestrandet — nicht mehr in board.states:
+doing (1)
+  1      Erste Aufgabe
+  `gewerk board add doing` holt die Spalte zurück
+  `gewerk board remove doing --to <spalte>` räumt sie ab
+```
+
+`task move` antwortet in dem Fall mit `TASK_STRANDED` statt mit einem
+`NO_SUCH_TRANSITION`, das auf den Zug zeigt statt auf die Config. Beide Wege
+hinaus stehen in der Handlungsanweisung; `board remove` nimmt dafür auch eine
+Spalte an, die es in `board.states` gar nicht mehr gibt.
+
+Der Umzug läuft über das Log, nicht daran vorbei — mit `source: "board_edit"`,
+und `gewerk stats` liest das: ein Umzug aus einer entfernten Spalte zeigt zwar
+rückwärts, ist aber kein Rückschritt im Prozess und zählt nicht als Nacharbeit.
+Ohne `--to` wird abgelehnt, solange Aufgaben in der Spalte stehen.
+
+Nennt ein `states`-Block der Config die Spalte, wird die Änderung abgelehnt,
+statt Rechtekonfiguration ungefragt zu löschen — der Block muss zuerst weg.
+
+Beide Kommandos sind Menschen vorbehalten (`agentVisible: false`). Das Board ist
+der Vertrag, unter dem Agenten arbeiten; wer ihn ändern darf, arbeitet nicht
+mehr darunter.
+
+## Das Board im Browser
 
 ```sh
 gewerk ui                    # http://127.0.0.1:7777
@@ -158,6 +237,12 @@ eine Eigenschaft und keine Behauptung
 
 Gebunden wird nur auf die Rückschleife: keine Anmeldung, jeder Aufruf schreibt
 Zustand.
+
+Spalten lassen sich dort genauso ändern wie auf der Kommandozeile: `+` am
+Spaltenkopf fügt dahinter ein, `×` entfernt, und das Feld ganz rechts hängt eine
+Spalte vor den Endzustand. Start und Ende tragen kein `×` — die Seite bietet
+nicht an, was §4.2 ausschließt. Gestrandete Aufgaben bekommen einen eigenen
+Block mit denselben zwei Knöpfen. Auch das sind nur Aufrufe erzeugter Routen.
 
 ## Auswertung
 
@@ -374,7 +459,7 @@ existiert und nicht erst später dazukommt.
 cmd/gewerk/          Einstiegspunkt
 internal/
   brand/             der Projektname, an genau einer Stelle
-  config/            Config laden und gegen §4.2 prüfen
+  config/            Config laden, gegen §4.2 prüfen, Spalten ein- und ausbauen
   task/              Frontmatter; setzt Invariante 1 durch
   event/             append-only JSONL
   projection/        events -> Board-Zustand (die Wahrheit)
@@ -424,6 +509,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0012](docs/adr/0012-fanout-und-quorum.md) — Perspektiven sehen einander nicht
 - [0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md) — bei Isolation wandert der Code, nicht der Zustand
 - [0014](docs/adr/0014-ui-ist-ein-client.md) — das Board hat keinen eigenen Schreibpfad
+- [0015](docs/adr/0015-spalten-aendern-ohne-die-config-zu-verlieren.md) — Eigenschaften wandern mit dem Ziel
 
 ## Offen
 

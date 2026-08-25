@@ -343,3 +343,37 @@ func TestGemischteWaehrungKeineGegenprobe(t *testing.T) {
 		t.Fatalf("fremde Währung als Gegenprobe ausgewiesen: %v", *c.ProviderMoney)
 	}
 }
+
+// TestSpaltenaenderungIstKeineNacharbeit hält fest, was ADR 0015 zusagt.
+//
+// §6 zählt mit Nacharbeit, "wie oft wird am Prozess vorbei gearbeitet". Ein
+// Umzug aus einer entfernten Spalte zeigt rückwärts, ist aber kein Rückschritt
+// *im* Prozess — der Prozess selbst wurde geändert. Ohne die Unterscheidung
+// erschiene jede Boardänderung als eine Reihe gescheiterter Reviews.
+func TestSpaltenaenderungIstKeineNacharbeit(t *testing.T) {
+	boardEdit := func(id, from, to, at string) event.Event {
+		e := moved(id, from, to, at)
+		e.Attrs["source"] = event.SourceBoardEdit
+		return e
+	}
+	evs := []event.Event{
+		created("1", "backlog", "2026-08-25T10:00:00Z"),
+		moved("1", "backlog", "ready", "2026-08-25T10:01:00Z"),
+		moved("1", "ready", "doing", "2026-08-25T10:02:00Z"),
+		moved("1", "doing", "review", "2026-08-25T10:03:00Z"),
+		// Ein echter Rückschritt: das Review hat abgelehnt.
+		moved("1", "review", "doing", "2026-08-25T10:04:00Z"),
+		// Und einer, der keiner ist: die Spalte wurde entfernt.
+		boardEdit("1", "doing", "backlog", "2026-08-25T10:05:00Z"),
+	}
+	rep := Compute(evs, board(), nil)
+	if rep.Rework != 1 {
+		t.Fatalf("nacharbeit = %d, erwartet 1 — der Umzug am Board wurde mitgezählt", rep.Rework)
+	}
+	// Der Zug selbst zählt trotzdem: die Aufgabe steht danach wirklich in
+	// backlog, und die Verweildauer darf nicht in einer Spalte hängenbleiben,
+	// die es nicht mehr gibt.
+	if len(rep.ReworkTasks) != 1 {
+		t.Fatalf("rework_tasks = %v", rep.ReworkTasks)
+	}
+}

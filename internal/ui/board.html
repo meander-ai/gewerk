@@ -9,7 +9,12 @@
   .board { display: flex; gap: 1rem; align-items: flex-start; overflow-x: auto; }
   .col { flex: 1 0 12rem; border: 1px solid #8884; border-radius: 6px; }
   .col h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em;
-            margin: 0; padding: .6rem .8rem; border-bottom: 1px solid #8884; color: #777; }
+            margin: 0; padding: .6rem .8rem; border-bottom: 1px solid #8884; color: #777;
+            display: flex; align-items: baseline; gap: .35rem; }
+  .col h2 .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .edit { font: inherit; font-size: .95rem; line-height: 1; padding: 0 .25rem;
+          border: 0; background: none; color: #999; cursor: pointer; border-radius: 3px; }
+  .edit:hover { background: #8883; color: inherit; }
   .task { padding: .7rem .8rem; border-bottom: 1px solid #8882; }
   .task:last-child { border-bottom: 0; }
   .id { font-family: ui-monospace, monospace; font-size: .8rem; color: #777; }
@@ -17,7 +22,15 @@
   .moves { margin-top: .4rem; display: flex; gap: .3rem; flex-wrap: wrap; }
   button { font: inherit; font-size: .8rem; padding: .15rem .5rem; cursor: pointer; }
   .empty { padding: .7rem .8rem; color: #999; font-size: .85rem; }
+  .ghost { flex: 0 0 6rem; border: 1px dashed #8886; border-radius: 6px;
+           padding: .6rem; color: #999; font-size: .8rem; background: none;
+           cursor: pointer; text-align: center; }
+  .ghost:hover { border-color: #888; color: inherit; }
   .err { background: #f004; padding: .6rem .8rem; border-radius: 4px; margin-bottom: 1rem; }
+  .stranded { margin-top: 1.5rem; border: 1px solid #fa08; border-radius: 6px; }
+  .stranded h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em;
+                 margin: 0; padding: .6rem .8rem; border-bottom: 1px solid #fa04; color: #b80; }
+  .stranded .why { padding: .6rem .8rem 0; font-size: .85rem; color: #777; }
   #out { margin-top: 1.5rem; white-space: pre-wrap; font-family: ui-monospace, monospace;
          font-size: .8rem; color: #777; }
 </style>
@@ -29,7 +42,13 @@
 <div class="board">
 {{range .Columns}}
   <div class="col">
-    <h2>{{.State}} ({{len .Tasks}})</h2>
+    <h2>
+      <span class="name">{{.State}} ({{len .Tasks}})</span>
+      {{if ne .State $.End}}<button class="edit" title="Spalte dahinter einfügen"
+        onclick="addState('{{.State}}')">+</button>{{end}}
+      {{if and (ne .State $.Start) (ne .State $.End)}}<button class="edit" title="Spalte entfernen"
+        onclick="removeState('{{.State}}', {{len .Tasks}})">×</button>{{end}}
+    </h2>
     {{if not .Tasks}}<div class="empty">—</div>{{end}}
     {{$state := .State}}
     {{range .Tasks}}
@@ -47,13 +66,37 @@
     {{end}}
   </div>
 {{end}}
+  <button class="ghost" title="Spalte vor dem Endzustand einfügen" onclick="addState('')">+ Spalte</button>
 </div>
+
+{{if .Stranded}}
+<div class="stranded">
+  <h2>gestrandet — nicht mehr in board.states</h2>
+  <div class="why">Diese Spalten wurden aus der Config entfernt, ihre Aufgaben nicht.
+    Sie stehen auf keinem Board und lassen sich nicht bewegen, weil aus einer
+    unbekannten Spalte keine Kante führt.</div>
+  {{range .Stranded}}
+    <div class="col" style="border:0">
+      <h2>
+        <span class="name">{{.State}} ({{len .Tasks}})</span>
+        <button class="edit" title="Spalte zurückholen" onclick="recoverState('{{.State}}')">+</button>
+        <button class="edit" title="Aufgaben abräumen" onclick="removeState('{{.State}}', {{len .Tasks}})">×</button>
+      </h2>
+      {{range .Tasks}}
+        <div class="task"><span class="id">{{.ID}}</span> {{.Title}}</div>
+      {{end}}
+    </div>
+  {{end}}
+</div>
+{{end}}
 
 <div id="out"></div>
 
 <script>
 // Jeder Knopf ruft eine Route auf, die aus der Registry entstanden ist.
 // Die Seite kennt keinen Schreibpfad an der Registry vorbei.
+const STATES = {{.States}};
+
 async function post(route, body) {
   const r = await fetch(route, {
     method: 'POST',
@@ -62,14 +105,41 @@ async function post(route, body) {
   });
   return r.json();
 }
+// done zeigt an, was schiefging, und lädt sonst neu — dieselbe Behandlung für
+// jede der erzeugten Routen.
+function done(res) {
+  if (res.ok) { location.reload(); return; }
+  const e = res.error || {};
+  document.getElementById('out').textContent =
+    e.code + ': ' + e.message +
+    (e.allowed_next ? '\n  möglich: ' + e.allowed_next.join(', ') : '') +
+    (e.hint ? '\n  ' + e.hint : '');
+}
 function move(_brand, from, to) {
   const el = event.target.closest('.task');
   const task = el.querySelector('.id').textContent;
-  post('/api/task/move', {task: task, to: to}).then(res => {
-    if (res.ok) { location.reload(); return; }
-    const e = res.error || {};
-    document.getElementById('out').textContent =
-      e.code + ': ' + e.message + (e.hint ? '\n  ' + e.hint : '');
-  });
+  post('/api/task/move', {task: task, to: to}).then(done);
+}
+// addState('') fügt vor dem Endzustand ein — dieselbe Vorgabe wie in der CLI,
+// weil die Vorgabe im Kommando steht und nicht in der Oberfläche.
+function addState(after) {
+  const name = prompt(after ? 'Neue Spalte hinter "' + after + '":' : 'Neue Spalte vor dem Endzustand:');
+  if (!name) { return; }
+  post('/api/board/add', after ? {state: name, after: after} : {state: name}).then(done);
+}
+function recoverState(state) {
+  post('/api/board/add', {state: state}).then(done);
+}
+function removeState(state, count) {
+  let to = '';
+  if (count > 0) {
+    const choices = STATES.filter(s => s !== state);
+    to = prompt('In "' + state + '" stehen ' + count + ' Aufgaben. Wohin damit?\n' +
+      choices.join(', '), choices[0] || '');
+    if (!to) { return; }
+  } else if (!confirm('Spalte "' + state + '" entfernen?')) {
+    return;
+  }
+  post('/api/board/remove', to ? {state: state, to: to} : {state: state}).then(done);
 }
 </script>

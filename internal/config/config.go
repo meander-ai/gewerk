@@ -40,13 +40,19 @@ type Config struct {
 
 	// Ab M3.
 	Runners map[string]Runner `json:"runners,omitempty"`
+
+	// Ob `start` und `end` in der Datei standen. Gebraucht beim
+	// Zurückschreiben (siehe write.go): eine Angabe, die der Nutzer
+	// weggelassen hat, soll nicht plötzlich in seiner Datei auftauchen,
+	// nur weil `board add` einmal darüber gelaufen ist.
+	startWritten, endWritten bool
 }
 
 // Board ist die Spaltenfolge. §4.2: genau ein Start- und ein Endzustand.
 type Board struct {
 	States []string `json:"states"`
-	Start  string   `json:"start"`
-	End    string   `json:"end"`
+	Start  string   `json:"start,omitempty"`
+	End    string   `json:"end,omitempty"`
 }
 
 // Transition ist ein Kantenpaar plus Gates — laut §4.2 ausdrücklich "mehr
@@ -214,6 +220,8 @@ func (c *Config) normalizeAndValidate() error {
 	}
 	// §4.2: genau ein Start- und ein Endzustand. Ohne Angabe sind das der
 	// erste und der letzte Eintrag — die Spaltenfolge ist ohnehin geordnet.
+	c.startWritten = c.Board.Start != ""
+	c.endWritten = c.Board.End != ""
 	if c.Board.Start == "" {
 		c.Board.Start = c.Board.States[0]
 	}

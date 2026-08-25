@@ -221,6 +221,11 @@ var commands = []Command{
 			}
 			fmt.Fprintf(&b, "  übergänge    %d\n", s.Moves)
 			fmt.Fprintf(&b, "  weiter nach  %s\n", strings.Join(s.AllowedNext, ", "))
+			if s.Stranded {
+				fmt.Fprintf(&b, "  gestrandet   %q steht nicht mehr in board.states\n", s.State)
+				fmt.Fprintf(&b, "               `%s board add %s` holt die Spalte zurück,\n", brand.Name, s.State)
+				fmt.Fprintf(&b, "               `%s board remove %s --to <spalte>` räumt sie ab\n", brand.Name, s.State)
+			}
 			if f := s.Fanout; f != nil {
 				fmt.Fprintf(&b, "  perspektiven %d von %d", f.Have, f.Total)
 				if len(f.Open) > 0 {
@@ -368,8 +373,41 @@ var commands = []Command{
 					b.WriteByte('\n')
 				}
 			}
+			b.WriteString(strandedHuman(bv.Stranded))
 			return b.String()
 		},
+	},
+	{
+		Name:    "board.add",
+		Summary: "fügt eine Spalte ein und verdrahtet ihre Kanten",
+		Args: []Arg{
+			{Name: "state", Type: TypeStr, Required: true, Desc: "Name der neuen Spalte"},
+			{Name: "after", Type: TypeStateRef, Desc: "Spalte, hinter der eingefügt wird"},
+			{Name: "before", Type: TypeStateRef, Desc: "Spalte, vor der eingefügt wird (Standard: der Endzustand)"},
+		},
+		NeedsProject: true,
+		// Das Board ist der Vertrag, unter dem Agenten arbeiten. Wer ihn
+		// ändern darf, arbeitet nicht mehr darunter — §5.2 gibt Agenten eine
+		// Arbeitsanweisung, nicht die Werkbank.
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.AddState(a.Str("state"), a.Str("after"), a.Str("before"))
+		},
+		Human: boardChangeHuman,
+	},
+	{
+		Name:    "board.remove",
+		Summary: "entfernt eine Spalte, überbrückt ihre Kanten und räumt ihre Aufgaben ab",
+		Args: []Arg{
+			{Name: "state", Type: TypeStateRef, Required: true, Desc: "Spalte, die verschwinden soll"},
+			{Name: "to", Type: TypeStateRef, Desc: "Spalte, in die ihre Aufgaben ziehen"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.RemoveState(a.Str("state"), a.Str("to"), c.Actor)
+		},
+		Human: boardChangeHuman,
 	},
 }
 
@@ -385,6 +423,10 @@ type TaskView struct {
 	Moves       int      `json:"moves"`
 	AllowedNext []string `json:"allowed_next"`
 	Path        string   `json:"path,omitempty"`
+	// Stranded sagt, dass die Spalte dieser Aufgabe nicht mehr in
+	// board.states steht. Ohne diese Angabe sähe man nur ein leeres
+	// allowed_next und suchte den Fehler an der falschen Stelle.
+	Stranded bool `json:"stranded,omitempty"`
 	// Fanout zeigt den Teilzustand einer Spalte mit mehreren Perspektiven.
 	Fanout *FanoutView `json:"fanout,omitempty"`
 }
@@ -405,7 +447,8 @@ func showTask(c *Ctx, id string) (*TaskView, error) {
 	v := &TaskView{
 		ID: pt.ID, Title: pt.Title, State: pt.State, CachedState: pt.State,
 		Moves: pt.Moves, AllowedNext: c.Project.Config.AllowedNext(pt.State),
-		Fanout: fanoutView(c, pt.ID, pt.State),
+		Stranded: !c.Project.Config.HasState(pt.State),
+		Fanout:   fanoutView(c, pt.ID, pt.State),
 	}
 	if t, err := task.Find(c.Project.TasksDir(), id); err == nil {
 		v.CachedState = t.State
@@ -422,6 +465,11 @@ type BoardView struct {
 	Columns []Column `json:"columns"`
 	// Fanout je Aufgabe, sofern ihre Spalte Perspektiven hat.
 	Fanout map[string]*FanoutView `json:"fanout,omitempty"`
+	// Stranded nennt Aufgaben in Spalten, die board.states nicht mehr kennt.
+	// Sie gehören nicht in Columns — das Board zeigt den Vertrag, und diese
+	// Aufgaben stehen außerhalb davon. Sichtbar müssen sie trotzdem sein:
+	// unsichtbar wären sie genau der Fehler, den sie melden.
+	Stranded []engine.StrandedColumn `json:"stranded,omitempty"`
 }
 
 // Column ist eine Spalte. Bewusst eine Liste, keine Map: die Reihenfolge kommt
@@ -439,6 +487,7 @@ func showBoard(c *Ctx) (*BoardView, error) {
 	states := c.Project.Config.Board.States
 	grouped := board.ByState(states)
 	v := &BoardView{}
+	v.Stranded = engine.Stranded(board, c.Project.Config)
 	for _, s := range states {
 		v.Columns = append(v.Columns, Column{State: s, Tasks: grouped[s]})
 		if len(c.Project.Config.FanoutIn(s)) == 0 {
