@@ -78,6 +78,14 @@ type Report struct {
 	Compactions []Compaction `json:"compactions,omitempty"`
 	// Note ist eine Zeile für Menschen; sie landet im Abschlussereignis.
 	Note string `json:"note,omitempty"`
+
+	// Errors meldet, dass die Modellaufrufe des Agenten gescheitert sind.
+	//
+	// Das ist etwas anderes als ein kaputter Runner: der Prozess lief, aber
+	// das Modell hat nicht geantwortet. Ohne dieses Feld sähe so ein Lauf im
+	// Log aus wie einer, der stattfand und nichts verbraucht hat — und genau
+	// das ist beim ersten echten Lauf passiert.
+	Errors []string `json:"errors,omitempty"`
 }
 
 // Totals summiert die Token-Klassen. Bewusst ohne Gesamtsumme über die

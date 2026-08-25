@@ -69,14 +69,37 @@ installierten Fassung (`@earendil-works/pi-coding-agent` 0.84.3):
   Geld ist abgeleitet. Niemals nur einen Dollarbetrag speichern." Ein Test
   prüft, dass kein Betrag ins Log durchrutscht.
 
-## Was nicht überprüft werden konnte
+## Nachtrag: was der erste echte Lauf ergab
 
-Auf dieser Maschine hat Pi für keinen Anbieter Zugangsdaten
-(`pi auth check` meldet `credentials_not_configured`). Ein Lauf mit einem
-echten Modell fand deshalb nicht statt. Geprüft sind: der Parser gegen einen
-aufgezeichneten Strom, das Runner-Protokoll gegen Skript-Runner, und der
-vollständige Kreis von `ready` nach `review` mit einem Runner, der tut, was
-ein Agent täte. Ungeprüft bleibt allein, ob `pi.sh` die Flags richtig setzt.
+Am 2026-08-25 wurde der Adapter erstmals gegen ein echtes Modell gefahren
+(Claude Haiku 4.5, OAuth über ein Pro/Max-Konto). Zwei Ergebnisse:
+
+**Die Flags stimmen.** Pi hat alle fünf akzeptiert (`--print`, `--mode json`,
+`--model`, `--thinking`, `--append-system-prompt`), den Kontext angehängt und
+die Anfrage gestellt. Damit ist die letzte offene Stelle des Adapters geprüft.
+
+**Ein Fehler, den nur ein echter Lauf zeigen konnte.** Die API lehnte mit 400
+ab — das Konto hatte kein Guthaben für Drittanwendungen. Pi endete trotzdem
+mit **Exitcode 0**: aus seiner Sicht lief alles, der Fehler steckte in der
+Nachricht (`stopReason: "error"`, `errorMessage`).
+
+gewerk verbuchte den Lauf daraufhin als gelungen, mit einem Aufruf und null
+Token. Im Log war das nicht von einem Lauf zu unterscheiden, der stattfand
+und nichts verbrauchte — die schlechteste Sorte Fehler.
+
+In M3 war der Exitcode bereits durchgereicht worden, statt ihn mit `|| true`
+zu verschlucken. Das reichte nicht: Pi meldet den Fehlschlag gar nicht über
+den Exitcode.
+
+Der Nutzungsbericht trägt deshalb jetzt ein Feld `errors`. Ein Runner kann
+damit sagen: *ich lief, aber das Modell hat nicht geantwortet.* Das ist etwas
+anderes als ein kaputter Runner, und die beiden Hinweise halten es
+auseinander — beim einen ist der Adapter zu prüfen, beim anderen der Anbieter.
+
+Ein Lauf, der bis zum Ende durchläuft, steht weiterhin aus: dafür braucht das
+Konto Guthaben für Drittanwendungen (claude.ai/settings/usage). Pis Doku sagt
+es vorab: Nutzung durch fremde Harnesses zieht aus *extra usage* und wird pro
+Token abgerechnet, nicht gegen die Kontingente des Plans.
 
 ## Konsequenzen
 

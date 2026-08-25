@@ -48,6 +48,17 @@ func ParsePi(r io.Reader, task string) (usage.Report, error) {
 			if m == nil || m.Role != "assistant" {
 				continue
 			}
+			// Pi endet mit Exitcode 0, auch wenn der Modellaufruf scheitert —
+			// aus Pis Sicht lief alles. Der Fehler steht in der Nachricht.
+			// Ihn zu übergehen hieße, einen gescheiterten Lauf als gelungen
+			// mit null Verbrauch zu verbuchen.
+			if m.StopReason == "error" {
+				msg := strings.TrimSpace(m.ErrorMessage)
+				if msg == "" {
+					msg = "Modellaufruf gescheitert, ohne Angabe"
+				}
+				rep.Errors = append(rep.Errors, msg)
+			}
 			rep.Usage = append(rep.Usage, usage.Record{
 				Model:    pick(m.ResponseModel, m.Model),
 				Provider: m.Provider,
@@ -105,6 +116,8 @@ type piMessage struct {
 	Model         string  `json:"model"`
 	ResponseModel string  `json:"responseModel"`
 	Usage         piUsage `json:"usage"`
+	StopReason    string  `json:"stopReason"`
+	ErrorMessage  string  `json:"errorMessage"`
 }
 
 // piUsage spiegelt @earendil-works/pi-ai `Usage`.

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/easyt1ger/gewerk/internal/event"
@@ -73,6 +74,18 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 
 	res, runErr := runner.Run(spec, req)
 
+	// Der Runner-Prozess kann fehlerfrei enden und trotzdem melden, dass die
+	// Modellaufrufe gescheitert sind. Beides ist ein Fehlschlag, aber aus
+	// verschiedenen Gründen, und der Hinweis muss sie auseinanderhalten:
+	// beim einen ist der Adapter zu prüfen, beim anderen der Anbieter.
+	hint := "der Runner selbst ist gescheitert; die Aufgabe steht unverändert in " + req.State
+	if runErr == nil && res != nil && len(res.Report.Errors) > 0 {
+		runErr = fmt.Errorf("die Modellaufrufe sind gescheitert:\n  %s",
+			strings.Join(res.Report.Errors, "\n  "))
+		hint = "der Runner lief, aber das Modell hat nicht geantwortet — die Meldung stammt vom Anbieter; " +
+			"die Aufgabe steht unverändert in " + req.State
+	}
+
 	out := &RunResult{Run: req.Run, Task: req.Task, Role: req.Role, State: req.State, Runner: spec.Name}
 	if res != nil {
 		p.recordUsage(req, res.Report, priceVersion)
@@ -94,8 +107,7 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 		return nil, err
 	}
 	if runErr != nil {
-		return nil, &Error{Code: CodeRunFailed, Message: runErr.Error(),
-			Hint: "der Runner selbst ist gescheitert; die Aufgabe steht unverändert in " + req.State}
+		return nil, &Error{Code: CodeRunFailed, Message: runErr.Error(), Hint: hint}
 	}
 	return out, nil
 }

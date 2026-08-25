@@ -360,8 +360,9 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 **M5** laut §8: Quorum-Gate, Worktree-Isolation, lokales Board-UI als Client
 der Registry.
 
-**Ein echter Modell-Lauf** hat nie stattgefunden: Pi hatte auf der
-Entwicklungsmaschine keine Zugangsdaten. Geprüft sind der Parser gegen einen
-aufgezeichneten Strom, das Runner-Protokoll und der vollständige Kreis mit
-einem Runner, der tut, was ein Agent täte. Ungeprüft bleibt allein, ob
-`pi.sh` die Flags richtig setzt.
+**Ein Lauf bis zum Ende** steht aus. Der Adapter ist inzwischen gegen ein
+echtes Modell gefahren worden — die Flags stimmen, die Anfrage geht raus —,
+aber das Konto brauchte Guthaben für Drittanwendungen. Was der Versuch
+zutage förderte, steht als Nachtrag in
+[ADR 0008](docs/adr/0008-runner-als-prozess.md): Pi endet mit Exitcode 0,
+auch wenn der Modellaufruf scheitert.

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -334,5 +335,50 @@ func TestRolleNurAlsRelation(t *testing.T) {
 	}
 	if quals(llm[0])["acting_as"] != "role-dev" {
 		t.Fatal("Rolle fehlt als Relation")
+	}
+}
+
+// TestGemeldeteModellfehlerLassenDenLaufScheitern: der Runner-Prozess kann
+// fehlerfrei enden und trotzdem melden, dass die Modellaufrufe scheiterten.
+// Beides ist ein Fehlschlag, aber aus verschiedenen Gründen — und der zweite
+// wäre sonst unsichtbar.
+func TestGemeldeteModellfehlerLassenDenLaufScheitern(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	script := "printf '%s' '" +
+		`{"usage":[{"model":"m","input":0,"output":0}],"errors":["400 invalid_request_error"]}` + "'"
+	_, err := execRun(t, p, script)
+	if err == nil {
+		t.Fatal("gemeldete Modellfehler blieben folgenlos")
+	}
+	if code(t, err) != CodeRunFailed {
+		t.Fatalf("Code = %s", code(t, err))
+	}
+	if !strings.Contains(err.Error(), "invalid_request_error") {
+		t.Fatalf("die Meldung des Anbieters ging verloren: %v", err)
+	}
+	// Und das Log hält den Fehlschlag fest.
+	fin := events(t, p, event.TypeRunFinished)
+	if len(fin) != 1 || fin[0].Attrs["ok"] != false {
+		t.Fatalf("Abschluss = %+v", fin)
+	}
+	// Der Hinweis muss die beiden Fehlschläge auseinanderhalten: beim einen
+	// ist der Adapter zu prüfen, beim anderen der Anbieter.
+	var e *Error
+	if !errors.As(err, &e) {
+		t.Fatal(err)
+	}
+	if !strings.Contains(e.Hint, "Anbieter") {
+		t.Fatalf("Hinweis verwechselt Runner und Modell: %q", e.Hint)
+	}
+
+	// Gegenprobe: ein kaputter Runner bekommt den anderen Hinweis.
+	if _, err := execRun(t, p, "exit 9"); err != nil {
+		var e2 *Error
+		if errors.As(err, &e2) && strings.Contains(e2.Hint, "Anbieter") {
+			t.Fatalf("kaputter Runner bekommt den Modell-Hinweis: %q", e2.Hint)
+		}
 	}
 }

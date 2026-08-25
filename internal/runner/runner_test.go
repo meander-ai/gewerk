@@ -244,3 +244,52 @@ func dump(t *testing.T, v any) string {
 	}
 	return string(raw)
 }
+
+// TestPiFehlerTrotzExitcodeNull ist der Fall, den erst der erste echte Lauf
+// zeigte: Pi endet mit null, weil aus *seiner* Sicht alles lief — der
+// Modellaufruf aber scheiterte. Der Fehler steht in stopReason und
+// errorMessage der Nachricht.
+//
+// Ohne diese Erkennung sähe ein gescheiterter Lauf im Log aus wie einer, der
+// stattfand und nichts verbraucht hat. Beides ist im Log dieselbe Zeile, und
+// genau das ist die schlechteste Sorte Fehler.
+func TestPiFehlerTrotzExitcodeNull(t *testing.T) {
+	stream := `{"type":"agent_start"}
+{"type":"message_end","message":{"role":"assistant","provider":"anthropic","model":"claude-haiku-4-5","usage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"stopReason":"error","errorMessage":"400 invalid_request_error: Third-party apps now draw from your extra usage"}}
+{"type":"agent_end"}
+`
+	rep, err := ParsePi(strings.NewReader(stream), "104")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Errors) != 1 {
+		t.Fatalf("Fehler = %v — ein gescheiterter Modellaufruf blieb unbemerkt", rep.Errors)
+	}
+	if !strings.Contains(rep.Errors[0], "extra usage") {
+		t.Fatalf("die Meldung des Anbieters ging verloren: %q", rep.Errors[0])
+	}
+}
+
+// TestPiFehlerOhneMeldung: auch ohne Text muss der Fehlschlag auffallen.
+func TestPiFehlerOhneMeldung(t *testing.T) {
+	stream := `{"type":"message_end","message":{"role":"assistant","stopReason":"error"}}` + "\n"
+	rep, err := ParsePi(strings.NewReader(stream), "104")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Errors) != 1 {
+		t.Fatalf("Fehler = %v", rep.Errors)
+	}
+}
+
+// TestPiOhneFehlerMeldetKeinen: ein gelungener Lauf darf nicht als
+// gescheitert gelten.
+func TestPiOhneFehlerMeldetKeinen(t *testing.T) {
+	rep, err := ParsePi(strings.NewReader(piStream), "104")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Errors) != 0 {
+		t.Fatalf("Fehler aus dem Nichts: %v", rep.Errors)
+	}
+}
