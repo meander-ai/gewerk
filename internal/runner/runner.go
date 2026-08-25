@@ -18,6 +18,7 @@ package runner
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -45,12 +46,24 @@ type Artifact struct {
 
 // Request ist die Eingabe eines Runners.
 type Request struct {
-	Run       string `json:"run"`
-	Task      string `json:"task"`
-	Title     string `json:"title,omitempty"`
-	Role      string `json:"role"`
-	State     string `json:"state"`
+	Run   string `json:"run"`
+	Task  string `json:"task"`
+	Title string `json:"title,omitempty"`
+	Role  string `json:"role"`
+	State string `json:"state"`
+
+	// Workspace ist das Verzeichnis, in dem der Agent arbeitet. Ohne
+	// Isolation das Projekt selbst, sonst ein Git-Worktree (§4.9).
 	Workspace string `json:"workspace"`
+	// Root ist das echte Projektverzeichnis und bleibt es auch bei
+	// Isolation.
+	//
+	// Die Trennung ist die eigentliche Entscheidung bei Worktrees: der
+	// *Code* wandert mit, der *Zustand* nicht. Event-Log, Config und
+	// Artefakte liegen immer unter Root — andernfalls entstünden zwei
+	// Logs, die nichts voneinander wissen, und Invariante 2 wäre nicht
+	// mehr haltbar. Siehe ADR 0013.
+	Root string `json:"root"`
 
 	// Context ist der gerenderte Kontext (§4.7).
 	Context string `json:"context"`
@@ -91,17 +104,23 @@ func Run(s Spec, req Request) (*Result, error) {
 	started := time.Now()
 	out, err := proc.Run(proc.Call{
 		Name:    "runner " + strconv.Quote(s.Name),
-		Command: s.Command,
+		Command: expandPaths(s.Command, req),
 		Dir:     req.Workspace,
 		Stdin:   req,
 		Env: map[string]string{
+			// GEWERK_ROOT lenkt jeden `gewerk`-Aufruf des Agenten auf das
+			// echte Projekt zurück, auch wenn er in einem Worktree steht.
+			// Ohne das fände die CLI dort das mitausgecheckte .gewerk/ und
+			// schriebe in ein zweites Log — Invariante 2 wäre dahin.
+			"GEWERK_ROOT":              rootOr(req),
+			"GEWERK_WORKSPACE":         req.Workspace,
 			"GEWERK_RUN":               req.Run,
 			"GEWERK_TASK":              req.Task,
 			"GEWERK_ROLE":              req.Role,
 			"GEWERK_STATE":             req.State,
 			"GEWERK_CONTEXT_FILE":      req.ContextFile,
 			"GEWERK_ALLOWED_NEXT":      strings.Join(req.AllowedNext, ","),
-			"GEWERK_ARTIFACT":          firstArtifact(req.Artifacts),
+			"GEWERK_ARTIFACT":          firstArtifact(req.Artifacts, rootOr(req)),
 			"GEWERK_ARTIFACT_SECTIONS": firstSections(req.Artifacts),
 		},
 		Timeout: timeout,
@@ -136,11 +155,38 @@ func Run(s Spec, req Request) (*Result, error) {
 	return res, nil
 }
 
-func firstArtifact(as []Artifact) string {
+// expandPaths setzt ${root} und ${workspace} in die Befehlszeile ein.
+//
+// Ohne ${root} liefe ein isolierter Lauf den Adapter aus dem *Worktree* — also
+// den eingecheckten Stand. Wer sein Skript bearbeitet und nicht committet,
+// bekäme still das alte Verhalten. Der Adapter gehört zu `.gewerk/`, und das
+// liegt bei Isolation immer an der echten Wurzel (ADR 0013); der Befehl muss
+// das sagen können.
+func expandPaths(cmd string, req Request) string {
+	cmd = strings.ReplaceAll(cmd, "${root}", rootOr(req))
+	return strings.ReplaceAll(cmd, "${workspace}", req.Workspace)
+}
+
+func rootOr(req Request) string {
+	if req.Root != "" {
+		return req.Root
+	}
+	return req.Workspace
+}
+
+// firstArtifact liefert den Pfad der Ergebnisdatei, absolut.
+//
+// Absolut, weil er in einem Worktree sonst mehrdeutig wäre: relativ zum
+// Arbeitsverzeichnis zeigte er ins mitausgecheckte .gewerk/ statt ins echte.
+func firstArtifact(as []Artifact, root string) string {
 	if len(as) == 0 {
 		return ""
 	}
-	return as[0].Path
+	p := as[0].Path
+	if root != "" && !filepath.IsAbs(p) {
+		return filepath.Join(root, p)
+	}
+	return p
 }
 
 // firstSections nennt die Abschnitte, die im Artefakt stehen müssen.

@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -65,10 +66,46 @@ type Role struct {
 
 	// Runner nennt den Adapter, mit dem `gewerk run` diese Rolle ausführt.
 	Runner string `json:"runner,omitempty"`
+	// Isolation bestimmt, worin ein Lauf dieser Rolle arbeitet. Ohne Angabe:
+	// im Projekt selbst. §4.9 nennt `readonly()` den Standard — wer nicht
+	// schreibt, braucht keine Isolation.
+	Isolation *Isolation `json:"isolation,omitempty"`
 	// Commands ist die Werkzeugoberfläche der Rolle (§4.6). Leer heißt: die
 	// Rolle darf kein Kommando aufrufen — §4.6 nennt als Standard "eng", und
 	// eine Rolle, die alles darf, wäre keine Rolle.
 	Commands []string `json:"commands,omitempty"`
+}
+
+// Isolation beschreibt die Ausführungsumgebung einer Rolle (§4.9).
+type Isolation struct {
+	Type string `json:"type"`
+	// Path ist der Ort des Worktrees, ${id} wird eingesetzt.
+	Path string `json:"path,omitempty"`
+	// Branch ist der Zweig, ${id} wird eingesetzt.
+	Branch string `json:"branch,omitempty"`
+	// Base ist der Ausgangspunkt des Zweigs. Leer heißt HEAD.
+	Base string `json:"base,omitempty"`
+}
+
+// IsolationWorktree ist der einzige Typ neben "keiner".
+const IsolationWorktree = "worktree"
+
+// Vorgaben, falls die Config sie offenlässt.
+const (
+	DefaultWorktreePath   = ".worktrees/${id}"
+	DefaultWorktreeBranch = "task/${id}"
+)
+
+// Resolved füllt die Vorgaben auf.
+func (i *Isolation) Resolved() Isolation {
+	out := *i
+	if out.Path == "" {
+		out.Path = DefaultWorktreePath
+	}
+	if out.Branch == "" {
+		out.Branch = DefaultWorktreeBranch
+	}
+	return out
 }
 
 // Runner ist ein Agenten-Adapter (§7).
@@ -401,6 +438,18 @@ func (c *Config) validateRoles() error {
 		if r.Runner != "" {
 			if _, ok := c.Runners[r.Runner]; !ok {
 				return fmt.Errorf("rolle %q: Runner %q ist nicht definiert", name, r.Runner)
+			}
+		}
+		if iso := r.Isolation; iso != nil {
+			if iso.Type != IsolationWorktree {
+				return fmt.Errorf("rolle %q: isolation.type %q ist unbekannt (bekannt: %q)",
+					name, iso.Type, IsolationWorktree)
+			}
+			for _, f := range []struct{ label, v string }{{"path", iso.Path}, {"branch", iso.Branch}} {
+				if f.v != "" && (filepath.IsAbs(f.v) || strings.Contains(f.v, "..")) {
+					return fmt.Errorf("rolle %q: isolation.%s muss relativ zum Projekt liegen und darf nicht hinausführen",
+						name, f.label)
+				}
 			}
 		}
 		for _, cmd := range r.Commands {

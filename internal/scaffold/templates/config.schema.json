@@ -376,6 +376,35 @@
               "minLength": 1
             },
             "description": "Die Kommandos, die diese Rolle aufrufen darf (§4.6). Leer heißt: keines. §5.2 rät zu sechs bis acht Verben — die Trefferquote fällt mit der Größe der Werkzeugoberfläche."
+          },
+          "isolation": {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
+            "description": "Worin ein Lauf dieser Rolle arbeitet (§4.9). Ohne Angabe: im Projekt selbst — wer nicht schreibt, braucht keine Isolation. Der Code wandert in den Worktree, der Zustand nicht: Event-Log, Config und Artefakte bleiben im echten Projekt.",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "worktree"
+                ],
+                "description": "Nur `worktree`. Worktrees kosten Plattenplatz und Setup-Zeit; §4.9 rät, sie nicht in den Kern zu legen."
+              },
+              "path": {
+                "type": "string",
+                "description": "Ort des Worktrees, relativ zum Projekt. ${id} wird durch die Aufgabenkennung ersetzt. Vorgabe: .worktrees/${id}"
+              },
+              "branch": {
+                "type": "string",
+                "description": "Zweig, der angelegt wird. ${id} wird ersetzt. Vorgabe: task/${id}"
+              },
+              "base": {
+                "type": "string",
+                "description": "Ausgangspunkt des Zweigs. Leer heißt HEAD."
+              }
+            }
           }
         }
       }
@@ -393,7 +422,7 @@
           "run": {
             "type": "string",
             "minLength": 1,
-            "description": "Shell-Zeile, ausgeführt im Projektwurzelverzeichnis. Zusätzlich zu stdin sind GEWERK_RUN, GEWERK_TASK, GEWERK_ROLE, GEWERK_STATE, GEWERK_CONTEXT_FILE, GEWERK_ALLOWED_NEXT und GEWERK_ARTIFACT gesetzt."
+            "description": "Shell-Zeile, ausgeführt im Arbeitsverzeichnis des Laufs. Zusätzlich zu stdin sind GEWERK_ROOT, GEWERK_WORKSPACE, GEWERK_RUN, GEWERK_TASK, GEWERK_ROLE, GEWERK_STATE, GEWERK_CONTEXT_FILE, GEWERK_ALLOWED_NEXT, GEWERK_ARTIFACT und GEWERK_ARTIFACT_SECTIONS gesetzt. ${root} und ${workspace} werden eingesetzt. Bei Isolation (§4.9) ist das Arbeitsverzeichnis ein Worktree — Adapter-Skripte unter .gewerk/ sollten deshalb über ${root} angesprochen werden, sonst läuft der eingecheckte statt des bearbeiteten Stands."
           },
           "timeout": {
             "type": "string",

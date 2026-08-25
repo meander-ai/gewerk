@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -380,5 +381,124 @@ func TestGemeldeteModellfehlerLassenDenLaufScheitern(t *testing.T) {
 		if errors.As(err, &e2) && strings.Contains(e2.Hint, "Anbieter") {
 			t.Fatalf("kaputter Runner bekommt den Modell-Hinweis: %q", e2.Hint)
 		}
+	}
+}
+
+// gitProject macht aus einem Projekt ein Git-Repository mit einem Commit.
+func gitProject(t *testing.T, p *Project) {
+	t.Helper()
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main"}, {"config", "user.email", "t@t"},
+		{"config", "user.name", "t"}, {"add", "-A"}, {"commit", "-qm", "erst"},
+	} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = p.Root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Skipf("git nicht verfügbar: %v\n%s", err, out)
+		}
+	}
+}
+
+const isoCfg = `{
+ "version":1,
+ "board":{"states":["a","b"]},
+ "transitions":[{"from":"a","to":"b","assign":"dev"}],
+ "scopes":{"code":{"write":["src/**"]}},
+ "bundles":{"w":["code"]},
+ "runners":{"probe":{"run":"sh ${root}/.gewerk/runners/probe.sh"}},
+ "roles":{"dev":{"grant":["w"],"runner":"probe","commands":["task.move"],
+   "isolation":{"type":"worktree","base":"main"}}}}`
+
+// TestIsolationTrenntCodeVonZustand ist die tragende Entscheidung bei
+// Worktrees (§4.9, ADR 0013): der *Code* wandert mit, der *Zustand* nicht.
+// Läge das Event-Log im Worktree, gäbe es zwei Logs, die nichts voneinander
+// wissen — und Invariante 2 wäre nicht mehr haltbar.
+func TestIsolationTrenntCodeVonZustand(t *testing.T) {
+	p := setup(t, isoCfg)
+	if err := os.MkdirAll(filepath.Join(p.Root, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(p.Root, "src", "a.txt"), []byte("alt\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(p.Dir("runners"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := "set -eu\n" +
+		"echo neu > src/a.txt\n" +
+		"printf '%s' \"{\\\"note\\\":\\\"$GEWERK_WORKSPACE|$GEWERK_ROOT\\\"}\"\n"
+	if err := os.WriteFile(filepath.Join(p.Dir("runners"), "probe.sh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitProject(t, p)
+	if _, err := p.Create("42", "Isoliert", Human()); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := p.ExecuteRun(
+		runner.Spec{Name: "probe", Command: "sh ${root}/.gewerk/runners/probe.sh", Timeout: time.Minute},
+		runner.Request{Task: "42", Role: "dev", State: "a"}, Human())
+	if err != nil {
+		t.Fatalf("Lauf: %v", err)
+	}
+	if res.Worktree == "" || res.Branch != "task/42" {
+		t.Fatalf("kein Worktree gemeldet: %+v", res)
+	}
+
+	// Der Agent hat im Worktree gearbeitet, nicht an der Wurzel.
+	ws, root, _ := strings.Cut(res.Note, "|")
+	if !strings.Contains(ws, ".worktrees/42") {
+		t.Fatalf("Arbeitsverzeichnis = %q", ws)
+	}
+	if root != p.Root {
+		t.Fatalf("GEWERK_ROOT = %q, erwartet %q", root, p.Root)
+	}
+
+	// Der Code der Wurzel ist unverändert.
+	raw, err := os.ReadFile(filepath.Join(p.Root, "src", "a.txt"))
+	if err != nil || strings.TrimSpace(string(raw)) != "alt" {
+		t.Fatalf("die Wurzel wurde mitverändert: %q", raw)
+	}
+	// Im Worktree schon.
+	raw, err = os.ReadFile(filepath.Join(p.Root, ".worktrees", "42", "src", "a.txt"))
+	if err != nil || strings.TrimSpace(string(raw)) != "neu" {
+		t.Fatalf("der Worktree wurde nicht verändert: %q", raw)
+	}
+
+	// Und das Log liegt weiterhin nur an der Wurzel.
+	if _, err := os.Stat(filepath.Join(p.Root, ".worktrees", "42", ".gewerk", "events")); err == nil {
+		entries, _ := os.ReadDir(filepath.Join(p.Root, ".worktrees", "42", ".gewerk", "events"))
+		for _, e := range entries {
+			if strings.HasSuffix(e.Name(), ".jsonl") {
+				t.Fatalf("im Worktree liegt ein Event-Log: %s", e.Name())
+			}
+		}
+	}
+	// Der Lauf steht im Log der Wurzel.
+	started := events(t, p, event.TypeRunStarted)
+	if len(started) != 1 {
+		t.Fatalf("%d run_started an der Wurzel", len(started))
+	}
+	if started[0].Attrs["branch"] != "task/42" {
+		t.Fatalf("der Zweig fehlt im Log: %v", started[0].Attrs)
+	}
+}
+
+// TestOhneIsolationBleibtAllesAnDerWurzel: der Standard ist keine Isolation
+// (§4.9: "Default ist readonly()").
+func TestOhneIsolationBleibtAllesAnDerWurzel(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	res, err := execRun(t, p, `printf '%s' "{\"note\":\"$GEWERK_WORKSPACE\"}"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Worktree != "" {
+		t.Fatalf("Worktree ohne Isolation: %q", res.Worktree)
+	}
+	if res.Note != p.Root {
+		t.Fatalf("Arbeitsverzeichnis = %q, erwartet die Wurzel", res.Note)
 	}
 }

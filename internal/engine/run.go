@@ -5,13 +5,16 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/easyt1ger/gewerk/internal/config"
 	"github.com/easyt1ger/gewerk/internal/event"
 	"github.com/easyt1ger/gewerk/internal/pricing"
 	"github.com/easyt1ger/gewerk/internal/runner"
 	"github.com/easyt1ger/gewerk/internal/usage"
+	"github.com/easyt1ger/gewerk/internal/worktree"
 )
 
 // RunResult beschreibt einen ausgeführten Lauf.
@@ -25,6 +28,11 @@ type RunResult struct {
 	Note     string       `json:"note,omitempty"`
 	Duration string       `json:"duration"`
 	Output   string       `json:"output,omitempty"`
+
+	// Worktree und Branch, falls die Rolle isoliert läuft. Das Zurückführen
+	// ist laut §4.9 ausdrücklich nicht Agentensache.
+	Worktree string `json:"worktree,omitempty"`
+	Branch   string `json:"branch,omitempty"`
 }
 
 // ExecuteRun startet einen Agenten und schreibt, was dabei anfällt, ins Log.
@@ -35,7 +43,27 @@ type RunResult struct {
 // Ergebnisdatei verlangt.
 func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) (*RunResult, error) {
 	req.Run = mintRunID(req.Task, req.Role, p.now())
+	req.Root = p.Root
 	req.Workspace = p.Root
+
+	// Isolation (§4.9). Der Code wandert in einen Worktree, der Zustand
+	// nicht: Log, Config und Artefakte bleiben unter p.Root.
+	var wt *worktree.Result
+	if iso := p.Config.Roles[req.Role].Isolation; iso != nil && iso.Type == config.IsolationWorktree {
+		r := iso.Resolved()
+		var err error
+		wt, err = worktree.Ensure(worktree.Spec{
+			Root:   p.Root,
+			Path:   worktree.Expand(r.Path, req.Task),
+			Branch: worktree.Expand(r.Branch, req.Task),
+			Base:   r.Base,
+		})
+		if err != nil {
+			return nil, &Error{Code: CodeRunFailed, Message: err.Error(),
+				Hint: "die Isolation ist gescheitert, der Lauf hat nicht stattgefunden"}
+		}
+		req.Workspace = wt.Path
+	}
 
 	// Der Kontext zusätzlich als Datei: manche Runner erwarten einen Pfad
 	// statt eines Stroms. Er liegt außerhalb des Projekts, damit er weder in
@@ -66,9 +94,14 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 		{Object: event.TaskObj(req.Task), Qualifier: "works_on"},
 		{Object: event.RoleObj(req.Role), Qualifier: "acting_as"},
 	}
-	if _, err := p.Events.Append(event.TypeRunStarted, map[string]any{
+	startAttrs := map[string]any{
 		"role": req.Role, "state": req.State, "runner": spec.Name, "actor": actor.Name,
-	}, runRel); err != nil {
+	}
+	if wt != nil {
+		startAttrs["worktree"] = relTo(p.Root, wt.Path)
+		startAttrs["branch"] = wt.Branch
+	}
+	if _, err := p.Events.Append(event.TypeRunStarted, startAttrs, runRel); err != nil {
 		return nil, err
 	}
 
@@ -87,6 +120,10 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	}
 
 	out := &RunResult{Run: req.Run, Task: req.Task, Role: req.Role, State: req.State, Runner: spec.Name}
+	if wt != nil {
+		out.Worktree = relTo(p.Root, wt.Path)
+		out.Branch = wt.Branch
+	}
 	if res != nil {
 		p.recordUsage(req, res.Report, priceVersion)
 		out.Usage = usage.Sum(res.Report.Usage)
@@ -196,6 +233,13 @@ func (p *Project) recordUsage(req runner.Request, rep usage.Report, priceVersion
 			fmt.Fprintf(os.Stderr, "warnung: compaction-ereignis nicht geschrieben: %v\n", err)
 		}
 	}
+}
+
+func relTo(root, p string) string {
+	if r, err := filepath.Rel(root, p); err == nil {
+		return filepath.ToSlash(r)
+	}
+	return p
 }
 
 // mintRunID bildet eine Lauf-Kennung aus Aufgabe, Rolle und Zeit.

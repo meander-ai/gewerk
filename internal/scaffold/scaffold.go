@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/easyt1ger/gewerk/internal/brand"
 )
@@ -79,6 +80,12 @@ func Init(root string) (*Result, error) {
 		res.Created = append(res.Created, rel(root, path))
 	}
 
+	// Worktrees gehören nicht ins Repo: sie sind Arbeitsverzeichnisse, keine
+	// Quelle. §4.9 nennt ihren Plattenplatz ausdrücklich als Kosten.
+	if err := appendGitignore(root, ".worktrees/"); err != nil {
+		return nil, err
+	}
+
 	// Der Adapter gehört dem Nutzer: er entscheidet Modell und Werkzeuge.
 	if err := os.MkdirAll(filepath.Join(base, "runners"), 0o755); err != nil {
 		return nil, err
@@ -120,4 +127,23 @@ func rel(root, p string) string {
 		return r
 	}
 	return p
+}
+
+// appendGitignore ergänzt einen Eintrag, ohne vorhandene zu stören.
+func appendGitignore(root, entry string) error {
+	path := filepath.Join(root, ".gitignore")
+	raw, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if strings.TrimSpace(line) == entry {
+			return nil
+		}
+	}
+	body := string(raw)
+	if body != "" && !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	return os.WriteFile(path, []byte(body+entry+"\n"), 0o644)
 }

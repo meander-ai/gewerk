@@ -71,6 +71,9 @@ func runHuman(val any) string {
 	if v.Note != "" {
 		fmt.Fprintf(&b, "  hinweis: %s\n", v.Note)
 	}
+	if v.Worktree != "" {
+		fmt.Fprintf(&b, "  worktree %s auf %s — das Zurückführen ist Menschensache\n", v.Worktree, v.Branch)
+	}
 	fmt.Fprintf(&b, "  die Aufgabe steht in %s; der Übergang ist Sache des Agenten\n", v.State)
 	return b.String()
 }

@@ -206,6 +206,7 @@ func TestSchemaKenntAlleFelder(t *testing.T) {
 		{"stateScope", configSchema, []string{"states", "additionalProperties"}, reflect.TypeOf(config.StateScope{})},
 		{"role", configSchema, []string{"roles", "additionalProperties"}, reflect.TypeOf(config.Role{})},
 		{"runner", configSchema, []string{"runners", "additionalProperties"}, reflect.TypeOf(config.Runner{})},
+		{"isolation", configSchema, []string{"roles", "additionalProperties", "isolation"}, reflect.TypeOf(config.Isolation{})},
 		{"gate", configSchema, []string{"transitions", "items", "gates", "items"}, reflect.TypeOf(config.Gate{})},
 		{"layer", configSchema, []string{"roles", "additionalProperties", "layers", "items"}, reflect.TypeOf(config.LayerSpec{})},
 		{"task", taskSchema, nil, reflect.TypeOf(task.Task{})},
