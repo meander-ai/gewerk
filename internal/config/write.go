@@ -137,6 +137,8 @@ func (c *Config) member(key string) (any, bool, error) {
 		return c.Runners, len(c.Runners) == 0, nil
 	case "routers":
 		return c.Routers, len(c.Routers) == 0, nil
+	case "toolsets":
+		return c.Toolsets, len(c.Toolsets) == 0, nil
 	}
 	return nil, false, fmt.Errorf("config schreiben: %q ist kein Eintrag der Config", key)
 }
@@ -147,7 +149,7 @@ func (c *Config) member(key string) (any, bool, error) {
 // später entstanden ist.
 var canonical = []string{
 	`"$schema"`, `"version"`, `"board"`, `"transitions"`, `"deny"`, `"scopes"`,
-	`"bundles"`, `"states"`, `"roles"`, `"runners"`, `"routers"`,
+	`"bundles"`, `"states"`, `"toolsets"`, `"roles"`, `"gewerke"`, `"runners"`, `"routers"`,
 }
 
 // set ersetzt einen Eintrag an seinem Platz oder fügt ihn an seiner Stelle ein.

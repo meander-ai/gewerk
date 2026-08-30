@@ -481,6 +481,27 @@ var commands = []Command{
 		Human: roleChangeHuman,
 	},
 	{
+		Name:    "permit",
+		Summary: "sagt, ob eine Rolle ein Werkzeug hier benutzen darf",
+		Args: []Arg{
+			{Name: "tool", Type: TypeStr, Desc: "Name des Werkzeugs, etwa edit oder bash"},
+			{Name: "arg", Type: TypeStr, Desc: "die Kommandozeile, bei einer gewährten Shell"},
+			{Name: "path", Type: TypeStr, Desc: "der Pfad, den das Werkzeug anfassen will"},
+			{Name: "role", Type: TypeStr, Desc: "Rolle; sonst aus GEWERK_ROLE"},
+			{Name: "state", Type: TypeStateRef, Desc: "Spalte; sonst aus GEWERK_STATE"},
+			{Name: "task", Type: TypeTaskRef, Desc: "Aufgabe; sonst aus GEWERK_TASK"},
+		},
+		// Nicht optional: `permit` in der CLI (cli.go) läuft nur für
+		// Kommandos mit NeedsProject. Ohne wäre ausgerechnet die
+		// Erlaubnisfrage die eine ungeschützte.
+		NeedsProject: true,
+		// Ein Agent fragt nicht selbst, ob er darf — der Käfig fragt für ihn.
+		// Wäre es sichtbar, wäre es eine Einladung zum Abtasten.
+		AgentVisible: false,
+		Effect:       askPermit,
+		Human:        permitHuman,
+	},
+	{
 		Name:    "brief",
 		Summary: "zeigt den Prompt-Beitrag einer Ebene; mit --text schreibt ihn",
 		Args: []Arg{

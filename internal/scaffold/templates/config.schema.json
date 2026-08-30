@@ -51,6 +51,11 @@
           "description": "Scopes oder Bundles, die projektweit gelten. Verengt nur — gewährt wird allein über die Rolle (§4.6: Standard eng).",
           "items": { "type": "string" }
         },
+        "tools": {
+          "type": "array",
+          "description": "Toolsets, die hier gelten. Verengt nur — gewährt wird allein über die Rolle (ADR 0018). Ohne Angabe: keine Einschränkung.",
+          "items": { "type": "string" }
+        },
         "end": {
           "type": "string",
           "description": "Endzustand. Ohne Angabe der letzte Eintrag aus states. Darf keinen ausgehenden Übergang haben."
@@ -299,6 +304,11 @@
             "type": "string",
             "description": "Datei mit dem Beitrag dieser Spalte zum Prompt — was hier gilt, unabhängig davon, wer gerade darin arbeitet (ADR 0017)."
           },
+          "tools": {
+            "type": "array",
+            "description": "Toolsets, die hier gelten. Verengt nur — gewährt wird allein über die Rolle (ADR 0018). Ohne Angabe: keine Einschränkung. In `review` nur zu lesen ist damit eine Angabe an der Spalte, nicht an jeder Rolle.",
+            "items": { "type": "string" }
+          },
           "grant": {
             "type": "array",
             "description": "Verengt zusätzlich, was sichtbar ist. Schnittmenge mit dem Grant der Rolle — Berechtigungen verengen sich nur (§2, Invariante 5).",
@@ -390,6 +400,11 @@
             },
             "description": "Die Kommandos, die diese Rolle aufrufen darf (§4.6). Leer heißt: keines. §5.2 rät zu sechs bis acht Verben — die Trefferquote fällt mit der Größe der Werkzeugoberfläche."
           },
+          "tools": {
+            "type": "array",
+            "description": "Die Werkzeugmengen dieser Rolle. Als einzige Ebene der Kaskade gewährt sie; alle anderen verengen nur. Leer heißt: keine Werkzeuge (ADR 0018). Nicht zu verwechseln mit `commands` — das ist die gewerk-Kommandofläche.",
+            "items": { "type": "string", "minLength": 1 }
+          },
           "isolation": {
             "type": "object",
             "required": [
@@ -444,6 +459,26 @@
         }
       }
     },
+    "toolsets": {
+      "type": "object",
+      "description": "Benannte Werkzeugmengen — was `scopes` für Pfade sind (ADR 0018). Die Namen der Werkzeuge sind für gewerk undurchsichtig; welches Harness sie versteht, geht das Framework nichts an. Pis eingebaute heißen read, bash, edit, write, grep, find, ls.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tools": {
+            "type": "array",
+            "description": "Werkzeugnamen. Konvention für Lesbarkeit: `mcp:`, `skill:`, `subagent:` als Präfix — gewerk wertet das nicht aus.",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "bash": {
+            "type": "array",
+            "description": "Erlaubte Kommandozeilen für eine gewährte Shell. Muster sind Tokenlisten; `*` als letztes Token heißt „beliebig viele weitere\". Eine Kommandozeile mit Metazeichen (; | & $ ` () <> {} * ? Anführungszeichen) wird immer abgelehnt. Das ist eine Einengung, kein Käfig: wer `bash` gewährt, gewährt einen Prozess mit den Rechten des Nutzers — der Käfig für die Shell heißt Container (ADR 0018).",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
     "gewerke": {
       "type": "object",
       "description": "Gewerke gruppieren Agenten und ordnen sie Spalten zu (ADR 0017). Die Ebene zwischen Board und Agent: das Board hat Spalten, die Spalten sind Gewerken zugeordnet, die Gewerke bestehen aus Agenten. Achtung auf den Begriff — HANDOVER.md §4.6 nennt eine Gruppe von Scopes „Gewerk\"; die heißt hier `bundles`.",
@@ -469,6 +504,11 @@
           "deny": {
             "type": "array",
             "description": "Ergänzt die Sperrliste für seine Rollen. Wie jedes deny: es überstimmt, und es kann nur hinzufügen.",
+            "items": { "type": "string" }
+          },
+          "tools": {
+            "type": "array",
+            "description": "Toolsets, die hier gelten. Verengt nur — gewährt wird allein über die Rolle (ADR 0018). Ohne Angabe: keine Einschränkung.",
             "items": { "type": "string" }
           },
           "brief": {

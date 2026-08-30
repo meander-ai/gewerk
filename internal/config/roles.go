@@ -33,6 +33,9 @@ type StateScope struct {
 	Readonly bool `json:"readonly,omitempty"`
 	// Grant verengt zusätzlich, was überhaupt sichtbar ist.
 	Grant []string `json:"grant,omitempty"`
+	// Tools verengt, womit in dieser Spalte gearbeitet wird. In `review`
+	// nur zu lesen ist damit eine Angabe an der Spalte, nicht an jeder Rolle.
+	Tools []string `json:"tools,omitempty"`
 	// Brief ist der Beitrag dieser Spalte zum Prompt — was hier gilt,
 	// unabhängig davon, wer gerade darin arbeitet.
 	Brief string `json:"brief,omitempty"`
@@ -73,10 +76,14 @@ type Role struct {
 	// im Projekt selbst. §4.9 nennt `readonly()` den Standard — wer nicht
 	// schreibt, braucht keine Isolation.
 	Isolation *Isolation `json:"isolation,omitempty"`
-	// Commands ist die Werkzeugoberfläche der Rolle (§4.6). Leer heißt: die
-	// Rolle darf kein Kommando aufrufen — §4.6 nennt als Standard "eng", und
-	// eine Rolle, die alles darf, wäre keine Rolle.
+	// Commands ist die *gewerk*-Kommandofläche der Rolle (§4.6) — welche
+	// Kommandos dieses Programms sie aufrufen darf. Nicht zu verwechseln mit
+	// `Tools`: das sind die Werkzeuge ihres Agenten.
 	Commands []string `json:"commands,omitempty"`
+	// Tools nennt die Werkzeugmengen, die diese Rolle bekommt. Als einzige
+	// Ebene der Kaskade *gewährt* sie; alle anderen verengen nur. Leer heißt
+	// deshalb: keine Werkzeuge (ADR 0018).
+	Tools []string `json:"tools,omitempty"`
 }
 
 // Isolation beschreibt die Ausführungsumgebung einer Rolle (§4.9).
@@ -429,6 +436,9 @@ func (c *Config) validateRoles() error {
 		}
 	}
 	if err := c.validateGewerke(); err != nil {
+		return err
+	}
+	if err := c.validateToolsets(); err != nil {
 		return err
 	}
 	for _, name := range c.RoleNames() {

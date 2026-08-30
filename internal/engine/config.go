@@ -68,6 +68,8 @@ func namesIn(c *config.Config, section string) []string {
 		return keys(c.States)
 	case config.SectionGewerke:
 		return keys(c.Gewerke)
+	case config.SectionToolsets:
+		return keys(c.Toolsets)
 	}
 	return nil
 }

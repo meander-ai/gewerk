@@ -50,11 +50,32 @@ type Config struct {
 	// Gewerke gruppieren Agenten und ordnen sie Spalten zu (ADR 0017).
 	Gewerke map[string]Gewerk `json:"gewerke,omitempty"`
 
+	// Toolsets sind benannte Werkzeugmengen — was `scopes` für Pfade sind
+	// (ADR 0018).
+	Toolsets map[string]Toolset `json:"toolsets,omitempty"`
+
 	// Ob `start` und `end` in der Datei standen. Gebraucht beim
 	// Zurückschreiben (siehe write.go): eine Angabe, die der Nutzer
 	// weggelassen hat, soll nicht plötzlich in seiner Datei auftauchen,
 	// nur weil `board add` einmal darüber gelaufen ist.
 	startWritten, endWritten bool
+}
+
+// Toolset ist eine benannte Menge von Werkzeugen.
+//
+// Die Namen sind für gewerk **undurchsichtig**: `read`, `bash`, `mcp:github`,
+// `skill:review` sind Zeichenketten und sonst nichts. Welches Harness sie
+// versteht, geht das Framework nichts an — ADR 0008 hält Runner-Wissen aus dem
+// Kern heraus, und für Werkzeuge gilt dasselbe.
+type Toolset struct {
+	Tools []string `json:"tools,omitempty"`
+	// Bash sind erlaubte Kommandozeilen für eine gewährte Shell. Muster sind
+	// Tokenlisten; `*` als letztes Token heißt "beliebig viele weitere".
+	//
+	// Das ist eine Einengung, kein Käfig: wer `bash` gewährt, gewährt einen
+	// Prozess mit den Rechten des Nutzers. Der Käfig für die Shell heißt
+	// Container (ADR 0018).
+	Bash []string `json:"bash,omitempty"`
 }
 
 // Gewerk ist eine Gruppe von Agenten, die für bestimmte Spalten zuständig ist.
@@ -76,6 +97,8 @@ type Gewerk struct {
 	Grant []string `json:"grant,omitempty"`
 	// Deny ergänzt die Sperrliste für seine Rollen.
 	Deny []string `json:"deny,omitempty"`
+	// Tools verengt, womit seine Rollen in diesen Spalten arbeiten.
+	Tools []string `json:"tools,omitempty"`
 	// Brief ist sein Beitrag zum Prompt.
 	Brief string `json:"brief,omitempty"`
 }
@@ -105,6 +128,8 @@ type Board struct {
 	Brief string `json:"brief,omitempty"`
 	// Grant verengt projektweit. Ohne Angabe: keine Einschränkung.
 	Grant []string `json:"grant,omitempty"`
+	// Tools verengt projektweit, welche Werkzeuge zur Verfügung stehen.
+	Tools []string `json:"tools,omitempty"`
 }
 
 // Transition ist ein Kantenpaar plus Gates — laut §4.2 ausdrücklich "mehr

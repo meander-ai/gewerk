@@ -22,6 +22,11 @@
       "description": "Scopes oder Bundles, die für diese eine Aufgabe gelten. Verengt nur — die unterste Ebene der Kaskade Board → Gewerk → Spalte → Rolle → Aufgabe (ADR 0017). Ein `deny` gibt es hier bewusst nicht: §4.6 nennt deny die echte Sicherheitsgrenze und nur zentral änderbar.",
       "items": { "type": "string" }
     },
+    "tools": {
+      "type": "array",
+      "description": "Toolsets, die für diese eine Aufgabe gelten. Verengt nur — die unterste Ebene der Werkzeug-Kaskade (ADR 0018).",
+      "items": { "type": "string" }
+    },
     "kb": {
       "type": "array",
       "items": { "type": "string" },

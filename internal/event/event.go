@@ -67,6 +67,12 @@ const (
 	// ("wie oft wird am Prozess vorbeigearbeitet") — als Rückgabewert allein
 	// wäre sie nicht auswertbar.
 	TypeDriftDetected = "drift_detected"
+
+	// TypeToolDenied hält fest, dass ein Werkzeugaufruf abgelehnt wurde
+	// (ADR 0018). Nur Ablehnungen: jede Erlaubnis zu protokollieren machte
+	// das Log unbrauchbar, und die interessante Kennzahl ist ohnehin, wer
+	// wiederholt versucht, was er nicht darf.
+	TypeToolDenied = "tool_denied"
 )
 
 // Werte des Attributs `source`. Es sagt, woher ein Ereignis stammt — nicht als

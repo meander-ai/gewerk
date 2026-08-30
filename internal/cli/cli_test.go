@@ -1449,3 +1449,272 @@ func TestRolleMitUnbekanntemKommandoWirdAbgelehnt(t *testing.T) {
 		t.Fatalf("stderr = %s", errOut)
 	}
 }
+
+// --- Der Käfig (ADR 0018) --------------------------------------------------
+
+const kaefigCfg = `{
+ "version":1,
+ "board":{"states":["backlog","doing","review","done"]},
+ "transitions":[{"from":"backlog","to":"doing"},{"from":"doing","to":"review"},
+   {"from":"review","to":"done"}],
+ "deny":["**/.env*"],
+ "scopes":{"webCode":{"read":["src/web/**"],"write":["src/web/**"]}},
+ "toolsets":{
+   "lesen":{"tools":["read","grep"]},
+   "schreiben":{"tools":["edit","write"]},
+   "bauen":{"tools":["bash"],"bash":["go test *"]}},
+ "states":{"review":{"readonly":true,"tools":["lesen"]}},
+ "roles":{
+   "fe":{"grant":["webCode"],"commands":["next"],
+         "tools":["lesen","schreiben","bauen"]},
+   "stumm":{"grant":["webCode"],"commands":["next"]}}}`
+
+func kaefigProject(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	p := filepath.Join(root, brand.Dir, "config.json")
+	if err := os.WriteFile(p, []byte(kaefigCfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, e := run(t, root, "task", "create", "104", "OAuth Refresh"); c != 0 {
+		t.Fatalf("task create: %s", e)
+	}
+	return root
+}
+
+// abgelehnt zählt die tool_denied-Ereignisse im Log.
+func abgelehnt(t *testing.T, root string) int {
+	t.Helper()
+	dateien, err := filepath.Glob(filepath.Join(root, brand.Dir, "events", "*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, d := range dateien {
+		raw, err := os.ReadFile(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n += strings.Count(string(raw), `"tool_denied"`)
+	}
+	return n
+}
+
+// TestPermitOhneRolleLehntAb: fehlende Angabe ist Ablehnung. Ein Käfig, der
+// bei Unklarheit aufgeht, ist keiner.
+func TestPermitOhneRolleLehntAb(t *testing.T) {
+	root := kaefigProject(t)
+	c, _, errb := run(t, root, "permit", "--tool", "edit", "--path", "src/web/x.ts")
+	if c == 0 {
+		t.Fatal("ohne Rolle erlaubt")
+	}
+	if !strings.Contains(errb, "GEWERK_ROLE") {
+		t.Errorf("die Begründung nennt nicht, was fehlt:\n%s", errb)
+	}
+}
+
+// TestPermitNenntDieVerengendeEbene: der Grund landet in Pis `reason` und
+// damit im Modellkontext. Er muss den Namen der Ebene tragen, sonst kostet er
+// einen Umlauf statt einen zu sparen.
+func TestPermitNenntDieVerengendeEbene(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "review")
+
+	c, _, errb := run(t, root, "permit", "--tool", "edit", "--path", "src/web/x.ts")
+	if c == 0 {
+		t.Fatal("in review erlaubt")
+	}
+	if !strings.Contains(errb, "review") {
+		t.Errorf("die verengende Ebene fehlt in der Begründung:\n%s", errb)
+	}
+	if abgelehnt(t, root) != 1 {
+		t.Errorf("eine Ablehnung, aber %d tool_denied", abgelehnt(t, root))
+	}
+}
+
+// TestPermitErlaubnisSchreibtNichtsInsLog: Ablehnungen sind eine
+// Prozesskennzahl, Erlaubnisse wären nur Rauschen — und `All()` liest jede
+// Monatsdatei.
+func TestPermitErlaubnisSchreibtNichtsInsLog(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+
+	if c, _, errb := run(t, root, "permit", "--tool", "edit", "--path", "src/web/x.ts"); c != 0 {
+		t.Fatalf("in doing verboten: %s", errb)
+	}
+	if n := abgelehnt(t, root); n != 0 {
+		t.Errorf("eine Erlaubnis erzeugte %d tool_denied", n)
+	}
+}
+
+// TestPermitKommandozeile: die Terme der Kaskade, nicht die Absicht des
+// Aufrufers, entscheiden — und Metazeichen sind der Ausweg, der nicht offen
+// bleiben darf.
+func TestPermitKommandozeile(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+
+	if c, _, errb := run(t, root, "permit", "--tool", "bash", "--arg", "go test ./..."); c != 0 {
+		t.Fatalf("`go test ./...` verboten: %s", errb)
+	}
+	for _, cmd := range []string{"rm -rf /", "go test; rm -rf /", "$(echo go) test"} {
+		if c, _, _ := run(t, root, "permit", "--tool", "bash", "--arg", cmd); c == 0 {
+			t.Errorf("%q wurde erlaubt", cmd)
+		}
+	}
+}
+
+// TestPermitRolleOhneWerkzeuge: der Standard ist Ablehnung.
+func TestPermitRolleOhneWerkzeuge(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "stumm")
+	t.Setenv("GEWERK_STATE", "doing")
+	c, _, errb := run(t, root, "permit", "--tool", "read", "--path", "src/web/x.ts")
+	if c == 0 {
+		t.Fatal("eine Rolle ohne tools durfte lesen")
+	}
+	if !strings.Contains(errb, "tools") {
+		t.Errorf("die Begründung sagt nicht, woran es liegt:\n%s", errb)
+	}
+}
+
+// TestPermitSperrlisteWirkt: bis hierher war `deny` ein Kontextfilter — hier
+// wird es zum ersten Mal eine Grenze.
+func TestPermitSperrlisteWirkt(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	c, _, errb := run(t, root, "permit", "--tool", "read", "--path", ".env.local")
+	if c == 0 {
+		t.Fatal(".env.local war lesbar")
+	}
+	if !strings.Contains(errb, "deny") {
+		t.Errorf("die Sperre wird nicht benannt:\n%s", errb)
+	}
+}
+
+// TestPermitAbsoluterPfad: ein Werkzeug meldet meist einen absoluten Pfad,
+// die Muster sind relativ. Ohne Umrechnung träfe kein einziges.
+func TestPermitAbsoluterPfad(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	abs := filepath.Join(root, "src/web/x.ts")
+	if c, _, errb := run(t, root, "permit", "--tool", "edit", "--path", abs); c != 0 {
+		t.Fatalf("derselbe Pfad absolut verboten: %s", errb)
+	}
+	if c, _, _ := run(t, root, "permit", "--tool", "edit", "--path", "/etc/passwd"); c == 0 {
+		t.Fatal("/etc/passwd war beschreibbar")
+	}
+}
+
+// TestPermitEnvelope: dieselbe Hülle wie jedes Kommando, und die Gründe
+// stehen darin — die Pi-Erweiterung liest sie.
+func TestPermitEnvelope(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "review")
+	c, out, _ := run(t, root, "--json", "permit", "--tool", "write", "--path", "src/web/x.ts")
+	if c == 0 {
+		t.Fatal("in review erlaubt")
+	}
+	var env Envelope
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatalf("stdout ist kein Envelope: %v\n%s", err, out)
+	}
+	if env.Error == nil || env.Error.Code != "TOOL_DENIED" {
+		t.Fatalf("Fehler = %+v", env.Error)
+	}
+	if len(env.Error.Reasons) == 0 {
+		t.Fatal("keine Gründe im Envelope")
+	}
+}
+
+// TestPermitUnauffindbareAufgabe: genannt, aber nicht da. Die Aufgabe ist
+// eine verengende Ebene; sie zu überspringen machte die Antwort weiter.
+func TestPermitUnauffindbareAufgabe(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	t.Setenv("GEWERK_TASK", "999")
+	if c, _, _ := run(t, root, "permit", "--tool", "read", "--path", "src/web/x.ts"); c == 0 {
+		t.Fatal("eine unauffindbare Aufgabe wurde übersprungen")
+	}
+}
+
+// TestPermitIstNichtAgentensichtbar: der Käfig fragt für den Agenten. Wäre es
+// sichtbar, wäre es eine Einladung zum Abtasten.
+func TestPermitIstNichtAgentensichtbar(t *testing.T) {
+	for _, c := range registry.All() {
+		if c.Name == "permit" && c.AgentVisible {
+			t.Fatal("permit steht auf der Agentenfläche")
+		}
+	}
+}
+
+// TestPermitOhneZielLehntAb: `--tool edit` ohne Pfad war eine Erlaubnis. Damit
+// hing die schärfste Zusicherung des Systems daran, dass die Erweiterung jedes
+// Eingabeschema richtig errät.
+func TestPermitOhneZielLehntAb(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	for _, tool := range []string{"edit", "read", "grep", "bash"} {
+		c, _, errb := run(t, root, "permit", "--tool", tool)
+		if c == 0 {
+			t.Errorf("%q ohne Ziel wurde erlaubt", tool)
+		}
+		if !strings.Contains(errb, "--path") && !strings.Contains(errb, "--arg") {
+			t.Errorf("%q: die Begründung sagt nicht, was fehlt:\n%s", tool, errb)
+		}
+	}
+}
+
+// TestPermitPunktPunkt: doublestars `**` überquert Schrägstriche, also trifft
+// `src/web/**` auch `src/web/../../etc/passwd`. Der Pfad muss aufgeräumt sein,
+// bevor ein Muster ihn sieht.
+func TestPermitPunktPunkt(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	for _, p := range []string{
+		"src/web/../../etc/passwd",
+		"src/web/../../.env.local",
+		"./src/web/../../etc/shadow",
+	} {
+		if c, _, _ := run(t, root, "permit", "--tool", "read", "--path", p); c == 0 {
+			t.Errorf("%q kam durch", p)
+		}
+	}
+	// Und ein aufgeräumter Pfad, der im Scope landet, bleibt erlaubt.
+	if c, _, e := run(t, root, "permit", "--tool", "read", "--path", "src/web/a/../x.ts"); c != 0 {
+		t.Errorf("src/web/a/../x.ts verboten: %s", e)
+	}
+}
+
+// TestPermitRechnetGegenDenWorkspace: unter Isolation arbeitet der Agent in
+// einem Worktree, und das Werkzeug meldet Pfade von dort. Gegen die Wurzel
+// gerechnet träfe kein Muster — der Käfig verböte alles.
+func TestPermitRechnetGegenDenWorkspace(t *testing.T) {
+	root := kaefigProject(t)
+	ws := t.TempDir()
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	t.Setenv("GEWERK_WORKSPACE", ws)
+
+	if c, _, e := run(t, root, "permit", "--tool", "edit",
+		"--path", filepath.Join(ws, "src/web/x.ts")); c != 0 {
+		t.Errorf("ein Pfad im Workspace wurde verboten: %s", e)
+	}
+	if c, _, _ := run(t, root, "permit", "--tool", "edit",
+		"--path", filepath.Join(ws, "lib/y.go")); c == 0 {
+		t.Error("der Scope gilt im Workspace nicht")
+	}
+}

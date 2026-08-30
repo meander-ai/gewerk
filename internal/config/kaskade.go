@@ -37,6 +37,9 @@ type Subject struct {
 	// TaskGrant ist `grant` aus dem Task-Frontmatter. Leer heißt: die Aufgabe
 	// sagt nichts und verengt nicht.
 	TaskGrant []string
+	// TaskTools ist `tools` aus dem Task-Frontmatter, dieselbe Rolle für die
+	// Werkzeug-Achse.
+	TaskTools []string
 }
 
 // Access löst die Rechte für die ganze Kaskade auf.

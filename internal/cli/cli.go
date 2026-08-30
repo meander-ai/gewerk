@@ -211,6 +211,9 @@ func fail(stdout, stderr io.Writer, opts options, e *engine.Error) int {
 	if len(e.AllowedNext) > 0 {
 		fmt.Fprintf(stderr, "  möglich: %s\n", strings.Join(e.AllowedNext, ", "))
 	}
+	for _, r := range e.Reasons {
+		fmt.Fprintf(stderr, "  %s\n", r)
+	}
 	if e.Hint != "" {
 		fmt.Fprintf(stderr, "  %s\n", e.Hint)
 	}

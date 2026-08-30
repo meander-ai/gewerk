@@ -48,7 +48,11 @@ const (
 	CodeTaskExists     = "TASK_EXISTS"
 	CodeNotInitialized = "NOT_INITIALIZED"
 	CodeConfigInvalid  = "CONFIG_INVALID"
-	CodeInternal       = "INTERNAL"
+	// CodeToolDenied ist die Antwort des Käfigs (ADR 0018). Getrennt von
+	// COMMAND_DENIED: das eine verwehrt ein gewerk-Kommando, das andere ein
+	// Werkzeug des Harness.
+	CodeToolDenied = "TOOL_DENIED"
+	CodeInternal   = "INTERNAL"
 )
 
 // Error ist ein Fehler mit Handlungsanweisung (§5.2).
@@ -58,6 +62,12 @@ type Error struct {
 	Gate        string   `json:"gate,omitempty"`
 	AllowedNext []string `json:"allowed_next,omitempty"`
 	Hint        string   `json:"hint,omitempty"`
+	// Reasons nennt mehrere Gründe nebeneinander, wo Hint einen nennt.
+	//
+	// Der Unterschied ist inhaltlich: ein Hint sagt, was zu tun wäre; Reasons
+	// sagen, was alles im Weg steht. Wer nur den ersten Grund sieht, hebt ihn
+	// auf und wundert sich, dass sich nichts ändert.
+	Reasons []string `json:"reasons,omitempty"`
 }
 
 func (e *Error) Error() string { return e.Message }

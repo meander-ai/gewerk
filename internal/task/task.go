@@ -39,7 +39,10 @@ type Task struct {
 	// Ein `deny` gibt es hier bewusst nicht. §4.6 nennt deny die "echte
 	// Sicherheitsgrenze, nur zentral änderbar"; über hunderte Aufgabendateien
 	// verteilt wäre es keine Grenze mehr, sondern eine Suchaufgabe.
-	Grant  []string `yaml:"grant,omitempty"`
+	Grant []string `yaml:"grant,omitempty"`
+	// Tools verengt, womit an dieser einen Aufgabe gearbeitet wird — die
+	// unterste Ebene der Werkzeug-Kaskade (ADR 0018).
+	Tools  []string `yaml:"tools,omitempty"`
 	Schema int      `yaml:"schema"`
 
 	// Meta gehört dem Nutzer. Das Framework liest hier nichts und schreibt
@@ -65,7 +68,7 @@ func (t *Task) UnmarshalYAML(node *yaml.Node) error {
 		return fmt.Errorf("frontmatter muss eine Zuordnung sein")
 	}
 	known := map[string]bool{"id": true, "title": true, "state": true, "kb": true,
-		"grant": true, "schema": true, "meta": true}
+		"grant": true, "tools": true, "schema": true, "meta": true}
 	var unknown []string
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		if key := node.Content[i].Value; !known[key] {

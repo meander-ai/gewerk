@@ -26,11 +26,14 @@ const (
 	SectionStates = "states"
 	// SectionGewerke sind die Agentengruppen (ADR 0017).
 	SectionGewerke = "gewerke"
+	// SectionToolsets sind die Werkzeugmengen (ADR 0018).
+	SectionToolsets = "toolsets"
 )
 
 // Sections nennt die setzbaren Abschnitte, sortiert.
 func Sections() []string {
-	return []string{SectionBundles, SectionGewerke, SectionRouters, SectionRunners, SectionScopes, SectionStates}
+	return []string{SectionBundles, SectionGewerke, SectionRouters, SectionRunners,
+		SectionScopes, SectionStates, SectionToolsets}
 }
 
 // WithEntry setzt einen Eintrag in einem Abschnitt.
@@ -88,6 +91,13 @@ func (c *Config) WithEntry(section, name, spec string) (*Config, error) {
 		}
 		next.Gewerke = copyMap(c.Gewerke)
 		next.Gewerke[name] = v
+	case SectionToolsets:
+		var v Toolset
+		if err := decodeStrict(spec, &v); err != nil {
+			return nil, err
+		}
+		next.Toolsets = copyMap(c.Toolsets)
+		next.Toolsets[name] = v
 	default:
 		return nil, unknownSection(section)
 	}
@@ -148,6 +158,16 @@ func (c *Config) WithoutEntry(section, name string) (*Config, error) {
 		next.Routers = copyMap(c.Routers)
 		delete(next.Routers, name)
 		next.Routers = emptyToNil(next.Routers)
+	case SectionToolsets:
+		if _, ok := c.Toolsets[name]; !ok {
+			return nil, notFound(section, name, sortedKeys(c.Toolsets))
+		}
+		if used := c.toolsetUsers(name); len(used) > 0 {
+			return nil, stillUsed(name, used)
+		}
+		next.Toolsets = copyMap(c.Toolsets)
+		delete(next.Toolsets, name)
+		next.Toolsets = emptyToNil(next.Toolsets)
 	case SectionGewerke:
 		if _, ok := c.Gewerke[name]; !ok {
 			return nil, notFound(section, name, sortedKeys(c.Gewerke))
@@ -173,6 +193,29 @@ func (c *Config) WithoutEntry(section, name string) (*Config, error) {
 		return nil, err
 	}
 	return next, nil
+}
+
+// toolsetUsers nennt die Ebenen, die ein Toolset führen.
+func (c *Config) toolsetUsers(name string) []string {
+	var out []string
+	nennt := func(namen []string, wer string) {
+		for _, n := range namen {
+			if n == name {
+				out = append(out, wer)
+			}
+		}
+	}
+	nennt(c.Board.Tools, "das Board")
+	for _, g := range sortedKeys(c.Gewerke) {
+		nennt(c.Gewerke[g].Tools, "gewerk "+g)
+	}
+	for _, s := range sortedKeys(c.States) {
+		nennt(c.States[s].Tools, "spalte "+s)
+	}
+	for _, r := range c.RoleNames() {
+		nennt(c.Roles[r].Tools, "rolle "+r)
+	}
+	return out
 }
 
 // scopeUsers nennt, was einen Scope beim Namen nennt — direkt oder über ein
