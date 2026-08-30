@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"path"
+	"sort"
 	"strings"
 
 	"github.com/easyt1ger/gewerk/internal/brand"
@@ -81,17 +82,22 @@ func (e errNoCommand) Error() string { return string(e) + " fehlt in der Registr
 // teamData ist, was die Team-Seite anzeigt.
 type teamData struct {
 	chrome
-	Team *registry.TeamView
+	Team       *registry.TeamView
+	Abschnitte []configAbschnitt
 }
 
 func (s *Server) team(w http.ResponseWriter, r *http.Request) {
 	d := teamData{chrome: s.chrome("team"), Team: &registry.TeamView{}}
-	data, _, err := s.run("team", registry.Args{})
+	data, ctx, err := s.run("team", registry.Args{})
 	if err != nil {
 		d.Err = err.Error()
-	} else if v, ok := data.(*registry.TeamView); ok {
+		renderPage(w, teamTmpl, d)
+		return
+	}
+	if v, ok := data.(*registry.TeamView); ok {
 		d.Team = v
 	}
+	d.Abschnitte = configAbschnitteVon(ctx.Project.Config)
 	renderPage(w, teamTmpl, d)
 }
 
@@ -363,5 +369,144 @@ func abschnitteVon(t *task.Task, cfg *config.Config) []abschnitt {
 			}
 		}
 	}
+	return out
+}
+
+//go:embed workflow.html
+var workflowHTML string
+
+var workflowTmpl = page("workflow", workflowHTML)
+
+// workflowData ist, was die Workflow-Seite anzeigt.
+type workflowData struct {
+	chrome
+	View *registry.WorkflowView
+	// Spalten gruppiert die Kanten nach ihrer Ausgangsspalte. Die Gruppierung
+	// gehört hierher und nicht in die Vorlage: eine Vorlage, die filtert, ist
+	// eine Vorlage, die rechnet.
+	Spalten []spalte
+}
+
+type spalte struct {
+	State  string
+	Router *registry.NamedRoute
+	Edges  []registry.EdgeView
+}
+
+func (s *Server) workflow(w http.ResponseWriter, r *http.Request) {
+	d := workflowData{chrome: s.chrome("workflow"), View: &registry.WorkflowView{}}
+	data, _, err := s.run("workflow", registry.Args{})
+	if err != nil {
+		d.Err = err.Error()
+		renderPage(w, workflowTmpl, d)
+		return
+	}
+	v, ok := data.(*registry.WorkflowView)
+	if !ok {
+		d.Err = "unerwartete Antwort von workflow"
+		renderPage(w, workflowTmpl, d)
+		return
+	}
+	d.View = v
+	for _, st := range v.States {
+		col := spalte{State: st}
+		for i := range v.Routers {
+			if v.Routers[i].State == st {
+				col.Router = &v.Routers[i]
+			}
+		}
+		for _, e := range v.Edges {
+			if e.From == st {
+				col.Edges = append(col.Edges, e)
+			}
+		}
+		d.Spalten = append(d.Spalten, col)
+	}
+	renderPage(w, workflowTmpl, d)
+}
+
+// abschnitt2 ist ein Config-Abschnitt auf der Team-Seite.
+//
+// Vier Abschnitte, die alle dieselbe Form haben — Name auf Beschreibung — und
+// deshalb dieselbe Darstellung bekommen. Vier Sonderfälle wären vier Stellen,
+// an denen dasselbe steht.
+type configAbschnitt struct {
+	Section string
+	Titel   string
+	Warum   string
+	// Vorlage ist das JSON, mit dem ein neuer Eintrag anfängt. Ein leeres
+	// Objekt wäre bei den meisten Abschnitten schon ungültig.
+	Vorlage   string
+	Eintraege []configEintrag
+}
+
+type configEintrag struct {
+	Name string
+	// Kurz ist die Zusammenfassung für die Kopfzeile.
+	Kurz string
+	Spec string
+}
+
+// configAbschnitteVon baut die vier Abschnitte aus der Config.
+func configAbschnitteVon(cfg *config.Config) []configAbschnitt {
+	spec := func(v any) string {
+		raw, err := json.MarshalIndent(v, "", "  ")
+		if err != nil {
+			return "{}"
+		}
+		return string(raw)
+	}
+	out := []configAbschnitt{
+		{Section: config.SectionScopes, Titel: "Scopes",
+			Warum:   "Was eine Rolle sehen und schreiben darf. Ein Scope ist eine Menge von Pfadmustern; Rollen bekommen ihn über `grant`.",
+			Vorlage: `{"read": ["docs/**"]}`},
+		{Section: config.SectionBundles, Titel: "Bundles",
+			Warum:   "Mehrere Scopes unter einem Namen. Innerhalb von `grant` werden sie vereinigt — verengt wird erst zwischen den Achsen (§4.6).",
+			Vorlage: `[]`},
+		{Section: config.SectionRunners, Titel: "Runner",
+			Warum:   "Der Prozess, mit dem `gewerk run` eine Rolle ausführt. Ein Runner ist ein Prozess, kein eingebauter Anbieter (ADR 0008).",
+			Vorlage: `{"run": "sh .gewerk/runners/pi.sh", "timeout": "30m"}`},
+		{Section: config.SectionRouters, Titel: "Router",
+			Warum:   "Entscheiden bei `advance`, wohin eine Aufgabe aus dieser Spalte geht. Der Name ist die Spalte.",
+			Vorlage: `{"run": "sh routers/urteil.sh"}`},
+	}
+	for i := range out {
+		switch out[i].Section {
+		case config.SectionScopes:
+			for _, n := range sortedKeysOf(cfg.Scopes) {
+				s := cfg.Scopes[n]
+				kurz := strings.Join(s.Read, ", ")
+				if len(s.Write) > 0 {
+					kurz += "  schreibt: " + strings.Join(s.Write, ", ")
+				}
+				out[i].Eintraege = append(out[i].Eintraege,
+					configEintrag{Name: n, Kurz: kurz, Spec: spec(s)})
+			}
+		case config.SectionBundles:
+			for _, n := range sortedKeysOf(cfg.Bundles) {
+				out[i].Eintraege = append(out[i].Eintraege, configEintrag{
+					Name: n, Kurz: strings.Join(cfg.Bundles[n], ", "), Spec: spec(cfg.Bundles[n])})
+			}
+		case config.SectionRunners:
+			for _, n := range sortedKeysOf(cfg.Runners) {
+				out[i].Eintraege = append(out[i].Eintraege, configEintrag{
+					Name: n, Kurz: cfg.Runners[n].Run, Spec: spec(cfg.Runners[n])})
+			}
+		case config.SectionRouters:
+			for _, n := range sortedKeysOf(cfg.Routers) {
+				out[i].Eintraege = append(out[i].Eintraege, configEintrag{
+					Name: n, Kurz: cfg.Routers[n].Run, Spec: spec(cfg.Routers[n])})
+			}
+		}
+	}
+	return out
+}
+
+func sortedKeysOf[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
 	return out
 }

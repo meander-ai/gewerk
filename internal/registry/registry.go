@@ -349,6 +349,74 @@ var commands = []Command{
 		Human:        learnHuman,
 	},
 	{
+		Name:         "workflow",
+		Summary:      "zeigt den Graphen: Kanten, Gates, Router, Routing-Tabelle",
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return showWorkflow(c)
+		},
+		Human: workflowHuman,
+	},
+	{
+		Name:    "transition.set",
+		Summary: "legt eine Kante an oder ersetzt sie — mit Gates, assign, fanout",
+		Args: []Arg{
+			{Name: "from", Type: TypeStateRef, Required: true, Desc: "Ausgangsspalte"},
+			{Name: "to", Type: TypeStateRef, Required: true, Desc: "Zielspalte"},
+			{Name: "spec", Type: TypeStr, Desc: "die Kante als JSON, ohne from und to"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.SetTransition(a.Str("from"), a.Str("to"), a.Str("spec"))
+		},
+		Human: edgeChangeHuman,
+	},
+	{
+		Name:    "transition.remove",
+		Summary: "entfernt eine Kante, ohne sie zu überbrücken",
+		Args: []Arg{
+			{Name: "from", Type: TypeStateRef, Required: true, Desc: "Ausgangsspalte"},
+			{Name: "to", Type: TypeStateRef, Required: true, Desc: "Zielspalte"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.RemoveTransition(a.Str("from"), a.Str("to"))
+		},
+		Human: edgeChangeHuman,
+	},
+	{
+		Name:    "config.set",
+		Summary: "setzt einen Eintrag in scopes, bundles, runners oder routers",
+		Args: []Arg{
+			{Name: "section", Type: TypeStr, Required: true, Desc: "scopes, bundles, runners oder routers"},
+			{Name: "name", Type: TypeStr, Required: true, Desc: "Name des Eintrags"},
+			{Name: "spec", Type: TypeStr, Desc: "der Eintrag als JSON, wie er in der Config steht"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.SetEntry(a.Str("section"), a.Str("name"), a.Str("spec"))
+		},
+		Human: entryChangeHuman,
+	},
+	{
+		Name:    "config.remove",
+		Summary: "entfernt einen Eintrag aus scopes, bundles, runners oder routers",
+		Args: []Arg{
+			{Name: "section", Type: TypeStr, Required: true, Desc: "scopes, bundles, runners oder routers"},
+			{Name: "name", Type: TypeStr, Required: true, Desc: "Name des Eintrags"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.RemoveEntry(a.Str("section"), a.Str("name"))
+		},
+		Human: entryChangeHuman,
+	},
+	{
 		Name:    "role.set",
 		Summary: "legt eine Rolle an oder ersetzt sie",
 		Args: []Arg{

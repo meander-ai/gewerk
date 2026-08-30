@@ -84,6 +84,12 @@ ihn auf. Siehe [ADR 0016](adr/0016-advance-das-gate-entscheidet-wohin.md).
 die Stelle von `task move` getreten (§5.2: „eine Arbeitsanweisung, keine
 Auswahl"). Das Ziel bestimmen → Router und die Kantenreihenfolge.
 
+### Verzweigung
+Zwei oder mehr ausgehende → Kanten aus derselben Spalte. Sie ist die Grundlage
+der → Routing-Tabelle und entsteht **nicht** durch `board add`: das hängt beim
+Einfügen die vorhandenen Kanten um und baut damit immer eine Kette. Eine zweite
+Kante schreibt `gewerk transition set` — oder die Workflow-Seite.
+
 ### Routing-Tabelle
 Die Reihenfolge in `transitions`, gelesen als das, was → `advance` daraus
 macht: erste Kante, deren Gates alle bestehen, gewinnt. Eine Kante ohne Gates

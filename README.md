@@ -39,7 +39,16 @@ gewerk role remove dev
 
 gewerk task edit 104 --section Beschreibung --text 'Der Token läuft ab.'
 gewerk task edit 104 --title 'OAuth: stille Erneuerung'
+
+gewerk workflow                      # der Graph mit Gates, Routern, Tabelle
+gewerk transition set doing done --spec '{"gates":[{"name":"tests","run":"go test ./..."}]}'
+gewerk transition remove doing done
+gewerk config set scopes code --spec '{"read":["src/**"],"write":["src/**"]}'
+gewerk config remove runners pi
 ```
+
+`config set` bedient `scopes`, `bundles`, `runners` und `routers` — vier
+Abschnitte derselben Form, deshalb ein Kommando statt vier fast gleicher.
 
 `role set` ersetzt, es führt nicht zusammen. Der Pfad der Beschreibung kommt
 aus dem `roleBrief`-Layer und nicht vom Aufrufer — `role brief` kann damit
@@ -319,7 +328,8 @@ mehr darunter.
 gewerk ui                    # http://127.0.0.1:7777
 ```
 
-Drei Seiten: **Board**, **Team**, **Kontext**.
+Vier Seiten: **Board**, **Workflow**, **Team**, **Kontext** — dazu je eine
+Unterseite für eine Aufgabe und für eine Rolle.
 
 Es hat keinen eigenen Schreibpfad. Jede Route entsteht aus der
 Command-Registry — `task.move` wird zu `/api/task/move` —, und ein Test zählt
@@ -341,8 +351,35 @@ Spalte vor den Endzustand. Start und Ende tragen kein `×` — die Seite bietet
 nicht an, was §4.2 ausschließt. Gestrandete Aufgaben bekommen einen eigenen
 Block mit denselben zwei Knöpfen.
 
-**Team.** Rollen anlegen, ändern, entfernen — und was `gewerk team` auch im
-Terminal sagt: je Rolle der Runner, die
+**Workflow.** Der Graph, den `advance` liest: je Spalte ihre ausgehenden
+Kanten, durchnummeriert — denn die Reihenfolge *ist* die Routing-Tabelle. Was
+an einer Kante hängt, steht daneben: Gates, `assign`, `fanout`, `requireHuman`.
+Rückwärtskanten sind als Nacharbeit markiert und tragen keine Nummer; über sie
+entscheidet ein Router oder ein Mensch (ADR 0016). Jede Kante ist als JSON zu
+ändern, und **hier entsteht eine Verzweigung** — `board add` hängt beim
+Einfügen die Kanten um und baut deshalb immer eine Kette.
+
+Dasselbe im Terminal:
+
+```
+entwurf
+  router     sh routers/urteil.sh
+  1.      -> review      gates: tests
+  2.      -> blockiert
+blockiert
+  zurück  -> entwurf
+```
+
+**Team.** Rollen anlegen, ändern, entfernen — und **Scopes, Bundles, Runner
+und Router** gleich mit. Eine Rolle ohne Scope sieht nichts; sie anlegen zu
+können, ohne das zu können, war eine Halbheit. Jeder Eintrag ist als JSON zu
+ändern und lässt sich nicht wegnehmen, solange etwas darauf zeigt — die Meldung
+nennt, wer.
+
+Nur `deny` steht bewusst nicht zum Ändern da: §4.6 nennt es „nur zentral
+änderbar", und das ist die Datei.
+
+Und was `gewerk team` auch im Terminal sagt: je Rolle der Runner, die
 Kommandofläche, die Prompt-Bausteine in ihrer Reihenfolge — und die Scopes
 *aufgelöst bis zu den Mustern*. `grant: ["frontend"]` ist erst dann eine
 Auskunft, wenn danebensteht, welche Pfade das sind. Dazu, wo die Rolle zum Zug

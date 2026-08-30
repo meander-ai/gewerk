@@ -141,7 +141,16 @@ func (c *Config) member(key string) (any, bool, error) {
 	return nil, false, fmt.Errorf("config schreiben: %q ist kein Eintrag der Config", key)
 }
 
-// set ersetzt einen Eintrag an seinem Platz oder hängt ihn an.
+// canonical ist die Reihenfolge der Einträge, wie die Config sie deklariert.
+// Ein Eintrag, den es in der Datei noch nicht gab, kommt an seinen Platz und
+// nicht ans Ende — sonst wanderte `bundles` hinter `roles`, bloß weil es
+// später entstanden ist.
+var canonical = []string{
+	`"$schema"`, `"version"`, `"board"`, `"transitions"`, `"deny"`, `"scopes"`,
+	`"bundles"`, `"states"`, `"roles"`, `"runners"`, `"routers"`,
+}
+
+// set ersetzt einen Eintrag an seinem Platz oder fügt ihn an seiner Stelle ein.
 func (n *node) set(key string, val *node) {
 	// Was ersetzt wird, wird neu gesetzt — der alte Wortlaut gilt nicht mehr.
 	n.verbatim = false
@@ -151,7 +160,27 @@ func (n *node) set(key string, val *node) {
 			return
 		}
 	}
-	n.obj = append(n.obj, member{key: key, val: val})
+	at := len(n.obj)
+	if rank := indexOfKey(canonical, key); rank >= 0 {
+		for i, m := range n.obj {
+			if r := indexOfKey(canonical, m.key); r < 0 || r > rank {
+				at = i
+				break
+			}
+		}
+	}
+	n.obj = append(n.obj, member{})
+	copy(n.obj[at+1:], n.obj[at:])
+	n.obj[at] = member{key: key, val: val}
+}
+
+func indexOfKey(list []string, key string) int {
+	for i, k := range list {
+		if k == key {
+			return i
+		}
+	}
+	return -1
 }
 
 // remove nimmt einen Eintrag heraus, falls es ihn gibt.

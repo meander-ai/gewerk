@@ -719,3 +719,94 @@ func TestKeinWeiterImEndzustand(t *testing.T) {
 		t.Error("im Endzustand steht noch ein Weiter-Knopf")
 	}
 }
+
+// TestWorkflowSeiteZeigtDieRoutingTabelle: die Reihenfolge der Kanten hat
+// seit ADR 0016 Bedeutung, und in der Config sieht man sie zwar, aber nicht,
+// was sie bedeutet.
+func TestWorkflowSeiteZeigtDieRoutingTabelle(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "blockiert", "done"]},
+	  "transitions": [
+	    {"from": "backlog", "to": "doing", "assign": "dev"},
+	    {"from": "doing", "to": "done", "gates": [{"name": "tests", "run": "true"}]},
+	    {"from": "doing", "to": "blockiert"},
+	    {"from": "blockiert", "to": "doing"}
+	  ],
+	  "routers": {"doing": {"run": "sh urteil.sh"}},
+	  "roles": {"dev": {"commands": ["next"]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.Get(s.URL + "/workflow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	page := string(raw)
+	for _, want := range []string{
+		"gate tests",     // was an der Kante hängt
+		"assign dev",     //
+		"Nacharbeit",     // die Rückwärtskante ist als solche markiert
+		"sh urteil.sh",   // der Router der Spalte
+		"transition/set", // und sie ist zu ändern
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("die Workflow-Seite zeigt %q nicht", want)
+		}
+	}
+
+	// Eine zweite Kante anlegen — das, was `board add` nicht kann.
+	if code, env := post(t, s, Route("transition.set"), map[string]any{
+		"from": "backlog", "to": "blockiert", "spec": "{}"}); code != http.StatusOK {
+		t.Fatalf("transition.set: %d %+v", code, env.Error)
+	}
+	if code, env := post(t, s, Route("transition.remove"), map[string]any{
+		"from": "backlog", "to": "blockiert"}); code != http.StatusOK {
+		t.Fatalf("transition.remove: %d %+v", code, env.Error)
+	}
+}
+
+// TestTeamSeiteBearbeitetScopesUndRunner — eine Rolle ließ sich anlegen, aber
+// nicht das, worauf sie zeigt. Eine Rolle ohne Scope sieht nichts.
+func TestTeamSeiteBearbeitetScopesUndRunner(t *testing.T) {
+	s, _ := server(t)
+	seite := func() string {
+		resp, err := http.Get(s.URL + "/team")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return string(raw)
+	}
+	for _, want := range []string{"Scopes", "Bundles", "Runner", "Router", "config/set"} {
+		if !strings.Contains(seite(), want) {
+			t.Errorf("die Team-Seite kennt %q nicht", want)
+		}
+	}
+
+	if code, env := post(t, s, Route("config.set"), map[string]any{
+		"section": "scopes", "name": "code", "spec": `{"read":["src/**"],"write":["src/**"]}`}); code != http.StatusOK {
+		t.Fatalf("config.set: %d %+v", code, env.Error)
+	}
+	if !strings.Contains(seite(), "src/**") {
+		t.Error("der neue Scope steht nicht auf der Seite")
+	}
+
+	// Und er lässt sich nicht wegnehmen, solange eine Rolle ihn nennt.
+	if code, env := post(t, s, Route("role.set"), map[string]any{
+		"role": "dev", "spec": `{"grant":["code"],"commands":["next"]}`}); code != http.StatusOK {
+		t.Fatalf("role.set: %d %+v", code, env.Error)
+	}
+	code, env := post(t, s, Route("config.remove"),
+		map[string]any{"section": "scopes", "name": "code"})
+	if code == http.StatusOK {
+		t.Fatal("der benutzte Scope wurde entfernt")
+	}
+	if !strings.Contains(env.Error.Message, "rolle dev") {
+		t.Errorf("die Meldung nennt die Rolle nicht: %+v", env.Error)
+	}
+}

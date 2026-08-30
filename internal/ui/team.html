@@ -15,6 +15,19 @@
   .rolle h2 a:hover { text-decoration: underline; }
   .bearbeiten { float: right; font-size: .8rem; text-decoration: none; color: #999; }
   .bearbeiten:hover { color: inherit; }
+  .eintrag { border-top: 1px solid #8883; padding: .5rem 0; }
+  .eintrag:first-of-type { border-top: 0; }
+  .eintrag .kopf { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+  .eintrag .name { font-weight: 600; min-width: 7rem; }
+  .eintrag .weg { margin-left: auto; }
+  .kasten { border: 1px solid #8884; border-radius: 6px; padding: .8rem 1rem;
+            margin-bottom: 1.2rem; }
+  textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace;
+             font-size: .8rem; line-height: 1.5; padding: .6rem .8rem; border-radius: 6px;
+             border: 1px solid #8884; background: #8881; color: inherit; resize: vertical;
+             min-height: 4rem; margin-top: .4rem; }
+  .zeile { display: flex; gap: .5rem; align-items: center; margin-top: .4rem; }
+  details > summary { cursor: pointer; font-size: .8rem; color: #999; }
 {{end}}
 
 <form class="neu" onsubmit="rolleAnlegen(event)">
@@ -70,39 +83,72 @@
 </div>
 {{end}}
 
-{{if .Team.Runners}}
-<h2 style="font-size:1rem">Runner</h2>
-<table>
-  {{range .Team.Runners}}
-  <tr>
-    <th>{{.Name}}</th>
-    <td><code>{{.Run}}</code>
-      {{if .Timeout}}<span class="leer"> · {{.Timeout}}</span>{{end}}
-      {{if not .UsedBy}}<span class="leer"> · von keiner Rolle benutzt</span>{{end}}
-    </td>
-  </tr>
+{{range .Abschnitte}}
+<div class="kasten">
+  {{$sec := .Section}}
+  <h2 style="font-size:1rem">{{.Titel}}</h2>
+  <p class="hint">{{.Warum}}</p>
+  {{range .Eintraege}}
+  <div class="eintrag">
+    <div class="kopf">
+      <span class="name">{{.Name}}</span>
+      <span class="leer">{{.Kurz}}</span>
+      <span class="weg"><button onclick="eintragWeg('{{$sec}}','{{.Name}}')">entfernen</button></span>
+    </div>
+    <details>
+      <summary>bearbeiten</summary>
+      <textarea data-section="{{$sec}}" data-name="{{.Name}}" spellcheck="false">{{.Spec}}</textarea>
+      <div class="zeile">
+        <button onclick="eintragSpeichern(this)">speichern</button>
+        <span class="hint">ersetzend — was hier fehlt, fehlt danach</span>
+      </div>
+    </details>
+  </div>
+  {{else}}
+  <p class="leer">Noch keiner.</p>
   {{end}}
-</table>
-{{end}}
-
-{{if .Team.Routers}}
-<h2 style="font-size:1rem">Router</h2>
-<p class="hint">Entscheiden bei <code>advance</code>, wohin eine Aufgabe aus dieser Spalte geht.</p>
-<table>
-  {{range .Team.Routers}}
-  <tr><th>{{.State}}</th><td><code>{{.Run}}</code>{{if .Timeout}}<span class="leer"> · {{.Timeout}}</span>{{end}}</td></tr>
-  {{end}}
-</table>
+  <form class="neu" style="margin:.8rem 0 0" onsubmit="eintragAnlegen(event, '{{.Section}}', {{.Vorlage}})">
+    <div>
+      <label>Neu</label>
+      <input placeholder="Name" required>
+    </div>
+    <button type="submit">anlegen</button>
+  </form>
+</div>
 {{end}}
 
 {{if .Team.Deny}}
-<h2 style="font-size:1rem">deny — projektweit</h2>
-<p class="hint">Überstimmt jede Gewährung, nur zentral änderbar (§4.6).</p>
-<div>{{range .Team.Deny}}<span class="tag">{{.}}</span>{{end}}</div>
+<div class="kasten">
+  <h2 style="font-size:1rem">deny — projektweit</h2>
+  <p class="hint">Überstimmt jede Gewährung, nur zentral änderbar (§4.6). Steht bewusst
+    nicht hier zum Ändern: §4.6 nennt sie „nur zentral änderbar", und das ist die Datei.</p>
+  <div>{{range .Team.Deny}}<span class="tag">{{.}}</span>{{end}}</div>
+</div>
 {{end}}
 
 {{template "fuss" .}}
 <script>
+function eintragSpeichern(el) {
+  const ta = el.closest('details').querySelector('textarea');
+  let spec = ta.value.trim();
+  try { JSON.parse(spec); } catch (e) {
+    document.getElementById('out').textContent = 'kein gültiges JSON: ' + e.message;
+    return;
+  }
+  post('/api/config/set',
+    {section: ta.dataset.section, name: ta.dataset.name, spec: spec}).then(done);
+}
+function eintragWeg(section, name) {
+  if (!confirm(name + ' aus ' + section + ' entfernen?')) { return; }
+  post('/api/config/remove', {section: section, name: name}).then(done);
+}
+function eintragAnlegen(ev, section, vorlage) {
+  ev.preventDefault();
+  const feld = ev.target.querySelector('input');
+  const name = feld.value.trim();
+  if (!name) { return; }
+  post('/api/config/set', {section: section, name: name, spec: vorlage}).then(done);
+}
 // Eine neue Rolle bekommt gleich einen roleBrief-Layer: ohne ihn gäbe es
 // nichts zu schreiben, und das Erste, was man nach dem Anlegen tun will, ist
 // die Beschreibung zu schreiben.

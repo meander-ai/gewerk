@@ -1,0 +1,217 @@
+package config
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// Die Abschnitte, deren Einträge sich einzeln setzen lassen.
+//
+// Alle vier sind Karten von Namen auf eine Beschreibung, und alle vier werden
+// von derselben Prüfung erfasst. Ein eigenes Kommando je Abschnitt wären vier
+// fast gleiche Kommandos; ein Abschnittsname als Argument ist ehrlicher und
+// bleibt an der Config, die er meint.
+//
+// `board`, `transitions` und `roles` fehlen mit Absicht: die haben eigene
+// Kommandos, weil sie mehr brauchen als Ersetzen — Kanten verdrahten, Rollen
+// gegen ihre Verwendung prüfen.
+const (
+	SectionScopes  = "scopes"
+	SectionBundles = "bundles"
+	SectionRunners = "runners"
+	SectionRouters = "routers"
+)
+
+// Sections nennt die setzbaren Abschnitte, sortiert.
+func Sections() []string {
+	return []string{SectionBundles, SectionRouters, SectionRunners, SectionScopes}
+}
+
+// WithEntry setzt einen Eintrag in einem Abschnitt.
+//
+// Ersetzend wie bei den Rollen: was im JSON fehlt, fehlt danach. Ein Scope,
+// der sein `write` verliert, weil jemand es weggelassen hat, ist die Absicht
+// dieses Aufrufs und kein Versehen — und ein zusammengeführter Rest wäre
+// später nicht mehr zu erklären.
+func (c *Config) WithEntry(section, name, spec string) (*Config, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, fmt.Errorf("kein Name angegeben")
+	}
+	next := c.clone()
+	switch section {
+	case SectionScopes:
+		var v Scope
+		if err := decodeStrict(spec, &v); err != nil {
+			return nil, err
+		}
+		next.Scopes = copyMap(c.Scopes)
+		next.Scopes[name] = v
+	case SectionBundles:
+		var v []string
+		if err := decodeStrict(spec, &v); err != nil {
+			return nil, err
+		}
+		next.Bundles = copyMap(c.Bundles)
+		next.Bundles[name] = v
+	case SectionRunners:
+		var v Runner
+		if err := decodeStrict(spec, &v); err != nil {
+			return nil, err
+		}
+		next.Runners = copyMap(c.Runners)
+		next.Runners[name] = v
+	case SectionRouters:
+		var v Router
+		if err := decodeStrict(spec, &v); err != nil {
+			return nil, err
+		}
+		next.Routers = copyMap(c.Routers)
+		next.Routers[name] = v
+	default:
+		return nil, unknownSection(section)
+	}
+	if err := next.normalizeAndValidate(); err != nil {
+		return nil, err
+	}
+	return next, nil
+}
+
+// WithoutEntry entfernt einen Eintrag.
+//
+// Abgelehnt wird, solange etwas darauf zeigt. Die Prüfung beim Laden fände das
+// auch, aber sie zeigte auf die Rolle, die den Scope nennt, statt auf den
+// Scope, den man gerade entfernt — richtig und trotzdem am falschen Ende.
+func (c *Config) WithoutEntry(section, name string) (*Config, error) {
+	next := c.clone()
+	switch section {
+	case SectionScopes:
+		if _, ok := c.Scopes[name]; !ok {
+			return nil, notFound(section, name, sortedKeys(c.Scopes))
+		}
+		if used := c.scopeUsers(name); len(used) > 0 {
+			return nil, stillUsed(name, used)
+		}
+		next.Scopes = copyMap(c.Scopes)
+		delete(next.Scopes, name)
+		next.Scopes = emptyToNil(next.Scopes)
+	case SectionBundles:
+		if _, ok := c.Bundles[name]; !ok {
+			return nil, notFound(section, name, sortedKeys(c.Bundles))
+		}
+		if used := c.grantUsers(name); len(used) > 0 {
+			return nil, stillUsed(name, used)
+		}
+		next.Bundles = copyMap(c.Bundles)
+		delete(next.Bundles, name)
+		next.Bundles = emptyToNil(next.Bundles)
+	case SectionRunners:
+		if _, ok := c.Runners[name]; !ok {
+			return nil, notFound(section, name, sortedKeys(c.Runners))
+		}
+		var used []string
+		for _, r := range c.RoleNames() {
+			if c.Roles[r].Runner == name {
+				used = append(used, "rolle "+r)
+			}
+		}
+		if len(used) > 0 {
+			return nil, stillUsed(name, used)
+		}
+		next.Runners = copyMap(c.Runners)
+		delete(next.Runners, name)
+		next.Runners = emptyToNil(next.Runners)
+	case SectionRouters:
+		if _, ok := c.Routers[name]; !ok {
+			return nil, notFound(section, name, sortedKeys(c.Routers))
+		}
+		next.Routers = copyMap(c.Routers)
+		delete(next.Routers, name)
+		next.Routers = emptyToNil(next.Routers)
+	default:
+		return nil, unknownSection(section)
+	}
+	if err := next.normalizeAndValidate(); err != nil {
+		return nil, err
+	}
+	return next, nil
+}
+
+// scopeUsers nennt, was einen Scope beim Namen nennt — direkt oder über ein
+// Bundle.
+func (c *Config) scopeUsers(name string) []string {
+	var out []string
+	for _, b := range sortedKeys(c.Bundles) {
+		for _, m := range c.Bundles[b] {
+			if m == name {
+				out = append(out, "bundle "+b)
+			}
+		}
+	}
+	out = append(out, c.grantUsers(name)...)
+	return out
+}
+
+// grantUsers nennt Rollen und Zustände, die einen Namen in `grant` führen.
+func (c *Config) grantUsers(name string) []string {
+	var out []string
+	for _, r := range c.RoleNames() {
+		for _, g := range c.Roles[r].Grant {
+			if g == name {
+				out = append(out, "rolle "+r)
+			}
+		}
+	}
+	for _, s := range sortedKeys(c.States) {
+		for _, g := range c.States[s].Grant {
+			if g == name {
+				out = append(out, "spalte "+s)
+			}
+		}
+	}
+	return out
+}
+
+func decodeStrict(raw string, v any) error {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return fmt.Errorf("keine Beschreibung angegeben")
+	}
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("die Beschreibung ist kein gültiges JSON: %w", err)
+	}
+	return nil
+}
+
+func unknownSection(s string) error {
+	return fmt.Errorf("%q ist kein setzbarer Abschnitt (bekannt: %s)", s, strings.Join(Sections(), ", "))
+}
+
+func notFound(section, name string, known []string) error {
+	if len(known) == 0 {
+		return fmt.Errorf("%s: %q gibt es nicht (es gibt noch keine)", section, name)
+	}
+	return fmt.Errorf("%s: %q gibt es nicht (bekannt: %s)", section, name, strings.Join(known, ", "))
+}
+
+func stillUsed(name string, by []string) error {
+	return fmt.Errorf("%q wird noch von %s benutzt — erst dort entfernen", name, strings.Join(by, ", "))
+}
+
+func copyMap[V any](m map[string]V) map[string]V {
+	out := make(map[string]V, len(m)+1)
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func emptyToNil[V any](m map[string]V) map[string]V {
+	if len(m) == 0 {
+		return nil
+	}
+	return m
+}
