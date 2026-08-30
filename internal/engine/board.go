@@ -98,7 +98,7 @@ func (p *Project) AddState(name, after, before string) (*BoardChange, error) {
 		}
 	}
 
-	if err := next.Save(p.Root); err != nil {
+	if err := next.Save(p.Root, "board", "transitions"); err != nil {
 		return nil, err
 	}
 	p.Config = next
@@ -183,7 +183,7 @@ func (p *Project) RemoveState(name, to string, actor Actor) (*BoardChange, error
 	}
 
 	if inConfig {
-		if err := next.Save(p.Root); err != nil {
+		if err := next.Save(p.Root, "board", "transitions"); err != nil {
 			return nil, err
 		}
 		p.Config = next

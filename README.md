@@ -32,7 +32,15 @@ gewerk board show
 gewerk context --task 104 --role frontend-dev            # der gerenderte Kontext
 gewerk context --task 104 --role frontend-dev --explain  # welche Regel was entschieden hat
 gewerk team                                              # wer ist da, was darf er, womit läuft er
+
+gewerk role set dev --spec '{"grant":["code"],"commands":["next","task.advance"]}'
+gewerk role brief dev --text 'Du baust die Sache.'       # der roleBrief-Block des Prompts
+gewerk role remove dev
 ```
+
+`role set` ersetzt, es führt nicht zusammen. Der Pfad der Beschreibung kommt
+aus dem `roleBrief`-Layer und nicht vom Aufrufer — `role brief` kann damit
+genau die eine Datei schreiben und keine andere.
 
 Jedes Kommando kennt `--json` und antwortet dann im Envelope `{ok, data, error}`
 auf stdout. Fehler tragen eine Handlungsanweisung:
@@ -330,7 +338,8 @@ Spalte vor den Endzustand. Start und Ende tragen kein `×` — die Seite bietet
 nicht an, was §4.2 ausschließt. Gestrandete Aufgaben bekommen einen eigenen
 Block mit denselben zwei Knöpfen.
 
-**Team.** Was `gewerk team` auch im Terminal sagt: je Rolle der Runner, die
+**Team.** Rollen anlegen, ändern, entfernen — und was `gewerk team` auch im
+Terminal sagt: je Rolle der Runner, die
 Kommandofläche, die Prompt-Bausteine in ihrer Reihenfolge — und die Scopes
 *aufgelöst bis zu den Mustern*. `grant: ["frontend"]` ist erst dann eine
 Auskunft, wenn danebensteht, welche Pfade das sind. Dazu, wo die Rolle zum Zug
@@ -343,6 +352,22 @@ das, was der Agent zu sehen bekommt —, rechts **Warum** mit dem
 `--explain`-Bericht. Das ist die Frage nach jedem schiefgelaufenen Lauf, ohne
 Terminal. Besonders die zweite Hälfte: warum etwas *nicht* drin ist. Ein Layer
 rendert nur, was der Scope der Rolle abdeckt, und das sieht man sonst nirgends.
+
+**Rolle.** Hinter jedem Namen auf der Team-Seite. Links die
+**Rollenbeschreibung** — der `roleBrief`-Block des Prompts, direkt zu
+schreiben. Rechts die Rolle als JSON, dasselbe, das unter `roles` in der Config
+steht; kein eigenes Eingabeformat (ADR 0002), man kann es hin- und
+herkopieren. Ein Formular mit zwanzig Feldern liefe der Config hinterher,
+sobald eines dazukommt.
+
+Gespeichert wird **ersetzend**: was im JSON fehlt, fehlt danach. Eine Rolle ist
+eine Beschreibung, keine Sammlung von Änderungen — §4.6 nennt als Standard
+„eng", und eine halb übernommene Vorgängerfassung wäre genau die Art von Rest,
+den niemand mehr findet.
+
+Und die Warnung, die einem sonst nur `--explain` gibt: liegt die
+Beschreibungsdatei in keinem Scope der Rolle, steht sie da und ist trotzdem
+unsichtbar. Die Seite sagt es und nennt den Scope, der fehlt.
 
 Auch die lesenden Seiten gehen durch die Registry, nicht an ihr vorbei — eine
 Seite, die sich ihre Daten selbst zusammensucht, wäre die zweite Wahrheit, die

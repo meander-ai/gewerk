@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/easyt1ger/gewerk/internal/engine"
 )
 
 // TeamView ist die Antwort von `team`.
@@ -226,5 +227,48 @@ func teamHuman(v any) string {
 	if len(t.Deny) > 0 {
 		fmt.Fprintf(&b, "\ndeny (projektweit, überstimmt alles)\n  %s\n", strings.Join(t.Deny, "\n  "))
 	}
+	return b.String()
+}
+
+// roleSpecOf liest die Rollenbeschreibung aus dem Argument.
+func roleSpecOf(a Args) (config.Role, error) {
+	return config.ParseRole(a.Str("spec"))
+}
+
+// roleChangeHuman rendert `role set` und `role remove`.
+func roleChangeHuman(v any) string {
+	c := v.(*engine.RoleChange)
+	var b strings.Builder
+	verb := "gesetzt"
+	if c.Op == "remove" {
+		verb = "entfernt"
+	}
+	fmt.Fprintf(&b, "rolle %q %s\n", c.Role, verb)
+	fmt.Fprintf(&b, "  team         %s\n", strings.Join(c.Roles, ", "))
+	if c.Brief != "" {
+		fmt.Fprintf(&b, "  beschreibung %s", c.Brief)
+		if c.BriefMissing {
+			b.WriteString("   (fehlt noch — der Layer rendert bis dahin nichts)")
+		}
+		b.WriteByte('\n')
+	}
+	fmt.Fprintf(&b, "  geschrieben  %s\n", c.Path)
+	return b.String()
+}
+
+// briefHuman rendert die Rollenbeschreibung.
+func briefHuman(v any) string {
+	br := v.(*engine.Brief)
+	if !br.Exists {
+		return fmt.Sprintf("%s existiert noch nicht — bis dahin rendert der roleBrief-Layer nichts\n", br.Path)
+	}
+	var b strings.Builder
+	if !br.InScope {
+		// Der häufigste Fehler beim Einrichten einer Rolle: die Datei ist da
+		// und trotzdem unsichtbar. Sonst findet man das nur über --explain.
+		fmt.Fprintf(&b, "ACHTUNG: %s liegt in keinem Scope der Rolle %q und landet deshalb nicht im Prompt\n\n",
+			br.Path, br.Role)
+	}
+	b.WriteString(br.Text)
 	return b.String()
 }

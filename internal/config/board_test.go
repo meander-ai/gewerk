@@ -313,7 +313,7 @@ func TestSaveIstAtomar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Save(root); err != nil {
+	if err := c.Save(root, "board", "transitions"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(Path(root) + ".tmp"); !os.IsNotExist(err) {
@@ -357,7 +357,7 @@ func TestSaveLaesstFremdeAbschnitteInRuhe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := next.Save(root); err != nil {
+	if err := next.Save(root, "board", "transitions"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(Path(root))
@@ -388,7 +388,7 @@ func TestSchreibenIstIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Save(root); err != nil {
+	if err := c.Save(root, "board", "transitions"); err != nil {
 		t.Fatal(err)
 	}
 	first, err := os.ReadFile(Path(root))
@@ -399,7 +399,7 @@ func TestSchreibenIstIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := again.Save(root); err != nil {
+	if err := again.Save(root, "board", "transitions"); err != nil {
 		t.Fatal(err)
 	}
 	second, err := os.ReadFile(Path(root))

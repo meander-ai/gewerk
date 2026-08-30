@@ -41,6 +41,16 @@ wäre er keiner.
 Beide lassen sich nicht mit `board remove` entfernen — §4.2 verlangt genau
 einen von jedem, und welcher der nächste sein soll, weiß nur der Nutzer.
 
+### Rollenbeschreibung (roleBrief)
+Die Datei, auf die der `roleBrief`-Layer einer → Rolle zeigt. Sie ist der Teil
+des Prompts, den ein Mensch schreibt — der Rest wird erzeugt (`workflow`) oder
+eingesammelt (`kb`, `taskSections`).
+
+Zu lesen und zu schreiben über `gewerk role brief <rolle>`; der Pfad kommt aus
+der Config und nicht vom Aufrufer. Liegt die Datei in keinem → Scope der Rolle,
+ist sie da und trotzdem unsichtbar — der häufigste Fehler beim Einrichten, und
+einer, den sonst nur `context --explain` meldet.
+
 ### Router
 Ein Prozess, der beim Verlassen einer Spalte entscheidet, wohin die Aufgabe
 geht. Er hängt an der **Spalte**, nicht an einer → Kante: zu dem Zeitpunkt ist

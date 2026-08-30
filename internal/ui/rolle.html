@@ -1,0 +1,98 @@
+{{template "kopf" .}}
+
+{{define "stil"}}
+  .spalten { display: flex; gap: 1.5rem; align-items: flex-start; flex-wrap: wrap; }
+  .spalte { flex: 1 1 26rem; min-width: 20rem; }
+  h2 { font-size: 1rem; margin: 0 0 .2rem; }
+  .warum { color: #777; font-size: .85rem; margin: 0 0 .8rem; }
+  textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace;
+             font-size: .8rem; line-height: 1.5; padding: .8rem 1rem; border-radius: 6px;
+             border: 1px solid #8884; background: #8881; color: inherit; resize: vertical; }
+  .brief textarea { min-height: 18rem; }
+  .spec textarea { min-height: 22rem; }
+  .zeile { display: flex; gap: .5rem; align-items: center; margin-top: .5rem; }
+  .warnung { background: #fa03; padding: .5rem .8rem; border-radius: 4px;
+             font-size: .85rem; margin-bottom: .6rem; }
+  .weg { margin-left: auto; }
+  .weg button { color: #d66; border-color: #d666; }
+  .weg button:hover { background: #f003; }
+  .baustein { font-family: ui-monospace, monospace; font-size: .8rem; color: #777; }
+{{end}}
+
+<h2>{{.Role}}</h2>
+<p class="warum">
+  <a href="/team">← Team</a>
+  {{if .HasTasks}} · <a href="/kontext?role={{.Role}}">Kontext ansehen →</a>{{end}}
+</p>
+
+<div class="spalten">
+
+  <div class="spalte brief">
+    <h2>Rollenbeschreibung</h2>
+    {{if .Brief}}
+      <p class="warum">Der <code>roleBrief</code>-Block des Prompts. Steht in
+        <code>{{.Brief.Path}}</code>.</p>
+      {{if not .Brief.InScope}}
+        <div class="warnung">Diese Datei liegt in <strong>keinem Scope</strong> dieser Rolle.
+          Sie ist damit da und trotzdem unsichtbar — der Prompt bleibt an dieser Stelle leer.
+          Ein Scope wie <code>{"read": ["{{.BriefDir}}/**"]}</code> in <code>grant</code> hilft.</div>
+      {{else if not .Brief.Exists}}
+        <div class="warnung">Die Datei gibt es noch nicht. Bis dahin rendert der Layer nichts.</div>
+      {{end}}
+      <textarea id="brief" spellcheck="false">{{.Brief.Text}}</textarea>
+      <div class="zeile">
+        <button onclick="briefSpeichern()">Beschreibung speichern</button>
+        <span class="hint" id="brief-stand"></span>
+      </div>
+    {{else}}
+      <p class="warum">Diese Rolle hat keinen <code>roleBrief</code>-Layer. Ohne ihn gibt es
+        keine Rollenbeschreibung, die im Prompt landen könnte — einen Layer
+        <code>{"type": "roleBrief", "path": "roles/{{.Role}}.md"}</code> ergänzen.</p>
+    {{end}}
+  </div>
+
+  <div class="spalte spec">
+    <h2>Rolle</h2>
+    <p class="warum">Dasselbe JSON, das unter <code>roles</code> in der Config steht —
+      kein eigenes Eingabeformat (ADR 0002). Gespeichert wird ersetzend: was hier fehlt,
+      fehlt danach.</p>
+    <textarea id="spec" spellcheck="false">{{.Spec}}</textarea>
+    <div class="zeile">
+      <button onclick="rolleSpeichern()">Rolle speichern</button>
+      <span class="weg"><button onclick="rolleEntfernen()">Rolle entfernen</button></span>
+    </div>
+    {{if .Bausteine}}
+    <p class="warum" style="margin-top:1rem">Zur Hand — die Layer-Typen aus §4.7:</p>
+    <div class="baustein">{{range .Bausteine}}{{.}}<br>{{end}}</div>
+    {{end}}
+  </div>
+
+</div>
+
+{{template "fuss" .}}
+<script>
+const ROLE = {{.Role}};
+
+function briefSpeichern() {
+  post('/api/role/brief', {role: ROLE, text: document.getElementById('brief').value})
+    .then(res => {
+      if (res.ok) { document.getElementById('brief-stand').textContent = 'gespeichert'; return; }
+      done(res);
+    });
+}
+function rolleSpeichern() {
+  let spec = document.getElementById('spec').value;
+  try { JSON.parse(spec); } catch (e) {
+    document.getElementById('out').textContent = 'kein gültiges JSON: ' + e.message;
+    return;
+  }
+  post('/api/role/set', {role: ROLE, spec: spec}).then(done);
+}
+function rolleEntfernen() {
+  if (!confirm('Rolle "' + ROLE + '" entfernen? Die Beschreibungsdatei bleibt liegen.')) { return; }
+  post('/api/role/remove', {role: ROLE}).then(res => {
+    if (res.ok) { location.href = '/team'; return; }
+    done(res);
+  });
+}
+</script>

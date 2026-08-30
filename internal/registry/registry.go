@@ -327,6 +327,56 @@ var commands = []Command{
 		Human:        learnHuman,
 	},
 	{
+		Name:    "role.set",
+		Summary: "legt eine Rolle an oder ersetzt sie",
+		Args: []Arg{
+			{Name: "role", Type: TypeStr, Required: true, Desc: "Name der Rolle"},
+			{Name: "spec", Type: TypeStr, Desc: "die Rolle als JSON, wie sie in der Config steht"},
+		},
+		NeedsProject: true,
+		// Wer die Rollen ändern darf, steht nicht mehr unter ihnen.
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			spec, err := roleSpecOf(a)
+			if err != nil {
+				return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error(),
+					Hint: "dasselbe JSON wie unter `roles` in der Config"}
+			}
+			return c.Project.SetRole(a.Str("role"), spec)
+		},
+		Human: roleChangeHuman,
+	},
+	{
+		Name:    "role.remove",
+		Summary: "entfernt eine Rolle",
+		Args: []Arg{
+			{Name: "role", Type: TypeStr, Required: true, Desc: "Name der Rolle"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.RemoveRole(a.Str("role"))
+		},
+		Human: roleChangeHuman,
+	},
+	{
+		Name:    "role.brief",
+		Summary: "zeigt die Rollenbeschreibung; mit --text schreibt sie",
+		Args: []Arg{
+			{Name: "role", Type: TypeStr, Required: true, Desc: "Name der Rolle"},
+			{Name: "text", Type: TypeStr, Desc: "neuer Inhalt; ohne Angabe wird nur gezeigt"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			if _, set := a["text"]; set {
+				return c.Project.WriteBrief(a.Str("role"), a.Str("text"))
+			}
+			return c.Project.ReadBrief(a.Str("role"))
+		},
+		Human: briefHuman,
+	},
+	{
 		Name:         "team",
 		Summary:      "zeigt die Rollen: Runner, Rechte, Prompt-Bausteine, wo sie zum Zug kommen",
 		NeedsProject: true,

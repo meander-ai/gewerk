@@ -1388,3 +1388,64 @@ func TestHilfeZuEinemKommandoGehtVor(t *testing.T) {
 		}
 	}
 }
+
+// TestRolleUeberDieKommandozeile — der ganze Weg: anlegen, Beschreibung
+// schreiben, im Kontext wiederfinden.
+func TestRolleUeberDieKommandozeile(t *testing.T) {
+	root := project(t)
+	cfg := filepath.Join(root, brand.Dir, "config.json")
+	raw, err := os.ReadFile(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Ein Scope, der die Beschreibungen abdeckt — ohne ihn bliebe der Layer leer.
+	body := strings.Replace(string(raw), `"transitions": [`,
+		`"scopes": { "briefs": { "read": ["roles/**"] } },`+"\n  "+`"transitions": [`, 1)
+	if err := os.WriteFile(cfg, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	spec := `{"grant":["briefs"],"commands":["next","task.advance"],` +
+		`"layers":[{"type":"workflow"},{"type":"roleBrief","path":"roles/pruefer.md"}]}`
+	if c, _, e := run(t, root, "role", "set", "pruefer", "--spec", spec); c != 0 {
+		t.Fatalf("role set: %s", e)
+	}
+	if c, out, e := run(t, root, "role", "brief", "pruefer"); c != 0 {
+		t.Fatalf("role brief: %s", e)
+	} else if !strings.Contains(out, "existiert noch nicht") {
+		t.Errorf("die fehlende Datei wird nicht gemeldet: %s", out)
+	}
+	if c, _, e := run(t, root, "role", "brief", "pruefer", "--text", "Du prüfst."); c != 0 {
+		t.Fatalf("role brief --text: %s", e)
+	}
+
+	// Und sie steht im gerenderten Kontext.
+	if c, out, e := run(t, root, "context", "--task", "104", "--role", "pruefer"); c != 0 {
+		t.Fatalf("context: %s", e)
+	} else if !strings.Contains(out, "Du prüfst.") {
+		t.Errorf("die Beschreibung fehlt im Prompt:\n%s", out)
+	}
+
+	if c, out, _ := run(t, root, "--json", "team"); c != 0 {
+		t.Fatal(out)
+	} else if !strings.Contains(out, "pruefer") {
+		t.Errorf("team kennt die Rolle nicht:\n%s", out)
+	}
+}
+
+// TestRolleMitUnbekanntemKommandoWirdAbgelehnt.
+//
+// Die Prüfung hängt an config.SetCommandCheck, den `cli` beim Start einhängt —
+// deshalb steht der Test hier und nicht bei der Engine. §4.6 nennt `commands`
+// die Werkzeugoberfläche; ein Tippfehler darin wäre sonst eine Rolle, die ein
+// Kommando aufzurufen glaubt, das es nicht gibt.
+func TestRolleMitUnbekanntemKommandoWirdAbgelehnt(t *testing.T) {
+	root := project(t)
+	c, _, errOut := run(t, root, "role", "set", "x", "--spec", `{"commands":["task.fliegen"]}`)
+	if c == 0 {
+		t.Fatal("angenommen")
+	}
+	if !strings.Contains(errOut, "ist kein Kommando") {
+		t.Fatalf("stderr = %s", errOut)
+	}
+}

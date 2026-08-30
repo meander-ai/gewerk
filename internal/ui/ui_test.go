@@ -515,3 +515,103 @@ func TestJedeSeiteTraegtDieNavigation(t *testing.T) {
 		}
 	}
 }
+
+// TestRolleUeberDieUiAnlegenUndBearbeiten: die Seite, um die es hier geht —
+// Rolle definieren und ihren Prompt schreiben, ohne die Config zu öffnen.
+func TestRolleUeberDieUiAnlegenUndBearbeiten(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
+	  "scopes": {"briefs": {"read": ["roles/**"]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	spec := `{"grant":["briefs"],"commands":["next"],` +
+		`"layers":[{"type":"workflow"},{"type":"roleBrief","path":"roles/dev.md"}]}`
+	if code, env := post(t, s, Route("role.set"),
+		map[string]any{"role": "dev", "spec": spec}); code != http.StatusOK {
+		t.Fatalf("role.set: %d %+v", code, env.Error)
+	}
+
+	page := func(pfad string) string {
+		resp, err := http.Get(s.URL + pfad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return string(raw)
+	}
+
+	// Die Team-Seite verlinkt sie, die Rollenseite zeigt beide Felder.
+	if !strings.Contains(page("/team"), `href="/rolle/dev"`) {
+		t.Error("die Team-Seite verlinkt die Rolle nicht")
+	}
+	p := page("/rolle/dev")
+	if !strings.Contains(p, "roles/dev.md") || !strings.Contains(p, `id="spec"`) {
+		t.Fatalf("die Rollenseite ist unvollständig:\n%s", p)
+	}
+	if !strings.Contains(p, "gibt es noch nicht") {
+		t.Error("dass die Beschreibungsdatei fehlt, wird nicht gesagt")
+	}
+
+	// Beschreibung schreiben — und sie steht danach im Textfeld.
+	if code, env := post(t, s, Route("role.brief"),
+		map[string]any{"role": "dev", "text": "Du baust die Sache."}); code != http.StatusOK {
+		t.Fatalf("role.brief: %d %+v", code, env.Error)
+	}
+	if !strings.Contains(page("/rolle/dev"), "Du baust die Sache.") {
+		t.Error("die geschriebene Beschreibung steht nicht auf der Seite")
+	}
+	raw, err := os.ReadFile(filepath.Join(root, "roles", "dev.md"))
+	if err != nil {
+		t.Fatalf("die Datei wurde nicht angelegt: %v", err)
+	}
+	if string(raw) != "Du baust die Sache.\n" {
+		t.Fatalf("inhalt = %q", raw)
+	}
+
+	// Entfernen führt zurück auf ein Team ohne sie.
+	if code, env := post(t, s, Route("role.remove"), map[string]any{"role": "dev"}); code != http.StatusOK {
+		t.Fatalf("role.remove: %d %+v", code, env.Error)
+	}
+	if strings.Contains(page("/team"), `href="/rolle/dev"`) {
+		t.Error("die entfernte Rolle steht noch auf der Team-Seite")
+	}
+	// Die Beschreibung bleibt liegen — sie gehört dem Nutzer.
+	if _, err := os.Stat(filepath.Join(root, "roles", "dev.md")); err != nil {
+		t.Error("die Beschreibungsdatei wurde mitgelöscht")
+	}
+}
+
+// TestScopeWarnungAufDerRollenseite: die Datei ist da und trotzdem unsichtbar
+// — der Fehler, den man sonst nur über `context --explain` findet.
+func TestScopeWarnungAufDerRollenseite(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
+	  "scopes": {"code": {"read": ["src/**"]}},
+	  "roles": {"dev": {"grant": ["code"], "commands": ["next"],
+	    "layers": [{"type": "roleBrief", "path": "roles/dev.md"}]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, env := post(t, s, Route("role.brief"),
+		map[string]any{"role": "dev", "text": "steht da"}); code != http.StatusOK {
+		t.Fatalf("role.brief: %d %+v", code, env.Error)
+	}
+	resp, err := http.Get(s.URL + "/rolle/dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if !strings.Contains(string(raw), "keinem Scope") {
+		t.Errorf("die Warnung fehlt:\n%s", raw)
+	}
+}

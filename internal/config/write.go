@@ -13,14 +13,18 @@ import (
 // Die längste Zeile der ausgelieferten Vorlage misst 71 Zeichen.
 const width = 80
 
-// Save schreibt die Config zurück nach `.gewerk/config.json`.
+// Save schreibt die genannten Einträge zurück nach `.gewerk/config.json`.
+//
+// `keys` ist Absicht und keine Bequemlichkeit: ein Kommando, das Rollen ändert,
+// soll `board` nicht anfassen können, auch nicht versehentlich. Was nicht
+// genannt ist, bleibt Zeichen für Zeichen stehen.
 //
 // Geschrieben wird über eine Nachbardatei und `rename` — ein abgebrochener
 // Schreibvorgang darf keine halbe Config hinterlassen, sonst lädt das Projekt
 // hinterher überhaupt nicht mehr.
-func (c *Config) Save(root string) error {
+func (c *Config) Save(root string, keys ...string) error {
 	path := Path(root)
-	raw, err := c.marshalOnto(path)
+	raw, err := c.marshalOnto(path, keys)
 	if err != nil {
 		return err
 	}
@@ -78,7 +82,10 @@ func (c *Config) Marshal() ([]byte, error) {
 // Deshalb wird die vorhandene Datei gelesen und in ihr werden genau zwei
 // Einträge ersetzt: `board` und `transitions`. Alles andere behält seinen Platz.
 // Ist die Datei nicht lesbar, bleibt die vollständige Form als Rückfall.
-func (c *Config) marshalOnto(path string) ([]byte, error) {
+func (c *Config) marshalOnto(path string, keys []string) ([]byte, error) {
+	if len(keys) == 0 {
+		return nil, fmt.Errorf("config schreiben: kein Eintrag genannt")
+	}
 	prev, err := os.ReadFile(path)
 	if err != nil {
 		return c.Marshal()
@@ -88,38 +95,74 @@ func (c *Config) marshalOnto(path string) ([]byte, error) {
 		return c.Marshal()
 	}
 	root.markVerbatim()
-	board, err := c.boardNode()
-	if err != nil {
-		return nil, err
-	}
-	trans, err := toNode(c.Transitions)
-	if err != nil {
-		return nil, err
-	}
-	if !root.set(`"board"`, board) {
-		root.obj = append(root.obj, member{key: `"board"`, val: board})
-	}
-	if !root.set(`"transitions"`, trans) {
-		root.obj = append(root.obj, member{key: `"transitions"`, val: trans})
+
+	for _, key := range keys {
+		val, empty, err := c.member(key)
+		if err != nil {
+			return nil, err
+		}
+		if empty {
+			// Die letzte Rolle entfernt heißt: `roles` gehört aus der Datei,
+			// nicht als leere Klammer stehengelassen.
+			root.remove(`"` + key + `"`)
+			continue
+		}
+		n, err := toNode(val)
+		if err != nil {
+			return nil, err
+		}
+		root.set(`"`+key+`"`, n)
 	}
 	return []byte(renderRoot(root) + "\n"), nil
 }
 
-// set ersetzt einen Eintrag an seinem Platz und sagt, ob es ihn gab.
-func (n *node) set(key string, val *node) bool {
+// member liefert den Wert eines Eintrags und sagt, ob er leer ist.
+func (c *Config) member(key string) (any, bool, error) {
+	switch key {
+	case "board":
+		return c.writableBoard(), false, nil
+	case "transitions":
+		return c.Transitions, len(c.Transitions) == 0, nil
+	case "deny":
+		return c.Deny, len(c.Deny) == 0, nil
+	case "scopes":
+		return c.Scopes, len(c.Scopes) == 0, nil
+	case "bundles":
+		return c.Bundles, len(c.Bundles) == 0, nil
+	case "states":
+		return c.States, len(c.States) == 0, nil
+	case "roles":
+		return c.Roles, len(c.Roles) == 0, nil
+	case "runners":
+		return c.Runners, len(c.Runners) == 0, nil
+	case "routers":
+		return c.Routers, len(c.Routers) == 0, nil
+	}
+	return nil, false, fmt.Errorf("config schreiben: %q ist kein Eintrag der Config", key)
+}
+
+// set ersetzt einen Eintrag an seinem Platz oder hängt ihn an.
+func (n *node) set(key string, val *node) {
 	// Was ersetzt wird, wird neu gesetzt — der alte Wortlaut gilt nicht mehr.
 	n.verbatim = false
 	for i := range n.obj {
 		if n.obj[i].key == key {
 			n.obj[i].val = val
-			return true
+			return
 		}
 	}
-	return false
+	n.obj = append(n.obj, member{key: key, val: val})
 }
 
-func (c *Config) boardNode() (*node, error) {
-	return toNode(c.writableBoard())
+// remove nimmt einen Eintrag heraus, falls es ihn gibt.
+func (n *node) remove(key string) {
+	for i := range n.obj {
+		if n.obj[i].key == key {
+			n.verbatim = false
+			n.obj = append(n.obj[:i], n.obj[i+1:]...)
+			return
+		}
+	}
 }
 
 func toNode(v any) (*node, error) {
