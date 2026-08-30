@@ -14,5 +14,18 @@
     { "from": "doing", "to": "review" },
     { "from": "review", "to": "doing" },
     { "from": "review", "to": "done", "requireHuman": true }
-  ]
+  ],
+  "roles": {
+    "dev": {
+      "layers": [
+        { "type": "workflow" },
+        { "type": "roleBrief", "path": "roles/dev.md" },
+        {
+          "type": "taskSections",
+          "sections": ["Beschreibung", "Akzeptanzkriterien"]
+        }
+      ],
+      "commands": ["next", "task.advance", "task.show"]
+    }
+  }
 }

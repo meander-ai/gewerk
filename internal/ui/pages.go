@@ -10,9 +10,11 @@ import (
 	"strings"
 
 	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/easyt1ger/gewerk/internal/config"
 	"github.com/easyt1ger/gewerk/internal/engine"
 	"github.com/easyt1ger/gewerk/internal/projection"
 	"github.com/easyt1ger/gewerk/internal/registry"
+	"github.com/easyt1ger/gewerk/internal/task"
 )
 
 //go:embed chrome.html
@@ -243,4 +245,123 @@ var layerBeispiele = []string{
 	`{"type": "taskSections", "sections": ["Beschreibung"]}`,
 	`{"type": "taskRefs"}`,
 	`{"type": "lastRejection"}`,
+}
+
+//go:embed aufgabe.html
+var aufgabeHTML string
+
+var aufgabeTmpl = page("aufgabe", aufgabeHTML)
+
+// aufgabeData ist, was die Aufgabenseite anzeigt.
+type aufgabeData struct {
+	chrome
+	ID       string
+	Title    string
+	State    string
+	Path     string
+	Drift    string
+	Roles    []string
+	Sections []abschnitt
+}
+
+// abschnitt ist ein Abschnitt samt der Frage, wer ihn eigentlich liest.
+type abschnitt struct {
+	Name string
+	Body string
+	// Present unterscheidet einen leeren Abschnitt von einem, den es nicht
+	// gibt — §4.8 lässt beides zu, und der Prompt weist sie verschieden aus.
+	Present bool
+	// Wanted nennt die Rollen, deren `taskSections`-Layer ihn anfordert.
+	// Ohne diese Angabe schriebe man Prosa, ohne zu wissen, ob sie jemals in
+	// einem Prompt landet.
+	Wanted []string
+}
+
+// aufgabe zeigt die Prosa einer Aufgabe zum Bearbeiten.
+//
+// Aufgeführt werden nicht nur die Abschnitte, die in der Datei stehen, sondern
+// auch die, die eine Rolle anfordert und die noch fehlen. Genau die sind der
+// Grund, warum ein Prompt dünn bleibt, und in der Datei sieht man sie nicht:
+// sie sind ja nicht da.
+func (s *Server) aufgabe(w http.ResponseWriter, r *http.Request) {
+	id := strings.TrimPrefix(r.URL.Path, "/aufgabe/")
+	d := aufgabeData{chrome: s.chrome("board"), ID: id}
+	if id == "" {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+
+	cmd, _ := registry.Lookup("task.show")
+	ctx, err := s.context(cmd)
+	if err != nil {
+		d.Err = err.Error()
+		renderPage(w, aufgabeTmpl, d)
+		return
+	}
+	view, err := cmd.Effect(ctx, registry.Args{"task": id})
+	if err != nil {
+		d.Err = err.Error()
+		renderPage(w, aufgabeTmpl, d)
+		return
+	}
+	tv, ok := view.(*registry.TaskView)
+	if !ok {
+		d.Err = "unerwartete Antwort von task.show"
+		renderPage(w, aufgabeTmpl, d)
+		return
+	}
+	d.Title, d.State, d.Path = tv.Title, tv.State, tv.Path
+	if tv.CachedState != tv.State {
+		d.Drift = fmt.Sprintf("Das Frontmatter steht auf %q, das Log auf %q — das Log gilt.",
+			tv.CachedState, tv.State)
+	}
+
+	t, err := task.Find(ctx.Project.TasksDir(), id)
+	if err != nil {
+		d.Err = err.Error()
+		renderPage(w, aufgabeTmpl, d)
+		return
+	}
+	d.Roles = ctx.Project.Config.RoleNames()
+	d.Sections = abschnitteVon(t, ctx.Project.Config)
+	renderPage(w, aufgabeTmpl, d)
+}
+
+// abschnitteVon führt zusammen, was in der Datei steht, und was die Rollen
+// anfordern — in dieser Reihenfolge, damit die Datei die Ordnung vorgibt.
+func abschnitteVon(t *task.Task, cfg *config.Config) []abschnitt {
+	wanted := map[string][]string{}
+	for _, role := range cfg.RoleNames() {
+		for _, l := range cfg.Roles[role].Layers {
+			if l.Type != config.LayerTaskSections {
+				continue
+			}
+			for _, name := range l.Sections {
+				wanted[strings.ToLower(name)] = append(wanted[strings.ToLower(name)], role)
+			}
+		}
+	}
+
+	var out []abschnitt
+	seen := map[string]bool{}
+	for _, s := range task.Sections(t.Body) {
+		key := strings.ToLower(s.Name)
+		seen[key] = true
+		out = append(out, abschnitt{Name: s.Name, Body: strings.Trim(s.Body, "\n"),
+			Present: true, Wanted: wanted[key]})
+	}
+	for _, role := range cfg.RoleNames() {
+		for _, l := range cfg.Roles[role].Layers {
+			if l.Type != config.LayerTaskSections {
+				continue
+			}
+			for _, name := range l.Sections {
+				if key := strings.ToLower(name); !seen[key] {
+					seen[key] = true
+					out = append(out, abschnitt{Name: name, Wanted: wanted[key]})
+				}
+			}
+		}
+	}
+	return out
 }

@@ -36,6 +36,9 @@ gewerk team                                              # wer ist da, was darf 
 gewerk role set dev --spec '{"grant":["code"],"commands":["next","task.advance"]}'
 gewerk role brief dev --text 'Du baust die Sache.'       # der roleBrief-Block des Prompts
 gewerk role remove dev
+
+gewerk task edit 104 --section Beschreibung --text 'Der Token läuft ab.'
+gewerk task edit 104 --title 'OAuth: stille Erneuerung'
 ```
 
 `role set` ersetzt, es führt nicht zusammen. Der Pfad der Beschreibung kommt
@@ -353,6 +356,19 @@ das, was der Agent zu sehen bekommt —, rechts **Warum** mit dem
 Terminal. Besonders die zweite Hälfte: warum etwas *nicht* drin ist. Ein Layer
 rendert nur, was der Scope der Rolle abdeckt, und das sieht man sonst nirgends.
 
+**Aufgabe.** Hinter jedem Titel auf dem Board. Der Titel, und je Abschnitt ein
+Feld — die Prosa, die der `taskSections`-Layer in den Prompt holt (§4.7).
+
+Aufgeführt sind nicht nur die Abschnitte, die in der Datei stehen, sondern auch
+die, die eine Rolle **anfordert und die fehlen**. Genau die sind der Grund,
+warum ein Prompt dünn bleibt, und in der Datei sieht man sie nicht: sie sind ja
+nicht da. Über jedem Feld steht, in wessen Prompt es landet — oder dass es in
+keinem landet.
+
+Geschrieben werden nur die Zeilen des jeweiligen Abschnitts; der Rest der Datei
+bleibt Zeichen für Zeichen stehen. Dieselbe Überlegung wie beim Config-Writer:
+eine Task-Datei liegt im Repo und wird im Editor geöffnet.
+
 **Rolle.** Hinter jedem Namen auf der Team-Seite. Links die
 **Rollenbeschreibung** — der `roleBrief`-Block des Prompts, direkt zu
 schreiben. Rechts die Rolle als JSON, dasselbe, das unter `roles` in der Config
@@ -589,7 +605,7 @@ cmd/gewerk/          Einstiegspunkt
 internal/
   brand/             der Projektname, an genau einer Stelle
   config/            Config laden, gegen §4.2 prüfen, Spalten ein- und ausbauen
-  task/              Frontmatter; setzt Invariante 1 durch
+  task/              Frontmatter und Abschnitte; setzt Invariante 1 durch
   event/             append-only JSONL
   projection/        events -> Board-Zustand (die Wahrheit)
   proc/              Prozessaufrufe, gemeinsam für Gates und Runner

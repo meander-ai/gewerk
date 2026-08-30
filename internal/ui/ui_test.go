@@ -615,3 +615,85 @@ func TestScopeWarnungAufDerRollenseite(t *testing.T) {
 		t.Errorf("die Warnung fehlt:\n%s", raw)
 	}
 }
+
+// TestAufgabenseiteZeigtAuchWasFehlt: aufgeführt werden nicht nur die
+// Abschnitte der Datei, sondern auch die, die eine Rolle anfordert und die
+// noch fehlen. Genau die sind der Grund, warum ein Prompt dünn bleibt — und in
+// der Datei sieht man sie nicht, sie sind ja nicht da.
+func TestAufgabenseiteZeigtAuchWasFehlt(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
+	  "roles": {"dev": {"commands": ["next"], "layers": [
+	    {"type": "taskSections", "sections": ["Beschreibung", "Offene Fragen"]}]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+
+	seite := func() string {
+		resp, err := http.Get(s.URL + "/aufgabe/1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return string(raw)
+	}
+
+	p := seite()
+	for _, want := range []string{
+		"Beschreibung",       // steht in der Datei
+		"Akzeptanzkriterien", // auch, aber von niemandem angefordert
+		"Offene Fragen",      // angefordert und fehlt
+		"fehlt noch",
+		"Von keiner Rolle angefordert",
+	} {
+		if !strings.Contains(p, want) {
+			t.Errorf("die Seite sagt %q nicht", want)
+		}
+	}
+
+	// Schreiben — und danach steht es da.
+	if code, env := post(t, s, Route("task.edit"), map[string]any{
+		"task": "1", "section": "Offene Fragen", "text": "Welcher Endpunkt?"}); code != http.StatusOK {
+		t.Fatalf("task.edit: %d %+v", code, env.Error)
+	}
+	if !strings.Contains(seite(), "Welcher Endpunkt?") {
+		t.Error("der geschriebene Abschnitt steht nicht auf der Seite")
+	}
+	raw, err := os.ReadFile(filepath.Join(root, brand.Dir, "tasks", "1-erste.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "## Offene Fragen\n\nWelcher Endpunkt?") {
+		t.Errorf("die Datei sieht anders aus:\n%s", raw)
+	}
+
+	// Und der Titel.
+	if code, env := post(t, s, Route("task.edit"),
+		map[string]any{"task": "1", "title": "Umbenannt"}); code != http.StatusOK {
+		t.Fatalf("task.edit title: %d %+v", code, env.Error)
+	}
+	if !strings.Contains(get(t, s), "Umbenannt") {
+		t.Error("der neue Titel steht nicht auf dem Board")
+	}
+}
+
+// TestBoardVerlinktDieAufgabe — ohne den Weg dorthin ist die Seite nicht zu
+// finden.
+func TestBoardVerlinktDieAufgabe(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	if !strings.Contains(get(t, s), `href="/aufgabe/1"`) {
+		t.Error("das Board verlinkt die Aufgabenseite nicht")
+	}
+}

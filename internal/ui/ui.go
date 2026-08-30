@@ -64,6 +64,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("/team", s.team)
 	mux.HandleFunc("/rolle/", s.rolle)
+	mux.HandleFunc("/aufgabe/", s.aufgabe)
 	mux.HandleFunc("/kontext", s.kontext)
 	mux.HandleFunc("/", s.board)
 	return mux

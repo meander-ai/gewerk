@@ -2,10 +2,13 @@ package registry
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/easyt1ger/gewerk/internal/brand"
 	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/easyt1ger/gewerk/internal/task"
 )
 
 // boardChangeHuman rendert das Ergebnis von `board add` und `board remove`.
@@ -102,4 +105,56 @@ func moveHuman(v any) string {
 		fmt.Fprintf(&b, "  hinweis: %s\n", r.Drift)
 	}
 	return b.String()
+}
+
+// taskEditHuman rendert eine geänderte Aufgabe.
+func taskEditHuman(v any) string {
+	e := v.(*engine.TaskEdit)
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s  %s\n", e.Task, e.Title)
+	fmt.Fprintf(&b, "  geändert     %s\n", strings.Join(e.Changed, ", "))
+	for _, s := range e.Sections {
+		body := strings.TrimSpace(s.Body)
+		mark := "  "
+		if body == "" {
+			// Ein leerer Abschnitt landet als "(noch nicht geschrieben)" im
+			// Prompt. Das ist eine Aufforderung, keine Lücke — sie gehört
+			// hier genauso sichtbar.
+			mark, body = "··", "(noch nicht geschrieben)"
+		} else if i := strings.IndexByte(body, '\n'); i >= 0 {
+			body = body[:i] + " …"
+		}
+		fmt.Fprintf(&b, "  %s %-14s %s\n", mark, s.Name, body)
+	}
+	if e.Drift != "" {
+		fmt.Fprintf(&b, "  hinweis: %s\n", e.Drift)
+	}
+	fmt.Fprintf(&b, "  datei        %s\n", e.Path)
+	return b.String()
+}
+
+// currentTitles liest die Titel aller Task-Dateien in einem Durchgang.
+//
+// Ein `task.Find` je Aufgabe läse das Verzeichnis so oft, wie es Aufgaben
+// gibt. Für ein Board mit fünfzig Karten sind das fünfzig Durchläufe für eine
+// Auskunft, die in einem zu haben ist.
+func currentTitles(dir string) map[string]string {
+	out := map[string]string{}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return out
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		t, err := task.Load(filepath.Join(dir, e.Name()))
+		if err != nil || t.ID == "" {
+			// Eine unlesbare Datei ist kein Grund, das Board nicht zu zeigen;
+			// dann gilt eben der Titel aus dem Log.
+			continue
+		}
+		out[t.ID] = t.Title
+	}
+	return out
 }

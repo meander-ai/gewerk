@@ -275,29 +275,17 @@ func taskRefPatterns(t *Tree, refs []string) []scope.Pattern {
 }
 
 // Sections zerlegt den Body einer Task-Datei in Abschnitte (§4.8).
+// Sections zerlegt den Rumpf in Abschnitte.
+//
+// Die Regel, was ein Abschnitt ist, steht in internal/task — dort wird sie
+// auch geschrieben. Zwei Auslegungen desselben Formats liefen auseinander,
+// sobald eine von beiden sich ändert.
 func Sections(body string) []render.Section {
-	var out []render.Section
-	var cur *render.Section
-	var buf []string
-	flush := func() {
-		if cur != nil {
-			cur.Body = strings.Join(buf, "\n")
-			out = append(out, *cur)
-		}
-		buf = nil
+	secs := task.Sections(body)
+	out := make([]render.Section, 0, len(secs))
+	for _, s := range secs {
+		out = append(out, render.Section{Name: s.Name, Body: s.Body})
 	}
-	for _, line := range strings.Split(body, "\n") {
-		if name, ok := strings.CutPrefix(line, "## "); ok {
-			flush()
-			s := render.Section{Name: strings.TrimSpace(name)}
-			cur = &s
-			continue
-		}
-		if cur != nil {
-			buf = append(buf, line)
-		}
-	}
-	flush()
 	return out
 }
 

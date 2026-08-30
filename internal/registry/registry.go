@@ -213,6 +213,28 @@ var commands = []Command{
 		Human: moveHuman,
 	},
 	{
+		Name:    "task.edit",
+		Summary: "ändert Titel oder einen Abschnitt der Prosa",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
+			{Name: "section", Type: TypeStr, Desc: "Abschnitt, etwa Beschreibung"},
+			{Name: "text", Type: TypeStr, Desc: "neuer Inhalt des Abschnitts"},
+			{Name: "title", Type: TypeStr, Desc: "neuer Titel"},
+		},
+		NeedsProject: true,
+		// §4.8: die Beschreibung schreibt ein Mensch. Ein Agent, der sich
+		// seine eigene Aufgabenstellung umschreiben darf, prüft am Ende sich
+		// selbst.
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			_, setTitle := a["title"]
+			_, setSection := a["section"]
+			return c.Project.EditTask(a.Str("task"), a.Str("title"),
+				a.Str("section"), a.Str("text"), setTitle, setSection)
+		},
+		Human: taskEditHuman,
+	},
+	{
 		Name:    "task.show",
 		Summary: "zeigt eine Aufgabe mit ihrem projizierten Zustand",
 		Args: []Arg{
@@ -561,6 +583,19 @@ func showBoard(c *Ctx) (*BoardView, error) {
 	states := c.Project.Config.Board.States
 	grouped := board.ByState(states)
 	v := &BoardView{}
+	// Titel kommen aus den Task-Dateien, nicht aus dem Log.
+	//
+	// Im Log steht der Titel, den die Aufgabe beim Anlegen trug; die Datei
+	// trägt den, der heute gilt. `task show` liest ihn schon immer von dort —
+	// täte das Board es nicht, sähe ein Umbenennen aus wie ein Fehlschlag.
+	// Invariante 2 steht dem nicht entgegen: sie handelt vom `state`, und der
+	// bleibt eine Projektion über dem Log.
+	titles := currentTitles(c.Project.TasksDir())
+	for _, t := range board.Tasks() {
+		if title, ok := titles[t.ID]; ok && title != "" {
+			t.Title = title
+		}
+	}
 	v.Stranded = engine.Stranded(board, c.Project.Config)
 	for _, s := range states {
 		v.Columns = append(v.Columns, Column{State: s, Tasks: grouped[s]})

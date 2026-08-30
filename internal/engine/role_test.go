@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/easyt1ger/gewerk/internal/task"
 )
 
 // mitScopes ist ein Board mit Scopes, aber ohne Rollen — der Ausgangspunkt,
@@ -209,5 +210,62 @@ func TestBeschreibungFuehrtNichtAusDemProjekt(t *testing.T) {
 	}
 	if _, err := p.WriteBrief("dev", "raus hier"); err == nil {
 		t.Fatal("ein Pfad aus dem Projekt heraus wurde angenommen")
+	}
+}
+
+// TestProsaAendernRuehrtDenZustandNichtAn: Prosa zu schreiben ist kein
+// Übergang. Der `state` im Frontmatter ist ein Cache (Invariante 2); ihn beim
+// Schreiben nachzuziehen hieße, eine Abweichung zu verstecken statt sie zu
+// melden.
+func TestProsaAendernRuehrtDenZustandNichtAn(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Erste", Human()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Move("1", "ready", "", Human()); err != nil {
+		t.Fatal(err)
+	}
+	// Von Hand verstellt — der Fall, den §6 als Abweichung führt.
+	f, err := task.Find(p.TasksDir(), "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.State = "done"
+	if err := f.Save(); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := p.EditTask("1", "", "Beschreibung", "Text.", false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Drift == "" {
+		t.Error("die Abweichung wurde nicht gemeldet")
+	}
+	if mustState(t, p, "1") != "ready" {
+		t.Fatal("der projizierte Zustand hat sich bewegt")
+	}
+	again, err := task.Find(p.TasksDir(), "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.State != "done" {
+		t.Fatalf("das Frontmatter wurde stillschweigend nachgezogen: %q", again.State)
+	}
+	if got, _ := again.Section("Beschreibung"); got != "Text." {
+		t.Fatalf("Beschreibung = %q", got)
+	}
+}
+
+// TestOhneAngabeGibtEsNichtsZuTun.
+func TestOhneAngabeGibtEsNichtsZuTun(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Erste", Human()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.EditTask("1", "", "", "", false, false); err == nil {
+		t.Fatal("ein Aufruf ohne Angabe lief durch")
+	} else if got := code(t, err); got != CodeNothingToDo {
+		t.Fatalf("code = %s", got)
 	}
 }

@@ -41,6 +41,23 @@ wäre er keiner.
 Beide lassen sich nicht mit `board remove` entfernen — §4.2 verlangt genau
 einen von jedem, und welcher der nächste sein soll, weiß nur der Nutzer.
 
+### Abschnitt (section) — Nachtrag
+Zu schreiben über `gewerk task edit <task> --section <name> --text ...` oder auf
+der Aufgabenseite der UI. Geändert werden nur die Zeilen dieses Abschnitts; der
+Rest der Datei bleibt unangetastet.
+
+Ein Abschnitt, den ein `taskSections`-Layer anfordert und den es nicht gibt,
+erscheint im Prompt als `(noch nicht geschrieben)` — eine Aufforderung, keine
+Lücke. Die Aufgabenseite führt ihn deshalb mit auf, obwohl er in der Datei
+fehlt.
+
+### Titel
+Steht im Frontmatter der Task-Datei und gilt dort. Im → Event-Log steht
+zusätzlich der Titel, den die Aufgabe beim Anlegen trug; er bleibt, was er war.
+Board und `task show` zeigen den aus der Datei — sonst sähe ein Umbenennen wie
+ein Fehlschlag aus. Invariante 2 steht dem nicht entgegen: sie handelt vom
+`state`.
+
 ### Rollenbeschreibung (roleBrief)
 Die Datei, auf die der `roleBrief`-Layer einer → Rolle zeigt. Sie ist der Teil
 des Prompts, den ein Mensch schreibt — der Rest wird erzeugt (`workflow`) oder
