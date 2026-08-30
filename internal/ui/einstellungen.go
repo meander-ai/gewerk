@@ -137,6 +137,12 @@ func (s *Server) detail(ctx *registry.Ctx, team *registry.TeamView, bereich, nam
 			"Name": name, "Spec": string(spec),
 			"Brief": briefOrEmpty(brief, config.LevelGewerk, name)})
 
+	case "spalte":
+		if name == "" || !cfg.HasState(name) {
+			return "", errNoCommand("spalte " + name)
+		}
+		return s.spalteDetail(ctx, name)
+
 	case config.SectionScopes, config.SectionBundles, config.SectionStates,
 		config.SectionRunners, config.SectionRouters:
 		for _, a := range configAbschnitteVon(cfg) {
@@ -192,8 +198,20 @@ func navGruppen(c *config.Config, bereich, name string) []navGruppe {
 	return []navGruppe{
 		{Titel: "Projekt", Punkte: []navPunkt{
 			einzeln("Board & Prompt", "projekt"),
-			einzeln("Workflow", "workflow"),
 		}},
+		// Spalten in Boardreihenfolge, nicht alphabetisch: so liest man sie
+		// auch auf dem Board, und die Reihenfolge ist bedeutungstragend.
+		{Titel: "Spalten", Anlegen: "spalte",
+			Punkte: punkte("spalte", c.Board.States, func(n string) string {
+				var t []string
+				if st, ok := c.States[n]; ok && st.Readonly {
+					t = append(t, "geschützt")
+				}
+				if _, ok := c.Routers[n]; ok {
+					t = append(t, "Router")
+				}
+				return strings.Join(t, " · ")
+			})},
 		{Titel: "Gewerke", Anlegen: config.SectionGewerke,
 			Punkte: punkte("gewerk", sortedKeysOf(c.Gewerke), func(n string) string {
 				return plural(len(c.Gewerke[n].Roles), "Agent", "Agenten")
@@ -208,11 +226,9 @@ func navGruppen(c *config.Config, bereich, name string) []navGruppe {
 		{Titel: "Rechte", Punkte: []navPunkt{
 			einzeln("Scopes", config.SectionScopes),
 			einzeln("Bundles", config.SectionBundles),
-			einzeln("Zustände", config.SectionStates),
 		}},
 		{Titel: "Ausführung", Punkte: []navPunkt{
 			einzeln("Runner", config.SectionRunners),
-			einzeln("Router", config.SectionRouters),
 		}},
 	}
 }
@@ -239,4 +255,59 @@ func vorlagen() map[string]string {
 		config.SectionRunners: `{"run":"sh .gewerk/runners/pi.sh","timeout":"30m"}`,
 		config.SectionRouters: `{"run":"sh routers/urteil.sh"}`,
 	}
+}
+
+// spalteDetail baut die Seite einer Spalte.
+//
+// Kanten, Router und Rechte standen bisher an drei Stellen — der Workflow als
+// eigene Seite, `states` und `routers` je als Liste von Spaltennamen. Alle
+// drei beschreiben dieselbe Sache: was in dieser Spalte gilt und wohin es von
+// hier weitergeht. Drei Listen von Spaltennamen sind dreimal dieselbe Liste.
+func (s *Server) spalteDetail(ctx *registry.Ctx, name string) (template.HTML, error) {
+	data, _, err := s.run("workflow", registry.Args{})
+	if err != nil {
+		return "", err
+	}
+	wf, ok := data.(*registry.WorkflowView)
+	if !ok {
+		return "", errNoCommand("workflow")
+	}
+	cfg := ctx.Project.Config
+
+	var edges []registry.EdgeView
+	for _, e := range wf.Edges {
+		if e.From == name {
+			edges = append(edges, e)
+		}
+	}
+	var router *registry.NamedRoute
+	for i := range wf.Routers {
+		if wf.Routers[i].State == name {
+			router = &wf.Routers[i]
+		}
+	}
+	st, hatRegel := cfg.States[name]
+	regel, _ := json.MarshalIndent(st, "", "  ")
+	brief, _ := ctx.Project.ReadBrief(config.LevelState, name)
+
+	// Ziele für neue Kanten: alles außer der Spalte selbst und dem, wohin
+	// schon eine führt. Eine Kante zweimal anzubieten hieße, einen Fehler
+	// anzubieten.
+	belegt := map[string]bool{name: true}
+	for _, e := range edges {
+		belegt[e.To] = true
+	}
+	var ziele []string
+	for _, s := range wf.States {
+		if !belegt[s] {
+			ziele = append(ziele, s)
+		}
+	}
+
+	return exec("d-spalte", map[string]any{
+		"Name": name, "States": wf.States, "Start": wf.Start, "End": wf.End,
+		"Edges": edges, "Ziele": ziele, "Router": router,
+		"Regel": string(regel), "HatRegel": hatRegel,
+		"Brief": briefOrEmpty(brief, config.LevelState, name),
+	})
 }

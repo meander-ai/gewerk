@@ -3,7 +3,6 @@ package ui
 import (
 	_ "embed"
 	"encoding/json"
-	"fmt"
 	"html/template"
 	"net/http"
 	"sort"
@@ -11,18 +10,11 @@ import (
 
 	"github.com/easyt1ger/gewerk/internal/brand"
 	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/projection"
 	"github.com/easyt1ger/gewerk/internal/registry"
-	"github.com/easyt1ger/gewerk/internal/task"
 )
 
 //go:embed chrome.html
 var chromeHTML string
-
-//go:embed kontext.html
-var kontextHTML string
-
-var kontextTmpl = page("kontext", kontextHTML)
 
 // page baut eine Seite über dem gemeinsamen Gerüst.
 //
@@ -71,79 +63,6 @@ type errNoCommand string
 
 func (e errNoCommand) Error() string { return string(e) + " fehlt in der Registry" }
 
-// kontextData ist, was die Kontext-Seite anzeigt.
-type kontextData struct {
-	chrome
-	Tasks   []*projection.Task
-	Roles   []string
-	Task    string
-	Role    string
-	Explain bool
-	View    *registry.ContextView
-	// Report ist der gerenderte --explain-Bericht. Er entsteht im Handler und
-	// nicht in der Vorlage: die Vorlage soll keine Berichte formatieren.
-	Report string
-}
-
-// kontext zeigt den gerenderten Prompt einer Aufgabe für eine Rolle.
-//
-// Die Frage nach jedem schiefgelaufenen Lauf ist "was hat er eigentlich
-// gesehen". Sie im Browser zu beantworten statt im Terminal ist der ganze
-// Zweck dieser Seite — gerendert wird über dasselbe Kommando wie in der CLI.
-func (s *Server) kontext(w http.ResponseWriter, r *http.Request) {
-	d := kontextData{chrome: s.chrome("kontext")}
-	d.Task = r.URL.Query().Get("task")
-	d.Role = r.URL.Query().Get("role")
-	d.Explain = r.URL.Query().Get("explain") != ""
-
-	board, ctx, err := s.run("board.show", registry.Args{})
-	if err != nil {
-		d.Err = err.Error()
-		renderPage(w, kontextTmpl, d)
-		return
-	}
-	if bv, ok := board.(*registry.BoardView); ok {
-		for _, col := range bv.Columns {
-			d.Tasks = append(d.Tasks, col.Tasks...)
-		}
-		for _, col := range bv.Stranded {
-			d.Tasks = append(d.Tasks, col.Tasks...)
-		}
-	}
-	d.Roles = ctx.Project.Config.RoleNames()
-
-	// Ohne Auswahl die erste Aufgabe und die erste Rolle — die Seite soll
-	// etwas zeigen, nicht ein leeres Formular.
-	if d.Task == "" && len(d.Tasks) > 0 {
-		d.Task = d.Tasks[0].ID
-	}
-	if d.Role == "" && len(d.Roles) > 0 {
-		d.Role = d.Roles[0]
-	}
-	if d.Task == "" || d.Role == "" {
-		renderPage(w, kontextTmpl, d)
-		return
-	}
-
-	args := registry.Args{"task": d.Task, "role": d.Role}
-	if d.Explain {
-		args["explain"] = "true"
-	}
-	data, _, err := s.run("context", args)
-	if err != nil {
-		d.Err = err.Error()
-		renderPage(w, kontextTmpl, d)
-		return
-	}
-	if v, ok := data.(*registry.ContextView); ok {
-		d.View = v
-		if v.Explain != nil {
-			d.Report = v.Explain.Text()
-		}
-	}
-	renderPage(w, kontextTmpl, d)
-}
-
 func renderPage(w http.ResponseWriter, t *template.Template, d any) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := t.Execute(w, d); err != nil {
@@ -151,189 +70,11 @@ func renderPage(w http.ResponseWriter, t *template.Template, d any) {
 	}
 }
 
-//go:embed aufgabe.html
-var aufgabeHTML string
-
-var aufgabeTmpl = page("aufgabe", aufgabeHTML)
-
-// aufgabeData ist, was die Aufgabenseite anzeigt.
-type aufgabeData struct {
-	chrome
-	ID       string
-	Title    string
-	State    string
-	Path     string
-	Drift    string
-	Roles    []string
-	Sections []abschnitt
-}
-
-// abschnitt ist ein Abschnitt samt der Frage, wer ihn eigentlich liest.
-type abschnitt struct {
-	Name string
-	Body string
-	// Present unterscheidet einen leeren Abschnitt von einem, den es nicht
-	// gibt — §4.8 lässt beides zu, und der Prompt weist sie verschieden aus.
-	Present bool
-	// Wanted nennt die Rollen, deren `taskSections`-Layer ihn anfordert.
-	// Ohne diese Angabe schriebe man Prosa, ohne zu wissen, ob sie jemals in
-	// einem Prompt landet.
-	Wanted []string
-}
-
-// aufgabe zeigt die Prosa einer Aufgabe zum Bearbeiten.
+// configAbschnitt ist ein Config-Abschnitt mit gleichförmigen Einträgen.
 //
-// Aufgeführt werden nicht nur die Abschnitte, die in der Datei stehen, sondern
-// auch die, die eine Rolle anfordert und die noch fehlen. Genau die sind der
-// Grund, warum ein Prompt dünn bleibt, und in der Datei sieht man sie nicht:
-// sie sind ja nicht da.
-func (s *Server) aufgabe(w http.ResponseWriter, r *http.Request) {
-	id := strings.TrimPrefix(r.URL.Path, "/aufgabe/")
-	d := aufgabeData{chrome: s.chrome("board"), ID: id}
-	if id == "" {
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-		return
-	}
-
-	cmd, _ := registry.Lookup("task.show")
-	ctx, err := s.context(cmd)
-	if err != nil {
-		d.Err = err.Error()
-		renderPage(w, aufgabeTmpl, d)
-		return
-	}
-	view, err := cmd.Effect(ctx, registry.Args{"task": id})
-	if err != nil {
-		d.Err = err.Error()
-		renderPage(w, aufgabeTmpl, d)
-		return
-	}
-	tv, ok := view.(*registry.TaskView)
-	if !ok {
-		d.Err = "unerwartete Antwort von task.show"
-		renderPage(w, aufgabeTmpl, d)
-		return
-	}
-	d.Title, d.State, d.Path = tv.Title, tv.State, tv.Path
-	if tv.CachedState != tv.State {
-		d.Drift = fmt.Sprintf("Das Frontmatter steht auf %q, das Log auf %q — das Log gilt.",
-			tv.CachedState, tv.State)
-	}
-
-	t, err := task.Find(ctx.Project.TasksDir(), id)
-	if err != nil {
-		d.Err = err.Error()
-		renderPage(w, aufgabeTmpl, d)
-		return
-	}
-	d.Roles = ctx.Project.Config.RoleNames()
-	d.Sections = abschnitteVon(t, ctx.Project.Config)
-	renderPage(w, aufgabeTmpl, d)
-}
-
-// abschnitteVon führt zusammen, was in der Datei steht, und was die Rollen
-// anfordern — in dieser Reihenfolge, damit die Datei die Ordnung vorgibt.
-func abschnitteVon(t *task.Task, cfg *config.Config) []abschnitt {
-	wanted := map[string][]string{}
-	for _, role := range cfg.RoleNames() {
-		for _, l := range cfg.Roles[role].Layers {
-			if l.Type != config.LayerTaskSections {
-				continue
-			}
-			for _, name := range l.Sections {
-				wanted[strings.ToLower(name)] = append(wanted[strings.ToLower(name)], role)
-			}
-		}
-	}
-
-	var out []abschnitt
-	seen := map[string]bool{}
-	for _, s := range task.Sections(t.Body) {
-		key := strings.ToLower(s.Name)
-		seen[key] = true
-		out = append(out, abschnitt{Name: s.Name, Body: strings.Trim(s.Body, "\n"),
-			Present: true, Wanted: wanted[key]})
-	}
-	for _, role := range cfg.RoleNames() {
-		for _, l := range cfg.Roles[role].Layers {
-			if l.Type != config.LayerTaskSections {
-				continue
-			}
-			for _, name := range l.Sections {
-				if key := strings.ToLower(name); !seen[key] {
-					seen[key] = true
-					out = append(out, abschnitt{Name: name, Wanted: wanted[key]})
-				}
-			}
-		}
-	}
-	return out
-}
-
-//go:embed workflow.html
-var workflowHTML string
-
-var workflowTmpl = page("workflow", workflowHTML)
-
-// workflowData ist, was die Workflow-Seite anzeigt.
-type workflowData struct {
-	chrome
-	View *registry.WorkflowView
-	// Spalten gruppiert die Kanten nach ihrer Ausgangsspalte. Die Gruppierung
-	// gehört hierher und nicht in die Vorlage: eine Vorlage, die filtert, ist
-	// eine Vorlage, die rechnet.
-	Spalten []spalte
-}
-
-type spalte struct {
-	State  string
-	Router *registry.NamedRoute
-	Regel  *registry.StateRule
-	Edges  []registry.EdgeView
-}
-
-func (s *Server) workflow(w http.ResponseWriter, r *http.Request) {
-	d := workflowData{chrome: s.chrome("einstellungen"), View: &registry.WorkflowView{}}
-	data, _, err := s.run("workflow", registry.Args{})
-	if err != nil {
-		d.Err = err.Error()
-		renderPage(w, workflowTmpl, d)
-		return
-	}
-	v, ok := data.(*registry.WorkflowView)
-	if !ok {
-		d.Err = "unerwartete Antwort von workflow"
-		renderPage(w, workflowTmpl, d)
-		return
-	}
-	d.View = v
-	for _, st := range v.States {
-		col := spalte{State: st}
-		for i := range v.Routers {
-			if v.Routers[i].State == st {
-				col.Router = &v.Routers[i]
-			}
-		}
-		for i := range v.Locked {
-			if v.Locked[i].State == st {
-				col.Regel = &v.Locked[i]
-			}
-		}
-		for _, e := range v.Edges {
-			if e.From == st {
-				col.Edges = append(col.Edges, e)
-			}
-		}
-		d.Spalten = append(d.Spalten, col)
-	}
-	renderPage(w, workflowTmpl, d)
-}
-
-// abschnitt2 ist ein Config-Abschnitt auf der Team-Seite.
-//
-// Vier Abschnitte, die alle dieselbe Form haben — Name auf Beschreibung — und
-// deshalb dieselbe Darstellung bekommen. Vier Sonderfälle wären vier Stellen,
-// an denen dasselbe steht.
+// Scopes, Bundles, Runner und Zustände haben dieselbe Form — Name auf
+// Beschreibung — und bekommen deshalb dieselbe Darstellung. Vier Sonderfälle
+// wären vier Stellen, an denen dasselbe steht.
 type configAbschnitt struct {
 	Section string
 	Titel   string
@@ -351,7 +92,7 @@ type configEintrag struct {
 	Spec string
 }
 
-// configAbschnitteVon baut die vier Abschnitte aus der Config.
+// configAbschnitteVon baut die Abschnitte aus der Config.
 func configAbschnitteVon(cfg *config.Config) []configAbschnitt {
 	spec := func(v any) string {
 		raw, err := json.MarshalIndent(v, "", "  ")
@@ -362,32 +103,26 @@ func configAbschnitteVon(cfg *config.Config) []configAbschnitt {
 	}
 	out := []configAbschnitt{
 		{Section: config.SectionScopes, Titel: "Scopes",
-			Warum:   "Was eine Rolle sehen und schreiben darf. Ein Scope ist eine Menge von Pfadmustern; Rollen bekommen ihn über `grant`.",
+			Warum:   "Was ein Agent sehen und schreiben darf. Ein Scope ist eine Menge von Pfadmustern; Agenten und alle anderen Ebenen der Kaskade greifen über `grant` darauf zu.",
 			Vorlage: `{"read": ["docs/**"]}`},
 		{Section: config.SectionBundles, Titel: "Bundles",
-			Warum:   "Mehrere Scopes unter einem Namen. Innerhalb von `grant` werden sie vereinigt — verengt wird erst zwischen den Achsen (§4.6).",
+			Warum:   "Mehrere Scopes unter einem Namen. Innerhalb von `grant` werden sie vereinigt — verengt wird erst zwischen den Ebenen (§4.6). HANDOVER.md §4.6 nennt genau das ein „Gewerk\"; hier heißt es Bundle (ADR 0017).",
 			Vorlage: `[]`},
 		{Section: config.SectionRunners, Titel: "Runner",
-			Warum:   "Der Prozess, mit dem `gewerk run` eine Rolle ausführt. Ein Runner ist ein Prozess, kein eingebauter Anbieter (ADR 0008).",
+			Warum:   "Der Prozess, mit dem `gewerk run` einen Agenten ausführt. Ein Runner ist ein Prozess, kein eingebauter Anbieter (ADR 0008).",
 			Vorlage: `{"run": "sh .gewerk/runners/pi.sh", "timeout": "30m"}`},
-		{Section: config.SectionRouters, Titel: "Router",
-			Warum:   "Entscheiden bei `advance`, wohin eine Aufgabe aus dieser Spalte geht. Der Name ist die Spalte.",
-			Vorlage: `{"run": "sh routers/urteil.sh"}`},
-		{Section: config.SectionStates, Titel: "Zustände",
-			Warum:   "Die dritte Achse aus §4.6: was in einer Spalte gilt, unabhängig davon, wer dort arbeitet. `readonly` nimmt jedes Schreibrecht, `grant` verengt zusätzlich. Der Name ist die Spalte; der Nullwert wirkt als Universum und lässt die anderen Achsen unberührt.",
-			Vorlage: `{"readonly": true}`},
 	}
 	for i := range out {
 		switch out[i].Section {
 		case config.SectionScopes:
 			for _, n := range sortedKeysOf(cfg.Scopes) {
-				s := cfg.Scopes[n]
-				kurz := strings.Join(s.Read, ", ")
-				if len(s.Write) > 0 {
-					kurz += "  schreibt: " + strings.Join(s.Write, ", ")
+				sc := cfg.Scopes[n]
+				kurz := strings.Join(sc.Read, ", ")
+				if len(sc.Write) > 0 {
+					kurz += "  schreibt: " + strings.Join(sc.Write, ", ")
 				}
 				out[i].Eintraege = append(out[i].Eintraege,
-					configEintrag{Name: n, Kurz: kurz, Spec: spec(s)})
+					configEintrag{Name: n, Kurz: kurz, Spec: spec(sc)})
 			}
 		case config.SectionBundles:
 			for _, n := range sortedKeysOf(cfg.Bundles) {
@@ -398,24 +133,6 @@ func configAbschnitteVon(cfg *config.Config) []configAbschnitt {
 			for _, n := range sortedKeysOf(cfg.Runners) {
 				out[i].Eintraege = append(out[i].Eintraege, configEintrag{
 					Name: n, Kurz: cfg.Runners[n].Run, Spec: spec(cfg.Runners[n])})
-			}
-		case config.SectionRouters:
-			for _, n := range sortedKeysOf(cfg.Routers) {
-				out[i].Eintraege = append(out[i].Eintraege, configEintrag{
-					Name: n, Kurz: cfg.Routers[n].Run, Spec: spec(cfg.Routers[n])})
-			}
-		case config.SectionStates:
-			for _, n := range sortedKeysOf(cfg.States) {
-				st := cfg.States[n]
-				var teile []string
-				if st.Readonly {
-					teile = append(teile, "schreibgeschützt")
-				}
-				if len(st.Grant) > 0 {
-					teile = append(teile, "sieht nur "+strings.Join(st.Grant, ", "))
-				}
-				out[i].Eintraege = append(out[i].Eintraege, configEintrag{
-					Name: n, Kurz: strings.Join(teile, " · "), Spec: spec(st)})
 			}
 		}
 	}

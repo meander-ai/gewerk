@@ -415,9 +415,16 @@ gewerk ui                    # http://127.0.0.1:7777
 ```
 
 **Inhalt und Einstellungen sind getrennt.** Links in der Navigation steht, woran
-man arbeitet — **Board** und **Kontext** —, rechts, wie es eingerichtet ist:
+man arbeitet — **Board** und **Aufgaben** —, rechts, wie es eingerichtet ist:
 **Einstellungen**. Auf dem Board stand vorher, wie man Spalten anlegt; das ist
 eine Einstellung, und wer eine Aufgabe bewegen will, hat damit nichts zu tun.
+
+**Aufgaben** ist links eine Liste nach Spalten, rechts die gewählte Aufgabe mit
+zwei Reitern: **Beschreibung** (die Abschnitte, mit dem Vermerk, in wessen
+Prompt jeder landet) und **Kontext** (der gerenderte Prompt oder der
+`--explain`-Bericht, je Rolle). Den Kontext gibt es nicht mehr als eigenen
+Reiter der Navigation — er ist eine Sicht *auf eine Aufgabe*, und ohne Aufgabe
+gibt es ihn nicht.
 
 Es hat keinen eigenen Schreibpfad. Jede Route entsteht aus der
 Command-Registry — `task.move` wird zu `/api/task/move` —, und ein Test zählt
@@ -443,11 +450,12 @@ Block mit denselben zwei Knöpfen.
 gewählte Punkt. Die Liste folgt der Kaskade (ADR 0017):
 
 ```
-PROJEKT     Board & Prompt · Workflow
+PROJEKT     Board & Prompt
+SPALTEN     backlog · entwurf · review (geschützt) · done
 GEWERKE     redaktion                    1 Agent
 AGENTEN     lektor                       redaktion
-RECHTE      Scopes · Bundles · Zustände
-AUSFÜHRUNG  Runner · Router
+RECHTE      Scopes · Bundles
+AUSFÜHRUNG  Runner
 ```
 
 Jede Ebene der Kaskade bekommt rechts dasselbe Paar: oben ihr **Prompt-Beitrag**
@@ -459,8 +467,7 @@ an.
 Kanten, durchnummeriert — denn die Reihenfolge *ist* die Routing-Tabelle. Was
 an einer Kante hängt, steht daneben: Gates, `assign`, `fanout`, `requireHuman`.
 Rückwärtskanten sind als Nacharbeit markiert und tragen keine Nummer; über sie
-entscheidet ein Router oder ein Mensch (ADR 0016). Hat eine Spalte einen
-`states`-Block, steht darüber, was dort gilt — etwa `schreibgeschützt`. Jede Kante ist als JSON zu
+entscheidet ein Router oder ein Mensch (ADR 0016). Jede Kante ist als JSON zu
 ändern, und **hier entsteht eine Verzweigung** — `board add` hängt beim
 Einfügen die Kanten um und baut deshalb immer eine Kette.
 

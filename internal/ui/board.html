@@ -65,15 +65,15 @@
           {{range index $.Moves .ID}}
             <button onclick="move('{{$.Brand}}', '{{$state}}', '{{.}}')" data-task="{{$.Brand}}">{{.}}</button>
           {{end}}
-          <a class="lupe" href="/kontext?task={{.ID}}" title="was ein Agent hier sieht">Kontext</a>
+          <a class="lupe" href="/aufgabe/{{.ID}}?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
         </div>
       </div>
     {{end}}
   </div>
 {{end}}
 </div>
-<p class="hint" style="margin-top:1rem">Spalten, Kanten und Gates ändert der
-  <a href="/einstellungen/workflow">Workflow</a>.</p>
+<p class="hint" style="margin-top:1rem">Spalten, Kanten und Gates stehen in den
+  <a href="/einstellungen">Einstellungen</a>.</p>
 
 {{if .Stranded}}
 <div class="stranded">

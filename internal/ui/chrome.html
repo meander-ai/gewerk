@@ -21,6 +21,16 @@
                    resize: vertical; min-height: 8rem; margin-top: .3rem; }
   .feld .zeile { display: flex; gap: .5rem; align-items: center; margin-top: .4rem; }
   .feld { margin-bottom: 1.6rem; }
+  .kante { border-top: 1px solid #8883; padding: .6rem 0 .2rem; }
+  .kante:first-of-type { border-top: 0; }
+  .kante .kopf { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+  .platz { font-family: ui-monospace, monospace; font-size: .8rem; color: #999; min-width: 3.5rem; }
+  .ziel { font-weight: 600; }
+  .tag { display: inline-block; font-size: .78rem; padding: .05rem .4rem;
+         border-radius: 3px; background: #8882; font-family: ui-monospace, monospace; }
+  .tag.mensch { background: #fa03; }
+  .tag.zurueck { background: #08f3; }
+  details > summary { cursor: pointer; font-size: .8rem; color: #999; }
   .warnung { background: #fa03; padding: .5rem .8rem; border-radius: 4px;
              font-size: .85rem; margin: .4rem 0; }
   button { font: inherit; font-size: .8rem; padding: .15rem .5rem; cursor: pointer; }
@@ -43,7 +53,7 @@
 <div class="root">{{.Root}}</div>
 <nav class="oben">
   <a href="/"{{if eq .Nav "board"}} class="on"{{end}}>Board</a>
-  <a href="/kontext"{{if eq .Nav "kontext"}} class="on"{{end}}>Kontext</a>
+  <a href="/aufgabe/"{{if eq .Nav "aufgaben"}} class="on"{{end}}>Aufgaben</a>
   <span class="trenner"></span>
   <a href="/einstellungen"{{if eq .Nav "einstellungen"}} class="on"{{end}}>Einstellungen</a>
 </nav>

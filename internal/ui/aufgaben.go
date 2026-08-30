@@ -1,0 +1,188 @@
+package ui
+
+import (
+	_ "embed"
+	"net/http"
+	"strings"
+
+	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/easyt1ger/gewerk/internal/registry"
+	"github.com/easyt1ger/gewerk/internal/task"
+)
+
+//go:embed aufgaben.html
+var aufgabenHTML string
+
+var aufgabenTmpl = page("aufgaben", aufgabenHTML)
+
+// aufgabenData ist die Aufgabenansicht: links die Liste, rechts eine Aufgabe.
+//
+// Dieselbe Form wie die Einstellungen, und aus demselben Grund: die Liste ist
+// der Ort, an dem man sucht, und rechts steht, was man gefunden hat. Der
+// Kontext ist dabei kein eigener Reiter der Navigation mehr — er ist eine
+// Sicht *auf eine Aufgabe*, und ohne Aufgabe gibt es ihn nicht.
+type aufgabenData struct {
+	chrome
+	Spalten []registry.Column
+	NextID  string
+
+	// Ab hier nur gesetzt, wenn eine Aufgabe gewählt ist.
+	Task       bool
+	ID         string
+	Title      string
+	State      string
+	Path       string
+	Drift      string
+	Moves      []string
+	CanAdvance bool
+
+	Tab      string
+	Sections []abschnitt
+
+	Roles   []string
+	Role    string
+	Explain bool
+	View    *registry.ContextView
+	Report  string
+}
+
+// aufgaben bedient die Liste und die einzelne Aufgabe.
+func (s *Server) aufgaben(w http.ResponseWriter, r *http.Request) {
+	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/aufgabe"), "/")
+	d := aufgabenData{chrome: s.chrome("aufgaben"), ID: id, Tab: "text"}
+	if r.URL.Query().Get("tab") == "kontext" {
+		d.Tab = "kontext"
+	}
+
+	board, ctx, err := s.run("board.show", registry.Args{})
+	if err != nil {
+		d.Err = err.Error()
+		renderPage(w, aufgabenTmpl, d)
+		return
+	}
+	bv, _ := board.(*registry.BoardView)
+	d.Spalten = bv.Columns
+	for _, c := range bv.Stranded {
+		d.Spalten = append(d.Spalten, registry.Column{State: c.State + " (gestrandet)", Tasks: c.Tasks})
+	}
+	d.NextID = nextID(bv.Columns, bv.Stranded)
+	cfg := ctx.Project.Config
+	d.Roles = cfg.RoleNames()
+	if id == "" {
+		renderPage(w, aufgabenTmpl, d)
+		return
+	}
+
+	view, err := s.runWith(ctx, "task.show", registry.Args{"task": id})
+	if err != nil {
+		d.Err = err.Error()
+		renderPage(w, aufgabenTmpl, d)
+		return
+	}
+	tv, ok := view.(*registry.TaskView)
+	if !ok {
+		d.Err = "unerwartete Antwort von task.show"
+		renderPage(w, aufgabenTmpl, d)
+		return
+	}
+	d.Task = true
+	d.Title, d.State, d.Path, d.Moves = tv.Title, tv.State, tv.Path, tv.AllowedNext
+	d.CanAdvance = tv.State != cfg.Board.End && !tv.Stranded
+	if tv.CachedState != tv.State {
+		d.Drift = "Das Frontmatter steht auf " + tv.CachedState + ", das Log auf " + tv.State + " — das Log gilt."
+	}
+
+	if d.Tab == "text" {
+		t, err := task.Find(ctx.Project.TasksDir(), id)
+		if err != nil {
+			d.Err = err.Error()
+		} else {
+			d.Sections = abschnitteVon(t, cfg)
+		}
+		renderPage(w, aufgabenTmpl, d)
+		return
+	}
+
+	d.Role = r.URL.Query().Get("role")
+	d.Explain = r.URL.Query().Get("explain") != ""
+	if d.Role == "" && len(d.Roles) > 0 {
+		d.Role = d.Roles[0]
+	}
+	if d.Role != "" {
+		args := registry.Args{"task": id, "role": d.Role}
+		if d.Explain {
+			args["explain"] = "true"
+		}
+		if data, err := s.runWith(ctx, "context", args); err != nil {
+			d.Err = err.Error()
+		} else if cv, ok := data.(*registry.ContextView); ok {
+			d.View = cv
+			if cv.Explain != nil {
+				d.Report = cv.Explain.Text()
+			}
+		}
+	}
+	renderPage(w, aufgabenTmpl, d)
+}
+
+// runWith führt ein Kommando in einem schon geöffneten Projekt aus.
+//
+// Eine Seite, die drei Kommandos braucht, soll das Projekt nicht dreimal
+// öffnen — jedes Öffnen liest die Config und faltet das Log.
+func (s *Server) runWith(ctx *registry.Ctx, name string, args registry.Args) (any, error) {
+	cmd, ok := registry.Lookup(name)
+	if !ok {
+		return nil, errNoCommand(name)
+	}
+	return cmd.Effect(ctx, args)
+}
+
+// abschnitteVon führt zusammen, was in der Datei steht, und was die Rollen
+// anfordern — in dieser Reihenfolge, damit die Datei die Ordnung vorgibt.
+func abschnitteVon(t *task.Task, cfg *config.Config) []abschnitt {
+	wanted := map[string][]string{}
+	for _, role := range cfg.RoleNames() {
+		for _, l := range cfg.Roles[role].Layers {
+			if l.Type != config.LayerTaskSections {
+				continue
+			}
+			for _, name := range l.Sections {
+				k := strings.ToLower(name)
+				wanted[k] = append(wanted[k], role)
+			}
+		}
+	}
+	var out []abschnitt
+	seen := map[string]bool{}
+	for _, s := range task.Sections(t.Body) {
+		k := strings.ToLower(s.Name)
+		seen[k] = true
+		out = append(out, abschnitt{Name: s.Name, Body: strings.Trim(s.Body, "\n"),
+			Present: true, Wanted: wanted[k]})
+	}
+	for _, role := range cfg.RoleNames() {
+		for _, l := range cfg.Roles[role].Layers {
+			if l.Type != config.LayerTaskSections {
+				continue
+			}
+			for _, name := range l.Sections {
+				if k := strings.ToLower(name); !seen[k] {
+					seen[k] = true
+					out = append(out, abschnitt{Name: name, Wanted: wanted[k]})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// abschnitt ist ein Abschnitt samt der Frage, wer ihn eigentlich liest.
+type abschnitt struct {
+	Name string
+	Body string
+	// Present unterscheidet einen leeren Abschnitt von einem, den es nicht
+	// gibt — §4.8 lässt beides zu, und der Prompt weist sie verschieden aus.
+	Present bool
+	// Wanted nennt die Rollen, deren `taskSections`-Layer ihn anfordert.
+	Wanted []string
+}

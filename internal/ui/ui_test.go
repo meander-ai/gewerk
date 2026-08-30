@@ -334,7 +334,7 @@ func TestWeiterKnopfNenntKeinZiel(t *testing.T) {
 
 // TestTeamSeiteZeigtDieMannschaft: die Frage "wer ist da und was darf er"
 // die Frage nach jedem schiefgelaufenen Lauf, im Browser beantwortet.
-func TestKontextSeiteZeigtDenPrompt(t *testing.T) {
+func TestKontextIstEinReiterDerAufgabe(t *testing.T) {
 	s, root := server(t)
 	cfg := `{
 	  "board": {"states": ["backlog", "doing", "done"]},
@@ -359,7 +359,7 @@ func TestKontextSeiteZeigtDenPrompt(t *testing.T) {
 	}
 
 	get := func(q string) string {
-		resp, err := http.Get(s.URL + "/kontext" + q)
+		resp, err := http.Get(s.URL + "/aufgabe/7" + q)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -368,17 +368,17 @@ func TestKontextSeiteZeigtDenPrompt(t *testing.T) {
 		return string(raw)
 	}
 
-	// Ohne Auswahl: die Seite zeigt etwas, kein leeres Formular.
-	page := get("")
+	// Ohne Rollenwahl nimmt die Seite die erste — sie soll etwas zeigen.
+	page := get("?tab=kontext")
 	if !strings.Contains(page, "Du baust die Sache.") {
 		t.Errorf("der Prompt steht nicht auf der Seite:\n%s", page)
 	}
-	if !strings.Contains(page, "Token gerendert") {
+	if !strings.Contains(page, "cachefähigen Präfix") {
 		t.Error("die Tokenzahlen fehlen")
 	}
 
 	// Und der Warum-Reiter beantwortet die andere Hälfte.
-	page = get("?task=7&role=dev&explain=1")
+	page = get("?tab=kontext&role=dev&explain=1")
 	if !strings.Contains(page, "layer.roleBrief") {
 		t.Errorf("der --explain-Bericht fehlt:\n%s", page)
 	}
@@ -440,7 +440,7 @@ func TestAufgabenseiteZeigtAuchWasFehlt(t *testing.T) {
 		"Akzeptanzkriterien", // auch, aber von niemandem angefordert
 		"Offene Fragen",      // angefordert und fehlt
 		"fehlt noch",
-		"Von keiner Rolle angefordert",
+		"von keiner Rolle angefordert",
 	} {
 		if !strings.Contains(p, want) {
 			t.Errorf("die Seite sagt %q nicht", want)
@@ -543,15 +543,19 @@ func TestInhaltUndEinstellungenSindGetrennt(t *testing.T) {
 	if !strings.Contains(board, "recoverState(") {
 		t.Error("der Weg aus einer gestrandeten Spalte fehlt auf dem Board")
 	}
-	if !strings.Contains(board, `href="/einstellungen/workflow"`) {
+	if !strings.Contains(board, `href="/einstellungen`) {
 		t.Error("das Board verweist nicht dorthin, wo Spalten jetzt geändert werden")
 	}
 
-	wf := seite(t, s, "/einstellungen/workflow")
-	for _, braucht := range []string{"spalteAnlegen(", "board/add", "spalteWeg("} {
-		if !strings.Contains(wf, braucht) {
-			t.Errorf("der Workflow kennt %q nicht", braucht)
+	// Spalten anlegen und entfernen steht jetzt an der Spalte selbst.
+	sp := seite(t, s, "/einstellungen/spalte/doing")
+	for _, braucht := range []string{"spalteWeg(", "transition/set", "Routing-Tabelle"} {
+		if !strings.Contains(sp, braucht) {
+			t.Errorf("die Spaltenseite kennt %q nicht", braucht)
 		}
+	}
+	if !strings.Contains(seite(t, s, "/einstellungen/projekt"), "board/add") {
+		t.Error("in der Liste fehlt das Feld für eine neue Spalte")
 	}
 }
 
@@ -577,6 +581,7 @@ func TestEinstellungenHabenLinksEineListe(t *testing.T) {
 		`href="/einstellungen/agent/lektor"`,
 		`href="/einstellungen/scopes"`,
 		`href="/einstellungen/runners"`,
+		`href="/einstellungen/spalte/doing"`,
 	} {
 		if !strings.Contains(p, braucht) {
 			t.Errorf("die Liste kennt %q nicht", braucht)
@@ -668,9 +673,9 @@ func TestBoardBriefUeberDieUi(t *testing.T) {
 // TestJedeSeiteTraegtDieNavigation — Inhalt links, Einstellungen rechts.
 func TestJedeSeiteTraegtDieNavigation(t *testing.T) {
 	s, _ := server(t)
-	for _, pfad := range []string{"/", "/kontext", "/einstellungen/projekt", "/einstellungen/workflow"} {
+	for _, pfad := range []string{"/", "/aufgabe", "/einstellungen/projekt", "/einstellungen/spalte/doing"} {
 		p := seite(t, s, pfad)
-		for _, want := range []string{`href="/"`, `href="/kontext"`, `href="/einstellungen"`} {
+		for _, want := range []string{`href="/"`, `href="/aufgabe/"`, `href="/einstellungen"`} {
 			if !strings.Contains(p, want) {
 				t.Errorf("%s: die Navigation kennt %s nicht", pfad, want)
 			}

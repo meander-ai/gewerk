@@ -122,3 +122,117 @@ function boardSpeichern() {
 </div>
 {{end}}
 {{end}}
+
+{{define "d-spalte"}}
+<h2>{{.Name}}{{if and (ne .Name .Start) (ne .Name .End)}}<span class="weg"><button
+  onclick="spalteWeg('{{.Name}}')">Spalte entfernen</button></span>{{end}}</h2>
+<p class="warum">
+  {{range $i, $s := .States}}{{if $i}} → {{end}}{{if eq $s $.Name}}<strong>{{$s}}</strong>{{else}}{{$s}}{{end}}{{end}}
+  {{if eq .Name .Start}} · Startzustand{{end}}{{if eq .Name .End}} · Endzustand{{end}}
+</p>
+
+{{template "d-brief" .Brief}}
+
+<div class="feld">
+  <h3>Wohin es von hier geht</h3>
+  <p class="warum">Die Nummern sind die Routing-Tabelle von <code>advance</code>: die erste
+    Kante, deren Gates alle bestehen, gewinnt. Eine Kante ohne Gates fängt alles ab, was
+    hinter ihr steht — sie gehört ans Ende. Rückwärtskanten stehen nicht in der Tabelle
+    (ADR 0016).</p>
+
+  {{if .Router}}
+    <p class="warum">Vor der Tabelle entscheidet der Router <code>{{.Router.Run}}</code>.</p>
+  {{end}}
+
+  {{range .Edges}}
+  <div class="kante">
+    <div class="kopf">
+      <span class="platz">{{if .Backward}}zurück{{else}}{{.Order}}.{{end}}</span>
+      <span class="ziel">→ {{.To}}</span>
+      {{range .Gates}}<span class="tag">gate {{.}}</span>{{end}}
+      {{if .Assign}}<span class="tag">assign {{.Assign}}</span>{{end}}
+      {{range .Fanout}}<span class="tag">fanout {{.}}</span>{{end}}
+      {{if .RequireHuman}}<span class="tag mensch">nur Menschen</span>{{end}}
+      {{if .Backward}}<span class="tag zurueck">Nacharbeit</span>{{end}}
+      <span class="weg"><button onclick="kanteWeg('{{.From}}','{{.To}}')">entfernen</button></span>
+    </div>
+    <details>
+      <summary>bearbeiten</summary>
+      <textarea data-from="{{.From}}" data-to="{{.To}}" spellcheck="false">{{.Spec}}</textarea>
+      <div class="zeile">
+        <button onclick="kanteSpeichern(this)">Kante speichern</button>
+        <span class="hint">ersetzend — was hier fehlt, fehlt danach</span>
+      </div>
+    </details>
+  </div>
+  {{else}}
+  <p class="hint">Keine ausgehende Kante — von hier geht es nicht weiter.</p>
+  {{end}}
+
+  {{if .Ziele}}
+  <form class="zeile" style="margin-top:.8rem" onsubmit="kanteAnlegen(event)">
+    <select id="neues-ziel">{{range .Ziele}}<option>{{.}}</option>{{end}}</select>
+    <button type="submit">Kante anlegen</button>
+    <span class="hint">So entsteht eine Verzweigung.</span>
+  </form>
+  {{end}}
+</div>
+
+<div class="feld">
+  <h3>Was hier gilt</h3>
+  <p class="warum">Die Ebene „Spalte" der Kaskade (ADR 0017): <code>readonly</code> nimmt
+    jedes Schreibrecht, <code>grant</code> verengt zusätzlich, <code>brief</code> nennt den
+    Text oben. Leer heißt: keine Einschränkung.</p>
+  <textarea data-section="states" data-name="{{.Name}}" spellcheck="false">{{.Regel}}</textarea>
+  <div class="zeile">
+    <button onclick="eintragSpeichern(this)">speichern</button>
+    {{if .HatRegel}}<span class="weg"><button onclick="eintragWeg('states','{{.Name}}')">Einschränkung aufheben</button></span>{{end}}
+  </div>
+</div>
+
+<div class="feld">
+  <h3>Router</h3>
+  <p class="warum">Entscheidet bei <code>advance</code>, wohin es von hier geht — bevor die
+    Tabelle oben greift. Ein Protokoll-Prozess nach §4.3: stdout ist das Urteil.</p>
+  <textarea data-section="routers" data-name="{{.Name}}" spellcheck="false">{{if .Router}}{
+  "run": "{{.Router.Run}}"{{if .Router.Timeout}},
+  "timeout": "{{.Router.Timeout}}"{{end}}
+}{{else}}{
+  "run": "sh routers/{{.Name}}.sh"
+}{{end}}</textarea>
+  <div class="zeile">
+    <button onclick="eintragSpeichern(this)">speichern</button>
+    {{if .Router}}<span class="weg"><button onclick="eintragWeg('routers','{{.Name}}')">Router entfernen</button></span>{{end}}
+  </div>
+</div>
+
+<script>
+const SPALTE = {{.Name}};
+function kanteSpeichern(el) {
+  const ta = el.closest('details').querySelector('textarea');
+  let spec = ta.value.trim() || '{}';
+  try { JSON.parse(spec); } catch (e) {
+    document.getElementById('out').textContent = 'kein gültiges JSON: ' + e.message; return;
+  }
+  post('/api/transition/set', {from: ta.dataset.from, to: ta.dataset.to, spec: spec}).then(done);
+}
+function kanteWeg(from, to) {
+  if (!confirm('Kante ' + from + ' → ' + to + ' entfernen?')) { return; }
+  post('/api/transition/remove', {from: from, to: to}).then(done);
+}
+function kanteAnlegen(ev) {
+  ev.preventDefault();
+  post('/api/transition/set',
+    {from: SPALTE, to: document.getElementById('neues-ziel').value, spec: '{}'}).then(done);
+}
+function spalteWeg(state) {
+  const to = prompt('Spalte "' + state + '" entfernen. Wohin mit den Aufgaben darin?\n' +
+    'Leer lassen, wenn keine darin stehen.', '');
+  if (to === null) { return; }
+  post('/api/board/remove', to ? {state: state, to: to} : {state: state}).then(res => {
+    if (res.ok) { location.href = '/einstellungen/projekt'; return; }
+    done(res);
+  });
+}
+</script>
+{{end}}

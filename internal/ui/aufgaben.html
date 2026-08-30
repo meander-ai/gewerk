@@ -1,0 +1,171 @@
+{{template "kopf" .}}
+
+{{define "stil"}}
+  .zwei { display: flex; gap: 1.5rem; align-items: flex-start; }
+  .liste { flex: 0 0 17rem; position: sticky; top: 1rem; }
+  .liste .gruppe { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
+                   color: #888; margin: 1rem 0 .3rem; }
+  .liste .gruppe:first-child { margin-top: 0; }
+  .liste a { display: block; padding: .3rem .6rem; border-radius: 4px; font-size: .87rem;
+             text-decoration: none; color: inherit; }
+  .liste a:hover { background: #8882; }
+  .liste a.on { background: #8883; font-weight: 600; }
+  .liste a .id { font-family: ui-monospace, monospace; font-size: .78rem; color: #888;
+                 margin-right: .4rem; }
+  .liste .leer { padding: .25rem .6rem; color: #999; font-size: .82rem; }
+  .inhalt { flex: 1 1 auto; min-width: 0; }
+  .neu { display: flex; gap: .5rem; align-items: flex-end; margin-bottom: 1.2rem; }
+  .neu label { display: block; font-size: .78rem; color: #777; }
+  .neu .id { width: 4.5rem; }
+  .neu .titel { flex: 1; min-width: 0; }
+  .reiter { display: flex; gap: .1rem; margin: 0 0 1rem; border-bottom: 1px solid #8883; }
+  .reiter a { font-size: .87rem; padding: .3rem .8rem; text-decoration: none; color: #777;
+              border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .reiter a.on { color: inherit; font-weight: 600; border-bottom-color: #888; }
+  .lage { color: #777; font-size: .85rem; margin: -.4rem 0 1rem; }
+  .lage .zug { margin-left: .5rem; }
+  .abschnitt h3 .wer { font-weight: normal; font-size: .78rem; color: #777; margin-left: .5rem; }
+  .fehlt textarea { border-style: dashed; }
+{{end}}
+
+<div class="zwei">
+  <aside class="liste">
+    <form class="neu" style="display:block" onsubmit="anlegen(event)">
+      <label for="neu-titel">Neue Aufgabe</label>
+      <div style="display:flex;gap:.3rem">
+        <input class="id" id="neu-id" value="{{.NextID}}" required>
+        <input class="titel" id="neu-titel" placeholder="Titel" required>
+        <button type="submit">+</button>
+      </div>
+    </form>
+    {{range .Spalten}}
+      <div class="gruppe">{{.State}} ({{len .Tasks}})</div>
+      {{range .Tasks}}
+        <a href="/aufgabe/{{.ID}}"{{if eq .ID $.ID}} class="on"{{end}}><span class="id">{{.ID}}</span>{{.Title}}</a>
+      {{else}}
+        <div class="leer">—</div>
+      {{end}}
+    {{end}}
+  </aside>
+
+  <div class="inhalt">
+    {{if not .Task}}
+      <p class="hint">Links eine Aufgabe wählen.</p>
+    {{else}}
+      <div class="kopfzeile">
+        <input id="titel" value="{{.Title}}" data-alt="{{.Title}}" style="width:100%;font-size:1.05rem">
+      </div>
+      <div class="lage">
+        <code>{{.ID}}</code> · Spalte {{.State}} · <code>{{.Path}}</code>
+        <span class="zug">
+          {{if .CanAdvance}}<button class="adv" onclick="advance()">▸ weiter</button>{{end}}
+          {{range .Moves}}<button onclick="move('{{.}}')">{{.}}</button>{{end}}
+        </span>
+      </div>
+      {{if .Drift}}<div class="err">{{.Drift}}</div>{{end}}
+
+      <div class="reiter">
+        <a href="/aufgabe/{{.ID}}"{{if eq .Tab "text"}} class="on"{{end}}>Beschreibung</a>
+        <a href="/aufgabe/{{.ID}}?tab=kontext"{{if eq .Tab "kontext"}} class="on"{{end}}>Kontext</a>
+      </div>
+
+      {{if eq .Tab "text"}}
+        {{range .Sections}}
+        <div class="feld abschnitt{{if not .Present}} fehlt{{end}}">
+          <h3>{{.Name}}<span class="wer">
+            {{if .Wanted}}im Prompt von {{range $i, $r := .Wanted}}{{if $i}}, {{end}}{{$r}}{{end}}
+            {{else}}von keiner Rolle angefordert{{end}}
+            {{if not .Present}} · fehlt noch{{end}}
+          </span></h3>
+          <textarea data-section="{{.Name}}" data-alt="{{.Body}}" spellcheck="false">{{.Body}}</textarea>
+        </div>
+        {{end}}
+        <div class="zeile">
+          <button onclick="speichern()">Speichern</button>
+          <span class="hint" id="stand"></span>
+        </div>
+        <form class="neu" style="margin-top:1.5rem" onsubmit="abschnittAnlegen(event)">
+          <div>
+            <label for="neu-abschnitt">Neuer Abschnitt</label>
+            <input id="neu-abschnitt" placeholder="etwa Offene Fragen" required>
+          </div>
+          <button type="submit">anlegen</button>
+        </form>
+      {{else}}
+        {{if not .Roles}}
+          <p class="hint">Keine Rolle definiert — ohne eine gibt es keinen Kontext zu rendern.
+            Siehe <a href="/einstellungen/agent">Agenten</a>.</p>
+        {{else}}
+          <form class="neu" method="get" action="/aufgabe/{{.ID}}">
+            <input type="hidden" name="tab" value="kontext">
+            <div>
+              <label for="role">Rolle</label>
+              <select name="role" id="role" onchange="this.form.submit()">
+                {{range .Roles}}<option value="{{.}}"{{if eq . $.Role}} selected{{end}}>{{.}}</option>{{end}}
+              </select>
+            </div>
+            <div>
+              <label for="sicht">Sicht</label>
+              <select name="explain" id="sicht" onchange="this.form.submit()">
+                <option value=""{{if not $.Explain}} selected{{end}}>Prompt</option>
+                <option value="1"{{if $.Explain}} selected{{end}}>Warum</option>
+              </select>
+            </div>
+          </form>
+          {{if .View}}
+            <p class="hint">Spalte {{.View.State}} · ~{{.View.Tokens}} Token, davon
+              ~{{.View.StableTokens}} im cachefähigen Präfix.
+              {{if .Explain}}Ein Layer rendert nur, was der Scope der Rolle abdeckt.
+              {{else}}Genau das, was der Agent hier zu sehen bekommt.{{end}}</p>
+            <pre>{{if .Explain}}{{.Report}}{{else}}{{.View.Markdown}}{{end}}</pre>
+          {{end}}
+        {{end}}
+      {{end}}
+    {{end}}
+  </div>
+</div>
+
+{{template "fuss" .}}
+<script>
+const TASK = {{.ID}};
+
+function anlegen(ev) {
+  ev.preventDefault();
+  post('/api/task/create', {
+    task: document.getElementById('neu-id').value.trim(),
+    title: document.getElementById('neu-titel').value.trim()
+  }).then(res => {
+    if (res.ok) { location.href = '/aufgabe/' + encodeURIComponent(res.data.ID); return; }
+    done(res);
+  });
+}
+// Gespeichert wird nur, was sich geändert hat: jedes Feld trägt seinen
+// Ausgangswert bei sich. Sonst schriebe ein Klick jeden Abschnitt neu.
+function geaendert() {
+  const out = [];
+  const t = document.getElementById('titel');
+  if (t && t.value.trim() !== t.dataset.alt) { out.push({title: t.value.trim()}); }
+  document.querySelectorAll('textarea[data-section]').forEach(el => {
+    if (el.value !== el.dataset.alt) { out.push({section: el.dataset.section, text: el.value}); }
+  });
+  return out;
+}
+async function speichern() {
+  const stand = document.getElementById('stand');
+  const offen = geaendert();
+  if (!offen.length) { stand.textContent = 'nichts geändert'; return; }
+  for (const feld of offen) {
+    const res = await post('/api/task/edit', Object.assign({task: TASK}, feld));
+    if (!res.ok) { done(res); return; }
+  }
+  location.reload();
+}
+function abschnittAnlegen(ev) {
+  ev.preventDefault();
+  const name = document.getElementById('neu-abschnitt').value.trim();
+  if (!name) { return; }
+  post('/api/task/edit', {task: TASK, section: name, text: ''}).then(done);
+}
+function move(to) { post('/api/task/move', {task: TASK, to: to}).then(done); }
+function advance()  { post('/api/task/advance', {task: TASK}).then(done); }
+</script>

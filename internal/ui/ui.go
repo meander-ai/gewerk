@@ -64,9 +64,8 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("/einstellungen", s.einstellungen)
 	mux.HandleFunc("/einstellungen/", s.einstellungen)
-	mux.HandleFunc("/einstellungen/workflow", s.workflow)
-	mux.HandleFunc("/aufgabe/", s.aufgabe)
-	mux.HandleFunc("/kontext", s.kontext)
+	mux.HandleFunc("/aufgabe", s.aufgaben)
+	mux.HandleFunc("/aufgabe/", s.aufgaben)
 	mux.HandleFunc("/", s.board)
 	return mux
 }
