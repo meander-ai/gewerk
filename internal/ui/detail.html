@@ -1,7 +1,7 @@
 {{define "d-agent"}}
-<h2>{{.Name}}<span class="weg"><button onclick="rolleWeg('{{.Name}}')">Agent entfernen</button></span></h2>
+<h2><span class="punkt" style="background:{{farbe .Name}}"></span>{{.Name}}<span class="weg"><button onclick="rolleWeg('{{.Name}}')">Agent entfernen</button></span></h2>
 <p class="warum">
-  {{if .Gewerke}}Im Gewerk {{range $i, $g := .Gewerke}}{{if $i}}, {{end}}<a href="/einstellungen/gewerk/{{$g}}">{{$g}}</a>{{end}}.
+  {{if .Gewerke}}Im Gewerk {{range $i, $g := .Gewerke}}{{if $i}}, {{end}}<a href="/einstellungen/gewerk/{{$g}}"><span class="punkt klein" style="background:{{farbe $g}}"></span>{{$g}}</a>{{end}}.
   {{else}}In keinem Gewerk — ohne eines findet <code>next</code> für diesen Agenten nur Arbeit
   über ein <code>assign</code> an einer Kante.{{end}}
   {{if .ActsIn}} Holt Arbeit in {{range $i, $s := .ActsIn}}{{if $i}}, {{end}}<code>{{$s}}</code>{{end}}.{{end}}
@@ -38,7 +38,7 @@ function rolleWeg(name) {
 {{end}}
 
 {{define "d-gewerk"}}
-<h2>{{.Name}}<span class="weg"><button onclick="eintragWeg('gewerke','{{.Name}}')">Gewerk entfernen</button></span></h2>
+<h2><span class="punkt" style="background:{{farbe .Name}}"></span>{{.Name}}<span class="weg"><button onclick="eintragWeg('gewerke','{{.Name}}')">Gewerk entfernen</button></span></h2>
 <p class="warum">Ein Gewerk gruppiert Agenten und ist für Spalten zuständig (ADR 0017).
   Es <strong>gewährt nichts</strong> — sein <code>grant</code> verengt, was seine Agenten
   in diesen Spalten sehen.</p>
@@ -124,7 +124,7 @@ function boardSpeichern() {
 {{end}}
 
 {{define "d-spalte"}}
-<h2>{{.Name}}{{if and (ne .Name .Start) (ne .Name .End)}}<span class="weg"><button
+<h2><span class="punkt" style="background:{{farbe .Name}}"></span>{{.Name}}{{if and (ne .Name .Start) (ne .Name .End)}}<span class="weg"><button
   onclick="spalteWeg('{{.Name}}')">Spalte entfernen</button></span>{{end}}</h2>
 <p class="warum">
   {{range $i, $s := .States}}{{if $i}} → {{end}}{{if eq $s $.Name}}<strong>{{$s}}</strong>{{else}}{{$s}}{{end}}{{end}}
@@ -144,26 +144,60 @@ function boardSpeichern() {
     <p class="warum">Vor der Tabelle entscheidet der Router <code>{{.Router.Run}}</code>.</p>
   {{end}}
 
-  {{range .Edges}}
-  <div class="kante">
+  {{range .Kanten}}
+  <div class="kante" data-from="{{.From}}" data-to="{{.To}}" data-spec="{{.SpecOhneGates}}"
+       style="border-left:3px solid {{farbe .To}}">
     <div class="kopf">
       <span class="platz">{{if .Backward}}zurück{{else}}{{.Order}}.{{end}}</span>
       <span class="ziel">→ {{.To}}</span>
-      {{range .Gates}}<span class="tag">gate {{.}}</span>{{end}}
-      {{if .Assign}}<span class="tag">assign {{.Assign}}</span>{{end}}
-      {{range .Fanout}}<span class="tag">fanout {{.}}</span>{{end}}
-      {{if .RequireHuman}}<span class="tag mensch">nur Menschen</span>{{end}}
       {{if .Backward}}<span class="tag zurueck">Nacharbeit</span>{{end}}
-      <span class="weg"><button onclick="kanteWeg('{{.From}}','{{.To}}')">entfernen</button></span>
+      <label class="an"><input type="checkbox" class="k-human" {{if .RequireHuman}}checked{{end}}
+        onchange="kanteSpeichern(this)"> nur Menschen</label>
+      <label class="an">zuweisen
+        <select class="k-assign" onchange="kanteSpeichern(this)">
+          <option value="">—</option>
+          {{$a := .Assign}}{{range $.Rollen}}<option{{if eq . $a}} selected{{end}}>{{.}}</option>{{end}}
+        </select>
+      </label>
+      <span class="weg"><button onclick="kanteWeg(this)">Kante entfernen</button></span>
     </div>
-    <details>
-      <summary>bearbeiten</summary>
-      <textarea data-from="{{.From}}" data-to="{{.To}}" spellcheck="false">{{.Spec}}</textarea>
+
+    {{range .Gates}}
+    <div class="gate" data-name="{{.Name}}">
       <div class="zeile">
-        <button onclick="kanteSpeichern(this)">Kante speichern</button>
-        <span class="hint">ersetzend — was hier fehlt, fehlt danach</span>
+        <input class="g-name" value="{{.Name}}" placeholder="Name">
+        <select class="g-type" onchange="gateFelder(this)">
+          {{$t := .Type}}{{range $.GateTypen}}<option{{if eq . $t}} selected{{end}}>{{.}}</option>{{end}}
+        </select>
+        <span class="weg"><button onclick="gateWeg(this)">entfernen</button></span>
       </div>
-    </details>
+      <div class="zeile nur-cmd">
+        <label>Kommando <input class="g-run" value="{{.Run}}" placeholder="go test ./..."></label>
+      </div>
+      <div class="zeile nur-artifact nur-quorum">
+        <label>Datei <input class="g-artifact" value="{{.Artifact}}"
+          placeholder="review-${role}.md"></label>
+      </div>
+      <div class="zeile nur-artifact">
+        <label>Abschnitte <input class="g-sections" value="{{.SectionsCSV}}"
+          placeholder="Urteil, Begründung"></label>
+      </div>
+      <div class="zeile nur-quorum">
+        <label>verlangt <input class="g-require" value="{{.Require}}" placeholder="all oder 2"></label>
+        <label>blockiert bei <input class="g-blockon" value="{{.BlockOn}}" placeholder="any_reject"></label>
+        <label>Ablehnung erkannt an <input class="g-reject" value="{{.Reject}}" placeholder="ABGELEHNT"></label>
+      </div>
+      <div class="zeile">
+        <button onclick="gateSpeichern(this)">Gate speichern</button>
+        <span class="hint g-hint"></span>
+      </div>
+    </div>
+    {{end}}
+
+    <div class="zeile">
+      <button onclick="gateAnlegen(this)">+ Gate</button>
+      <span class="hint">Ein Gate urteilt über diesen einen Übergang (§4.3).</span>
+    </div>
   </div>
   {{else}}
   <p class="hint">Keine ausgehende Kante — von hier geht es nicht weiter.</p>
@@ -208,17 +242,75 @@ function boardSpeichern() {
 
 <script>
 const SPALTE = {{.Name}};
-function kanteSpeichern(el) {
-  const ta = el.closest('details').querySelector('textarea');
-  let spec = ta.value.trim() || '{}';
-  try { JSON.parse(spec); } catch (e) {
-    document.getElementById('out').textContent = 'kein gültiges JSON: ' + e.message; return;
-  }
-  post('/api/transition/set', {from: ta.dataset.from, to: ta.dataset.to, spec: spec}).then(done);
+
+// Welche Felder ein Gate hat, hängt an seinem Typ (§4.3). Die Felder stehen
+// alle im HTML und werden hier ein- und ausgeblendet — so bleibt der Zustand
+// erhalten, wenn jemand den Typ versehentlich umstellt und zurückstellt.
+function gateFelder(sel) {
+  const g = sel.closest('.gate'), typ = sel.value;
+  g.querySelectorAll('.zeile').forEach(z => {
+    const nur = [...z.classList].filter(c => c.startsWith('nur-'));
+    if (nur.length) { z.style.display = nur.includes('nur-' + typ) ? '' : 'none'; }
+  });
 }
-function kanteWeg(from, to) {
-  if (!confirm('Kante ' + from + ' → ' + to + ' entfernen?')) { return; }
-  post('/api/transition/remove', {from: from, to: to}).then(done);
+document.querySelectorAll('.g-type').forEach(gateFelder);
+
+function gateSpeichern(el) {
+  const g = el.closest('.gate'), k = g.closest('.kante');
+  const v = c => (g.querySelector(c) || {}).value || '';
+  const typ = v('.g-type'), name = v('.g-name').trim();
+  if (!name) { g.querySelector('.g-hint').textContent = 'ein Gate braucht einen Namen'; return; }
+  const spec = {type: typ};
+  if (typ === 'cmd') { spec.run = v('.g-run'); }
+  if (typ === 'artifact' || typ === 'quorum') { spec.artifact = v('.g-artifact'); }
+  if (typ === 'artifact') {
+    const s = v('.g-sections').split(',').map(x => x.trim()).filter(Boolean);
+    if (s.length) { spec.sections = s; }
+  }
+  if (typ === 'quorum') {
+    if (v('.g-require')) { spec.require = v('.g-require'); }
+    if (v('.g-blockon')) { spec.blockOn = v('.g-blockon'); }
+    if (v('.g-reject'))  { spec.reject  = v('.g-reject'); }
+  }
+  // Umbenennen heißt: unter dem alten Namen weg, unter dem neuen hin. Der
+  // Name ist die Kennung, und eine Kennung ändert man nicht im Vorbeigehen.
+  const alt = g.dataset.name;
+  const setzen = () => post('/api/gate/set',
+    {from: k.dataset.from, to: k.dataset.to, name: name, spec: JSON.stringify(spec)}).then(done);
+  if (alt && alt !== name) {
+    post('/api/gate/remove', {from: k.dataset.from, to: k.dataset.to, name: alt})
+      .then(res => res.ok ? setzen() : done(res));
+    return;
+  }
+  setzen();
+}
+function gateWeg(el) {
+  const g = el.closest('.gate'), k = g.closest('.kante');
+  if (!confirm('Gate "' + g.dataset.name + '" entfernen?')) { return; }
+  post('/api/gate/remove', {from: k.dataset.from, to: k.dataset.to, name: g.dataset.name}).then(done);
+}
+function gateAnlegen(el) {
+  const k = el.closest('.kante');
+  const name = prompt('Name des Gates:');
+  if (!name) { return; }
+  post('/api/gate/set', {from: k.dataset.from, to: k.dataset.to, name: name,
+    spec: JSON.stringify({type: 'cmd', run: 'true'})}).then(done);
+}
+
+// Zuweisung und requireHuman sind Eigenschaften der Kante, nicht des Gates.
+// Sie ersetzen die Kante — deshalb müssen die Gates mitgeschickt werden.
+function kanteSpeichern(el) {
+  const k = el.closest('.kante');
+  const spec = JSON.parse(k.dataset.spec || '{}');
+  spec.assign = k.querySelector('.k-assign').value || undefined;
+  spec.requireHuman = k.querySelector('.k-human').checked || undefined;
+  post('/api/transition/set',
+    {from: k.dataset.from, to: k.dataset.to, spec: JSON.stringify(spec)}).then(done);
+}
+function kanteWeg(el) {
+  const k = el.closest('.kante');
+  if (!confirm('Kante ' + k.dataset.from + ' → ' + k.dataset.to + ' entfernen?')) { return; }
+  post('/api/transition/remove', {from: k.dataset.from, to: k.dataset.to}).then(done);
 }
 function kanteAnlegen(ev) {
   ev.preventDefault();
@@ -236,3 +328,4 @@ function spalteWeg(state) {
 }
 </script>
 {{end}}
+

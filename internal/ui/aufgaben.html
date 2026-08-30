@@ -39,7 +39,7 @@
       </div>
     </form>
     {{range .Spalten}}
-      <div class="gruppe">{{.State}} ({{len .Tasks}})</div>
+      <div class="gruppe"><span class="punkt klein" style="background:{{farbe .State}}"></span>{{.State}} ({{len .Tasks}})</div>
       {{range .Tasks}}
         <a href="/aufgabe/{{.ID}}"{{if eq .ID $.ID}} class="on"{{end}}><span class="id">{{.ID}}</span>{{.Title}}</a>
       {{else}}

@@ -21,7 +21,19 @@
                    resize: vertical; min-height: 8rem; margin-top: .3rem; }
   .feld .zeile { display: flex; gap: .5rem; align-items: center; margin-top: .4rem; }
   .feld { margin-bottom: 1.6rem; }
-  .kante { border-top: 1px solid #8883; padding: .6rem 0 .2rem; }
+  /* float wirkt nicht in einem Flex-Container; dort schiebt margin. */
+  .kopf .weg, .zeile .weg { float: none; margin-left: auto; }
+  .punkt { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%;
+           margin-right: .45rem; vertical-align: baseline; }
+  .punkt.klein { width: .45rem; height: .45rem; margin-right: .3rem; }
+  .gate { border-top: 1px dashed #8884; padding: .5rem 0 .2rem; margin-left: 3.5rem; }
+  .gate .zeile { flex-wrap: wrap; }
+  .gate label { font-size: .8rem; color: #777; display: flex; gap: .3rem; align-items: center; }
+  .gate input { font-size: .8rem; }
+  .gate .g-name { width: 9rem; font-weight: 600; }
+  .gate .g-run, .gate .g-artifact { width: 20rem; max-width: 50vw; }
+  label.an { font-size: .78rem; color: #777; display: inline-flex; gap: .25rem; align-items: center; }
+  .kante { border-top: 1px solid #8883; padding: .6rem 0 .6rem .8rem; margin-bottom: .4rem; }
   .kante:first-of-type { border-top: 0; }
   .kante .kopf { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
   .platz { font-family: ui-monospace, monospace; font-size: .8rem; color: #999; min-width: 3.5rem; }

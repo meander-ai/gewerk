@@ -388,6 +388,37 @@ var commands = []Command{
 		Human: edgeChangeHuman,
 	},
 	{
+		Name:    "gate.set",
+		Summary: "setzt ein Gate an einer Kante",
+		Args: []Arg{
+			{Name: "from", Type: TypeStateRef, Required: true, Desc: "Ausgangsspalte"},
+			{Name: "to", Type: TypeStateRef, Required: true, Desc: "Zielspalte"},
+			{Name: "name", Type: TypeStr, Required: true, Desc: "Name des Gates; darüber wird es adressiert"},
+			{Name: "spec", Type: TypeStr, Desc: `{"type": "cmd", "run": "go test ./..."}`},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.SetGate(a.Str("from"), a.Str("to"), a.Str("name"), a.Str("spec"))
+		},
+		Human: edgeChangeHuman,
+	},
+	{
+		Name:    "gate.remove",
+		Summary: "nimmt ein Gate von einer Kante",
+		Args: []Arg{
+			{Name: "from", Type: TypeStateRef, Required: true, Desc: "Ausgangsspalte"},
+			{Name: "to", Type: TypeStateRef, Required: true, Desc: "Zielspalte"},
+			{Name: "name", Type: TypeStr, Required: true, Desc: "Name des Gates"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.RemoveGate(a.Str("from"), a.Str("to"), a.Str("name"))
+		},
+		Human: edgeChangeHuman,
+	},
+	{
 		Name:    "config.set",
 		Summary: "setzt einen Eintrag in scopes, bundles, runners oder routers",
 		Args: []Arg{

@@ -242,3 +242,95 @@ func TestSpalteMitZustandsblockZeigtAufDenHandgriff(t *testing.T) {
 		t.Errorf("die Meldung nennt den Handgriff nicht: %v", err)
 	}
 }
+
+// TestGateSetzenUndEntfernen — ein Gate wird über seinen Namen adressiert,
+// und der kommt aus dem Aufruf. Käme er aus der Beschreibung, änderte sich die
+// Identität eines cmd-Gates, sobald jemand sein `run` bearbeitet: die Kennung
+// leitet sich dort aus der Kommandozeile ab, und aus einer Änderung würde ein
+// zweites Gate.
+func TestGateSetzenUndEntfernen(t *testing.T) {
+	p := setup(t, mitScopes)
+
+	if _, err := p.SetGate("backlog", "doing", "tests",
+		`{"type":"cmd","run":"go test ./..."}`); err != nil {
+		t.Fatal(err)
+	}
+	p = reopen(t, p)
+	tr, _ := p.Config.Transition("backlog", "doing")
+	if len(tr.Gates) != 1 || tr.Gates[0].ID() != "tests" {
+		t.Fatalf("gates = %+v", tr.Gates)
+	}
+
+	// Dasselbe Gate erneut setzen ersetzt, es legt kein zweites an — auch
+	// wenn sich `run` geändert hat.
+	if _, err := p.SetGate("backlog", "doing", "tests",
+		`{"type":"cmd","run":"go test -race ./..."}`); err != nil {
+		t.Fatal(err)
+	}
+	p = reopen(t, p)
+	tr, _ = p.Config.Transition("backlog", "doing")
+	if len(tr.Gates) != 1 {
+		t.Fatalf("aus einer Änderung wurde ein zweites Gate: %+v", tr.Gates)
+	}
+	if !strings.Contains(tr.Gates[0].Run, "-race") {
+		t.Fatalf("run = %q", tr.Gates[0].Run)
+	}
+
+	// Ein zweites mit eigenem Namen kommt dazu.
+	if _, err := p.SetGate("backlog", "doing", "lint", `{"type":"cmd","run":"golangci-lint run"}`); err != nil {
+		t.Fatal(err)
+	}
+	p = reopen(t, p)
+	if tr, _ := p.Config.Transition("backlog", "doing"); len(tr.Gates) != 2 {
+		t.Fatalf("gates = %+v", tr.Gates)
+	}
+
+	if _, err := p.RemoveGate("backlog", "doing", "tests"); err != nil {
+		t.Fatal(err)
+	}
+	p = reopen(t, p)
+	tr, _ = p.Config.Transition("backlog", "doing")
+	if len(tr.Gates) != 1 || tr.Gates[0].ID() != "lint" {
+		t.Fatalf("gates = %+v", tr.Gates)
+	}
+}
+
+// TestUngueltigesGateWirdAbgelehnt: §4.3 kennt drei Typen, und jeder hat seine
+// eigenen Pflichtfelder. Ein Gate, das nie läuft, soll nicht durchrutschen.
+func TestUngueltigesGateWirdAbgelehnt(t *testing.T) {
+	p := setup(t, mitScopes)
+	for _, tc := range []struct{ name, spec, want string }{
+		{"cmd ohne run", `{"type":"cmd"}`, "`run` fehlt"},
+		{"artifact ohne datei", `{"type":"artifact"}`, "`artifact` fehlt"},
+		{"quorum ohne fanout", `{"type":"quorum","artifact":"x.md"}`, "ohne `fanout`"},
+		{"unbekannter typ", `{"type":"telepathie"}`, "unbekannter Gate-Typ"},
+		{"kein json", `nicht json`, "kein gültiges JSON"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := p.SetGate("backlog", "doing", "x", tc.spec)
+			if err == nil {
+				t.Fatal("angenommen")
+			}
+			if !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("Fehler %q enthält nicht %q", err, tc.want)
+			}
+		})
+	}
+	// Und nichts davon ist hängengeblieben.
+	if tr, _ := p.Config.Transition("backlog", "doing"); len(tr.Gates) != 0 {
+		t.Fatalf("ein abgelehntes Gate steht in der Config: %+v", tr.Gates)
+	}
+}
+
+// TestGateAnUnbekannterKante nennt, was es nicht gibt.
+func TestGateAnUnbekannterKante(t *testing.T) {
+	p := setup(t, mitScopes)
+	if _, err := p.SetGate("backlog", "done", "x", `{"type":"cmd","run":"true"}`); err == nil {
+		t.Fatal("angenommen")
+	} else if !strings.Contains(err.Error(), "keine Kante") {
+		t.Errorf("Fehler = %v", err)
+	}
+	if _, err := p.RemoveGate("backlog", "doing", "gibtsnicht"); err == nil {
+		t.Fatal("ein Gate wurde entfernt, das es nicht gibt")
+	}
+}

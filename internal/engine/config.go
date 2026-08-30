@@ -173,3 +173,33 @@ func (p *Project) SetBoardMeta(spec string) (*EntryChange, error) {
 	return &EntryChange{Op: "set", Section: "board", Name: "board",
 		Names: []string{next.Board.Brief}, Path: config.Path(p.Root)}, nil
 }
+
+// SetGate setzt ein Gate an einer Kante.
+func (p *Project) SetGate(from, to, name, spec string) (*EdgeChange, error) {
+	next, err := p.Config.WithGate(from, to, name, spec)
+	if err != nil {
+		return nil, &Error{Code: CodeConfigInvalid, Message: err.Error(),
+			Hint: `ein Gate ist {"type": "cmd", "run": "..."} oder artifact/quorum — §4.3`}
+	}
+	return p.saveEdges(next, "gate", from, to)
+}
+
+// RemoveGate nimmt ein Gate von einer Kante.
+func (p *Project) RemoveGate(from, to, name string) (*EdgeChange, error) {
+	next, err := p.Config.WithoutGate(from, to, name)
+	if err != nil {
+		return nil, &Error{Code: CodeConfigInvalid, Message: err.Error(),
+			Hint: "transitions stehen in " + config.Path(p.Root)}
+	}
+	return p.saveEdges(next, "gate", from, to)
+}
+
+// saveEdges schreibt eine geänderte Kantenliste.
+func (p *Project) saveEdges(next *config.Config, op, from, to string) (*EdgeChange, error) {
+	if err := next.Save(p.Root, "transitions"); err != nil {
+		return nil, err
+	}
+	p.Config = next
+	return &EdgeChange{Op: op, From: from, To: to,
+		Edges: edgeNames(next), Path: config.Path(p.Root)}, nil
+}

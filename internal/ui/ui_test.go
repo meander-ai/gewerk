@@ -702,3 +702,78 @@ func TestEinstellungenOhneBereich(t *testing.T) {
 		t.Error("/einstellungen führt nicht auf die Projektseite")
 	}
 }
+
+// TestGateEditorHatTypischeFelder: ein Gate als rohes JSON zu bearbeiten war
+// zu grob — §4.3 kennt drei Typen mit je eigenen Pflichtfeldern, und welches
+// Feld zu welchem Typ gehört, sollte die Seite wissen und nicht der Nutzer.
+func TestGateEditorHatTypischeFelder(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [
+	    {"from": "backlog", "to": "doing", "gates": [{"name": "tests", "run": "go test ./..."}]},
+	    {"from": "doing", "to": "done"}
+	  ],
+	  "roles": {"dev": {"commands": ["next"]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p := seite(t, s, "/einstellungen/spalte/backlog")
+	for _, braucht := range []string{
+		"g-name", "g-type", "g-run", // cmd
+		"g-artifact", "g-sections", // artifact
+		"g-require", "g-blockon", "g-reject", // quorum
+		"gateSpeichern(", "gateWeg(", "gateAnlegen(",
+		"go test ./...",       // der vorhandene Wert steht im Feld
+		"k-assign", "k-human", // die Kante selbst, nicht als JSON
+	} {
+		if !strings.Contains(p, braucht) {
+			t.Errorf("der Gate-Editor kennt %q nicht", braucht)
+		}
+	}
+
+	// Und er schreibt wirklich.
+	if code, env := post(t, s, Route("gate.set"), map[string]any{
+		"from": "backlog", "to": "doing", "name": "lint",
+		"spec": `{"type":"cmd","run":"golangci-lint run"}`}); code != http.StatusOK {
+		t.Fatalf("gate.set: %d %+v", code, env.Error)
+	}
+	if !strings.Contains(seite(t, s, "/einstellungen/spalte/backlog"), "golangci-lint run") {
+		t.Error("das neue Gate steht nicht auf der Seite")
+	}
+	if code, env := post(t, s, Route("gate.remove"), map[string]any{
+		"from": "backlog", "to": "doing", "name": "lint"}); code != http.StatusOK {
+		t.Fatalf("gate.remove: %d %+v", code, env.Error)
+	}
+}
+
+// TestFarbenSindAbgeleitetUndStabil: derselbe Name ergibt überall denselben
+// Ton. Konfiguriert wäre eine Farbe ein Feld mehr, das nichts entscheidet —
+// und das erste, das jemand vergisst.
+func TestFarbenSindAbgeleitetUndStabil(t *testing.T) {
+	a, b := farbe("entwurf"), farbe("entwurf")
+	if a != b {
+		t.Fatalf("derselbe Name ergibt zwei Farben: %s / %s", a, b)
+	}
+	if farbe("entwurf") == farbe("review") {
+		t.Error("zwei Namen ergeben dieselbe Farbe — dann trägt sie keine Auskunft")
+	}
+	if !strings.HasPrefix(string(a), "hsl(") {
+		t.Fatalf("farbe = %q", a)
+	}
+
+	s, _ := server(t)
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	// Auf dem Board trägt jede Spalte ihre Farbe.
+	if !strings.Contains(get(t, s), string(farbe("backlog"))) {
+		t.Error("die Spaltenfarbe steht nicht auf dem Board")
+	}
+	// In der Seitenleiste auch.
+	if !strings.Contains(seite(t, s, "/einstellungen/projekt"), string(farbe("doing"))) {
+		t.Error("die Seitenleiste färbt die Spalten nicht")
+	}
+}

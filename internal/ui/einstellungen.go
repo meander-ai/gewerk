@@ -47,6 +47,10 @@ type navPunkt struct {
 	URL    string
 	Zusatz string
 	Aktiv  bool
+	// Farbig bekommen die Punkte, die eine Sache benennen — Spalten, Gewerke,
+	// Agenten. Die festen Punkte („Scopes", „Runner") nicht: eine Farbe an
+	// einer Überschrift bedeutet nichts.
+	Farbig bool
 }
 
 // einstellungen bedient jede Unterseite.
@@ -183,7 +187,7 @@ func navGruppen(c *config.Config, bereich, name string) []navGruppe {
 		out := make([]navPunkt, 0, len(namen))
 		for _, n := range namen {
 			p := navPunkt{Name: n, URL: "/einstellungen/" + art + "/" + n,
-				Aktiv: bereich == art && name == n}
+				Aktiv: bereich == art && name == n, Farbig: true}
 			if zusatz != nil {
 				p.Zusatz = zusatz(n)
 			}
@@ -257,6 +261,36 @@ func vorlagen() map[string]string {
 	}
 }
 
+// kanteView ist eine Kante samt allem, was der Editor braucht.
+type kanteView struct {
+	registry.EdgeView
+	Assign       string
+	RequireHuman bool
+	Gates        []gateView
+	// SpecOhneGates ist die Kante ohne ihre Gates. `transition set` ersetzt
+	// die ganze Kante; wer nur die Zuweisung ändert, würde sonst die Gates
+	// mit wegwerfen.
+	SpecOhneGates string
+}
+
+// gateView ist ein Gate mit seinen Feldern einzeln.
+type gateView struct {
+	config.Gate
+	Name        string
+	Type        string
+	SectionsCSV string
+}
+
+// gateTypen sind die Typen aus §4.3.
+var gateTypen = []string{config.GateTypeCmd, config.GateTypeArtifact, config.GateTypeQuorum}
+
+func gateTyp(g config.Gate) string {
+	if g.Type == "" {
+		return config.GateTypeCmd
+	}
+	return g.Type
+}
+
 // spalteDetail baut die Seite einer Spalte.
 //
 // Kanten, Router und Rechte standen bisher an drei Stellen — der Workflow als
@@ -274,11 +308,29 @@ func (s *Server) spalteDetail(ctx *registry.Ctx, name string) (template.HTML, er
 	}
 	cfg := ctx.Project.Config
 
-	var edges []registry.EdgeView
+	// Die Kanten mit ihren Gates in voller Form: der Editor braucht die
+	// typabhängigen Felder einzeln, nicht als JSON-Klumpen.
+	var edges []kanteView
 	for _, e := range wf.Edges {
-		if e.From == name {
-			edges = append(edges, e)
+		if e.From != name {
+			continue
 		}
+		k := kanteView{EdgeView: e}
+		if tr, ok := cfg.Transition(e.From, e.To); ok {
+			k.Assign, k.RequireHuman = tr.Assign, tr.RequireHuman
+			for _, g := range tr.Gates {
+				k.Gates = append(k.Gates, gateView{Gate: g, Name: g.ID(),
+					Type: gateTyp(g), SectionsCSV: strings.Join(g.Sections, ", ")})
+			}
+			// Ohne Gates: der Rest der Kante, den ein Klick auf eine
+			// Auswahlliste mitschicken muss, ohne die Gates zu verlieren.
+			ohne := *tr
+			ohne.From, ohne.To, ohne.Gates = "", "", nil
+			if raw, err := json.Marshal(ohne); err == nil {
+				k.SpecOhneGates = string(raw)
+			}
+		}
+		edges = append(edges, k)
 	}
 	var router *registry.NamedRoute
 	for i := range wf.Routers {
@@ -306,7 +358,8 @@ func (s *Server) spalteDetail(ctx *registry.Ctx, name string) (template.HTML, er
 
 	return exec("d-spalte", map[string]any{
 		"Name": name, "States": wf.States, "Start": wf.Start, "End": wf.End,
-		"Edges": edges, "Ziele": ziele, "Router": router,
+		"Kanten": edges, "Ziele": ziele, "Router": router,
+		"Rollen": cfg.RoleNames(), "GateTypen": gateTypen,
 		"Regel": string(regel), "HatRegel": hatRegel,
 		"Brief": briefOrEmpty(brief, config.LevelState, name),
 	})

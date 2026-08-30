@@ -49,7 +49,7 @@
 
 <div class="board">
 {{range .Columns}}
-  <div class="col">
+  <div class="col" style="border-top:3px solid {{farbe .State}}">
     <h2><span class="name">{{.State}} ({{len .Tasks}})</span></h2>
     {{if not .Tasks}}<div class="empty">—</div>{{end}}
     {{$state := .State}}

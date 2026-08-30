@@ -7,7 +7,7 @@
                    color: #888; margin: 1rem 0 .3rem; }
   .liste .gruppe:first-child { margin-top: 0; }
   .liste a { display: block; padding: .25rem .6rem; border-radius: 4px; font-size: .87rem;
-             text-decoration: none; color: inherit; }
+             text-decoration: none; color: inherit; border-left: 3px solid transparent; }
   .liste a:hover { background: #8882; }
   .liste a.on { background: #8883; font-weight: 600; }
   .liste a .zusatz { float: right; color: #888; font-size: .78rem; font-weight: normal; }
@@ -28,7 +28,7 @@
     {{range .Gruppen}}
       <div class="gruppe">{{.Titel}}</div>
       {{range .Punkte}}
-        <a href="{{.URL}}"{{if .Aktiv}} class="on"{{end}}>{{.Name}}{{if .Zusatz}}<span class="zusatz">{{.Zusatz}}</span>{{end}}</a>
+        <a href="{{.URL}}"{{if .Aktiv}} class="on"{{end}}{{if .Farbig}} style="border-left:3px solid {{farbe .Name}}"{{end}}>{{.Name}}{{if .Zusatz}}<span class="zusatz">{{.Zusatz}}</span>{{end}}</a>
       {{else}}
         <div class="leer">— noch keine —</div>
       {{end}}

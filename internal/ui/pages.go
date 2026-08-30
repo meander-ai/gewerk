@@ -3,6 +3,7 @@ package ui
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"net/http"
 	"sort"
@@ -22,7 +23,29 @@ var chromeHTML string
 // Kopien davon liefen binnen einer Änderung auseinander, und die Abweichung
 // fiele erst dem Nutzer auf.
 func page(name, body string) *template.Template {
-	return template.Must(template.New(name).Parse(chromeHTML + body))
+	return template.Must(template.New(name).Funcs(funcs).Parse(chromeHTML + body))
+}
+
+// funcs sind die Helfer, die jede Vorlage kennt.
+var funcs = template.FuncMap{"farbe": farbe}
+
+// farbe gibt jedem Namen eine eigene, stabile Farbe.
+//
+// Abgeleitet statt konfiguriert: derselbe Name ergibt immer denselben Ton,
+// über alle Seiten und ohne dass irgendwo eine Farbe gepflegt werden muss. Ein
+// `color`-Feld in der Config wäre ein Feld mehr, das nichts entscheidet — und
+// es wäre das erste, das jemand vergisst.
+//
+// Nur der Farbton wird bestimmt; Sättigung und Helligkeit bleiben fest, damit
+// die Farbe in beiden Themen lesbar ist und nie Text trägt, sondern immer nur
+// Kante oder Punkt.
+func farbe(name string) template.CSS {
+	var h uint32 = 2166136261
+	for i := 0; i < len(name); i++ {
+		h ^= uint32(name[i])
+		h *= 16777619
+	}
+	return template.CSS(fmt.Sprintf("hsl(%d 55%% 55%%)", h%360))
 }
 
 // chrome ist, was jede Seite für Kopf und Navigation braucht.
