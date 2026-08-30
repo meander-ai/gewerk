@@ -120,13 +120,16 @@ func Build(req Request) (*Result, error) {
 		return nil, fmt.Errorf("rolle %q ist nicht definiert (bekannt: %s)",
 			req.Role, strings.Join(req.Config.RoleNames(), ", "))
 	}
-	access, err := req.Config.Access(req.Role, req.State)
+	access, err := req.Config.Access(config.Subject{
+		Role: req.Role, State: req.State, TaskGrant: req.Task.Grant,
+	})
 	if err != nil {
 		return nil, err
 	}
 
 	rep := &Report{Task: req.Task.ID, Role: req.Role, State: req.State,
-		cfg: req.Config, roleRead: req.Config.RoleRead(req.Role)}
+		cfg: req.Config, roleRead: req.Config.RoleRead(req.Role),
+		Cascade: cascadeLines(req.Config, req.Role, req.State, req.Task.Grant)}
 	in := render.Input{
 		Role: req.Role,
 		Task: render.Task{
@@ -138,6 +141,21 @@ func Build(req Request) (*Result, error) {
 	}
 
 	seen := map[string]bool{}
+
+	// Die Kaskade zuerst: Board, dann die zuständigen Gewerke, dann die
+	// Spalte — allgemein nach speziell (ADR 0017). Sie ist nicht Teil von
+	// `layers`, weil sie nicht der Rolle gehört: eine Aufgabe *ist* in einer
+	// Spalte, ein Agent *ist* in seinem Gewerk. Wäre der Beitrag der Spalte
+	// pro Rolle abwählbar, könnte eine Rolle die Regeln ihrer Spalte
+	// stillschweigend überhören.
+	for _, k := range cascade(req.Config, req.Role, req.State) {
+		l := render.Layer{Type: k.kind}
+		l.Docs = collect(req.Tree, patternsOf([]string{k.path}, k.source), access, rep, seen)
+		if len(l.Docs) > 0 {
+			in.Layers = append(in.Layers, l)
+		}
+	}
+
 	for _, spec := range role.Layers {
 		l := render.Layer{Type: spec.Type}
 		switch spec.Type {
@@ -171,6 +189,85 @@ func Build(req Request) (*Result, error) {
 	}
 
 	return &Result{Input: in, Explain: rep, Access: access}, nil
+}
+
+// cascadeLines beschreibt, welche Ebene was beigetragen hat.
+//
+// Der Bericht beantwortete bisher "warum ist diese Datei drin". Seit der
+// Kaskade fehlt die andere Hälfte: *wer* hat hier eingeschränkt. Bei fünf
+// Ebenen ist das die erste Frage, wenn ein Prompt zu dünn ist.
+func cascadeLines(c *config.Config, role, state string, taskGrant []string) []CascadeLine {
+	var out []CascadeLine
+	say := func(level, note string) {
+		out = append(out, CascadeLine{Level: level, Note: note})
+	}
+	teile := func(grant []string, brief string) string {
+		var t []string
+		if len(grant) > 0 {
+			t = append(t, "verengt auf "+strings.Join(grant, ", "))
+		}
+		if brief != "" {
+			t = append(t, "Prompt: "+brief)
+		}
+		if len(t) == 0 {
+			return "—"
+		}
+		return strings.Join(t, " · ")
+	}
+
+	say(config.LevelBoard, teile(c.Board.Grant, c.Board.Brief))
+	gewerke := c.GewerkeFor(role, state)
+	if len(gewerke) == 0 {
+		say(config.LevelGewerk, "keins für diese Spalte zuständig")
+	}
+	for _, g := range gewerke {
+		say(config.LevelGewerk, g+": "+teile(c.Gewerke[g].Grant, c.Gewerke[g].Brief))
+	}
+	st := c.States[state]
+	note := teile(st.Grant, st.Brief)
+	if st.Readonly {
+		if note == "—" {
+			note = "schreibgeschützt"
+		} else {
+			note += " · schreibgeschützt"
+		}
+	}
+	say(config.LevelState, state+": "+note)
+	if g := c.Roles[role].Grant; len(g) > 0 {
+		say(config.LevelRole, role+": gewährt "+strings.Join(g, ", "))
+	} else {
+		say(config.LevelRole, role+": gewährt nichts — ohne `grant` bleibt jeder Layer leer")
+	}
+	say(config.LevelTask, teile(taskGrant, ""))
+	return out
+}
+
+// cascadeBrief ist ein Prompt-Beitrag einer Ebene oberhalb der Rolle.
+type cascadeBrief struct {
+	kind   string
+	path   string
+	source string
+}
+
+// cascade sammelt die Beiträge von Board, Gewerk und Spalte.
+//
+// Nur die Gewerke, die *hier* zuständig sind: eines, in dem die Rolle zwar
+// steht, das aber für eine andere Spalte gilt, hat in diesem Kontext nichts zu
+// sagen. Sein Text stünde sonst in einem Prompt, in dem er nicht gilt.
+func cascade(c *config.Config, role, state string) []cascadeBrief {
+	var out []cascadeBrief
+	if p := c.Board.Brief; p != "" {
+		out = append(out, cascadeBrief{render.KindBoardBrief, p, "board"})
+	}
+	for _, g := range c.GewerkeFor(role, state) {
+		if p := c.Gewerke[g].Brief; p != "" {
+			out = append(out, cascadeBrief{render.KindGewerkBrief, p, "gewerk." + g})
+		}
+	}
+	if st, ok := c.States[state]; ok && st.Brief != "" {
+		out = append(out, cascadeBrief{render.KindStateBrief, st.Brief, "state." + state})
+	}
+	return out
 }
 
 // collect löst Muster zu Dokumenten auf und hält im Bericht fest, was

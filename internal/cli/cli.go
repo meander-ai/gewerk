@@ -27,7 +27,7 @@ import (
 // Meilensteinen. Ein Binary, das `board add` noch nicht kennt, sich aber
 // genauso meldet wie eines, das es kennt, kostet den Nutzer die Zeit, die er
 // mit der Suche nach dem Fehler an der falschen Stelle verbringt.
-const Version = "0.12.0"
+const Version = "0.13.0"
 
 // Exitcodes.
 const (

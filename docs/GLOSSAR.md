@@ -68,6 +68,34 @@ der Config und nicht vom Aufrufer. Liegt die Datei in keinem → Scope der Rolle
 ist sie da und trotzdem unsichtbar — der häufigste Fehler beim Einrichten, und
 einer, den sonst nur `context --explain` meldet.
 
+### Gewerk
+Eine Gruppe von **Agenten**, die für bestimmte Spalten zuständig ist. Die Ebene
+zwischen Board und Agent (ADR 0017). Sie beantwortet zwei Fragen auf einmal:
+wer hier arbeitet, und was hier gilt.
+
+**Achtung, doppelt belegt.** HANDOVER.md §4.6 nennt eine Gruppe von → Scopes
+„Gewerk" (`gewerk.frontend = [scope.adr, scope.ux]`). Die heißt in dieser
+Config → Bundle. Ab ADR 0017 meint „Gewerk" die Agentengruppe.
+
+Ein Gewerk wirkt nur, wo es zuständig ist: eines, in dem die Rolle zwar steht,
+das aber für eine andere Spalte gilt, trägt weder Text noch Einschränkung bei.
+Und es **gewährt nichts** — es schneidet. Wer einer Gruppe etwas geben will,
+gibt es den Rollen oder dem Board.
+
+### Kaskade
+Board → Gewerk → Spalte → Rolle → Aufgabe. Jede Ebene trägt zum Prompt bei und
+zu den Rechten. Die Regel in einem Satz: **nur die Rolle gewährt, alle anderen
+verengen.** Wer nichts sagt, ist das Universum.
+
+Beim Prompt ist die Reihenfolge Leseordnung (allgemein nach speziell), bei den
+Rechten ist sie bedeutungslos — eine Schnittmenge ist kommutativ, und §2
+Invariante 5 verlangt genau das.
+
+### Brief
+Der Beitrag einer Ebene zum Prompt: `board.brief`, `gewerke.<name>.brief`,
+`states.<spalte>.brief` und der `roleBrief`-Layer. Eine Datei, kein Text in der
+Config — sie soll sich schreiben lassen wie jede andere Prosa im Repo.
+
 ### Router
 Ein Prozess, der beim Verlassen einer Spalte entscheidet, wohin die Aufgabe
 geht. Er hängt an der **Spalte**, nicht an einer → Kante: zu dem Zeitpunkt ist

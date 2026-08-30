@@ -30,7 +30,7 @@ const scopes = `"scopes":{
 // bekommt alle darin. Verengt wird erst zwischen den Achsen.
 func TestAccessVereinigtInnerhalbDerRolle(t *testing.T) {
 	c := load(t, scopes+`,"roles":{"fe":{"grant":["frontend"]}}`)
-	a, err := c.Access("fe", "doing")
+	a, err := c.Access(Subject{Role: "fe", State: "doing"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,8 +56,8 @@ func TestAccessVereinigtInnerhalbDerRolle(t *testing.T) {
 func TestZustandVerengt(t *testing.T) {
 	c := load(t, scopes+`,"states":{"review":{"readonly":true}},
 	              "roles":{"fe":{"grant":["frontend"]}}`)
-	doing, _ := c.Access("fe", "doing")
-	review, _ := c.Access("fe", "review")
+	doing, _ := c.Access(Subject{Role: "fe", State: "doing"})
+	review, _ := c.Access(Subject{Role: "fe", State: "review"})
 
 	if !doing.CanWrite("src/web/app.ts") {
 		t.Fatal("in doing fehlt das Schreibrecht")
@@ -79,7 +79,7 @@ func TestZustandVerengt(t *testing.T) {
 func TestZustandsGrantVerengtZusaetzlich(t *testing.T) {
 	c := load(t, scopes+`,"states":{"review":{"grant":["adr"]}},
 	              "roles":{"fe":{"grant":["frontend"]}}`)
-	a, _ := c.Access("fe", "review")
+	a, _ := c.Access(Subject{Role: "fe", State: "review"})
 	if !a.CanRead("docs/adr/0001.md") {
 		t.Fatal("der Zustands-Scope hat auch sich selbst ausgeschlossen")
 	}
@@ -91,7 +91,7 @@ func TestZustandsGrantVerengtZusaetzlich(t *testing.T) {
 // TestRolleOhneGrantSiehtNichts: §4.6 nennt als Standard für scope "eng".
 func TestRolleOhneGrantSiehtNichts(t *testing.T) {
 	c := load(t, scopes+`,"roles":{"leer":{}}`)
-	a, _ := c.Access("leer", "doing")
+	a, _ := c.Access(Subject{Role: "leer", State: "doing"})
 	if a.CanRead("docs/adr/0001.md") {
 		t.Fatal("eine Rolle ohne grant sieht etwas")
 	}
@@ -102,7 +102,7 @@ func TestRolleOhneGrantSiehtNichts(t *testing.T) {
 func TestDenyIstNichtVerhandelbar(t *testing.T) {
 	c := load(t, scopes+`,"deny":["**/.env*"],
 	              "roles":{"fe":{"grant":["frontend"],"deny":["src/web/geheim/**"]}}`)
-	a, _ := c.Access("fe", "doing")
+	a, _ := c.Access(Subject{Role: "fe", State: "doing"})
 	if a.CanRead(".env.local") {
 		t.Fatal("projektweites deny wurde nicht angewandt")
 	}
@@ -172,7 +172,7 @@ func TestM1ConfigLaedtWeiter(t *testing.T) {
 	if len(c.Roles) != 0 {
 		t.Fatal("Rollen aus dem Nichts")
 	}
-	if _, err := c.Access("gibtsnicht", "doing"); err == nil {
+	if _, err := c.Access(Subject{Role: "gibtsnicht", State: "doing"}); err == nil {
 		t.Fatal("Access für eine undefinierte Rolle hat funktioniert")
 	}
 }

@@ -47,11 +47,37 @@ type Config struct {
 	// keiner gewählt. Siehe ADR 0016.
 	Routers map[string]Router `json:"routers,omitempty"`
 
+	// Gewerke gruppieren Agenten und ordnen sie Spalten zu (ADR 0017).
+	Gewerke map[string]Gewerk `json:"gewerke,omitempty"`
+
 	// Ob `start` und `end` in der Datei standen. Gebraucht beim
 	// Zurückschreiben (siehe write.go): eine Angabe, die der Nutzer
 	// weggelassen hat, soll nicht plötzlich in seiner Datei auftauchen,
 	// nur weil `board add` einmal darüber gelaufen ist.
 	startWritten, endWritten bool
+}
+
+// Gewerk ist eine Gruppe von Agenten, die für bestimmte Spalten zuständig ist.
+//
+// Die Ebene zwischen Board und Agent: das Board hat Spalten, die Spalten sind
+// Gewerken zugeordnet, die Gewerke bestehen aus Agenten. Damit beantwortet ein
+// Gewerk zwei Fragen auf einmal — wer hier arbeitet, und was hier gilt.
+//
+// Achtung auf den Begriff: HANDOVER.md §4.6 nennt eine Gruppe von *Scopes*
+// „Gewerk"; die heißt in dieser Config `bundles`. Siehe ADR 0017.
+type Gewerk struct {
+	// Roles nennt die Agenten, die zu diesem Gewerk gehören.
+	Roles []string `json:"roles,omitempty"`
+	// States nennt die Spalten, für die es zuständig ist. Dort findet `next`
+	// Arbeit für seine Rollen.
+	States []string `json:"states,omitempty"`
+	// Grant verengt, was seine Rollen sehen. Ohne Angabe: keine
+	// Einschränkung — ein Gewerk gewährt nicht, es schneidet.
+	Grant []string `json:"grant,omitempty"`
+	// Deny ergänzt die Sperrliste für seine Rollen.
+	Deny []string `json:"deny,omitempty"`
+	// Brief ist sein Beitrag zum Prompt.
+	Brief string `json:"brief,omitempty"`
 }
 
 // Router entscheidet beim Verlassen einer Spalte über das Ziel (§4.2: "Wer
@@ -73,6 +99,12 @@ type Board struct {
 	States []string `json:"states"`
 	Start  string   `json:"start,omitempty"`
 	End    string   `json:"end,omitempty"`
+	// Brief ist der Beitrag des Boards zum Prompt — was für jede Aufgabe und
+	// jede Rolle gilt. Die stabilste Stelle der Kaskade und deshalb ihr
+	// Anfang (ADR 0017).
+	Brief string `json:"brief,omitempty"`
+	// Grant verengt projektweit. Ohne Angabe: keine Einschränkung.
+	Grant []string `json:"grant,omitempty"`
 }
 
 // Transition ist ein Kantenpaar plus Gates — laut §4.2 ausdrücklich "mehr

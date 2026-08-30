@@ -244,6 +244,91 @@ Zwei Regeln, die man einmal wissen muss:
 
 ([ADR 0016](docs/adr/0016-advance-das-gate-entscheidet-wohin.md))
 
+## Die Kaskade
+
+Ein Board besteht aus Spalten, die Spalten sind Gewerken zugeordnet, die
+Gewerke bestehen aus Agenten. Jede dieser Ebenen trägt zweierlei bei — zum
+Prompt und zu den Rechten:
+
+```
+Board  →  Gewerk  →  Spalte  →  Rolle  →  Aufgabe
+```
+
+**Rechte, eine Regel:** *Nur die Rolle gewährt. Board, Gewerk, Spalte und
+Aufgabe verengen nur.*
+
+```
+Read  = Rolle ∩ Board ∩ Gewerk ∩ Spalte ∩ Aufgabe
+Deny  = Projekt ∪ Gewerk ∪ Rolle          (überstimmt alles)
+```
+
+Das ist Invariante 5 wörtlich: Schnittmenge, kommutativ, keine
+Spezifitätsregeln, keine Ebene holt etwas zurück. Wer nichts sagt, ist das
+Universum und verengt nicht — außer der Rolle, denn §4.6 nennt für sie den
+Standard „eng".
+
+**Prompt, dieselbe Reihenfolge:**
+
+```json
+"board":   { "brief": "gewerk/board.md" },
+"states":  { "review": { "readonly": true, "brief": "gewerk/spalten/review.md" } },
+"gewerke": {
+  "redaktion": {
+    "roles":  ["lektor"],
+    "states": ["entwurf", "review"],
+    "grant":  ["text"],
+    "brief":  "gewerk/gewerke/redaktion.md"
+  }
+}
+```
+
+Ergibt:
+
+```
+## Das Projekt          Wir bauen einen Webshop. Deutsch schreiben, knapp.
+## Das Gewerk           Die Redaktion schreibt Texte. Keine Codeänderungen.
+## In dieser Spalte     In review wird beurteilt, nicht gebaut.
+## Rollenbeschreibung   Du bist Lektor. Achte auf Ton und Länge.
+## Wissensbasis  ## Workflow  ## Aufgabe
+```
+
+Die ersten drei Blöcke stehen **nicht** in den `layers` der Rolle, und das ist
+Absicht: sie gehören ihr nicht. Eine Aufgabe *ist* in einer Spalte, ein Agent
+*ist* in seinem Gewerk. Wäre der Beitrag der Spalte abwählbar, könnte eine
+Rolle die Regeln ihrer Spalte stillschweigend überhören — und genau dafür gibt
+es den Text.
+
+Ein Gewerk wirkt nur, **wo es zuständig ist**: eines, in dem die Rolle zwar
+steht, das aber für eine andere Spalte gilt, trägt weder Text noch
+Einschränkung bei.
+
+**Die Aufgabe** ist die unterste Ebene: `grant: ["auth"]` in ihrem Frontmatter
+heißt „hier geht es nur um diesen Teilbaum". Ein `deny` gibt es dort bewusst
+nicht — §4.6 nennt deny die echte Sicherheitsgrenze und nur zentral änderbar;
+über hunderte Aufgabendateien verteilt wäre es keine Grenze mehr.
+
+**`next` findet Arbeit** in den Spalten der Gewerke einer Rolle. `assign` an
+der Kante gilt daneben weiter: die grobe Zuordnung macht das Gewerk, die feine
+die Kante.
+
+Wer eingeschränkt hat, steht in `--explain`:
+
+```
+board      Prompt: gewerk/board.md
+gewerk     redaktion: verengt auf adr, briefs · Prompt: gewerk/gewerke/redaktion.md
+spalte     review: Prompt: gewerk/spalten/review.md · schreibgeschützt
+rolle      lektor: gewährt adr, briefs, web
+aufgabe    —
+
+src/web/**    ok  role.lektor -> scope.web -> write
+              !!  schreibgeschützt: state=review
+              !!  verengt durch gewerk (redaktion: verengt auf adr, briefs) — kein Schreibrecht mehr
+```
+
+Eine Gewährung kann von mehr als einer Stelle zurückgenommen werden, und beide
+stehen da — wer nur eine sieht, hebt sie auf und wundert sich
+([ADR 0017](docs/adr/0017-die-kaskade.md)).
+
 ## Das Board wächst mit
 
 Nichts am Board ist fest verdrahtet: `board.states` und `transitions` stehen in
@@ -700,6 +785,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0014](docs/adr/0014-ui-ist-ein-client.md) — das Board hat keinen eigenen Schreibpfad
 - [0015](docs/adr/0015-spalten-aendern-ohne-die-config-zu-verlieren.md) — Eigenschaften wandern mit dem Ziel
 - [0016](docs/adr/0016-advance-das-gate-entscheidet-wohin.md) — `advance`: das Gate entscheidet, wohin
+- [0017](docs/adr/0017-die-kaskade.md) — die Kaskade: nur die Rolle gewährt, alle anderen verengen
 
 ## Offen
 

@@ -103,12 +103,25 @@ func (b Block) Tokens() int { return EstimateTokens(b.Title) + EstimateTokens(b.
 // stableKinds sind die Layer, deren Inhalt nicht von der einzelnen Aufgabe
 // abhängt und die deshalb das cachefähige Präfix bilden.
 var stableKinds = map[string]bool{
-	"kb":        true,
-	"workflow":  true,
-	"roleBrief": true,
+	"kb":            true,
+	"workflow":      true,
+	"roleBrief":     true,
+	KindBoardBrief:  true,
+	KindGewerkBrief: true,
+	KindStateBrief:  true,
 }
 
+// Die Blockarten der Kaskade (ADR 0017). Sie stehen vor den Layern der Rolle
+// und sind alle stabil: was ein Board, ein Gewerk oder eine Spalte sagt,
+// ändert sich seltener als eine Aufgabe.
+const (
+	KindBoardBrief  = "boardBrief"
+	KindGewerkBrief = "gewerkBrief"
+	KindStateBrief  = "stateBrief"
+)
+
 // Blocks baut die Blockliste. Reine Funktion.
+
 func Blocks(in Input) []Block {
 	var out []Block
 	// Ein Dokument, das schon in einem früheren Layer steht, wird nicht
@@ -118,7 +131,7 @@ func Blocks(in Input) []Block {
 
 	for _, l := range in.Layers {
 		switch l.Type {
-		case "kb", "roleBrief", "taskRefs":
+		case "kb", "roleBrief", "taskRefs", KindBoardBrief, KindGewerkBrief, KindStateBrief:
 			for _, d := range l.Docs {
 				if seen[d.Path] {
 					continue
@@ -240,6 +253,12 @@ func titledItems(kind string) bool {
 
 func kindHeading(kind string) string {
 	switch kind {
+	case KindBoardBrief:
+		return "Das Projekt"
+	case KindGewerkBrief:
+		return "Das Gewerk"
+	case KindStateBrief:
+		return "In dieser Spalte"
 	case "kb":
 		return "Wissensbasis"
 	case "roleBrief":

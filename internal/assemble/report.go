@@ -63,6 +63,9 @@ type Report struct {
 	Denied []Entry `json:"denied,omitempty"`
 
 	// Tokens ist die geschätzte Gesamtgröße des aufgenommenen Kontexts.
+	// Cascade nennt die Ebenen, die mitgesprochen haben (ADR 0017).
+	Cascade []CascadeLine `json:"cascade,omitempty"`
+
 	Tokens int `json:"tokens"`
 	// StableTokens ist der Anteil, der über Läufe hinweg gleich bleibt —
 	// §4.7 nennt das cachefähige Präfix den größten Kostenhebel im System.
@@ -135,6 +138,21 @@ func (r *Report) finish(c *config.Config, t *Tree, access scope.Access, state st
 		e := Entry{Path: p.Glob, Mark: MarkIn, Reason: p.Source + " -> write"}
 		if readonly {
 			e.Cont = append(e.Cont, Cont{Mark: MarkWarn, Reason: "schreibgeschützt: state=" + state})
+		}
+		// Seit der Kaskade (ADR 0017) kann eine Gewährung von mehr als einer
+		// Stelle zurückgenommen werden. Wird nur die eine gezeigt, die man
+		// schon kennt, sucht man die andere in der Rolle — und dort steht
+		// sie nicht.
+		if !access.Write.Contains(probeOf(p.Glob)) {
+			for _, l := range r.Cascade {
+				// Auch neben `readonly`: beide Gründe gelten, und wer nur
+				// den einen sieht, hebt ihn auf und wundert sich.
+				if by := narrowedBy(l); by != "" {
+					e.Cont = append(e.Cont, Cont{Mark: MarkWarn,
+						Reason: "verengt durch " + by + " — kein Schreibrecht mehr"})
+					break
+				}
+			}
 		}
 		r.Writes = append(r.Writes, e)
 	}
@@ -211,6 +229,45 @@ func (r *Report) finish(c *config.Config, t *Tree, access scope.Access, state st
 // Text rendert den Bericht in der Form aus §5.3: eine Zeile pro Entscheidung,
 // Pfad links, Marke, Grund, Umfang rechts.
 func (r *Report) Text() string {
+	var b strings.Builder
+	// Die Kaskade zuerst: welche Ebenen überhaupt mitgesprochen haben. Ohne
+	// sie beantwortet der Bericht "warum ist diese Datei drin", aber nicht
+	// "wer hat hier eigentlich eingeschränkt" — und seit ADR 0017 sind das
+	// bis zu fünf Ebenen.
+	if len(r.Cascade) > 0 {
+		for _, l := range r.Cascade {
+			fmt.Fprintf(&b, "%-10s %s\n", l.Level, l.Note)
+		}
+		b.WriteByte('\n')
+	}
+	b.WriteString(r.files())
+	return b.String()
+}
+
+// probeOf macht aus einem Muster einen Pfad, mit dem sich prüfen lässt, ob
+// das Muster noch etwas trifft. Kein Ersatz für eine Mengenoperation, aber die
+// Frage lautet hier nur "ist dieses Recht noch da".
+func probeOf(glob string) string {
+	p := strings.ReplaceAll(glob, "**", "x")
+	p = strings.ReplaceAll(p, "*", "x")
+	return strings.Trim(p, "/")
+}
+
+// narrowedBy nennt die Ebene, wenn sie verengt hat.
+func narrowedBy(l CascadeLine) string {
+	if strings.Contains(l.Note, "verengt auf") {
+		return l.Level + " (" + strings.SplitN(l.Note, " ·", 2)[0] + ")"
+	}
+	return ""
+}
+
+// CascadeLine ist eine Ebene der Kaskade im Bericht.
+type CascadeLine struct {
+	Level string `json:"level"`
+	Note  string `json:"note"`
+}
+
+func (r *Report) files() string {
 	var all []Entry
 	all = append(all, r.Files...)
 	all = append(all, r.Missed...)

@@ -41,7 +41,7 @@ func fanoutBoard(t *testing.T, extra string) *Config {
 // wäre sie durch Weitstellen des Scopes aushebelbar.
 func TestPerspektiveSiehtDieNachbarnNicht(t *testing.T) {
 	c := fanoutBoard(t, "")
-	sec, err := c.Access("sec", "review")
+	sec, err := c.Access(Subject{Role: "sec", State: "review"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestPerspektiveSiehtDieNachbarnNicht(t *testing.T) {
 // TestSperreGiltNurInDerFanoutSpalte: außerhalb gibt es keine Nachbarn.
 func TestSperreGiltNurInDerFanoutSpalte(t *testing.T) {
 	c := fanoutBoard(t, "")
-	doing, err := c.Access("sec", "doing")
+	doing, err := c.Access(Subject{Role: "sec", State: "doing"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestSperreGiltNurInDerFanoutSpalte(t *testing.T) {
 // Nachbarn und bekommt keine Sperre.
 func TestFremdeRolleIstNichtBetroffen(t *testing.T) {
 	c := fanoutBoard(t, "")
-	dev, err := c.Access("dev", "review")
+	dev, err := c.Access(Subject{Role: "dev", State: "review"})
 	if err != nil {
 		t.Fatal(err)
 	}

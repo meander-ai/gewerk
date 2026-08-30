@@ -194,7 +194,7 @@ func TestZustandsblockNimmtRechteWeg(t *testing.T) {
 	if _, err := p.SetRole("dev", rolle(t, `{"grant":["code"],"commands":["next"]}`)); err != nil {
 		t.Fatal(err)
 	}
-	access, err := p.Config.Access("dev", "doing")
+	access, err := p.Config.Access(config.Subject{Role: "dev", State: "doing"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestZustandsblockNimmtRechteWeg(t *testing.T) {
 		t.Fatal(err)
 	}
 	p = reopen(t, p)
-	access, err = p.Config.Access("dev", "doing")
+	access, err = p.Config.Access(config.Subject{Role: "dev", State: "doing"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestZustandsblockNimmtRechteWeg(t *testing.T) {
 	}
 	// In einer anderen Spalte bleibt es unberührt — der Nullwert ist das
 	// Universum, kein leeres Recht.
-	access, err = p.Config.Access("dev", "backlog")
+	access, err = p.Config.Access(config.Subject{Role: "dev", State: "backlog"})
 	if err != nil {
 		t.Fatal(err)
 	}

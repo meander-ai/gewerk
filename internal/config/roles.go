@@ -33,6 +33,9 @@ type StateScope struct {
 	Readonly bool `json:"readonly,omitempty"`
 	// Grant verengt zusätzlich, was überhaupt sichtbar ist.
 	Grant []string `json:"grant,omitempty"`
+	// Brief ist der Beitrag dieser Spalte zum Prompt — was hier gilt,
+	// unabhängig davon, wer gerade darin arbeitet.
+	Brief string `json:"brief,omitempty"`
 }
 
 // LayerSpec ist ein Baustein des gerenderten Kontexts (§4.7).
@@ -166,6 +169,16 @@ func (c *Config) RunnerFor(roleName string) (string, Runner, error) {
 // etwa der Analyst nach `design` und der Entwickler nach `doing`. Das ist
 // nicht mehrdeutig, sondern schlicht Arbeit für beide.
 func (c *Config) RoleActsIn(state, role string) bool {
+	// Der Regelfall seit ADR 0017: die Spalte gehört einem Gewerk, und die
+	// Rolle steht darin. `assign` an der Kante bleibt daneben gültig — es
+	// war der Weg vor den Gewerken und ist der feinere von beiden.
+	for _, g := range c.GewerkeIn(state) {
+		for _, r := range c.Gewerke[g].Roles {
+			if r == role {
+				return true
+			}
+		}
+	}
 	for _, t := range c.Transitions {
 		if t.From != state {
 			continue
@@ -240,49 +253,6 @@ func (c *Config) resolveGrant(names []string, source string) (read, write []scop
 // Die Auflösung ist eine Schnittmenge über die Achsen (§2, Invariante 5).
 // Achsen, die nichts sagen, tragen das Universum bei und wirken damit nicht —
 // das ist keine Sonderbehandlung im Operator, sondern der Nullwert von
-// scope.Set.
-func (c *Config) Access(roleName, state string) (scope.Access, error) {
-	role, ok := c.Roles[roleName]
-	if !ok {
-		return scope.Access{}, fmt.Errorf("rolle %q ist nicht definiert", roleName)
-	}
-	read, write, err := c.resolveGrant(role.Grant, "role."+roleName)
-	if err != nil {
-		return scope.Access{}, fmt.Errorf("rolle %q: %w", roleName, err)
-	}
-
-	// Achse Rolle. §4.6 nennt als Standard für scope "eng": eine Rolle ohne
-	// grant sieht nichts. Deshalb hier Empty und nicht Universe.
-	roleRead, roleWrite := scope.Empty(), scope.Empty()
-	if len(role.Grant) > 0 {
-		roleRead, roleWrite = scope.Of(read...), scope.Of(write...)
-	}
-
-	// Achse Zustand. Ohne Eintrag: keine Einschränkung.
-	stateRead, stateWrite := scope.Universe(), scope.Universe()
-	if st, ok := c.States[state]; ok {
-		if len(st.Grant) > 0 {
-			sr, sw, err := c.resolveGrant(st.Grant, "state."+state)
-			if err != nil {
-				return scope.Access{}, fmt.Errorf("zustand %q: %w", state, err)
-			}
-			stateRead, stateWrite = scope.Of(sr...), scope.Of(sw...)
-		}
-		if st.Readonly {
-			stateWrite = scope.Empty()
-		}
-	}
-
-	return scope.Access{
-		Read:  scope.Intersect(roleRead, stateRead),
-		Write: scope.Intersect(roleWrite, stateWrite),
-		Deny: scope.Union(
-			c.denySet(),
-			denyOf(role.Deny, "role."+roleName),
-			c.siblingDeny(state, roleName),
-		),
-	}, nil
-}
 
 // siblingDeny sperrt die Befunde der anderen Perspektiven eines Fanouts.
 //
@@ -412,6 +382,15 @@ func (c *Config) validateRoles() error {
 		if _, _, err := c.resolveGrant(c.States[name].Grant, "state."+name); err != nil {
 			return fmt.Errorf("states.%s: %w", name, err)
 		}
+		if err := checkBrief("states."+name, c.States[name].Brief); err != nil {
+			return err
+		}
+	}
+	if err := checkBrief("board", c.Board.Brief); err != nil {
+		return err
+	}
+	if _, _, err := c.resolveGrant(c.Board.Grant, "board"); err != nil {
+		return fmt.Errorf("board: %w", err)
 	}
 	for _, name := range sortedKeys(c.Routers) {
 		if !c.HasState(name) {
@@ -448,6 +427,9 @@ func (c *Config) validateRoles() error {
 				}
 			}
 		}
+	}
+	if err := c.validateGewerke(); err != nil {
+		return err
 	}
 	for _, name := range c.RoleNames() {
 		r := c.Roles[name]

@@ -42,6 +42,15 @@
           "type": "string",
           "description": "Startzustand. Ohne Angabe der erste Eintrag aus states."
         },
+        "brief": {
+          "type": "string",
+          "description": "Datei mit dem Beitrag des Boards zum Prompt — was für jede Aufgabe und jede Rolle gilt. Der Anfang der Kaskade Board → Gewerk → Spalte → Rolle → Aufgabe (ADR 0017) und ihre stabilste Stelle."
+        },
+        "grant": {
+          "type": "array",
+          "description": "Scopes oder Bundles, die projektweit gelten. Verengt nur — gewährt wird allein über die Rolle (§4.6: Standard eng).",
+          "items": { "type": "string" }
+        },
         "end": {
           "type": "string",
           "description": "Endzustand. Ohne Angabe der letzte Eintrag aus states. Darf keinen ausgehenden Übergang haben."
@@ -286,6 +295,10 @@
             "default": false,
             "description": "Nimmt in dieser Spalte jedes Schreibrecht. `context --explain` weist die Wirkung als Folgezeile aus."
           },
+          "brief": {
+            "type": "string",
+            "description": "Datei mit dem Beitrag dieser Spalte zum Prompt — was hier gilt, unabhängig davon, wer gerade darin arbeitet (ADR 0017)."
+          },
           "grant": {
             "type": "array",
             "description": "Verengt zusätzlich, was sichtbar ist. Schnittmenge mit dem Grant der Rolle — Berechtigungen verengen sich nur (§2, Invariante 5).",
@@ -427,6 +440,40 @@
           "timeout": {
             "type": "string",
             "description": "Höchstlaufzeit als Dauer, etwa \"30m\". Ohne Angabe 30 Minuten."
+          }
+        }
+      }
+    },
+    "gewerke": {
+      "type": "object",
+      "description": "Gewerke gruppieren Agenten und ordnen sie Spalten zu (ADR 0017). Die Ebene zwischen Board und Agent: das Board hat Spalten, die Spalten sind Gewerken zugeordnet, die Gewerke bestehen aus Agenten. Achtung auf den Begriff — HANDOVER.md §4.6 nennt eine Gruppe von Scopes „Gewerk\"; die heißt hier `bundles`.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "roles": {
+            "type": "array",
+            "description": "Die Agenten dieses Gewerks.",
+            "items": { "type": "string" }
+          },
+          "states": {
+            "type": "array",
+            "description": "Die Spalten, für die es zuständig ist. Dort findet `next` Arbeit für seine Rollen.",
+            "items": { "type": "string" }
+          },
+          "grant": {
+            "type": "array",
+            "description": "Scopes oder Bundles, die für seine Rollen zusätzlich verengen. Ein Gewerk gewährt nicht, es schneidet.",
+            "items": { "type": "string" }
+          },
+          "deny": {
+            "type": "array",
+            "description": "Ergänzt die Sperrliste für seine Rollen. Wie jedes deny: es überstimmt, und es kann nur hinzufügen.",
+            "items": { "type": "string" }
+          },
+          "brief": {
+            "type": "string",
+            "description": "Datei mit dem Beitrag dieses Gewerks zum Prompt."
           }
         }
       }

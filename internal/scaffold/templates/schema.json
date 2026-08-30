@@ -17,6 +17,11 @@
       "type": "string",
       "description": "CACHE, nicht Wahrheit. Der verbindliche Zustand ergibt sich aus der Projektion über dem Event-Log (§2, Invariante 2). Eine Abweichung meldet `gewerk task move` als drift."
     },
+    "grant": {
+      "type": "array",
+      "description": "Scopes oder Bundles, die für diese eine Aufgabe gelten. Verengt nur — die unterste Ebene der Kaskade Board → Gewerk → Spalte → Rolle → Aufgabe (ADR 0017). Ein `deny` gibt es hier bewusst nicht: §4.6 nennt deny die echte Sicherheitsgrenze und nur zentral änderbar.",
+      "items": { "type": "string" }
+    },
     "kb": {
       "type": "array",
       "items": { "type": "string" },

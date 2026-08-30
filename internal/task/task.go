@@ -28,10 +28,18 @@ const delim = "---"
 
 // Task ist eine Aufgabe: Systemfelder, Nutzerblock und Prosa.
 type Task struct {
-	ID     string   `yaml:"id"`
-	Title  string   `yaml:"title"`
-	State  string   `yaml:"state"`
-	KB     []string `yaml:"kb,omitempty"`
+	ID    string   `yaml:"id"`
+	Title string   `yaml:"title"`
+	State string   `yaml:"state"`
+	KB    []string `yaml:"kb,omitempty"`
+	// Grant verengt, was für diese eine Aufgabe sichtbar ist — die unterste
+	// Ebene der Kaskade (ADR 0017). Sie kann nie zu weit verengen: eine
+	// Schnittmenge wird durch einen weiteren Term nur kleiner.
+	//
+	// Ein `deny` gibt es hier bewusst nicht. §4.6 nennt deny die "echte
+	// Sicherheitsgrenze, nur zentral änderbar"; über hunderte Aufgabendateien
+	// verteilt wäre es keine Grenze mehr, sondern eine Suchaufgabe.
+	Grant  []string `yaml:"grant,omitempty"`
 	Schema int      `yaml:"schema"`
 
 	// Meta gehört dem Nutzer. Das Framework liest hier nichts und schreibt
@@ -56,7 +64,8 @@ func (t *Task) UnmarshalYAML(node *yaml.Node) error {
 	if node.Kind != yaml.MappingNode {
 		return fmt.Errorf("frontmatter muss eine Zuordnung sein")
 	}
-	known := map[string]bool{"id": true, "title": true, "state": true, "kb": true, "schema": true, "meta": true}
+	known := map[string]bool{"id": true, "title": true, "state": true, "kb": true,
+		"grant": true, "schema": true, "meta": true}
 	var unknown []string
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		if key := node.Content[i].Value; !known[key] {
