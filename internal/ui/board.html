@@ -1,11 +1,10 @@
-<!doctype html>
-<meta charset="utf-8">
-<title>{{.Brand}}</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem; max-width: 1100px; }
-  h1 { font-size: 1.3rem; margin: 0 0 .2rem; }
-  .root { color: #777; font-size: .85rem; margin-bottom: 1.5rem; }
+{{template "kopf" .}}
+
+{{define "stil"}}
+  .neu { display: flex; gap: .5rem; align-items: flex-end; margin-bottom: 1.2rem; }
+  .neu label { display: block; font-size: .78rem; color: #777; }
+  .neu .id { width: 5rem; }
+  .neu .titel { width: 22rem; max-width: 55vw; }
   .board { display: flex; gap: 1rem; align-items: flex-start; overflow-x: auto; }
   .col { flex: 1 0 12rem; border: 1px solid #8884; border-radius: 6px; }
   .col h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em;
@@ -19,26 +18,32 @@
   .task:last-child { border-bottom: 0; }
   .id { font-family: ui-monospace, monospace; font-size: .8rem; color: #777; }
   .fanout { font-size: .78rem; color: #777; }
-  .moves { margin-top: .4rem; display: flex; gap: .3rem; flex-wrap: wrap; }
-  button { font: inherit; font-size: .8rem; padding: .15rem .5rem; cursor: pointer; }
+  .moves { margin-top: .4rem; display: flex; gap: .3rem; flex-wrap: wrap; align-items: center; }
   .adv { font-weight: 600; }
+  .lupe { font-size: .78rem; color: #999; text-decoration: none; margin-left: auto; }
+  .lupe:hover { color: inherit; }
   .empty { padding: .7rem .8rem; color: #999; font-size: .85rem; }
   .ghost { flex: 0 0 6rem; border: 1px dashed #8886; border-radius: 6px;
            padding: .6rem; color: #999; font-size: .8rem; background: none;
            cursor: pointer; text-align: center; }
   .ghost:hover { border-color: #888; color: inherit; }
-  .err { background: #f004; padding: .6rem .8rem; border-radius: 4px; margin-bottom: 1rem; }
   .stranded { margin-top: 1.5rem; border: 1px solid #fa08; border-radius: 6px; }
   .stranded h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em;
                  margin: 0; padding: .6rem .8rem; border-bottom: 1px solid #fa04; color: #b80; }
   .stranded .why { padding: .6rem .8rem 0; font-size: .85rem; color: #777; }
-  #out { margin-top: 1.5rem; white-space: pre-wrap; font-family: ui-monospace, monospace;
-         font-size: .8rem; color: #777; }
-</style>
+{{end}}
 
-<h1>{{.Brand}}</h1>
-<div class="root">{{.Root}}</div>
-{{if .Err}}<div class="err">{{.Err}}</div>{{end}}
+<form class="neu" onsubmit="anlegen(event)">
+  <div>
+    <label for="neu-id">Kennung</label>
+    <input class="id" id="neu-id" value="{{.NextID}}" required>
+  </div>
+  <div>
+    <label for="neu-titel">Titel</label>
+    <input class="titel" id="neu-titel" placeholder="worum es geht, in einer Zeile" required>
+  </div>
+  <button type="submit">Aufgabe anlegen</button>
+</form>
 
 <div class="board">
 {{range .Columns}}
@@ -64,6 +69,7 @@
           {{range index $.Moves .ID}}
             <button onclick="move('{{$.Brand}}', '{{$state}}', '{{.}}')" data-task="{{$.Brand}}">{{.}}</button>
           {{end}}
+          <a class="lupe" href="/kontext?task={{.ID}}" title="was ein Agent hier sieht">Kontext</a>
         </div>
       </div>
     {{end}}
@@ -93,31 +99,10 @@
 </div>
 {{end}}
 
-<div id="out"></div>
-
+{{template "fuss" .}}
 <script>
-// Jeder Knopf ruft eine Route auf, die aus der Registry entstanden ist.
-// Die Seite kennt keinen Schreibpfad an der Registry vorbei.
 const STATES = {{.States}};
 
-async function post(route, body) {
-  const r = await fetch(route, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(body || {})
-  });
-  return r.json();
-}
-// done zeigt an, was schiefging, und lädt sonst neu — dieselbe Behandlung für
-// jede der erzeugten Routen.
-function done(res) {
-  if (res.ok) { location.reload(); return; }
-  const e = res.error || {};
-  document.getElementById('out').textContent =
-    e.code + ': ' + e.message +
-    (e.allowed_next ? '\n  möglich: ' + e.allowed_next.join(', ') : '') +
-    (e.hint ? '\n  ' + e.hint : '');
-}
 function taskOf(el) { return el.closest('.task').querySelector('.id').textContent; }
 function move(_brand, from, to) {
   post('/api/task/move', {task: taskOf(event.target), to: to}).then(done);
@@ -126,6 +111,13 @@ function move(_brand, from, to) {
 // hinterher die Antwort.
 function advance() {
   post('/api/task/advance', {task: taskOf(event.target)}).then(done);
+}
+function anlegen(ev) {
+  ev.preventDefault();
+  post('/api/task/create', {
+    task: document.getElementById('neu-id').value.trim(),
+    title: document.getElementById('neu-titel').value.trim()
+  }).then(done);
 }
 // addState('') fügt vor dem Endzustand ein — dieselbe Vorgabe wie in der CLI,
 // weil die Vorgabe im Kommando steht und nicht in der Oberfläche.

@@ -2,23 +2,22 @@ package ui
 
 import (
 	_ "embed"
-	"html/template"
 	"net/http"
+	"strconv"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
 	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/easyt1ger/gewerk/internal/projection"
 	"github.com/easyt1ger/gewerk/internal/registry"
 )
 
 //go:embed board.html
 var boardHTML string
 
-var boardTmpl = template.Must(template.New("board").Parse(boardHTML))
+var boardTmpl = page("board", boardHTML)
 
 // boardData ist, was die Seite anzeigt.
 type boardData struct {
-	Brand   string
-	Root    string
+	chrome
 	Columns []registry.Column
 	Fanout  map[string]*registry.FanoutView
 	// Moves nennt je Aufgabe die erlaubten Ziele — die Knöpfe der Seite
@@ -34,7 +33,8 @@ type boardData struct {
 	States []string
 	// Stranded sind Aufgaben in Spalten, die board.states nicht mehr kennt.
 	Stranded []engine.StrandedColumn
-	Err      string
+	// NextID ist eine freie Kennung als Vorschlag für das Anlegen-Formular.
+	NextID string
 }
 
 // board rendert das Board.
@@ -47,7 +47,7 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	d := boardData{Brand: brand.Name, Root: s.Root, Moves: map[string][]string{}}
+	d := boardData{chrome: s.chrome("board"), Moves: map[string][]string{}}
 
 	cmd, ok := registry.Lookup("board.show")
 	if !ok {
@@ -74,6 +74,7 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Columns, d.Fanout, d.Stranded = bv.Columns, bv.Fanout, bv.Stranded
+	d.NextID = nextID(bv.Columns, bv.Stranded)
 	d.Start = ctx.Project.Config.Board.Start
 	d.End = ctx.Project.Config.Board.End
 	d.States = ctx.Project.Config.Board.States
@@ -85,9 +86,27 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request) {
 	render(w, d)
 }
 
-func render(w http.ResponseWriter, d boardData) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := boardTmpl.Execute(w, d); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+func render(w http.ResponseWriter, d boardData) { renderPage(w, boardTmpl, d) }
+
+// nextID schlägt die nächste freie Zahl vor.
+//
+// Kein Zwang und keine Vergabe — §2 lässt die Kennung dem Menschen. Aber wer
+// eine Aufgabe anlegt, soll nicht erst nachsehen müssen, welche Nummer frei
+// ist.
+func nextID(cols []registry.Column, stranded []engine.StrandedColumn) string {
+	high := 0
+	consider := func(ts []*projection.Task) {
+		for _, t := range ts {
+			if n, err := strconv.Atoi(t.ID); err == nil && n > high {
+				high = n
+			}
+		}
 	}
+	for _, c := range cols {
+		consider(c.Tasks)
+	}
+	for _, c := range stranded {
+		consider(c.Tasks)
+	}
+	return strconv.Itoa(high + 1)
 }

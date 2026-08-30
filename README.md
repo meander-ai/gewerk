@@ -31,6 +31,7 @@ gewerk board show
 ```sh
 gewerk context --task 104 --role frontend-dev            # der gerenderte Kontext
 gewerk context --task 104 --role frontend-dev --explain  # welche Regel was entschieden hat
+gewerk team                                              # wer ist da, was darf er, womit läuft er
 ```
 
 Jedes Kommando kennt `--json` und antwortet dann im Envelope `{ok, data, error}`
@@ -307,6 +308,8 @@ mehr darunter.
 gewerk ui                    # http://127.0.0.1:7777
 ```
 
+Drei Seiten: **Board**, **Team**, **Kontext**.
+
 Es hat keinen eigenen Schreibpfad. Jede Route entsteht aus der
 Command-Registry — `task.move` wird zu `/api/task/move` —, und ein Test zählt
 die Registry durch und verlangt, dass keine Route fehlt. Damit ist Invariante 3
@@ -316,11 +319,34 @@ eine Eigenschaft und keine Behauptung
 Gebunden wird nur auf die Rückschleife: keine Anmeldung, jeder Aufruf schreibt
 Zustand.
 
-Spalten lassen sich dort genauso ändern wie auf der Kommandozeile: `+` am
+**Board.** Oben ein Formular zum Anlegen; die nächste freie Kennung steht schon
+drin, vergeben wird sie nicht — §2 lässt sie dem Menschen. Je Aufgabe ein
+**▸ weiter** (das ist `advance`, es nennt kein Ziel), die Spaltenknöpfe für
+Menschen, und ein Verweis in die Kontextvorschau.
+
+Spalten lassen sich genauso ändern wie auf der Kommandozeile: `+` am
 Spaltenkopf fügt dahinter ein, `×` entfernt, und das Feld ganz rechts hängt eine
 Spalte vor den Endzustand. Start und Ende tragen kein `×` — die Seite bietet
 nicht an, was §4.2 ausschließt. Gestrandete Aufgaben bekommen einen eigenen
-Block mit denselben zwei Knöpfen. Auch das sind nur Aufrufe erzeugter Routen.
+Block mit denselben zwei Knöpfen.
+
+**Team.** Was `gewerk team` auch im Terminal sagt: je Rolle der Runner, die
+Kommandofläche, die Prompt-Bausteine in ihrer Reihenfolge — und die Scopes
+*aufgelöst bis zu den Mustern*. `grant: ["frontend"]` ist erst dann eine
+Auskunft, wenn danebensteht, welche Pfade das sind. Dazu, wo die Rolle zum Zug
+kommt: an welchen Kanten sie zugewiesen ist, in welchen Spalten `next` ihr
+Arbeit holt. Darunter die Runner (samt Hinweis, wenn einen niemand benutzt),
+die Router und die projektweite Sperrliste.
+
+**Kontext.** Aufgabe und Rolle wählen, und es steht da: links **Prompt** — genau
+das, was der Agent zu sehen bekommt —, rechts **Warum** mit dem
+`--explain`-Bericht. Das ist die Frage nach jedem schiefgelaufenen Lauf, ohne
+Terminal. Besonders die zweite Hälfte: warum etwas *nicht* drin ist. Ein Layer
+rendert nur, was der Scope der Rolle abdeckt, und das sieht man sonst nirgends.
+
+Auch die lesenden Seiten gehen durch die Registry, nicht an ihr vorbei — eine
+Seite, die sich ihre Daten selbst zusammensucht, wäre die zweite Wahrheit, die
+Invariante 3 ausschließt.
 
 ## Auswertung
 

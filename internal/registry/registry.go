@@ -327,6 +327,18 @@ var commands = []Command{
 		Human:        learnHuman,
 	},
 	{
+		Name:         "team",
+		Summary:      "zeigt die Rollen: Runner, Rechte, Prompt-Bausteine, wo sie zum Zug kommen",
+		NeedsProject: true,
+		// Eine Rolle bekommt ihre eigene Fläche über `next`; die Fläche der
+		// anderen geht sie nichts an.
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return showTeam(c)
+		},
+		Human: teamHuman,
+	},
+	{
 		Name:         "stats",
 		Summary:      "wertet das Event-Log aus: Verweildauer, Gates, Verbrauch, Nacharbeit",
 		NeedsProject: true,

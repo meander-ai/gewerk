@@ -1,0 +1,56 @@
+{{template "kopf" .}}
+
+{{define "stil"}}
+  form.waehler { display: flex; gap: .6rem; align-items: flex-end; flex-wrap: wrap;
+                 margin-bottom: 1.2rem; }
+  form.waehler label { display: block; font-size: .78rem; color: #777; }
+  .zahlen { color: #777; font-size: .85rem; margin: -.4rem 0 1rem; }
+  .reiter { display: flex; gap: .1rem; margin-bottom: .6rem; }
+  .reiter a { font-size: .82rem; padding: .2rem .7rem; border-radius: 4px;
+              text-decoration: none; color: #777; }
+  .reiter a.on { background: #8883; color: inherit; font-weight: 600; }
+  .leer { color: #999; font-size: .85rem; }
+{{end}}
+
+<form class="waehler" method="get" action="/kontext">
+  <div>
+    <label for="task">Aufgabe</label>
+    <select name="task" id="task">
+      {{range .Tasks}}<option value="{{.ID}}"{{if eq .ID $.Task}} selected{{end}}>{{.ID}} — {{.Title}} ({{.State}})</option>{{end}}
+    </select>
+  </div>
+  <div>
+    <label for="role">Rolle</label>
+    <select name="role" id="role">
+      {{range .Roles}}<option value="{{.}}"{{if eq . $.Role}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+  </div>
+  <input type="hidden" name="explain" value="{{if .Explain}}1{{end}}">
+  <button type="submit">ansehen</button>
+</form>
+
+{{if not .Tasks}}
+  <p class="leer">Keine Aufgabe da. Auf dem <a href="/">Board</a> lässt sich eine anlegen.</p>
+{{else if not .Roles}}
+  <p class="leer">Keine Rolle definiert — ohne Rolle gibt es keinen Kontext zu rendern.
+  Siehe <a href="/team">Team</a>.</p>
+{{else if .View}}
+  <div class="reiter">
+    <a href="/kontext?task={{.Task}}&role={{.Role}}"{{if not .Explain}} class="on"{{end}}>Prompt</a>
+    <a href="/kontext?task={{.Task}}&role={{.Role}}&explain=1"{{if .Explain}} class="on"{{end}}>Warum</a>
+  </div>
+  <div class="zahlen">
+    Spalte {{.View.State}} · ~{{.View.Tokens}} Token gerendert, davon ~{{.View.StableTokens}} im
+    cachefähigen Präfix
+  </div>
+  {{if .Explain}}
+    <p class="hint">Was aufgenommen wurde und was nicht — samt der Regel, die es entschieden hat.
+    Ein Layer rendert nur, was der Scope der Rolle abdeckt.</p>
+    <pre>{{.Report}}</pre>
+  {{else}}
+    <p class="hint">Genau das, was der Agent für diese Aufgabe zu sehen bekommt.</p>
+    <pre>{{.View.Markdown}}</pre>
+  {{end}}
+{{end}}
+
+{{template "fuss" .}}

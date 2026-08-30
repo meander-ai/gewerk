@@ -62,6 +62,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc(Route(cmd.Name), s.dispatch(cmd))
 	}
 
+	mux.HandleFunc("/team", s.team)
+	mux.HandleFunc("/kontext", s.kontext)
 	mux.HandleFunc("/", s.board)
 	return mux
 }

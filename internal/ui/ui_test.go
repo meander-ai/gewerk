@@ -372,3 +372,146 @@ func TestWeiterKnopfNenntKeinZiel(t *testing.T) {
 		t.Fatalf("ziel = %v, erwartet ready", data["to"])
 	}
 }
+
+// TestTeamSeiteZeigtDieMannschaft: die Frage "wer ist da und was darf er"
+// ließ sich bisher nur durch Lesen der Config beantworten.
+func TestTeamSeiteZeigtDieMannschaft(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [
+	    {"from": "backlog", "to": "doing", "assign": "dev"},
+	    {"from": "doing", "to": "done"}
+	  ],
+	  "deny": ["**/.env*"],
+	  "scopes": {"code": {"read": ["src/**"], "write": ["src/**"]}},
+	  "bundles": {"alles": ["code"]},
+	  "runners": {"pi": {"run": "sh pi.sh"}},
+	  "roles": {
+	    "dev": {"grant": ["alles"], "runner": "pi", "commands": ["task.advance"],
+	            "layers": [{"type": "workflow"}, {"type": "roleBrief", "path": "roles/dev.md"}]}
+	  }
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	resp, err := http.Get(s.URL + "/team")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	page := string(raw)
+
+	for _, want := range []string{
+		"dev",                 // die Rolle
+		"läuft mit pi",        // ihr Runner
+		"task.advance",        // ihre Kommandofläche
+		"src/**",              // wohin sie sehen darf, aufgelöst statt nur benannt
+		"über alles",          // das Bundle, über das der Scope kam
+		"backlog -&gt; doing", // wo sie zugewiesen ist
+		"roleBrief: roles/dev.md",
+		"**/.env*", // die projektweite Sperrliste
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("die Team-Seite nennt %q nicht", want)
+		}
+	}
+}
+
+// TestKontextSeiteZeigtDenPrompt: "was hat der Agent eigentlich gesehen" —
+// die Frage nach jedem schiefgelaufenen Lauf, im Browser beantwortet.
+func TestKontextSeiteZeigtDenPrompt(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
+	  "scopes": {"briefs": {"read": ["roles/**"]}},
+	  "roles": {"dev": {"grant": ["briefs"], "commands": ["task.advance"],
+	    "layers": [{"type": "workflow"}, {"type": "roleBrief", "path": "roles/dev.md"}]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "roles"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "roles", "dev.md"),
+		[]byte("Du baust die Sache."), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "7", "title": "Eine Aufgabe"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+
+	get := func(q string) string {
+		resp, err := http.Get(s.URL + "/kontext" + q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return string(raw)
+	}
+
+	// Ohne Auswahl: die Seite zeigt etwas, kein leeres Formular.
+	page := get("")
+	if !strings.Contains(page, "Du baust die Sache.") {
+		t.Errorf("der Prompt steht nicht auf der Seite:\n%s", page)
+	}
+	if !strings.Contains(page, "Token gerendert") {
+		t.Error("die Tokenzahlen fehlen")
+	}
+
+	// Und der Warum-Reiter beantwortet die andere Hälfte.
+	page = get("?task=7&role=dev&explain=1")
+	if !strings.Contains(page, "layer.roleBrief") {
+		t.Errorf("der --explain-Bericht fehlt:\n%s", page)
+	}
+}
+
+// TestAufgabeAnlegenUeberDasBoard, samt Vorschlag für die nächste Kennung.
+func TestAufgabeAnlegenUeberDasBoard(t *testing.T) {
+	s, _ := server(t)
+	page := get(t, s)
+	if !strings.Contains(page, "anlegen(event)") || !strings.Contains(page, `value="1"`) {
+		t.Fatalf("das Formular fehlt oder schlägt keine Kennung vor")
+	}
+
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	page = get(t, s)
+	if !strings.Contains(page, "Erste") {
+		t.Error("die Aufgabe steht nicht auf dem Board")
+	}
+	// Die nächste Kennung zählt weiter, statt wieder 1 vorzuschlagen.
+	if !strings.Contains(page, `value="2"`) {
+		t.Error("die vorgeschlagene Kennung ist nicht mitgewachsen")
+	}
+}
+
+// TestJedeSeiteTraegtDieNavigation — drei Seiten, ein Gerüst. Ohne diesen
+// Test liefen sie binnen einer Änderung auseinander.
+func TestJedeSeiteTraegtDieNavigation(t *testing.T) {
+	s, _ := server(t)
+	for _, pfad := range []string{"/", "/team", "/kontext"} {
+		resp, err := http.Get(s.URL + pfad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("%s: Status %d", pfad, resp.StatusCode)
+		}
+		for _, want := range []string{`href="/"`, `href="/team"`, `href="/kontext"`} {
+			if !strings.Contains(string(raw), want) {
+				t.Errorf("%s: die Navigation kennt %s nicht", pfad, want)
+			}
+		}
+	}
+}
