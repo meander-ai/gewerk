@@ -26,9 +26,30 @@
   .neu { display: flex; gap: .5rem; align-items: flex-end; margin: 1.5rem 0; flex-wrap: wrap; }
   .neu label { display: block; font-size: .78rem; color: #777; }
   details > summary { cursor: pointer; font-size: .8rem; color: #999; }
+  .neu label { display: block; font-size: .78rem; color: #777; }
+  .weg button { color: #d66; border-color: #d666; }
+  .weg button:hover { background: #f003; }
 {{end}}
 
+<h2 style="font-size:1.1rem;margin:0 0 .2rem">Workflow</h2>
 <div class="kette">{{range $i, $s := .View.States}}{{if $i}}  →  {{end}}{{$s}}{{end}}</div>
+
+<form class="neu" onsubmit="spalteAnlegen(event)">
+  <div>
+    <label for="neue-spalte">Neue Spalte</label>
+    <input id="neue-spalte" placeholder="etwa blockiert" required>
+  </div>
+  <div>
+    <label for="hinter">hinter</label>
+    <select id="hinter">
+      <option value="">— vor dem Endzustand —</option>
+      {{range .View.States}}{{if ne . $.View.End}}<option>{{.}}</option>{{end}}{{end}}
+    </select>
+  </div>
+  <button type="submit">anlegen</button>
+  <span class="hint">Hängt die Kanten um und baut damit eine Kette. Eine Verzweigung
+    entsteht unten über „Neue Kante".</span>
+</form>
 
 <p class="hint">Die Nummern sind die Routing-Tabelle von <code>advance</code>: die erste
 Kante, deren Gates alle bestehen, gewinnt. Eine Kante ohne Gates fängt alles ab, was
@@ -37,7 +58,8 @@ hinter ihr steht — sie gehört ans Ende. Rückwärtskanten stehen nicht in der
 
 {{range .Spalten}}
 <div class="spalte">
-  <h2>{{.State}}</h2>
+  <h2>{{.State}}{{if and (ne .State $.View.Start) (ne .State $.View.End)}}<span class="weg"><button
+    onclick="spalteWeg('{{.State}}')">Spalte entfernen</button></span>{{end}}</h2>
   <p class="rolle">
     {{if .Router}}Router: <code>{{.Router.Run}}</code> — entscheidet, bevor die Tabelle greift.
     {{else}}Kein Router — es entscheidet die Kantenreihenfolge.{{end}}
@@ -90,6 +112,19 @@ hinter ihr steht — sie gehört ans Ende. Rückwärtskanten stehen nicht in der
 
 {{template "fuss" .}}
 <script>
+function spalteAnlegen(ev) {
+  ev.preventDefault();
+  const name = document.getElementById('neue-spalte').value.trim();
+  const hinter = document.getElementById('hinter').value;
+  if (!name) { return; }
+  post('/api/board/add', hinter ? {state: name, after: hinter} : {state: name}).then(done);
+}
+function spalteWeg(state) {
+  const to = prompt('Spalte "' + state + '" entfernen. Wohin mit den Aufgaben darin?\n' +
+    'Leer lassen, wenn keine darin stehen.', '');
+  if (to === null) { return; }
+  post('/api/board/remove', to ? {state: state, to: to} : {state: state}).then(done);
+}
 function kanteSpeichern(el) {
   const ta = el.closest('details').querySelector('textarea');
   let spec = ta.value.trim() || '{}';

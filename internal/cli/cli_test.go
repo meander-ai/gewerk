@@ -1410,13 +1410,13 @@ func TestRolleUeberDieKommandozeile(t *testing.T) {
 	if c, _, e := run(t, root, "role", "set", "pruefer", "--spec", spec); c != 0 {
 		t.Fatalf("role set: %s", e)
 	}
-	if c, out, e := run(t, root, "role", "brief", "pruefer"); c != 0 {
-		t.Fatalf("role brief: %s", e)
+	if c, out, e := run(t, root, "brief", "rolle", "--name", "pruefer"); c != 0 {
+		t.Fatalf("brief: %s", e)
 	} else if !strings.Contains(out, "existiert noch nicht") {
 		t.Errorf("die fehlende Datei wird nicht gemeldet: %s", out)
 	}
-	if c, _, e := run(t, root, "role", "brief", "pruefer", "--text", "Du prüfst."); c != 0 {
-		t.Fatalf("role brief --text: %s", e)
+	if c, _, e := run(t, root, "brief", "rolle", "--name", "pruefer", "--text", "Du prüfst."); c != 0 {
+		t.Fatalf("brief --text: %s", e)
 	}
 
 	// Und sie steht im gerenderten Kontext.

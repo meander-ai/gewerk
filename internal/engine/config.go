@@ -66,6 +66,8 @@ func namesIn(c *config.Config, section string) []string {
 		return keys(c.Routers)
 	case config.SectionStates:
 		return keys(c.States)
+	case config.SectionGewerke:
+		return keys(c.Gewerke)
 	}
 	return nil
 }
@@ -135,4 +137,39 @@ func keys[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// SetBoardMeta setzt, was das Board zur Kaskade beiträgt: seinen Prompt-Text
+// und seinen Grant.
+//
+// Bewusst nicht `states`, `start` oder `end` — die gehören `board add` und
+// `board remove`, weil sie mehr brauchen als Ersetzen. Ein Kommando, das
+// beides könnte, könnte auch beides versehentlich.
+func (p *Project) SetBoardMeta(spec string) (*EntryChange, error) {
+	var meta struct {
+		Brief string   `json:"brief"`
+		Grant []string `json:"grant"`
+	}
+	if s := strings.TrimSpace(spec); s != "" {
+		dec := json.NewDecoder(strings.NewReader(s))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&meta); err != nil {
+			return nil, &Error{Code: CodeConfigInvalid,
+				Message: "die Beschreibung ist kein gültiges JSON: " + err.Error(),
+				Hint:    "nur {\"brief\": \"...\", \"grant\": [...]} — Spalten ändert `board add`"}
+		}
+	}
+	next := *p.Config
+	next.Board = p.Config.Board
+	next.Board.Brief, next.Board.Grant = meta.Brief, meta.Grant
+	if err := next.Revalidate(); err != nil {
+		return nil, &Error{Code: CodeConfigInvalid, Message: err.Error(),
+			Hint: "board.brief ist ein Pfad im Projekt, board.grant nennt Scopes"}
+	}
+	if err := next.Save(p.Root, "board"); err != nil {
+		return nil, err
+	}
+	p.Config = &next
+	return &EntryChange{Op: "set", Section: "board", Name: "board",
+		Names: []string{next.Board.Brief}, Path: config.Path(p.Root)}, nil
 }

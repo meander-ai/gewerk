@@ -50,13 +50,7 @@
 <div class="board">
 {{range .Columns}}
   <div class="col">
-    <h2>
-      <span class="name">{{.State}} ({{len .Tasks}})</span>
-      {{if ne .State $.End}}<button class="edit" title="Spalte dahinter einfügen"
-        onclick="addState('{{.State}}')">+</button>{{end}}
-      {{if and (ne .State $.Start) (ne .State $.End)}}<button class="edit" title="Spalte entfernen"
-        onclick="removeState('{{.State}}', {{len .Tasks}})">×</button>{{end}}
-    </h2>
+    <h2><span class="name">{{.State}} ({{len .Tasks}})</span></h2>
     {{if not .Tasks}}<div class="empty">—</div>{{end}}
     {{$state := .State}}
     {{range .Tasks}}
@@ -77,8 +71,9 @@
     {{end}}
   </div>
 {{end}}
-  <button class="ghost" title="Spalte vor dem Endzustand einfügen" onclick="addState('')">+ Spalte</button>
 </div>
+<p class="hint" style="margin-top:1rem">Spalten, Kanten und Gates ändert der
+  <a href="/einstellungen/workflow">Workflow</a>.</p>
 
 {{if .Stranded}}
 <div class="stranded">
@@ -90,8 +85,8 @@
     <div class="col" style="border:0">
       <h2>
         <span class="name">{{.State}} ({{len .Tasks}})</span>
-        <button class="edit" title="Spalte zurückholen" onclick="recoverState('{{.State}}')">+</button>
-        <button class="edit" title="Aufgaben abräumen" onclick="removeState('{{.State}}', {{len .Tasks}})">×</button>
+        <button class="edit" title="Spalte zurückholen" onclick="recoverState('{{.State}}')">zurückholen</button>
+        <button class="edit" title="Aufgaben abräumen" onclick="removeState('{{.State}}', {{len .Tasks}})">abräumen</button>
       </h2>
       {{range .Tasks}}
         <div class="task"><span class="id">{{.ID}}</span> {{.Title}}</div>
@@ -121,13 +116,9 @@ function anlegen(ev) {
     title: document.getElementById('neu-titel').value.trim()
   }).then(done);
 }
-// addState('') fügt vor dem Endzustand ein — dieselbe Vorgabe wie in der CLI,
-// weil die Vorgabe im Kommando steht und nicht in der Oberfläche.
-function addState(after) {
-  const name = prompt(after ? 'Neue Spalte hinter "' + after + '":' : 'Neue Spalte vor dem Endzustand:');
-  if (!name) { return; }
-  post('/api/board/add', after ? {state: name, after: after} : {state: name}).then(done);
-}
+// Gestrandetes ist kein Einstellungsthema, sondern ein Schaden am Inhalt:
+// diese Aufgaben stehen auf keinem Board. Der Weg heraus gehört deshalb
+// hierher und nicht in die Einstellungen.
 function recoverState(state) {
   post('/api/board/add', {state: state}).then(done);
 }

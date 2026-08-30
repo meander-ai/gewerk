@@ -450,21 +450,35 @@ var commands = []Command{
 		Human: roleChangeHuman,
 	},
 	{
-		Name:    "role.brief",
-		Summary: "zeigt die Rollenbeschreibung; mit --text schreibt sie",
+		Name:    "brief",
+		Summary: "zeigt den Prompt-Beitrag einer Ebene; mit --text schreibt ihn",
 		Args: []Arg{
-			{Name: "role", Type: TypeStr, Required: true, Desc: "Name der Rolle"},
+			{Name: "level", Type: TypeStr, Required: true, Desc: "board, gewerk, spalte oder rolle"},
+			{Name: "name", Type: TypeStr, Desc: "Name der Ebene; bei `board` leer"},
 			{Name: "text", Type: TypeStr, Desc: "neuer Inhalt; ohne Angabe wird nur gezeigt"},
 		},
 		NeedsProject: true,
 		AgentVisible: false,
 		Effect: func(c *Ctx, a Args) (any, error) {
 			if _, set := a["text"]; set {
-				return c.Project.WriteBrief(a.Str("role"), a.Str("text"))
+				return c.Project.WriteBrief(a.Str("level"), a.Str("name"), a.Str("text"))
 			}
-			return c.Project.ReadBrief(a.Str("role"))
+			return c.Project.ReadBrief(a.Str("level"), a.Str("name"))
 		},
 		Human: briefHuman,
+	},
+	{
+		Name:    "board.set",
+		Summary: "setzt den Prompt-Beitrag und den Grant des Boards",
+		Args: []Arg{
+			{Name: "spec", Type: TypeStr, Desc: `{"brief": "...", "grant": [...]}`},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.SetBoardMeta(a.Str("spec"))
+		},
+		Human: entryChangeHuman,
 	},
 	{
 		Name:         "team",

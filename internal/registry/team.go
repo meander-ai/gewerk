@@ -263,11 +263,11 @@ func briefHuman(v any) string {
 		return fmt.Sprintf("%s existiert noch nicht — bis dahin rendert der roleBrief-Layer nichts\n", br.Path)
 	}
 	var b strings.Builder
-	if !br.InScope {
-		// Der häufigste Fehler beim Einrichten einer Rolle: die Datei ist da
-		// und trotzdem unsichtbar. Sonst findet man das nur über --explain.
-		fmt.Fprintf(&b, "ACHTUNG: %s liegt in keinem Scope der Rolle %q und landet deshalb nicht im Prompt\n\n",
-			br.Path, br.Role)
+	if len(br.Blind) > 0 {
+		// Der häufigste Fehler beim Einrichten: die Datei ist da und trotzdem
+		// unsichtbar. Sonst findet man das nur über --explain.
+		fmt.Fprintf(&b, "ACHTUNG: %s liegt außerhalb der Scopes von %s — dort landet der Text nicht im Prompt\n\n",
+			br.Path, strings.Join(br.Blind, ", "))
 	}
 	b.WriteString(br.Text)
 	return b.String()

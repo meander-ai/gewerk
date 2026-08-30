@@ -1,0 +1,94 @@
+{{template "kopf" .}}
+
+{{define "stil"}}
+  .zwei { display: flex; gap: 1.5rem; align-items: flex-start; }
+  .liste { flex: 0 0 15rem; position: sticky; top: 1rem; }
+  .liste .gruppe { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
+                   color: #888; margin: 1rem 0 .3rem; }
+  .liste .gruppe:first-child { margin-top: 0; }
+  .liste a { display: block; padding: .25rem .6rem; border-radius: 4px; font-size: .87rem;
+             text-decoration: none; color: inherit; }
+  .liste a:hover { background: #8882; }
+  .liste a.on { background: #8883; font-weight: 600; }
+  .liste a .zusatz { float: right; color: #888; font-size: .78rem; font-weight: normal; }
+  .liste .leer { padding: .25rem .6rem; color: #999; font-size: .82rem; }
+  .liste form { display: flex; gap: .3rem; padding: .3rem .6rem 0; }
+  .liste form input { flex: 1; min-width: 0; font-size: .8rem; }
+  .liste form button { font-size: .75rem; padding: .1rem .4rem; }
+  .inhalt { flex: 1 1 auto; min-width: 0; }
+  .inhalt > h2 { font-size: 1.1rem; margin: 0 0 .2rem; }
+  .inhalt > .warum { color: #777; font-size: .87rem; margin: 0 0 1.2rem; max-width: 46rem; }
+  .weg { float: right; }
+  .weg button { color: #d66; border-color: #d666; }
+  .weg button:hover { background: #f003; }
+{{end}}
+
+<div class="zwei">
+  <aside class="liste">
+    {{range .Gruppen}}
+      <div class="gruppe">{{.Titel}}</div>
+      {{range .Punkte}}
+        <a href="{{.URL}}"{{if .Aktiv}} class="on"{{end}}>{{.Name}}{{if .Zusatz}}<span class="zusatz">{{.Zusatz}}</span>{{end}}</a>
+      {{else}}
+        <div class="leer">— noch keine —</div>
+      {{end}}
+      {{if .Anlegen}}
+      <form onsubmit="neuAnlegen(event, '{{.Anlegen}}')">
+        <input placeholder="neu…" required>
+        <button type="submit">+</button>
+      </form>
+      {{end}}
+    {{end}}
+  </aside>
+
+  <div class="inhalt">
+    {{.Detail}}
+  </div>
+</div>
+
+{{template "fuss" .}}
+<script>
+// Die Anlege-Formulare der Seitenleiste. Welches JSON ein neuer Eintrag
+// bekommt, entscheidet der Server — die Seite kennt die Vorlagen nicht.
+const VORLAGEN = {{.Vorlagen}};
+
+function neuAnlegen(ev, art) {
+  ev.preventDefault();
+  const name = ev.target.querySelector('input').value.trim();
+  if (!name) { return; }
+  const v = VORLAGEN[art] || '{}';
+  const route = art === 'agent' ? '/api/role/set' : '/api/config/set';
+  const body = art === 'agent'
+    ? {role: name, spec: v}
+    : {section: art, name: name, spec: v};
+  post(route, body).then(res => {
+    if (res.ok) {
+      location.href = '/einstellungen/' + (art === 'agent' ? 'agent/' : art === 'gewerke' ? 'gewerk/' : '') +
+        (art === 'agent' || art === 'gewerke' ? encodeURIComponent(name) : '');
+      return;
+    }
+    done(res);
+  });
+}
+function eintragSpeichern(el) {
+  const ta = el.closest('.feld').querySelector('textarea');
+  let spec = ta.value.trim();
+  try { JSON.parse(spec); } catch (e) {
+    document.getElementById('out').textContent = 'kein gültiges JSON: ' + e.message;
+    return;
+  }
+  post('/api/config/set',
+    {section: ta.dataset.section, name: ta.dataset.name, spec: spec}).then(done);
+}
+function eintragWeg(section, name) {
+  if (!confirm(name + ' entfernen?')) { return; }
+  post('/api/config/remove', {section: section, name: name}).then(res => {
+    if (res.ok) { location.href = '/einstellungen/' + section; return; }
+    done(res);
+  });
+}
+function briefSpeichern(level, name) {
+  post('/api/brief', {level: level, name: name,
+    text: document.getElementById('brief').value}).then(done);
+}
+</script>

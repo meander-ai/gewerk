@@ -138,19 +138,19 @@ func TestBeschreibungSchreibenUndLesen(t *testing.T) {
 	}
 
 	// Vor dem Schreiben: die Datei fehlt, und das wird gesagt.
-	b, err := p.ReadBrief("dev")
+	b, err := p.ReadBrief(config.LevelRole, "dev")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if b.Exists {
 		t.Fatal("die Datei existiert schon")
 	}
-	if !b.InScope {
-		t.Fatal("roles/** ist gewährt, gilt aber als außerhalb")
+	if len(b.Blind) > 0 {
+		t.Fatalf("roles/** ist gewährt, gilt aber als außerhalb: %v", b.Blind)
 	}
 
 	// Kein abschließender Zeilenumbruch in der Eingabe — er muss dazukommen.
-	if _, err := p.WriteBrief("dev", "Du baust die Sache."); err != nil {
+	if _, err := p.WriteBrief(config.LevelRole, "dev", "Du baust die Sache."); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(p.Root, "roles", "dev.md"))
@@ -174,14 +174,14 @@ func TestBeschreibungAusserhalbDesScopes(t *testing.T) {
 		`{"grant":["code"],"commands":["next"],"layers":[{"type":"roleBrief","path":"roles/dev.md"}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	b, err := p.WriteBrief("dev", "Steht da und wird nie gelesen.")
+	b, err := p.WriteBrief(config.LevelRole, "dev", "Steht da und wird nie gelesen.")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !b.Exists {
 		t.Fatal("nicht geschrieben")
 	}
-	if b.InScope {
+	if len(b.Blind) == 0 {
 		t.Fatal("roles/** ist nicht gewährt, gilt aber als sichtbar")
 	}
 }
@@ -193,7 +193,7 @@ func TestOhneRoleBriefLayerGibtEsNichtsZuSchreiben(t *testing.T) {
 	if _, err := p.SetRole("dev", rolle(t, `{"commands":["next"]}`)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.WriteBrief("dev", "irgendwas"); err == nil {
+	if _, err := p.WriteBrief(config.LevelRole, "dev", "irgendwas"); err == nil {
 		t.Fatal("geschrieben, obwohl kein Layer den Ort nennt")
 	} else if got := code(t, err); got != CodeNoSuchRole {
 		t.Fatalf("code = %s", got)
@@ -208,7 +208,7 @@ func TestBeschreibungFuehrtNichtAusDemProjekt(t *testing.T) {
 		`{"commands":["next"],"layers":[{"type":"roleBrief","path":"../../woanders.md"}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.WriteBrief("dev", "raus hier"); err == nil {
+	if _, err := p.WriteBrief(config.LevelRole, "dev", "raus hier"); err == nil {
 		t.Fatal("ein Pfad aus dem Projekt heraus wurde angenommen")
 	}
 }

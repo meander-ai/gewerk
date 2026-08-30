@@ -269,47 +269,6 @@ func get(t *testing.T, s *httptest.Server) string {
 // TestSpaltenLassenSichUeberDasBoardAendern: `board add` und `board remove`
 // sind Kommandos der Registry und damit ohne Zutun über HTTP erreichbar. Der
 // Test hält fest, dass die Seite sie auch wirklich anbietet — eine Route, die
-// niemand aufruft, ist keine Oberfläche.
-func TestSpaltenLassenSichUeberDasBoardAendern(t *testing.T) {
-	s, _ := server(t)
-
-	if code, env := post(t, s, Route("board.add"), map[string]any{"state": "deploy"}); code != http.StatusOK {
-		t.Fatalf("board.add: %d %+v", code, env.Error)
-	}
-	page := get(t, s)
-	if !strings.Contains(page, "deploy") {
-		t.Error("die neue Spalte steht nicht auf der Seite")
-	}
-	for _, want := range []string{"/api/board/add", "/api/board/remove", "addState(", "removeState("} {
-		if !strings.Contains(page, want) {
-			t.Errorf("die Seite kennt %q nicht", want)
-		}
-	}
-
-	if code, env := post(t, s, Route("board.remove"), map[string]any{"state": "deploy"}); code != http.StatusOK {
-		t.Fatalf("board.remove: %d %+v", code, env.Error)
-	}
-	if strings.Contains(get(t, s), ">deploy") {
-		t.Error("die Spalte steht nach dem Entfernen noch auf der Seite")
-	}
-}
-
-// TestStartUndEndeSindNichtEntfernbar — die Seite bietet gar nicht erst an,
-// was §4.2 ausschließt.
-func TestStartUndEndeSindNichtEntfernbar(t *testing.T) {
-	s, _ := server(t)
-	page := get(t, s)
-	for _, forbidden := range []string{"removeState('backlog'", "removeState('done'"} {
-		if strings.Contains(page, forbidden) {
-			t.Errorf("die Seite bietet %s an", forbidden)
-		}
-	}
-	if !strings.Contains(page, "removeState('doing'") {
-		t.Error("die Seite bietet für doing keinen Knopf an")
-	}
-}
-
-// TestGestrandeteStehenAufDerSeite: was das Board nicht zeigen kann, muss es
 // wenigstens melden.
 func TestGestrandeteStehenAufDerSeite(t *testing.T) {
 	s, root := server(t)
@@ -374,53 +333,6 @@ func TestWeiterKnopfNenntKeinZiel(t *testing.T) {
 }
 
 // TestTeamSeiteZeigtDieMannschaft: die Frage "wer ist da und was darf er"
-// ließ sich bisher nur durch Lesen der Config beantworten.
-func TestTeamSeiteZeigtDieMannschaft(t *testing.T) {
-	s, root := server(t)
-	cfg := `{
-	  "board": {"states": ["backlog", "doing", "done"]},
-	  "transitions": [
-	    {"from": "backlog", "to": "doing", "assign": "dev"},
-	    {"from": "doing", "to": "done"}
-	  ],
-	  "deny": ["**/.env*"],
-	  "scopes": {"code": {"read": ["src/**"], "write": ["src/**"]}},
-	  "bundles": {"alles": ["code"]},
-	  "runners": {"pi": {"run": "sh pi.sh"}},
-	  "roles": {
-	    "dev": {"grant": ["alles"], "runner": "pi", "commands": ["task.advance"],
-	            "layers": [{"type": "workflow"}, {"type": "roleBrief", "path": "roles/dev.md"}]}
-	  }
-	}`
-	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	resp, err := http.Get(s.URL + "/team")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	page := string(raw)
-
-	for _, want := range []string{
-		"dev",                 // die Rolle
-		"läuft mit pi",        // ihr Runner
-		"task.advance",        // ihre Kommandofläche
-		"src/**",              // wohin sie sehen darf, aufgelöst statt nur benannt
-		"über alles",          // das Bundle, über das der Scope kam
-		"backlog -&gt; doing", // wo sie zugewiesen ist
-		"roleBrief: roles/dev.md",
-		"**/.env*", // die projektweite Sperrliste
-	} {
-		if !strings.Contains(page, want) {
-			t.Errorf("die Team-Seite nennt %q nicht", want)
-		}
-	}
-}
-
-// TestKontextSeiteZeigtDenPrompt: "was hat der Agent eigentlich gesehen" —
 // die Frage nach jedem schiefgelaufenen Lauf, im Browser beantwortet.
 func TestKontextSeiteZeigtDenPrompt(t *testing.T) {
 	s, root := server(t)
@@ -495,130 +407,6 @@ func TestAufgabeAnlegenUeberDasBoard(t *testing.T) {
 }
 
 // TestJedeSeiteTraegtDieNavigation — drei Seiten, ein Gerüst. Ohne diesen
-// Test liefen sie binnen einer Änderung auseinander.
-func TestJedeSeiteTraegtDieNavigation(t *testing.T) {
-	s, _ := server(t)
-	for _, pfad := range []string{"/", "/team", "/kontext"} {
-		resp, err := http.Get(s.URL + pfad)
-		if err != nil {
-			t.Fatal(err)
-		}
-		raw, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			t.Errorf("%s: Status %d", pfad, resp.StatusCode)
-		}
-		for _, want := range []string{`href="/"`, `href="/team"`, `href="/kontext"`} {
-			if !strings.Contains(string(raw), want) {
-				t.Errorf("%s: die Navigation kennt %s nicht", pfad, want)
-			}
-		}
-	}
-}
-
-// TestRolleUeberDieUiAnlegenUndBearbeiten: die Seite, um die es hier geht —
-// Rolle definieren und ihren Prompt schreiben, ohne die Config zu öffnen.
-func TestRolleUeberDieUiAnlegenUndBearbeiten(t *testing.T) {
-	s, root := server(t)
-	cfg := `{
-	  "board": {"states": ["backlog", "doing", "done"]},
-	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
-	  "scopes": {"briefs": {"read": ["roles/**"]}}
-	}`
-	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	spec := `{"grant":["briefs"],"commands":["next"],` +
-		`"layers":[{"type":"workflow"},{"type":"roleBrief","path":"roles/dev.md"}]}`
-	if code, env := post(t, s, Route("role.set"),
-		map[string]any{"role": "dev", "spec": spec}); code != http.StatusOK {
-		t.Fatalf("role.set: %d %+v", code, env.Error)
-	}
-
-	page := func(pfad string) string {
-		resp, err := http.Get(s.URL + pfad)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		raw, _ := io.ReadAll(resp.Body)
-		return string(raw)
-	}
-
-	// Die Team-Seite verlinkt sie, die Rollenseite zeigt beide Felder.
-	if !strings.Contains(page("/team"), `href="/rolle/dev"`) {
-		t.Error("die Team-Seite verlinkt die Rolle nicht")
-	}
-	p := page("/rolle/dev")
-	if !strings.Contains(p, "roles/dev.md") || !strings.Contains(p, `id="spec"`) {
-		t.Fatalf("die Rollenseite ist unvollständig:\n%s", p)
-	}
-	if !strings.Contains(p, "gibt es noch nicht") {
-		t.Error("dass die Beschreibungsdatei fehlt, wird nicht gesagt")
-	}
-
-	// Beschreibung schreiben — und sie steht danach im Textfeld.
-	if code, env := post(t, s, Route("role.brief"),
-		map[string]any{"role": "dev", "text": "Du baust die Sache."}); code != http.StatusOK {
-		t.Fatalf("role.brief: %d %+v", code, env.Error)
-	}
-	if !strings.Contains(page("/rolle/dev"), "Du baust die Sache.") {
-		t.Error("die geschriebene Beschreibung steht nicht auf der Seite")
-	}
-	raw, err := os.ReadFile(filepath.Join(root, "roles", "dev.md"))
-	if err != nil {
-		t.Fatalf("die Datei wurde nicht angelegt: %v", err)
-	}
-	if string(raw) != "Du baust die Sache.\n" {
-		t.Fatalf("inhalt = %q", raw)
-	}
-
-	// Entfernen führt zurück auf ein Team ohne sie.
-	if code, env := post(t, s, Route("role.remove"), map[string]any{"role": "dev"}); code != http.StatusOK {
-		t.Fatalf("role.remove: %d %+v", code, env.Error)
-	}
-	if strings.Contains(page("/team"), `href="/rolle/dev"`) {
-		t.Error("die entfernte Rolle steht noch auf der Team-Seite")
-	}
-	// Die Beschreibung bleibt liegen — sie gehört dem Nutzer.
-	if _, err := os.Stat(filepath.Join(root, "roles", "dev.md")); err != nil {
-		t.Error("die Beschreibungsdatei wurde mitgelöscht")
-	}
-}
-
-// TestScopeWarnungAufDerRollenseite: die Datei ist da und trotzdem unsichtbar
-// — der Fehler, den man sonst nur über `context --explain` findet.
-func TestScopeWarnungAufDerRollenseite(t *testing.T) {
-	s, root := server(t)
-	cfg := `{
-	  "board": {"states": ["backlog", "doing", "done"]},
-	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
-	  "scopes": {"code": {"read": ["src/**"]}},
-	  "roles": {"dev": {"grant": ["code"], "commands": ["next"],
-	    "layers": [{"type": "roleBrief", "path": "roles/dev.md"}]}}
-	}`
-	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if code, env := post(t, s, Route("role.brief"),
-		map[string]any{"role": "dev", "text": "steht da"}); code != http.StatusOK {
-		t.Fatalf("role.brief: %d %+v", code, env.Error)
-	}
-	resp, err := http.Get(s.URL + "/rolle/dev")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	if !strings.Contains(string(raw), "keinem Scope") {
-		t.Errorf("die Warnung fehlt:\n%s", raw)
-	}
-}
-
-// TestAufgabenseiteZeigtAuchWasFehlt: aufgeführt werden nicht nur die
-// Abschnitte der Datei, sondern auch die, die eine Rolle anfordert und die
-// noch fehlen. Genau die sind der Grund, warum ein Prompt dünn bleibt — und in
 // der Datei sieht man sie nicht, sie sind ja nicht da.
 func TestAufgabenseiteZeigtAuchWasFehlt(t *testing.T) {
 	s, root := server(t)
@@ -722,124 +510,190 @@ func TestKeinWeiterImEndzustand(t *testing.T) {
 
 // TestWorkflowSeiteZeigtDieRoutingTabelle: die Reihenfolge der Kanten hat
 // seit ADR 0016 Bedeutung, und in der Config sieht man sie zwar, aber nicht,
-// was sie bedeutet.
-func TestWorkflowSeiteZeigtDieRoutingTabelle(t *testing.T) {
-	s, root := server(t)
-	cfg := `{
-	  "board": {"states": ["backlog", "doing", "blockiert", "done"]},
-	  "transitions": [
-	    {"from": "backlog", "to": "doing", "assign": "dev"},
-	    {"from": "doing", "to": "done", "gates": [{"name": "tests", "run": "true"}]},
-	    {"from": "doing", "to": "blockiert"},
-	    {"from": "blockiert", "to": "doing"}
-	  ],
-	  "routers": {"doing": {"run": "sh urteil.sh"}},
-	  "roles": {"dev": {"commands": ["next"]}}
-	}`
-	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	resp, err := http.Get(s.URL + "/workflow")
+
+// seite holt eine Seite als Text.
+func seite(t *testing.T, s *httptest.Server, pfad string) string {
+	t.Helper()
+	resp, err := http.Get(s.URL + pfad)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
-	page := string(raw)
-	for _, want := range []string{
-		"gate tests",     // was an der Kante hängt
-		"assign dev",     //
-		"Nacharbeit",     // die Rückwärtskante ist als solche markiert
-		"sh urteil.sh",   // der Router der Spalte
-		"transition/set", // und sie ist zu ändern
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s: Status %d", pfad, resp.StatusCode)
+	}
+	return string(raw)
+}
+
+// TestInhaltUndEinstellungenSindGetrennt ist der Zweck des Umbaus. Auf dem
+// Board stand, wie man Spalten anlegt — das ist eine Einstellung und kein
+// Inhalt, und wer eine Aufgabe bewegen will, hat damit nichts zu tun.
+func TestInhaltUndEinstellungenSindGetrennt(t *testing.T) {
+	s, _ := server(t)
+	board := seite(t, s, "/")
+	for _, darfNicht := range []string{"addState(", "+ Spalte", "Spalte dahinter einfügen"} {
+		if strings.Contains(board, darfNicht) {
+			t.Errorf("das Board trägt noch %q — das gehört in die Einstellungen", darfNicht)
+		}
+	}
+	// Ausnahme mit Grund: der Weg aus einer gestrandeten Spalte heraus ruft
+	// zwar `board/add` auf, ist aber keine Einstellung — diese Aufgaben stehen
+	// auf keinem Board, und das ist ein Schaden am Inhalt.
+	if !strings.Contains(board, "recoverState(") {
+		t.Error("der Weg aus einer gestrandeten Spalte fehlt auf dem Board")
+	}
+	if !strings.Contains(board, `href="/einstellungen/workflow"`) {
+		t.Error("das Board verweist nicht dorthin, wo Spalten jetzt geändert werden")
+	}
+
+	wf := seite(t, s, "/einstellungen/workflow")
+	for _, braucht := range []string{"spalteAnlegen(", "board/add", "spalteWeg("} {
+		if !strings.Contains(wf, braucht) {
+			t.Errorf("der Workflow kennt %q nicht", braucht)
+		}
+	}
+}
+
+// TestEinstellungenHabenLinksEineListe: links die Liste, rechts der Inhalt —
+// und die Liste kennt jede Ebene der Kaskade.
+func TestEinstellungenHabenLinksEineListe(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"], "brief": "gewerk/board.md"},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
+	  "scopes": {"code": {"read": ["src/**"]}},
+	  "gewerke": {"redaktion": {"roles": ["lektor"], "states": ["doing"]}},
+	  "roles": {"lektor": {"grant": ["code"], "commands": ["next"]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	p := seite(t, s, "/einstellungen/projekt")
+	for _, braucht := range []string{
+		"Projekt", "Gewerke", "Agenten", "Rechte", "Ausführung", // die Gruppen
+		`href="/einstellungen/gewerk/redaktion"`,
+		`href="/einstellungen/agent/lektor"`,
+		`href="/einstellungen/scopes"`,
+		`href="/einstellungen/runners"`,
 	} {
-		if !strings.Contains(page, want) {
-			t.Errorf("die Workflow-Seite zeigt %q nicht", want)
+		if !strings.Contains(p, braucht) {
+			t.Errorf("die Liste kennt %q nicht", braucht)
 		}
 	}
-
-	// Eine zweite Kante anlegen — das, was `board add` nicht kann.
-	if code, env := post(t, s, Route("transition.set"), map[string]any{
-		"from": "backlog", "to": "blockiert", "spec": "{}"}); code != http.StatusOK {
-		t.Fatalf("transition.set: %d %+v", code, env.Error)
+	// Und rechts steht der gewählte Punkt.
+	if !strings.Contains(p, "Das Projekt") || !strings.Contains(p, "gewerk/board.md") {
+		t.Error("der Detailbereich zeigt das Projekt nicht")
 	}
-	if code, env := post(t, s, Route("transition.remove"), map[string]any{
-		"from": "backlog", "to": "blockiert"}); code != http.StatusOK {
-		t.Fatalf("transition.remove: %d %+v", code, env.Error)
+	// Der aktive Punkt ist markiert.
+	if !strings.Contains(p, `class="on"`) {
+		t.Error("kein Punkt der Liste ist als aktiv markiert")
 	}
 }
 
-// TestTeamSeiteBearbeitetScopesUndRunner — eine Rolle ließ sich anlegen, aber
-// nicht das, worauf sie zeigt. Eine Rolle ohne Scope sieht nichts.
-func TestTeamSeiteBearbeitetScopesUndRunner(t *testing.T) {
-	s, _ := server(t)
-	seite := func() string {
-		resp, err := http.Get(s.URL + "/team")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		raw, _ := io.ReadAll(resp.Body)
-		return string(raw)
-	}
-	for _, want := range []string{"Scopes", "Bundles", "Runner", "Router", "config/set"} {
-		if !strings.Contains(seite(), want) {
-			t.Errorf("die Team-Seite kennt %q nicht", want)
-		}
+// TestAgentUndGewerkAlsDetail: für jede der beiden gibt es einen Punkt links
+// und rechts Beschreibung plus JSON.
+func TestAgentUndGewerkAlsDetail(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
+	  "scopes": {"briefs": {"read": ["gewerk/**", "roles/**"]}},
+	  "gewerke": {"redaktion": {"roles": ["lektor"], "states": ["doing"],
+	     "brief": "gewerk/redaktion.md"}},
+	  "roles": {"lektor": {"grant": ["briefs"], "commands": ["next"],
+	     "layers": [{"type": "roleBrief", "path": "roles/lektor.md"}]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
 	}
 
-	if code, env := post(t, s, Route("config.set"), map[string]any{
-		"section": "scopes", "name": "code", "spec": `{"read":["src/**"],"write":["src/**"]}`}); code != http.StatusOK {
-		t.Fatalf("config.set: %d %+v", code, env.Error)
+	a := seite(t, s, "/einstellungen/agent/lektor")
+	if !strings.Contains(a, "roles/lektor.md") || !strings.Contains(a, `id="spec"`) {
+		t.Error("die Agentenseite ist unvollständig")
 	}
-	if !strings.Contains(seite(), "src/**") {
-		t.Error("der neue Scope steht nicht auf der Seite")
+	if !strings.Contains(a, "redaktion") {
+		t.Error("die Agentenseite nennt sein Gewerk nicht")
+	}
+	if !strings.Contains(a, "Holt Arbeit in") {
+		t.Error("die Agentenseite sagt nicht, wo er Arbeit findet")
 	}
 
-	// Und er lässt sich nicht wegnehmen, solange eine Rolle ihn nennt.
-	if code, env := post(t, s, Route("role.set"), map[string]any{
-		"role": "dev", "spec": `{"grant":["code"],"commands":["next"]}`}); code != http.StatusOK {
-		t.Fatalf("role.set: %d %+v", code, env.Error)
+	g := seite(t, s, "/einstellungen/gewerk/redaktion")
+	if !strings.Contains(g, "gewerk/redaktion.md") {
+		t.Error("die Gewerkseite zeigt den Prompt-Beitrag nicht")
 	}
-	code, env := post(t, s, Route("config.remove"),
-		map[string]any{"section": "scopes", "name": "code"})
-	if code == http.StatusOK {
-		t.Fatal("der benutzte Scope wurde entfernt")
+	if !strings.Contains(g, "gewährt nichts") {
+		t.Error("die Gewerkseite sagt nicht, dass ein Gewerk nur verengt")
 	}
-	if !strings.Contains(env.Error.Message, "rolle dev") {
-		t.Errorf("die Meldung nennt die Rolle nicht: %+v", env.Error)
+
+	// Und beide Prompt-Beiträge sind zu schreiben.
+	for _, tc := range []struct{ level, name string }{
+		{"gewerk", "redaktion"}, {"rolle", "lektor"},
+	} {
+		if code, env := post(t, s, Route("brief"), map[string]any{
+			"level": tc.level, "name": tc.name, "text": "Text für " + tc.name}); code != http.StatusOK {
+			t.Fatalf("brief %s: %d %+v", tc.level, code, env.Error)
+		}
+	}
+	if !strings.Contains(seite(t, s, "/einstellungen/gewerk/redaktion"), "Text für redaktion") {
+		t.Error("der geschriebene Gewerk-Beitrag steht nicht auf der Seite")
 	}
 }
 
-// TestZustaendeAufBeidenSeiten: bearbeitet werden sie auf der Team-Seite,
-// weil sie eine Rechteachse sind (§4.6) — angesehen auf der Workflow-Seite,
-// weil sie eine Eigenschaft der Spalte sind. Beide Stellen müssen sie kennen.
-func TestZustaendeAufBeidenSeiten(t *testing.T) {
+// TestBoardBriefUeberDieUi — die oberste Ebene der Kaskade.
+func TestBoardBriefUeberDieUi(t *testing.T) {
+	s, root := server(t)
+	if code, env := post(t, s, Route("board.set"),
+		map[string]any{"spec": `{"brief":"gewerk/board.md"}`}); code != http.StatusOK {
+		t.Fatalf("board.set: %d %+v", code, env.Error)
+	}
+	if code, env := post(t, s, Route("brief"),
+		map[string]any{"level": "board", "text": "Wir bauen einen Webshop."}); code != http.StatusOK {
+		t.Fatalf("brief board: %d %+v", code, env.Error)
+	}
+	if !strings.Contains(seite(t, s, "/einstellungen/projekt"), "Wir bauen einen Webshop.") {
+		t.Error("der Board-Beitrag steht nicht auf der Projektseite")
+	}
+	raw, err := os.ReadFile(filepath.Join(root, "gewerk", "board.md"))
+	if err != nil {
+		t.Fatalf("die Datei wurde nicht angelegt: %v", err)
+	}
+	if string(raw) != "Wir bauen einen Webshop.\n" {
+		t.Fatalf("inhalt = %q", raw)
+	}
+}
+
+// TestJedeSeiteTraegtDieNavigation — Inhalt links, Einstellungen rechts.
+func TestJedeSeiteTraegtDieNavigation(t *testing.T) {
 	s, _ := server(t)
-	if code, env := post(t, s, Route("config.set"), map[string]any{
-		"section": "states", "name": "review", "spec": `{"readonly":true}`}); code != http.StatusOK {
-		t.Fatalf("config.set: %d %+v", code, env.Error)
-	}
-	seite := func(pfad string) string {
-		resp, err := http.Get(s.URL + pfad)
-		if err != nil {
-			t.Fatal(err)
+	for _, pfad := range []string{"/", "/kontext", "/einstellungen/projekt", "/einstellungen/workflow"} {
+		p := seite(t, s, pfad)
+		for _, want := range []string{`href="/"`, `href="/kontext"`, `href="/einstellungen"`} {
+			if !strings.Contains(p, want) {
+				t.Errorf("%s: die Navigation kennt %s nicht", pfad, want)
+			}
 		}
-		defer resp.Body.Close()
-		raw, _ := io.ReadAll(resp.Body)
-		return string(raw)
+		if strings.Contains(p, `href="/team"`) {
+			t.Errorf("%s: verweist noch auf die aufgelöste Team-Seite", pfad)
+		}
 	}
-	if p := seite("/team"); !strings.Contains(p, "Zustände") || !strings.Contains(p, "schreibgeschützt") {
-		t.Error("die Team-Seite führt den Zustandsblock nicht zum Bearbeiten")
+}
+
+// TestEinstellungenOhneBereich landet auf etwas Sinnvollem.
+func TestEinstellungenOhneBereich(t *testing.T) {
+	s, _ := server(t)
+	resp, err := http.Get(s.URL + "/einstellungen")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if p := seite("/workflow"); !strings.Contains(p, "Hier gilt") || !strings.Contains(p, "schreibgeschützt") {
-		t.Error("die Workflow-Seite zeigt nicht, was in der Spalte gilt")
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("Status = %d", resp.StatusCode)
 	}
-	if code, env := post(t, s, Route("config.remove"),
-		map[string]any{"section": "states", "name": "review"}); code != http.StatusOK {
-		t.Fatalf("config.remove: %d %+v", code, env.Error)
-	}
-	if strings.Contains(seite("/workflow"), "Hier gilt") {
-		t.Error("der entfernte Block steht noch da")
+	raw, _ := io.ReadAll(resp.Body)
+	if !strings.Contains(string(raw), "Das Projekt") {
+		t.Error("/einstellungen führt nicht auf die Projektseite")
 	}
 }

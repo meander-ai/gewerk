@@ -1,0 +1,124 @@
+{{define "d-agent"}}
+<h2>{{.Name}}<span class="weg"><button onclick="rolleWeg('{{.Name}}')">Agent entfernen</button></span></h2>
+<p class="warum">
+  {{if .Gewerke}}Im Gewerk {{range $i, $g := .Gewerke}}{{if $i}}, {{end}}<a href="/einstellungen/gewerk/{{$g}}">{{$g}}</a>{{end}}.
+  {{else}}In keinem Gewerk — ohne eines findet <code>next</code> für diesen Agenten nur Arbeit
+  über ein <code>assign</code> an einer Kante.{{end}}
+  {{if .ActsIn}} Holt Arbeit in {{range $i, $s := .ActsIn}}{{if $i}}, {{end}}<code>{{$s}}</code>{{end}}.{{end}}
+</p>
+
+{{template "d-brief" .Brief}}
+
+<div class="feld">
+  <h3>Der Agent</h3>
+  <p class="warum">Dasselbe JSON, das unter <code>roles</code> in der Config steht (ADR 0002).
+    Gespeichert wird ersetzend: was hier fehlt, fehlt danach.</p>
+  <textarea id="spec" spellcheck="false">{{.Spec}}</textarea>
+  <div class="zeile">
+    <button onclick="rolleSpeichern()">Agent speichern</button>
+    <span class="hint">Layer-Typen: {{range $i, $l := .Bausteine}}{{if $i}} · {{end}}<code>{{$l}}</code>{{end}}</span>
+  </div>
+</div>
+<script>
+function rolleSpeichern() {
+  let spec = document.getElementById('spec').value.trim();
+  try { JSON.parse(spec); } catch (e) {
+    document.getElementById('out').textContent = 'kein gültiges JSON: ' + e.message; return;
+  }
+  post('/api/role/set', {role: {{.Name}}, spec: spec}).then(done);
+}
+function rolleWeg(name) {
+  if (!confirm('Agent "' + name + '" entfernen? Die Beschreibungsdatei bleibt liegen.')) { return; }
+  post('/api/role/remove', {role: name}).then(res => {
+    if (res.ok) { location.href = '/einstellungen/agent'; return; }
+    done(res);
+  });
+}
+</script>
+{{end}}
+
+{{define "d-gewerk"}}
+<h2>{{.Name}}<span class="weg"><button onclick="eintragWeg('gewerke','{{.Name}}')">Gewerk entfernen</button></span></h2>
+<p class="warum">Ein Gewerk gruppiert Agenten und ist für Spalten zuständig (ADR 0017).
+  Es <strong>gewährt nichts</strong> — sein <code>grant</code> verengt, was seine Agenten
+  in diesen Spalten sehen.</p>
+
+{{template "d-brief" .Brief}}
+
+<div class="feld">
+  <h3>Das Gewerk</h3>
+  <p class="warum">Felder: <code>roles</code>, <code>states</code>, <code>grant</code>,
+    <code>deny</code>, <code>brief</code>.</p>
+  <textarea data-section="gewerke" data-name="{{.Name}}" spellcheck="false">{{.Spec}}</textarea>
+  <div class="zeile">
+    <button onclick="eintragSpeichern(this)">Gewerk speichern</button>
+    <span class="hint">ersetzend — was hier fehlt, fehlt danach</span>
+  </div>
+</div>
+{{end}}
+
+{{define "d-eintraege"}}
+<h2>{{.Titel}}</h2>
+<p class="warum">{{.Warum}}</p>
+{{range .Eintraege}}
+<div class="feld eintrag">
+  <h3>{{.Name}}<span class="weg"><button onclick="eintragWeg('{{$.Section}}','{{.Name}}')">entfernen</button></span></h3>
+  {{if .Kurz}}<p class="warum">{{.Kurz}}</p>{{end}}
+  <textarea data-section="{{$.Section}}" data-name="{{.Name}}" spellcheck="false">{{.Spec}}</textarea>
+  <div class="zeile"><button onclick="eintragSpeichern(this)">speichern</button></div>
+</div>
+{{else}}
+<p class="hint">Noch keiner. Links anlegen.</p>
+{{end}}
+{{end}}
+
+{{define "d-projekt"}}
+<h2>Das Projekt</h2>
+<p class="warum">Die oberste Ebene der Kaskade: was für jede Aufgabe und jeden Agenten gilt
+  (ADR 0017). Der <code>grant</code> verengt projektweit — gewährt wird allein über den Agenten.</p>
+
+{{template "d-brief" .Brief}}
+
+<div class="feld">
+  <h3>Board</h3>
+  <p class="warum">Nur <code>brief</code> und <code>grant</code>. Spalten ändert der
+    <a href="/einstellungen/workflow">Workflow</a>.</p>
+  <textarea id="spec" spellcheck="false">{{.Spec}}</textarea>
+  <div class="zeile"><button onclick="boardSpeichern()">speichern</button></div>
+</div>
+<script>
+function boardSpeichern() {
+  let spec = document.getElementById('spec').value.trim();
+  try { JSON.parse(spec); } catch (e) {
+    document.getElementById('out').textContent = 'kein gültiges JSON: ' + e.message; return;
+  }
+  post('/api/board/set', {spec: spec}).then(done);
+}
+</script>
+{{end}}
+
+{{define "d-brief"}}
+{{if .Path}}
+<div class="feld">
+  <h3>Prompt-Beitrag</h3>
+  <p class="warum">Steht in <code>{{.Path}}</code> und landet als eigener Block im Prompt.</p>
+  {{if .Blind}}
+    <div class="warnung">Diese Datei liegt außerhalb der Scopes von
+      {{range $i, $r := .Blind}}{{if $i}}, {{end}}<strong>{{$r}}</strong>{{end}} —
+      dort ist sie da und trotzdem unsichtbar, der Prompt bleibt an dieser Stelle leer.</div>
+  {{else if not .Exists}}
+    <div class="warnung">Die Datei gibt es noch nicht. Bis dahin rendert der Block nichts.</div>
+  {{end}}
+  <textarea id="brief" spellcheck="false">{{.Text}}</textarea>
+  <div class="zeile">
+    <button onclick="briefSpeichern('{{.Level}}','{{.Name}}')">Beitrag speichern</button>
+  </div>
+</div>
+{{else}}
+<div class="feld">
+  <h3>Prompt-Beitrag</h3>
+  <p class="warum">Kein <code>brief</code> eingetragen — diese Ebene trägt nichts zum Prompt bei.
+    Ein Pfad im JSON unten schafft ihn.</p>
+</div>
+{{end}}
+{{end}}

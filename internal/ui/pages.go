@@ -6,13 +6,11 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
-	"path"
 	"sort"
 	"strings"
 
 	"github.com/easyt1ger/gewerk/internal/brand"
 	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/engine"
 	"github.com/easyt1ger/gewerk/internal/projection"
 	"github.com/easyt1ger/gewerk/internal/registry"
 	"github.com/easyt1ger/gewerk/internal/task"
@@ -21,16 +19,10 @@ import (
 //go:embed chrome.html
 var chromeHTML string
 
-//go:embed team.html
-var teamHTML string
-
 //go:embed kontext.html
 var kontextHTML string
 
-var (
-	teamTmpl    = page("team", teamHTML)
-	kontextTmpl = page("kontext", kontextHTML)
-)
+var kontextTmpl = page("kontext", kontextHTML)
 
 // page baut eine Seite über dem gemeinsamen Gerüst.
 //
@@ -78,28 +70,6 @@ func (s *Server) run(name string, args registry.Args) (any, *registry.Ctx, error
 type errNoCommand string
 
 func (e errNoCommand) Error() string { return string(e) + " fehlt in der Registry" }
-
-// teamData ist, was die Team-Seite anzeigt.
-type teamData struct {
-	chrome
-	Team       *registry.TeamView
-	Abschnitte []configAbschnitt
-}
-
-func (s *Server) team(w http.ResponseWriter, r *http.Request) {
-	d := teamData{chrome: s.chrome("team"), Team: &registry.TeamView{}}
-	data, ctx, err := s.run("team", registry.Args{})
-	if err != nil {
-		d.Err = err.Error()
-		renderPage(w, teamTmpl, d)
-		return
-	}
-	if v, ok := data.(*registry.TeamView); ok {
-		d.Team = v
-	}
-	d.Abschnitte = configAbschnitteVon(ctx.Project.Config)
-	renderPage(w, teamTmpl, d)
-}
 
 // kontextData ist, was die Kontext-Seite anzeigt.
 type kontextData struct {
@@ -179,78 +149,6 @@ func renderPage(w http.ResponseWriter, t *template.Template, d any) {
 	if err := t.Execute(w, d); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
-}
-
-//go:embed rolle.html
-var rolleHTML string
-
-var rolleTmpl = page("rolle", rolleHTML)
-
-// rolleData ist, was die Rollenseite anzeigt.
-type rolleData struct {
-	chrome
-	Role  string
-	Spec  string
-	Brief *engine.Brief
-	// BriefDir ist das Verzeichnis der Beschreibungsdatei — für den Vorschlag,
-	// welcher Scope fehlt.
-	BriefDir  string
-	HasTasks  bool
-	Bausteine []string
-}
-
-// rolle zeigt eine Rolle zum Bearbeiten: ihre Beschreibung und ihr JSON.
-//
-// Zwei Textfelder statt eines Formulars mit zwanzig Eingaben. Ein Formular
-// müsste jedes Feld der Rolle kennen und liefe der Config hinterher, sobald
-// eines dazukommt; das JSON ist ohnehin die kanonische Form (ADR 0002), und
-// wer es hier sieht, kann es aus der Datei kopieren und umgekehrt.
-func (s *Server) rolle(w http.ResponseWriter, r *http.Request) {
-	name := strings.TrimPrefix(r.URL.Path, "/rolle/")
-	d := rolleData{chrome: s.chrome("team"), Role: name, Bausteine: layerBeispiele}
-	if name == "" {
-		http.Redirect(w, r, "/team", http.StatusSeeOther)
-		return
-	}
-
-	cmd, _ := registry.Lookup("team")
-	ctx, err := s.context(cmd)
-	if err != nil {
-		d.Err = err.Error()
-		renderPage(w, rolleTmpl, d)
-		return
-	}
-	spec, ok := ctx.Project.Config.Roles[name]
-	if !ok {
-		d.Err = fmt.Sprintf("%q ist keine Rolle dieses Projekts", name)
-		renderPage(w, rolleTmpl, d)
-		return
-	}
-	// Eingerückt, damit es sich im Textfeld bearbeiten lässt — die
-	// Hausschreibweise der Config gilt für die Datei, nicht für ein Eingabefeld.
-	if raw, err := json.MarshalIndent(spec, "", "  "); err == nil {
-		d.Spec = string(raw)
-	}
-	if b, err := ctx.Project.ReadBrief(name); err == nil {
-		d.Brief = b
-		d.BriefDir = path.Dir(b.Path)
-	}
-	if board, err := ctx.Project.Board(); err == nil {
-		d.HasTasks = len(board.Tasks()) > 0
-	}
-	renderPage(w, rolleTmpl, d)
-}
-
-// layerBeispiele sind die Layer-Typen aus §4.7 in ihrer Schreibweise. Sie
-// stehen als Gedächtnisstütze auf der Seite: den Namen eines Layers
-// nachzuschlagen ist der einzige Grund, die Doku zu öffnen.
-var layerBeispiele = []string{
-	`{"type": "kb", "paths": ["docs/**"]}`,
-	`{"type": "workflow"}`,
-	`{"type": "roleBrief", "path": "roles/NAME.md"}`,
-	`{"type": "taskSections", "sections": ["Beschreibung"]}`,
-	`{"type": "taskRefs"}`,
-	`{"type": "lastRejection"}`,
 }
 
 //go:embed aufgabe.html
@@ -395,7 +293,7 @@ type spalte struct {
 }
 
 func (s *Server) workflow(w http.ResponseWriter, r *http.Request) {
-	d := workflowData{chrome: s.chrome("workflow"), View: &registry.WorkflowView{}}
+	d := workflowData{chrome: s.chrome("einstellungen"), View: &registry.WorkflowView{}}
 	data, _, err := s.run("workflow", registry.Args{})
 	if err != nil {
 		d.Err = err.Error()

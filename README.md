@@ -414,8 +414,10 @@ mehr darunter.
 gewerk ui                    # http://127.0.0.1:7777
 ```
 
-Vier Seiten: **Board**, **Workflow**, **Team**, **Kontext** — dazu je eine
-Unterseite für eine Aufgabe und für eine Rolle.
+**Inhalt und Einstellungen sind getrennt.** Links in der Navigation steht, woran
+man arbeitet — **Board** und **Kontext** —, rechts, wie es eingerichtet ist:
+**Einstellungen**. Auf dem Board stand vorher, wie man Spalten anlegt; das ist
+eine Einstellung, und wer eine Aufgabe bewegen will, hat damit nichts zu tun.
 
 Es hat keinen eigenen Schreibpfad. Jede Route entsteht aus der
 Command-Registry — `task.move` wird zu `/api/task/move` —, und ein Test zählt
@@ -437,7 +439,23 @@ Spalte vor den Endzustand. Start und Ende tragen kein `×` — die Seite bietet
 nicht an, was §4.2 ausschließt. Gestrandete Aufgaben bekommen einen eigenen
 Block mit denselben zwei Knöpfen.
 
-**Workflow.** Der Graph, den `advance` liest: je Spalte ihre ausgehenden
+**Einstellungen** sind eine Seite mit zwei Spalten: links eine Liste, rechts der
+gewählte Punkt. Die Liste folgt der Kaskade (ADR 0017):
+
+```
+PROJEKT     Board & Prompt · Workflow
+GEWERKE     redaktion                    1 Agent
+AGENTEN     lektor                       redaktion
+RECHTE      Scopes · Bundles · Zustände
+AUSFÜHRUNG  Runner · Router
+```
+
+Jede Ebene der Kaskade bekommt rechts dasselbe Paar: oben ihr **Prompt-Beitrag**
+zum Schreiben, darunter ihr **JSON** — dasselbe, das in der Config steht
+(ADR 0002). Neue Gewerke und Agenten legt das Feld unter der jeweiligen Gruppe
+an.
+
+**Workflow** ist einer dieser Punkte. Der Graph, den `advance` liest: je Spalte ihre ausgehenden
 Kanten, durchnummeriert — denn die Reihenfolge *ist* die Routing-Tabelle. Was
 an einer Kante hängt, steht daneben: Gates, `assign`, `fanout`, `requireHuman`.
 Rückwärtskanten sind als Nacharbeit markiert und tragen keine Nummer; über sie
@@ -457,8 +475,10 @@ blockiert
   zurück  -> entwurf
 ```
 
-**Team.** Rollen anlegen, ändern, entfernen — und **Scopes, Bundles, Zustände,
-Runner und Router** gleich mit. Eine Rolle ohne Scope sieht nichts; sie anlegen zu
+**Gewerk.** Genauso: Beschreibung und JSON. Dazu der Satz, den man dabei
+braucht — ein Gewerk gewährt nichts, sein `grant` verengt.
+
+**Rechte und Ausführung** — Scopes, Bundles, Zustände, Runner, Router. Eine Rolle ohne Scope sieht nichts; sie anlegen zu
 können, ohne das zu können, war eine Halbheit. Jeder Eintrag ist als JSON zu
 ändern und lässt sich nicht wegnehmen, solange etwas darauf zeigt — die Meldung
 nennt, wer.
@@ -498,12 +518,9 @@ Geschrieben werden nur die Zeilen des jeweiligen Abschnitts; der Rest der Datei
 bleibt Zeichen für Zeichen stehen. Dieselbe Überlegung wie beim Config-Writer:
 eine Task-Datei liegt im Repo und wird im Editor geöffnet.
 
-**Rolle.** Hinter jedem Namen auf der Team-Seite. Links die
-**Rollenbeschreibung** — der `roleBrief`-Block des Prompts, direkt zu
-schreiben. Rechts die Rolle als JSON, dasselbe, das unter `roles` in der Config
-steht; kein eigenes Eingabeformat (ADR 0002), man kann es hin- und
-herkopieren. Ein Formular mit zwanzig Feldern liefe der Config hinterher,
-sobald eines dazukommt.
+**Agent.** Ein Punkt unter AGENTEN. Oben seine Beschreibung, darunter sein JSON.
+Die Kopfzeile sagt, in welchem Gewerk er steht und in welchen Spalten er Arbeit
+findet — steht er in keinem, sagt sie auch das.
 
 Gespeichert wird **ersetzend**: was im JSON fehlt, fehlt danach. Eine Rolle ist
 eine Beschreibung, keine Sammlung von Änderungen — §4.6 nennt als Standard

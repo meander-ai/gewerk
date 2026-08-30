@@ -1,0 +1,242 @@
+package ui
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"html/template"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/easyt1ger/gewerk/internal/registry"
+)
+
+//go:embed einstellungen.html
+var einstellungenHTML string
+
+//go:embed detail.html
+var detailHTML string
+
+var einstellungenTmpl = page("einstellungen", detailHTML+einstellungenHTML)
+
+// einstellungenData ist die Seite: links die Liste, rechts der Inhalt.
+//
+// Die Trennung ist der Zweck. Auf dem Board stand bisher, wie man Spalten
+// anlegt; das ist eine Einstellung und kein Inhalt, und wer eine Aufgabe
+// bewegen will, hat mit ihr nichts zu tun.
+type einstellungenData struct {
+	chrome
+	Gruppen  []navGruppe
+	Detail   template.HTML
+	Vorlagen map[string]string
+}
+
+type navGruppe struct {
+	Titel  string
+	Punkte []navPunkt
+	// Anlegen nennt die Art, die das Formular unter der Gruppe anlegt; leer
+	// heißt: hier wird nichts angelegt.
+	Anlegen string
+}
+
+type navPunkt struct {
+	Name   string
+	URL    string
+	Zusatz string
+	Aktiv  bool
+}
+
+// einstellungen bedient jede Unterseite.
+//
+// Ein Handler statt acht, weil alle dieselbe Form haben: Liste bauen, Detail
+// rendern, in dieselbe Hülle setzen. Acht Handler wären achtmal dieselbe
+// Hülle, und die erste Änderung daran hätte sieben Stellen vergessen.
+func (s *Server) einstellungen(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(r.URL.Path, "/einstellungen")
+	rest = strings.Trim(rest, "/")
+	bereich, name, _ := strings.Cut(rest, "/")
+	if bereich == "" {
+		http.Redirect(w, r, "/einstellungen/projekt", http.StatusSeeOther)
+		return
+	}
+
+	d := einstellungenData{chrome: s.chrome("einstellungen")}
+	data, ctx, err := s.run("team", registry.Args{})
+	if err != nil {
+		d.Err = err.Error()
+		renderPage(w, einstellungenTmpl, d)
+		return
+	}
+	team, _ := data.(*registry.TeamView)
+	cfg := ctx.Project.Config
+	d.Gruppen = navGruppen(cfg, bereich, name)
+	d.Vorlagen = vorlagen()
+
+	detail, err := s.detail(ctx, team, bereich, name)
+	if err != nil {
+		d.Err = err.Error()
+	} else {
+		d.Detail = detail
+	}
+	renderPage(w, einstellungenTmpl, d)
+}
+
+// detail rendert den rechten Teil.
+func (s *Server) detail(ctx *registry.Ctx, team *registry.TeamView, bereich, name string) (template.HTML, error) {
+	cfg := ctx.Project.Config
+	switch bereich {
+	case "projekt":
+		brief, _ := ctx.Project.ReadBrief(config.LevelBoard, "")
+		spec, _ := json.MarshalIndent(map[string]any{
+			"brief": cfg.Board.Brief, "grant": cfg.Board.Grant}, "", "  ")
+		return exec("d-projekt", map[string]any{
+			"Brief": briefOrEmpty(brief, config.LevelBoard, ""),
+			"Spec":  string(spec)})
+
+	case "agent":
+		if name == "" {
+			return exec("d-eintraege", map[string]any{
+				"Titel": "Agenten", "Section": "roles",
+				"Warum": "Ein Agent bekommt seine Arbeit über sein Gewerk und rendert seinen Prompt aus seinen Layern. Links einen wählen."})
+		}
+		role, ok := cfg.Roles[name]
+		if !ok {
+			return "", errNoCommand("agent " + name)
+		}
+		spec, _ := json.MarshalIndent(role, "", "  ")
+		brief, _ := ctx.Project.ReadBrief(config.LevelRole, name)
+		var actsIn []string
+		for _, st := range cfg.Board.States {
+			if cfg.RoleActsIn(st, name) {
+				actsIn = append(actsIn, st)
+			}
+		}
+		return exec("d-agent", map[string]any{
+			"Name": name, "Spec": string(spec),
+			"Brief":     briefOrEmpty(brief, config.LevelRole, name),
+			"Gewerke":   cfg.GewerkeOf(name),
+			"ActsIn":    actsIn,
+			"Bausteine": layerTypen})
+
+	case "gewerk":
+		if name == "" {
+			return exec("d-eintraege", map[string]any{
+				"Titel": "Gewerke", "Section": config.SectionGewerke,
+				"Warum": "Ein Gewerk gruppiert Agenten und ist für Spalten zuständig. Links eines wählen."})
+		}
+		g, ok := cfg.Gewerke[name]
+		if !ok {
+			return "", errNoCommand("gewerk " + name)
+		}
+		spec, _ := json.MarshalIndent(g, "", "  ")
+		brief, _ := ctx.Project.ReadBrief(config.LevelGewerk, name)
+		return exec("d-gewerk", map[string]any{
+			"Name": name, "Spec": string(spec),
+			"Brief": briefOrEmpty(brief, config.LevelGewerk, name)})
+
+	case config.SectionScopes, config.SectionBundles, config.SectionStates,
+		config.SectionRunners, config.SectionRouters:
+		for _, a := range configAbschnitteVon(cfg) {
+			if a.Section != bereich {
+				continue
+			}
+			return exec("d-eintraege", map[string]any{
+				"Titel": a.Titel, "Warum": a.Warum,
+				"Section": a.Section, "Eintraege": a.Eintraege})
+		}
+	}
+	return "", errNoCommand("bereich " + bereich)
+}
+
+// briefOrEmpty macht aus einem fehlenden Brief einen leeren — die Vorlage
+// unterscheidet "kein brief eingetragen" von "Datei noch nicht geschrieben",
+// und beides ist kein Fehler.
+func briefOrEmpty(b *engine.Brief, level, name string) *engine.Brief {
+	if b != nil {
+		return b
+	}
+	return &engine.Brief{Level: level, Name: name}
+}
+
+func exec(name string, data any) (template.HTML, error) {
+	var b bytes.Buffer
+	if err := einstellungenTmpl.ExecuteTemplate(&b, name, data); err != nil {
+		return "", err
+	}
+	// Der Inhalt kommt aus denselben Vorlagen wie die Hülle und ist dort
+	// bereits maskiert; hier wird nur zusammengesetzt.
+	return template.HTML(b.String()), nil
+}
+
+// navGruppen baut die Liste links.
+func navGruppen(c *config.Config, bereich, name string) []navGruppe {
+	punkte := func(art string, namen []string, zusatz func(string) string) []navPunkt {
+		out := make([]navPunkt, 0, len(namen))
+		for _, n := range namen {
+			p := navPunkt{Name: n, URL: "/einstellungen/" + art + "/" + n,
+				Aktiv: bereich == art && name == n}
+			if zusatz != nil {
+				p.Zusatz = zusatz(n)
+			}
+			out = append(out, p)
+		}
+		return out
+	}
+	einzeln := func(titel, art string) navPunkt {
+		return navPunkt{Name: titel, URL: "/einstellungen/" + art, Aktiv: bereich == art}
+	}
+
+	return []navGruppe{
+		{Titel: "Projekt", Punkte: []navPunkt{
+			einzeln("Board & Prompt", "projekt"),
+			einzeln("Workflow", "workflow"),
+		}},
+		{Titel: "Gewerke", Anlegen: config.SectionGewerke,
+			Punkte: punkte("gewerk", sortedKeysOf(c.Gewerke), func(n string) string {
+				return plural(len(c.Gewerke[n].Roles), "Agent", "Agenten")
+			})},
+		{Titel: "Agenten", Anlegen: "agent",
+			Punkte: punkte("agent", c.RoleNames(), func(n string) string {
+				if g := c.GewerkeOf(n); len(g) > 0 {
+					return strings.Join(g, ", ")
+				}
+				return "ohne Gewerk"
+			})},
+		{Titel: "Rechte", Punkte: []navPunkt{
+			einzeln("Scopes", config.SectionScopes),
+			einzeln("Bundles", config.SectionBundles),
+			einzeln("Zustände", config.SectionStates),
+		}},
+		{Titel: "Ausführung", Punkte: []navPunkt{
+			einzeln("Runner", config.SectionRunners),
+			einzeln("Router", config.SectionRouters),
+		}},
+	}
+}
+
+func plural(n int, ein, viele string) string {
+	if n == 1 {
+		return "1 " + ein
+	}
+	return strconv.Itoa(n) + " " + viele
+}
+
+// layerTypen ist die Gedächtnisstütze auf der Agentenseite.
+var layerTypen = []string{"kb", "workflow", "roleBrief", "taskSections", "taskRefs", "lastRejection"}
+
+// vorlagen sind die Startpunkte für neue Einträge. Sie stehen hier und nicht
+// in der Seite: welches JSON gültig ist, weiß der Server.
+func vorlagen() map[string]string {
+	return map[string]string{
+		"agent":               `{"commands":["next","task.advance","task.show"],"layers":[{"type":"workflow"},{"type":"taskSections","sections":["Beschreibung","Akzeptanzkriterien"]}]}`,
+		config.SectionGewerke: `{"roles":[],"states":[]}`,
+		config.SectionScopes:  `{"read":["docs/**"]}`,
+		config.SectionBundles: `[]`,
+		config.SectionStates:  `{"readonly":true}`,
+		config.SectionRunners: `{"run":"sh .gewerk/runners/pi.sh","timeout":"30m"}`,
+		config.SectionRouters: `{"run":"sh routers/urteil.sh"}`,
+	}
+}

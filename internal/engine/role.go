@@ -46,7 +46,7 @@ func (p *Project) SetRole(name string, spec config.Role) (*RoleChange, error) {
 	p.Config = next
 
 	res := &RoleChange{Op: "set", Role: name, Roles: next.RoleNames(), Path: config.Path(p.Root)}
-	if brief, err := next.BriefPath(name); err == nil {
+	if brief, err := next.BriefPath(config.LevelRole, name); err == nil {
 		res.Brief = filepath.ToSlash(brief)
 		if _, err := os.Stat(filepath.Join(p.Root, brief)); os.IsNotExist(err) {
 			// Kein Fehler: der Layer darf auf eine Datei zeigen, die noch zu
@@ -79,31 +79,40 @@ func (p *Project) RemoveRole(name string) (*RoleChange, error) {
 	return &RoleChange{Op: "remove", Role: name, Roles: next.RoleNames(), Path: config.Path(p.Root)}, nil
 }
 
-// Brief ist die Rollenbeschreibung einer Rolle.
+// Brief ist der Prompt-Beitrag einer Ebene der Kaskade.
 type Brief struct {
-	Role string `json:"role"`
-	Path string `json:"path"`
-	Text string `json:"text"`
+	Level string `json:"level"`
+	Name  string `json:"name,omitempty"`
+	Path  string `json:"path"`
+	Text  string `json:"text"`
 	// Exists sagt, ob die Datei da ist. Fehlt sie, rendert der Layer einen
 	// leeren Block, und das ist im Prompt nicht von "nichts zu sagen" zu
 	// unterscheiden.
 	Exists bool `json:"exists"`
-	// InScope sagt, ob ein Scope der Rolle die Datei überhaupt abdeckt. Tut
-	// er das nicht, ist die Datei da und trotzdem unsichtbar — der häufigste
-	// Fehler beim Einrichten einer Rolle, und einer, den man sonst nur über
-	// `context --explain` findet.
-	InScope bool `json:"in_scope"`
+	// Blind nennt die Rollen, für die diese Datei außerhalb jedes Scopes
+	// liegt. Sie ist dann da und trotzdem unsichtbar — der häufigste Fehler
+	// beim Einrichten, und einer, den man sonst nur über `context --explain`
+	// findet.
+	Blind []string `json:"blind,omitempty"`
 }
 
-// ReadBrief liest die Rollenbeschreibung.
-func (p *Project) ReadBrief(role string) (*Brief, error) {
-	rel, err := p.Config.BriefPath(role)
+// ReadBrief liest den Prompt-Beitrag einer Ebene.
+func (p *Project) ReadBrief(level, name string) (*Brief, error) {
+	rel, err := p.Config.BriefPath(level, name)
 	if err != nil {
 		return nil, &Error{Code: CodeNoSuchRole, Message: err.Error(),
-			Hint: "einen Layer `{\"type\": \"roleBrief\", \"path\": \"roles/" + role + ".md\"}` eintragen"}
+			Hint: "`brief` eintragen, dann steht die Datei fest"}
 	}
-	b := &Brief{Role: role, Path: filepath.ToSlash(rel),
-		InScope: p.Config.RoleRead(role).Contains(filepath.ToSlash(rel))}
+	slash := filepath.ToSlash(rel)
+	b := &Brief{Level: level, Name: name, Path: slash}
+	// Geprüft wird gegen jede Rolle, die den Text sehen soll — bei Board,
+	// Gewerk und Spalte sind das mehrere, und eine einzige blinde Rolle ist
+	// schon ein Loch im Prompt.
+	for _, r := range p.betroffeneRollen(level, name) {
+		if !p.Config.RoleRead(r).Contains(slash) {
+			b.Blind = append(b.Blind, r)
+		}
+	}
 	raw, err := os.ReadFile(filepath.Join(p.Root, rel))
 	if err == nil {
 		b.Text, b.Exists = string(raw), true
@@ -113,16 +122,32 @@ func (p *Project) ReadBrief(role string) (*Brief, error) {
 	return b, nil
 }
 
-// WriteBrief schreibt die Rollenbeschreibung.
+// betroffeneRollen nennt die Rollen, in deren Prompt dieser Text landen soll.
+func (p *Project) betroffeneRollen(level, name string) []string {
+	switch level {
+	case config.LevelRole:
+		return []string{name}
+	case config.LevelGewerk:
+		return p.Config.Gewerke[name].Roles
+	case config.LevelState:
+		var out []string
+		for _, g := range p.Config.GewerkeIn(name) {
+			out = append(out, p.Config.Gewerke[g].Roles...)
+		}
+		return out
+	}
+	return p.Config.RoleNames()
+}
+
+// WriteBrief schreibt den Prompt-Beitrag einer Ebene.
 //
 // Der Pfad kommt aus der Config, nicht vom Aufrufer — das ist die Grenze
-// dieses Kommandos. Ein Aufrufer kann damit genau die Datei schreiben, die im
-// `roleBrief`-Layer dieser Rolle steht, und keine andere.
-func (p *Project) WriteBrief(role, text string) (*Brief, error) {
-	rel, err := p.Config.BriefPath(role)
+// dieses Kommandos.
+func (p *Project) WriteBrief(level, name, text string) (*Brief, error) {
+	rel, err := p.Config.BriefPath(level, name)
 	if err != nil {
 		return nil, &Error{Code: CodeNoSuchRole, Message: err.Error(),
-			Hint: "einen Layer `{\"type\": \"roleBrief\", \"path\": \"roles/" + role + ".md\"}` eintragen"}
+			Hint: "`brief` eintragen, dann steht die Datei fest"}
 	}
 	full := filepath.Join(p.Root, rel)
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -141,5 +166,5 @@ func (p *Project) WriteBrief(role, text string) (*Brief, error) {
 		os.Remove(tmp)
 		return nil, fmt.Errorf("rollenbeschreibung schreiben: %w", err)
 	}
-	return p.ReadBrief(role)
+	return p.ReadBrief(level, name)
 }

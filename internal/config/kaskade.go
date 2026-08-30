@@ -126,6 +126,13 @@ func (c *Config) Access(subject Subject) (scope.Access, error) {
 	}, nil
 }
 
+// Revalidate prüft eine von außen zusammengesetzte Config.
+//
+// Gebraucht dort, wo ein Kommando ein einzelnes Feld setzt statt einen ganzen
+// Abschnitt — geprüft wird trotzdem das Ganze, denn ein Feld für sich sagt
+// nichts darüber, ob die Config danach noch lädt.
+func (c *Config) Revalidate() error { return c.normalizeAndValidate() }
+
 // GewerkeOf nennt die Gewerke einer Rolle, sortiert.
 //
 // Mehrere sind erlaubt: ein Agent kann in zwei Gewerken stehen. Die Wirkung
