@@ -41,6 +41,12 @@ hinter ihr steht — sie gehört ans Ende. Rückwärtskanten stehen nicht in der
   <p class="rolle">
     {{if .Router}}Router: <code>{{.Router.Run}}</code> — entscheidet, bevor die Tabelle greift.
     {{else}}Kein Router — es entscheidet die Kantenreihenfolge.{{end}}
+    {{with .Regel}}<br>
+      Hier gilt:
+      {{if .Readonly}}<span class="tag mensch">schreibgeschützt</span>{{end}}
+      {{if .Grant}}<span class="tag">sieht nur {{range $i, $g := .Grant}}{{if $i}}, {{end}}{{$g}}{{end}}</span>{{end}}
+      <a class="tag" href="/team">ändern →</a>
+    {{end}}
   </p>
   {{range .Edges}}
   <div class="kante">

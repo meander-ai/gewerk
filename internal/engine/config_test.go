@@ -17,6 +17,7 @@ func TestEintragSetzenUndEntfernen(t *testing.T) {
 		{"bundles", "alles", `["code","briefs"]`},
 		{"runners", "claude", `{"run":"sh claude.sh","timeout":"20m"}`},
 		{"routers", "doing", `{"run":"sh urteil.sh"}`},
+		{"states", "doing", `{"readonly":true,"grant":["briefs"]}`},
 	} {
 		t.Run(tc.section, func(t *testing.T) {
 			res, err := p.SetEntry(tc.section, tc.name, tc.spec)
@@ -184,4 +185,60 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// TestZustandsblockNimmtRechteWeg — die dritte Achse aus §4.6 wirkt, sobald
+// sie geschrieben ist, und sie zeigt sich in `--explain` als eigene Zeile.
+func TestZustandsblockNimmtRechteWeg(t *testing.T) {
+	p := setup(t, mitScopes)
+	if _, err := p.SetRole("dev", rolle(t, `{"grant":["code"],"commands":["next"]}`)); err != nil {
+		t.Fatal(err)
+	}
+	access, err := p.Config.Access("dev", "doing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !access.CanWrite("src/x.go") {
+		t.Fatal("die Rolle darf src/** von vornherein nicht schreiben")
+	}
+
+	if _, err := p.SetEntry("states", "doing", `{"readonly":true}`); err != nil {
+		t.Fatal(err)
+	}
+	p = reopen(t, p)
+	access, err = p.Config.Access("dev", "doing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if access.CanWrite("src/x.go") {
+		t.Fatal("readonly nimmt das Schreibrecht nicht")
+	}
+	// In einer anderen Spalte bleibt es unberührt — der Nullwert ist das
+	// Universum, kein leeres Recht.
+	access, err = p.Config.Access("dev", "backlog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !access.CanWrite("src/x.go") {
+		t.Fatal("readonly wirkt über seine Spalte hinaus")
+	}
+}
+
+// TestSpalteMitZustandsblockZeigtAufDenHandgriff.
+//
+// Die allgemeine Prüfung fände das auch, aber ihre Meldung lautete
+// `states: "doing" ist keine Spalte aus board.states` — richtig, und sie
+// zeigt auf das Symptom statt auf das, was zu tun ist.
+func TestSpalteMitZustandsblockZeigtAufDenHandgriff(t *testing.T) {
+	p := setup(t, mitScopes)
+	if _, err := p.SetEntry("states", "doing", `{"readonly":true}`); err != nil {
+		t.Fatal(err)
+	}
+	_, err := p.RemoveState("doing", "", Human())
+	if err == nil {
+		t.Fatal("die Spalte wurde unter ihrem states-Block weggezogen")
+	}
+	if !strings.Contains(err.Error(), "config remove states doing") {
+		t.Errorf("die Meldung nennt den Handgriff nicht: %v", err)
+	}
 }

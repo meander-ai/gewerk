@@ -22,6 +22,17 @@ type WorkflowView struct {
 	Edges  []EdgeView `json:"edges"`
 	// Routers je Spalte, in Spaltenfolge.
 	Routers []NamedRoute `json:"routers,omitempty"`
+	// Locked nennt die Spalten mit einem `states`-Block — die dritte Achse
+	// aus §4.6. Sie gehört hierher, weil sie eine Eigenschaft der Spalte ist
+	// und nicht der Rolle, die gerade darin arbeitet.
+	Locked []StateRule `json:"locked,omitempty"`
+}
+
+// StateRule ist, was in einer Spalte gilt, unabhängig davon, wer dort arbeitet.
+type StateRule struct {
+	State    string   `json:"state"`
+	Readonly bool     `json:"readonly,omitempty"`
+	Grant    []string `json:"grant,omitempty"`
 }
 
 // EdgeView ist eine Kante mit dem, was `advance` an ihr abliest.
@@ -74,6 +85,9 @@ func showWorkflow(c *Ctx) (*WorkflowView, error) {
 		if r, ok := cfg.Routers[s]; ok {
 			v.Routers = append(v.Routers, NamedRoute{State: s, Run: r.Run, Timeout: r.Timeout})
 		}
+		if st, ok := cfg.States[s]; ok {
+			v.Locked = append(v.Locked, StateRule{State: s, Readonly: st.Readonly, Grant: st.Grant})
+		}
 	}
 	return v, nil
 }
@@ -112,6 +126,19 @@ func workflowHuman(v any) string {
 			if r.State == s {
 				fmt.Fprintf(&b, "  router     %s\n", r.Run)
 			}
+		}
+		for _, l := range w.Locked {
+			if l.State != s {
+				continue
+			}
+			var teile []string
+			if l.Readonly {
+				teile = append(teile, "schreibgeschützt")
+			}
+			if len(l.Grant) > 0 {
+				teile = append(teile, "sieht nur "+strings.Join(l.Grant, ", "))
+			}
+			fmt.Fprintf(&b, "  gilt hier  %s\n", strings.Join(teile, " · "))
 		}
 		for _, e := range out {
 			pos := fmt.Sprintf("%d.", e.Order)

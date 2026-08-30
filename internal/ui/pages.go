@@ -390,6 +390,7 @@ type workflowData struct {
 type spalte struct {
 	State  string
 	Router *registry.NamedRoute
+	Regel  *registry.StateRule
 	Edges  []registry.EdgeView
 }
 
@@ -413,6 +414,11 @@ func (s *Server) workflow(w http.ResponseWriter, r *http.Request) {
 		for i := range v.Routers {
 			if v.Routers[i].State == st {
 				col.Router = &v.Routers[i]
+			}
+		}
+		for i := range v.Locked {
+			if v.Locked[i].State == st {
+				col.Regel = &v.Locked[i]
 			}
 		}
 		for _, e := range v.Edges {
@@ -469,6 +475,9 @@ func configAbschnitteVon(cfg *config.Config) []configAbschnitt {
 		{Section: config.SectionRouters, Titel: "Router",
 			Warum:   "Entscheiden bei `advance`, wohin eine Aufgabe aus dieser Spalte geht. Der Name ist die Spalte.",
 			Vorlage: `{"run": "sh routers/urteil.sh"}`},
+		{Section: config.SectionStates, Titel: "Zustände",
+			Warum:   "Die dritte Achse aus §4.6: was in einer Spalte gilt, unabhängig davon, wer dort arbeitet. `readonly` nimmt jedes Schreibrecht, `grant` verengt zusätzlich. Der Name ist die Spalte; der Nullwert wirkt als Universum und lässt die anderen Achsen unberührt.",
+			Vorlage: `{"readonly": true}`},
 	}
 	for i := range out {
 		switch out[i].Section {
@@ -496,6 +505,19 @@ func configAbschnitteVon(cfg *config.Config) []configAbschnitt {
 			for _, n := range sortedKeysOf(cfg.Routers) {
 				out[i].Eintraege = append(out[i].Eintraege, configEintrag{
 					Name: n, Kurz: cfg.Routers[n].Run, Spec: spec(cfg.Routers[n])})
+			}
+		case config.SectionStates:
+			for _, n := range sortedKeysOf(cfg.States) {
+				st := cfg.States[n]
+				var teile []string
+				if st.Readonly {
+					teile = append(teile, "schreibgeschützt")
+				}
+				if len(st.Grant) > 0 {
+					teile = append(teile, "sieht nur "+strings.Join(st.Grant, ", "))
+				}
+				out[i].Eintraege = append(out[i].Eintraege, configEintrag{
+					Name: n, Kurz: strings.Join(teile, " · "), Spec: spec(st)})
 			}
 		}
 	}

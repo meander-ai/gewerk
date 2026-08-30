@@ -21,11 +21,14 @@ const (
 	SectionBundles = "bundles"
 	SectionRunners = "runners"
 	SectionRouters = "routers"
+	// SectionStates ist die dritte Achse aus §4.6 — was in einer Spalte gilt,
+	// unabhängig davon, wer dort arbeitet.
+	SectionStates = "states"
 )
 
 // Sections nennt die setzbaren Abschnitte, sortiert.
 func Sections() []string {
-	return []string{SectionBundles, SectionRouters, SectionRunners, SectionScopes}
+	return []string{SectionBundles, SectionRouters, SectionRunners, SectionScopes, SectionStates}
 }
 
 // WithEntry setzt einen Eintrag in einem Abschnitt.
@@ -69,6 +72,13 @@ func (c *Config) WithEntry(section, name, spec string) (*Config, error) {
 		}
 		next.Routers = copyMap(c.Routers)
 		next.Routers[name] = v
+	case SectionStates:
+		var v StateScope
+		if err := decodeStrict(spec, &v); err != nil {
+			return nil, err
+		}
+		next.States = copyMap(c.States)
+		next.States[name] = v
 	default:
 		return nil, unknownSection(section)
 	}
@@ -129,6 +139,15 @@ func (c *Config) WithoutEntry(section, name string) (*Config, error) {
 		next.Routers = copyMap(c.Routers)
 		delete(next.Routers, name)
 		next.Routers = emptyToNil(next.Routers)
+	case SectionStates:
+		if _, ok := c.States[name]; !ok {
+			return nil, notFound(section, name, sortedKeys(c.States))
+		}
+		// Auf einen `states`-Block zeigt nichts; er ist eine Einschränkung,
+		// keine Zusage. Ihn wegzunehmen weitet, statt zu brechen.
+		next.States = copyMap(c.States)
+		delete(next.States, name)
+		next.States = emptyToNil(next.States)
 	default:
 		return nil, unknownSection(section)
 	}

@@ -148,6 +148,15 @@ func (c *Config) WithoutState(name string) (*Config, *Change, error) {
 		return nil, nil, fmt.Errorf("%q ist der Endzustand; §4.2 verlangt genau einen — erst `board.end` auf eine andere Spalte setzen", name)
 	}
 
+	if _, ok := c.States[name]; ok {
+		// Sonst käme die Meldung aus der allgemeinen Prüfung und lautete
+		// `states: "review" ist keine Spalte aus board.states` — richtig, aber
+		// sie zeigt auf das Symptom und nicht auf den Handgriff.
+		return nil, nil, fmt.Errorf(
+			"für %q gibt es einen `states`-Block; er beschränkt die Rechte in einer Spalte, die es dann nicht mehr gäbe — erst `config remove states %s`",
+			name, name)
+	}
+
 	next := c.clone()
 	next.Board.States = removeFrom(next.Board.States, name)
 

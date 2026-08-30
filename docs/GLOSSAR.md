@@ -84,6 +84,14 @@ ihn auf. Siehe [ADR 0016](adr/0016-advance-das-gate-entscheidet-wohin.md).
 die Stelle von `task move` getreten (§5.2: „eine Arbeitsanweisung, keine
 Auswahl"). Das Ziel bestimmen → Router und die Kantenreihenfolge.
 
+### Zustandsblock (states) — Nachtrag
+Zu schreiben über `gewerk config set states <spalte> --spec '{"readonly": true}'`
+oder auf der Team-Seite. Auf ihn zeigt nichts, er ist eine Einschränkung und
+keine Zusage — ihn wegzunehmen weitet, statt zu brechen.
+
+Eine Spalte lässt sich nicht entfernen, solange ein Block auf sie zeigt: das
+Ergebnis wäre eine Regel für eine Spalte, die es nicht mehr gibt.
+
 ### Verzweigung
 Zwei oder mehr ausgehende → Kanten aus derselben Spalte. Sie ist die Grundlage
 der → Routing-Tabelle und entsteht **nicht** durch `board add`: das hängt beim

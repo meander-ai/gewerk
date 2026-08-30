@@ -810,3 +810,36 @@ func TestTeamSeiteBearbeitetScopesUndRunner(t *testing.T) {
 		t.Errorf("die Meldung nennt die Rolle nicht: %+v", env.Error)
 	}
 }
+
+// TestZustaendeAufBeidenSeiten: bearbeitet werden sie auf der Team-Seite,
+// weil sie eine Rechteachse sind (§4.6) — angesehen auf der Workflow-Seite,
+// weil sie eine Eigenschaft der Spalte sind. Beide Stellen müssen sie kennen.
+func TestZustaendeAufBeidenSeiten(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("config.set"), map[string]any{
+		"section": "states", "name": "review", "spec": `{"readonly":true}`}); code != http.StatusOK {
+		t.Fatalf("config.set: %d %+v", code, env.Error)
+	}
+	seite := func(pfad string) string {
+		resp, err := http.Get(s.URL + pfad)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return string(raw)
+	}
+	if p := seite("/team"); !strings.Contains(p, "Zustände") || !strings.Contains(p, "schreibgeschützt") {
+		t.Error("die Team-Seite führt den Zustandsblock nicht zum Bearbeiten")
+	}
+	if p := seite("/workflow"); !strings.Contains(p, "Hier gilt") || !strings.Contains(p, "schreibgeschützt") {
+		t.Error("die Workflow-Seite zeigt nicht, was in der Spalte gilt")
+	}
+	if code, env := post(t, s, Route("config.remove"),
+		map[string]any{"section": "states", "name": "review"}); code != http.StatusOK {
+		t.Fatalf("config.remove: %d %+v", code, env.Error)
+	}
+	if strings.Contains(seite("/workflow"), "Hier gilt") {
+		t.Error("der entfernte Block steht noch da")
+	}
+}
