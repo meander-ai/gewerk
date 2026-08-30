@@ -6,7 +6,7 @@
   .neu .id { width: 5rem; }
   .neu .titel { width: 22rem; max-width: 55vw; }
   .board { display: flex; gap: 1rem; align-items: flex-start; overflow-x: auto; }
-  .col { flex: 1 0 12rem; border: 1px solid #8884; border-radius: 6px; }
+  .col { flex: 1 1 12rem; min-width: 9rem; border: 1px solid #8884; border-radius: 6px; }
   .col h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em;
             margin: 0; padding: .6rem .8rem; border-bottom: 1px solid #8884; color: #777;
             display: flex; align-items: baseline; gap: .35rem; }
@@ -25,7 +25,7 @@
   .lupe { font-size: .78rem; color: #999; text-decoration: none; margin-left: auto; }
   .lupe:hover { color: inherit; }
   .empty { padding: .7rem .8rem; color: #999; font-size: .85rem; }
-  .ghost { flex: 0 0 6rem; border: 1px dashed #8886; border-radius: 6px;
+  .ghost { flex: 0 0 6rem; align-self: stretch; border: 1px dashed #8886; border-radius: 6px;
            padding: .6rem; color: #999; font-size: .8rem; background: none;
            cursor: pointer; text-align: center; }
   .ghost:hover { border-color: #888; color: inherit; }
@@ -66,8 +66,8 @@
           <div class="fanout">Perspektiven {{.Have}} von {{.Total}}{{if .Open}} — offen: {{range $i, $r := .Open}}{{if $i}}, {{end}}{{$r}}{{end}}{{end}}</div>
         {{end}}
         <div class="moves">
-          <button class="adv" title="fertig — Router und Gates suchen das Ziel"
-            onclick="advance()">▸ weiter</button>
+          {{if ne $state $.End}}<button class="adv" title="fertig — Router und Gates suchen das Ziel"
+            onclick="advance()">▸ weiter</button>{{end}}
           {{range index $.Moves .ID}}
             <button onclick="move('{{$.Brand}}', '{{$state}}', '{{.}}')" data-task="{{$.Brand}}">{{.}}</button>
           {{end}}

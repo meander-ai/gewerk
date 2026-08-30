@@ -697,3 +697,25 @@ func TestBoardVerlinktDieAufgabe(t *testing.T) {
 		t.Error("das Board verlinkt die Aufgabenseite nicht")
 	}
 }
+
+// TestKeinWeiterImEndzustand: dort kann `advance` nur NOTHING_TO_DO liefern.
+// Den Knopf trotzdem anzubieten hieße, eine Sackgasse als Weg auszuweisen.
+func TestKeinWeiterImEndzustand(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	if !strings.Contains(get(t, s), "▸ weiter") {
+		t.Fatal("in backlog fehlt der Knopf")
+	}
+	for _, to := range []string{"ready", "doing", "review", "done"} {
+		if code, env := post(t, s, Route("task.move"),
+			map[string]any{"task": "1", "to": to}); code != http.StatusOK {
+			t.Fatalf("move %s: %d %+v", to, code, env.Error)
+		}
+	}
+	if strings.Contains(get(t, s), "▸ weiter") {
+		t.Error("im Endzustand steht noch ein Weiter-Knopf")
+	}
+}
