@@ -41,11 +41,31 @@ type Config struct {
 	// Ab M3.
 	Runners map[string]Runner `json:"runners,omitempty"`
 
+	// Routers beantworten die Frage, die eine Kante nicht beantworten kann:
+	// wohin, wenn die Arbeit in dieser Spalte getan ist. Sie hängen deshalb
+	// an der Spalte, nicht an einem Übergang — zu dem Zeitpunkt ist noch
+	// keiner gewählt. Siehe ADR 0016.
+	Routers map[string]Router `json:"routers,omitempty"`
+
 	// Ob `start` und `end` in der Datei standen. Gebraucht beim
 	// Zurückschreiben (siehe write.go): eine Angabe, die der Nutzer
 	// weggelassen hat, soll nicht plötzlich in seiner Datei auftauchen,
 	// nur weil `board add` einmal darüber gelaufen ist.
 	startWritten, endWritten bool
+}
+
+// Router entscheidet beim Verlassen einer Spalte über das Ziel (§4.2: "Wer
+// Verzweigung braucht, schreibt ein Gate, das die Entscheidung trifft").
+//
+// Anders als ein `cmd`-Gate ist ein Router immer ein Protokoll-Prozess nach
+// §4.3: sein stdout ist das Urteil, nicht bloß Beweismaterial. ADR 0004 hat
+// genau diesen Fall offengelassen — "sobald ein Typ dazukommt, der stdout
+// auswertet, gilt für ihn das Protokoll wörtlich". Deshalb trägt ein Router
+// auch kein `type`: es gäbe nur eines.
+type Router struct {
+	Run string `json:"run"`
+	// Timeout als Dauer, etwa "5m". Leer heißt: der Vorgabewert.
+	Timeout string `json:"timeout,omitempty"`
 }
 
 // Board ist die Spaltenfolge. §4.2: genau ein Start- und ein Endzustand.

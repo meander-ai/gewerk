@@ -413,6 +413,22 @@ func (c *Config) validateRoles() error {
 			return fmt.Errorf("states.%s: %w", name, err)
 		}
 	}
+	for _, name := range sortedKeys(c.Routers) {
+		if !c.HasState(name) {
+			return fmt.Errorf("routers: %q ist keine Spalte aus board.states", name)
+		}
+		if name == c.Board.End {
+			return fmt.Errorf("routers.%s: der Endzustand hat keine ausgehende Kante, über die zu entscheiden wäre", name)
+		}
+		if strings.TrimSpace(c.Routers[name].Run) == "" {
+			return fmt.Errorf("routers.%s: `run` fehlt", name)
+		}
+		if d := c.Routers[name].Timeout; d != "" {
+			if _, err := time.ParseDuration(d); err != nil {
+				return fmt.Errorf("routers.%s: `timeout` %q ist keine Dauer (etwa \"5m\"): %w", name, d, err)
+			}
+		}
+	}
 	for _, name := range sortedKeys(c.Runners) {
 		if strings.TrimSpace(c.Runners[name].Run) == "" {
 			return fmt.Errorf("runner %q: `run` fehlt", name)

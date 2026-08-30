@@ -24,6 +24,7 @@ gewerk task create 104 "OAuth Refresh"
 gewerk task move 104 ready
 gewerk task move 104 doing
 gewerk task move 104 review     # läuft durch die Gates dieser Kante
+gewerk task advance 104         # oder: Router und Gates suchen das Ziel
 gewerk board show
 ```
 
@@ -143,6 +144,83 @@ Wahrheit mehr, sondern vier. Siehe
 
 Zurückführen ist Menschensache (§4.9). Der Worktree bleibt stehen; die Ausgabe
 nennt Pfad und Zweig.
+
+## Wohin als Nächstes? Das entscheidet nicht der Agent
+
+```sh
+gewerk task advance 104     # "ich bin fertig" — kein Ziel
+```
+
+§4.2 sagt: „Wer Verzweigung braucht, schreibt ein Gate, das die Entscheidung
+trifft." Mit `task move` war das nur zur Hälfte wahr — der Aufrufer nannte das
+Ziel, die Gates konnten es nur verhindern. `advance` dreht das um. Über das
+Ziel entscheiden zwei Instanzen.
+
+**Erstens die Reihenfolge der Kanten.** `transitions` ist eine Routing-Tabelle,
+erste passende Zeile gewinnt:
+
+```json
+{ "from": "doing", "to": "review",  "gates": [{ "name": "tests",  "run": "go test ./..." }] },
+{ "from": "doing", "to": "blocked", "gates": [{ "name": "frage",  "run": "test -f FRAGE" }] },
+{ "from": "doing", "to": "design" }
+```
+
+Die Kante ohne Gates ist der Auffang und gehört ans Ende. Bleibt alles zu, sagt
+die Meldung, woran es je Kante lag:
+
+```
+NO_ROUTE: aus "doing" ist zur Zeit keine Kante offen
+  -> review: gate "tests" — `go test ./...` endete mit Exitcode 1
+  -> blocked: gate "frage" — `test -f FRAGE` endete mit Exitcode 1
+```
+
+**Zweitens ein Router.** Er hängt an der *Spalte*, nicht an einer Kante — beim
+Verlassen von `doing` ist ja noch keine gewählt:
+
+```json
+"routers": { "doing": { "run": "sh .gewerk/routers/urteil.sh" } }
+```
+
+Anders als ein `cmd`-Gate ist er ein Protokoll-Prozess nach §4.3: stdout ist
+das Urteil. Er bekommt `allowed_next` und antwortet mit einem Ziel — oder hält
+die Aufgabe zurück:
+
+```sh
+if [ -f RIESIGER_DIFF ]; then
+  echo '{"pass": true, "next": "review", "reason": "grosse Aenderung, braucht Review"}'
+elif [ -f UNKLAR ]; then
+  echo '{"pass": false, "reason": "Akzeptanzkriterien sind nicht abgehakt"}'
+else
+  echo '{"pass": true, "reason": "kein Urteil, entscheide du"}'
+fi
+```
+
+Das ist, was die Kantenreihenfolge nicht kann: **eine Entscheidung aus einer
+Berechnung.** Ein Judge liest den Diff einmal und wählt; mit Gates allein
+bräuchte es drei, die denselben Judge dreimal fragen.
+
+Beides greift zusammen — der Router entscheidet *ob* und *wohin*, die Gates der
+gewählten Kante bleiben ihr Türsteher:
+
+```
+  router   doing        wählt review — grosse Aenderung, braucht Review
+  gate tests                bestanden
+104  doing -> review  (e-22b52f95)
+```
+
+Zwei Regeln, die man einmal wissen muss:
+
+- **Rückwärtskanten wählt `advance` nie von selbst.** Nacharbeit ist eine
+  Entscheidung; sonst schöbe die Vorlage jede Aufgabe aus `review` zurück nach
+  `doing`, bloß weil diese Kante dort weiter oben steht. Ein Router darf sie
+  nennen — er sieht sie in `allowed_next`.
+- **Für Agenten ersetzt `advance` das `move`.** `task.move` ist nicht mehr
+  agentensichtbar: ein Ziel zu nennen ist eine Entscheidung, „ich bin fertig"
+  ist eine Meldung, und §5.2 will das zweite. Menschen behalten `move`; wer die
+  Entscheidung bewusst an eine Rolle geben will, trägt `task.move` in ihre
+  `commands` ein.
+
+([ADR 0016](docs/adr/0016-advance-das-gate-entscheidet-wohin.md))
 
 ## Das Board wächst mit
 
@@ -464,7 +542,7 @@ internal/
   event/             append-only JSONL
   projection/        events -> Board-Zustand (die Wahrheit)
   proc/              Prozessaufrufe, gemeinsam für Gates und Runner
-  gate/              Gate-Protokoll §4.3, Typen `cmd` und `artifact`
+  gate/              Gate-Protokoll §4.3, Typen `cmd`, `artifact`, `quorum`; Router
   runner/            Agenten-Adapter; hier und nur hier steht Pi-Wissen
   usage/             Token-Klassen plus gemeldeter Betrag als Gegenprobe
   pricing/           versionierte Preistabelle, Sätze zurückrechnen
@@ -510,6 +588,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md) — bei Isolation wandert der Code, nicht der Zustand
 - [0014](docs/adr/0014-ui-ist-ein-client.md) — das Board hat keinen eigenen Schreibpfad
 - [0015](docs/adr/0015-spalten-aendern-ohne-die-config-zu-verlieren.md) — Eigenschaften wandern mit dem Ziel
+- [0016](docs/adr/0016-advance-das-gate-entscheidet-wohin.md) — `advance`: das Gate entscheidet, wohin
 
 ## Offen
 

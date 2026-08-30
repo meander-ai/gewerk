@@ -68,3 +68,38 @@ func strandedHuman(cols []engine.StrandedColumn) string {
 	}
 	return b.String()
 }
+
+// moveHuman rendert einen ausgeführten Zug — für `task move` wie für
+// `task advance`.
+//
+// Bei `advance` steht mehr da, und zwar notwendig: der Aufrufer hat kein Ziel
+// genannt und muss erfahren, wie es zustande kam. Eine Zeile "104 doing ->
+// review" allein ließe ihn raten, ob ein Router entschieden hat oder ob eine
+// Kante vorher zublieb.
+func moveHuman(v any) string {
+	r := v.(*engine.MoveResult)
+	var b strings.Builder
+	if rt := r.Route; rt != nil {
+		for _, s := range rt.Skipped {
+			fmt.Fprintf(&b, "  zu       %-12s abgelehnt von gate %q: %s\n", s.To, s.Gate, s.Reason)
+		}
+		if rt.By == "router" {
+			fmt.Fprintf(&b, "  router   %-12s wählt %s", rt.Router, r.To)
+			if rt.Reason != "" {
+				fmt.Fprintf(&b, " — %s", rt.Reason)
+			}
+			b.WriteByte('\n')
+		}
+	}
+	for _, g := range r.Gates {
+		fmt.Fprintf(&b, "  gate %-20s bestanden\n", g.Gate)
+	}
+	fmt.Fprintf(&b, "%s  %s -> %s  (%s)\n", r.Task, r.From, r.To, r.Event)
+	if r.Route != nil && r.Route.By == "kanten-reihenfolge" {
+		fmt.Fprintf(&b, "  gewählt über die Kantenreihenfolge in transitions\n")
+	}
+	if r.Drift != "" {
+		fmt.Fprintf(&b, "  hinweis: %s\n", r.Drift)
+	}
+	return b.String()
+}

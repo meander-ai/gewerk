@@ -430,6 +430,28 @@
           }
         }
       }
+    },
+    "routers": {
+      "type": "object",
+      "description": "Router je Spalte. Ein Router beantwortet beim Verlassen einer Spalte die Frage, die eine einzelne Kante nicht beantworten kann: wohin. Zu dem Zeitpunkt ist noch keine Kante gewählt, deshalb hängt er an der Spalte. Nur `gewerk task advance` ruft ihn auf; `task move` sieht ihn nie.",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "run"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "run": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Shell-Zeile, ausgeführt im Projektverzeichnis. Anders als ein `cmd`-Gate ist ein Router ein Protokoll-Prozess nach §4.3: stdin trägt zusätzlich `allowed_next`, stdout muss {pass, reason, next?, evidence?} sein, und ein Exitcode != 0 ist ein Defekt des Routers und kein Urteil. `next` muss eine der Spalten aus `allowed_next` sein; leer heißt: entscheide du. Zusätzlich sind GEWERK_TASK, GEWERK_FROM, GEWERK_ALLOWED_NEXT und GEWERK_GATE gesetzt."
+          },
+          "timeout": {
+            "type": "string",
+            "description": "Höchstlaufzeit als Dauer, etwa \"5m\". Ohne Angabe der Vorgabewert."
+          }
+        }
+      }
     }
   }
 }

@@ -349,3 +349,26 @@ func TestGestrandeteStehenAufDerSeite(t *testing.T) {
 		t.Error("die Meldung steht noch da, obwohl abgeräumt wurde")
 	}
 }
+
+// TestWeiterKnopfNenntKeinZiel: `advance` ist der Knopf, der die Frage nicht
+// stellt. Stünde dort eine Zielspalte, wäre es wieder `move`.
+func TestWeiterKnopfNenntKeinZiel(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "1", "title": "Test"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	page := get(t, s)
+	if !strings.Contains(page, "advance()") || !strings.Contains(page, "/api/task/advance") {
+		t.Fatal("die Seite bietet advance nicht an")
+	}
+
+	code, env := post(t, s, Route("task.advance"), map[string]any{"task": "1"})
+	if code != http.StatusOK {
+		t.Fatalf("advance: %d %+v", code, env.Error)
+	}
+	data, _ := env.Data.(map[string]any)
+	if data["to"] != "ready" {
+		t.Fatalf("ziel = %v, erwartet ready", data["to"])
+	}
+}

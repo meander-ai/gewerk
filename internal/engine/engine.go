@@ -38,13 +38,17 @@ const (
 	CodeCommandDenied    = "COMMAND_DENIED"
 	CodeNothingToDo      = "NOTHING_TO_DO"
 	CodeNoSuchTransition = "NO_SUCH_TRANSITION"
-	CodeGateFailed       = "GATE_FAILED"
-	CodeGateBroken       = "GATE_BROKEN"
-	CodeRequiresHuman    = "REQUIRES_HUMAN"
-	CodeTaskExists       = "TASK_EXISTS"
-	CodeNotInitialized   = "NOT_INITIALIZED"
-	CodeConfigInvalid    = "CONFIG_INVALID"
-	CodeInternal         = "INTERNAL"
+	// CodeNoRoute meldet, dass `advance` keine offene Kante gefunden hat.
+	// Anders als NO_SUCH_TRANSITION ist das kein Irrtum des Aufrufers: er hat
+	// gar kein Ziel genannt.
+	CodeNoRoute        = "NO_ROUTE"
+	CodeGateFailed     = "GATE_FAILED"
+	CodeGateBroken     = "GATE_BROKEN"
+	CodeRequiresHuman  = "REQUIRES_HUMAN"
+	CodeTaskExists     = "TASK_EXISTS"
+	CodeNotInitialized = "NOT_INITIALIZED"
+	CodeConfigInvalid  = "CONFIG_INVALID"
+	CodeInternal       = "INTERNAL"
 )
 
 // Error ist ein Fehler mit Handlungsanweisung (§5.2).
@@ -189,6 +193,9 @@ type MoveResult struct {
 	Event string        `json:"event"`
 	// Drift meldet, dass das Frontmatter vom Log abwich.
 	Drift string `json:"drift,omitempty"`
+	// Route sagt, wie das Ziel zustande kam. Nur bei `advance` gesetzt — bei
+	// `move` hat der Aufrufer es genannt, da gibt es nichts zu erklären.
+	Route *RouteInfo `json:"route,omitempty"`
 }
 
 // Move führt einen Zustandsübergang aus.
@@ -200,6 +207,76 @@ type MoveResult struct {
 // aufgesogen. Andersherum entstünde ein Zustand im Frontmatter, den das Log
 // nie gesehen hat, und das wäre die Invariante 2 auf den Kopf gestellt.
 func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
+	s, err := p.prepare(id, actor)
+	if err != nil {
+		return nil, err
+	}
+	cur := s.cur.State
+
+	if !p.Config.HasState(to) {
+		return nil, &Error{
+			Code:        CodeNoSuchState,
+			Message:     fmt.Sprintf("%q ist keine Spalte dieses Boards", to),
+			AllowedNext: p.Config.AllowedNext(cur),
+			Hint:        "board.states in " + config.Path(p.Root),
+		}
+	}
+	tr, ok := p.Config.Transition(cur, to)
+	if !ok {
+		return nil, &Error{
+			Code:        CodeNoSuchTransition,
+			Message:     fmt.Sprintf("kein Übergang von %q nach %q", cur, to),
+			AllowedNext: p.Config.AllowedNext(cur),
+			Hint:        "erlaubte Ziele stehen in allowed_next",
+		}
+	}
+	if tr.RequireHuman && !actor.IsHuman() {
+		return nil, &Error{
+			Code:    CodeRequiresHuman,
+			Message: fmt.Sprintf("der Übergang %s -> %s ist Menschen vorbehalten", cur, to),
+			Hint:    "ein Mensch muss diesen Übergang auslösen",
+		}
+	}
+
+	passed, rejected, broken := p.tryGates(s, tr, actor)
+	if broken != nil {
+		return nil, &Error{Code: CodeGateBroken, Message: broken.Error(),
+			Hint: "das Gate selbst ist fehlerhaft, nicht die Aufgabe"}
+	}
+	if rejected != nil {
+		return nil, &Error{
+			Code:        CodeGateFailed,
+			Message:     fmt.Sprintf("gate %q hat den Übergang %s -> %s abgelehnt: %s", rejected.Gate, cur, to, rejected.Reason),
+			Gate:        rejected.Gate,
+			AllowedNext: allowedExcept(p.Config, cur, to),
+			Hint:        "Ursache beheben und erneut versuchen; die Aufgabe bleibt in " + cur,
+		}
+	}
+	return p.commit(s, tr, note, actor, passed, nil)
+}
+
+// step ist ein vorbereiteter Zug: alles, was `move` und `advance` gemeinsam
+// brauchen, bevor das erste Gate läuft.
+//
+// Beide Wege durch dasselbe Nadelöhr zu führen ist kein Aufräumen, sondern
+// Bedingung: liefen sie getrennt, hätte das Projekt zwei Schreibpfade ins Log,
+// und Invariante 2 wäre an genau einer Stelle zu viel zu wahren.
+type step struct {
+	id    string
+	cur   *projection.Task
+	file  *task.Task
+	drift string
+	req   gate.Request
+}
+
+// prepare liest den Ist-Zustand und hält eine Abweichung fest.
+//
+// Die Abweichung wird *vor* den Gates protokolliert, aus zwei Gründen. Das
+// Ereignis beschreibt den Zustand vor dem Zug; danach geschrieben verwiese es
+// auf eine Spalte, in der die Aufgabe nicht mehr steht. Und sie ist auch dann
+// geschehen, wenn gleich ein Gate ablehnt — die Kennzahl aus §6 soll nicht
+// davon abhängen, ob der Zug gelang.
+func (p *Project) prepare(id string, actor Actor) (*step, error) {
 	board, err := p.Board()
 	if err != nil {
 		return nil, err
@@ -223,120 +300,105 @@ func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
 			Hint:    strandedHint(cur.State),
 		}
 	}
-	if !p.Config.HasState(to) {
-		return nil, &Error{
-			Code:        CodeNoSuchState,
-			Message:     fmt.Sprintf("%q ist keine Spalte dieses Boards", to),
-			AllowedNext: p.Config.AllowedNext(cur.State),
-			Hint:        "board.states in " + config.Path(p.Root),
-		}
-	}
-	tr, ok := p.Config.Transition(cur.State, to)
-	if !ok {
-		return nil, &Error{
-			Code:        CodeNoSuchTransition,
-			Message:     fmt.Sprintf("kein Übergang von %q nach %q", cur.State, to),
-			AllowedNext: p.Config.AllowedNext(cur.State),
-			Hint:        "erlaubte Ziele stehen in allowed_next",
-		}
-	}
-	if tr.RequireHuman && !actor.IsHuman() {
-		return nil, &Error{
-			Code:    CodeRequiresHuman,
-			Message: fmt.Sprintf("der Übergang %s -> %s ist Menschen vorbehalten", cur.State, to),
-			Hint:    "ein Mensch muss diesen Übergang auslösen",
-		}
-	}
 
+	s := &step{id: id, cur: cur}
 	// Die Task-Datei wird für die Gate-Eingabe gebraucht; ihr Fehlen ist kein
-	// Grund, den Übergang zu verweigern — das Log ist die Wahrheit.
+	// Grund, den Zug zu verweigern — das Log ist die Wahrheit.
 	t, loadErr := task.Find(p.TasksDir(), id)
-
-	// Abweichung früh festhalten, vor den Gates.
-	//
-	// Zwei Gründe für diese Stelle. Erstens beschreibt das Ereignis den
-	// Zustand *vor* dem Zug; danach geschrieben verwiese es auf eine Spalte,
-	// in der die Aufgabe nicht mehr steht. Zweitens ist die Abweichung auch
-	// dann geschehen, wenn ein Gate den Übergang gleich ablehnt — die
-	// Kennzahl aus §6 soll nicht davon abhängen, ob der Zug gelang.
-	drift := ""
-	if loadErr == nil && t.State != cur.State {
-		drift = fmt.Sprintf("frontmatter stand auf %q, das Log auf %q — Frontmatter folgt dem Log", t.State, cur.State)
-		if _, err := p.Events.Append(event.TypeDriftDetected, map[string]any{
-			"cached": t.State, "actual": cur.State,
-			"actor": actor.Name, "source": event.SourceManualEdit,
-		}, relFor(id, actor)); err != nil {
-			fmt.Fprintf(os.Stderr, "warnung: abweichung nicht protokolliert: %v\n", err)
+	if loadErr == nil {
+		s.file = t
+		if t.State != cur.State {
+			s.drift = fmt.Sprintf("frontmatter stand auf %q, das Log auf %q — Frontmatter folgt dem Log", t.State, cur.State)
+			if _, err := p.Events.Append(event.TypeDriftDetected, map[string]any{
+				"cached": t.State, "actual": cur.State,
+				"actor": actor.Name, "source": event.SourceManualEdit,
+			}, relFor(id, actor)); err != nil {
+				fmt.Fprintf(os.Stderr, "warnung: abweichung nicht protokolliert: %v\n", err)
+			}
 		}
+	} else {
+		s.drift = fmt.Sprintf("keine Task-Datei zu %s gefunden: %v", id, loadErr)
 	}
 
-	res := &MoveResult{Task: id, From: cur.State, To: to}
-	req := gate.Request{From: cur.State, To: to, Workspace: p.Root, Transition: *tr}
+	s.req = gate.Request{From: cur.State, Workspace: p.Root}
 	if t != nil {
-		req.Task = map[string]any{
+		s.req.Task = map[string]any{
 			"id": t.ID, "title": t.Title, "state": cur.State,
 			"path": relPath(p.Root, t.Path), "kb": t.KB, "meta": t.Meta,
 			"artifacts": relPath(p.Root, ArtifactDir(p.TasksDir(), id)),
 		}
 	} else {
-		req.Task = map[string]any{"id": id, "state": cur.State,
+		s.req.Task = map[string]any{"id": id, "state": cur.State,
 			"artifacts": relPath(p.Root, ArtifactDir(p.TasksDir(), id))}
 	}
 	if tail, err := p.Events.Tail(gate.TailSize); err == nil {
-		req.EventLogTail = tail
+		s.req.EventLogTail = tail
 	}
+	return s, nil
+}
 
+// tryGates läuft die Gates einer Kante und unterscheidet die drei Fälle, die
+// §4.3 unterscheidet: alle bestanden, eines hat abgelehnt, eines ist kaputt.
+//
+// Die Unterscheidung ist der Grund für die drei Rückgabewerte. Für `move` ist
+// eine Ablehnung das Ende; für `advance` ist sie nur die Auskunft, dass diese
+// Kante zubleibt und die nächste dran ist. Ein Defekt ist in beiden Fällen das
+// Ende — er sagt nichts über die Aufgabe (ADR 0004).
+func (p *Project) tryGates(s *step, tr *config.Transition, actor Actor) ([]gate.Result, *gate.Result, error) {
+	req := s.req
+	req.To, req.Transition = tr.To, *tr
+	var done []gate.Result
 	for _, g := range tr.Gates {
 		gr, err := gate.Run(g, req)
 		if err != nil {
-			// Das Gate selbst ist kaputt (§4.3). Das ist etwas anderes als
-			// ein Urteil und wird auch anders gemeldet.
-			p.logGate(id, g.ID(), cur.State, to, false, "gate defekt: "+err.Error(), nil, actor)
-			return nil, &Error{Code: CodeGateBroken, Message: err.Error(), Gate: g.ID(),
-				Hint: "das Gate selbst ist fehlerhaft, nicht die Aufgabe"}
+			p.logGate(s.id, g.ID(), tr.From, tr.To, false, "gate defekt: "+err.Error(), nil, actor)
+			return done, nil, fmt.Errorf("gate %q: %w", g.ID(), err)
 		}
-		res.Gates = append(res.Gates, gr)
-		p.logGate(id, g.ID(), cur.State, to, gr.Pass, gr.Reason, gr.Evidence, actor)
+		p.logGate(s.id, g.ID(), tr.From, tr.To, gr.Pass, gr.Reason, gr.Evidence, actor)
 		if !gr.Pass {
-			return nil, &Error{
-				Code:        CodeGateFailed,
-				Message:     fmt.Sprintf("gate %q hat den Übergang %s -> %s abgelehnt: %s", g.ID(), cur.State, to, gr.Reason),
-				Gate:        g.ID(),
-				AllowedNext: allowedExcept(p.Config, cur.State, to),
-				Hint:        "Ursache beheben und erneut versuchen; die Aufgabe bleibt in " + cur.State,
-			}
+			return done, &gr, nil
 		}
+		done = append(done, gr)
 	}
+	return done, nil, nil
+}
 
-	attrs := map[string]any{"from": cur.State, "to": to, "actor": actor.Name, "source": event.SourceCLI}
+// commit schreibt den Zug: erst das Log, dann der Frontmatter-Cache.
+//
+// Andersherum entstünde bei einem Fehler dazwischen ein Zustand im
+// Frontmatter, den das Log nie gesehen hat — Invariante 2 auf den Kopf
+// gestellt. Schlägt das Speichern der Datei fehl, ist der Übergang trotzdem
+// geschehen und die Datei hinkt hinterher; genau diesen Fall sieht §6 vor.
+func (p *Project) commit(s *step, tr *config.Transition, note string, actor Actor,
+	gates []gate.Result, route *RouteInfo) (*MoveResult, error) {
+
+	res := &MoveResult{Task: s.id, From: tr.From, To: tr.To, Gates: gates, Route: route}
+
+	attrs := map[string]any{"from": tr.From, "to": tr.To, "actor": actor.Name, "source": event.SourceCLI}
 	if note != "" {
 		attrs["note"] = note
 	}
 	if tr.Assign != "" {
 		attrs["assign"] = tr.Assign
 	}
-	rel := relFor(id, actor)
+	rel := relFor(s.id, actor)
 	if tr.Assign != "" {
 		rel = append(rel, event.Rel{Object: event.RoleObj(tr.Assign), Qualifier: "assigned_to"})
 	}
-	// Erst das Log, dann der Cache. Andersherum entstünde bei einem Fehler
-	// dazwischen ein Zustand im Frontmatter, den das Log nie gesehen hat.
 	ev, err := p.Events.Append(event.TypeTaskMoved, attrs, rel)
 	if err != nil {
 		return nil, err
 	}
 	res.Event = ev.ID
+	res.Drift = s.drift
 
-	if loadErr != nil {
-		res.Drift = fmt.Sprintf("keine Task-Datei zu %s gefunden: %v", id, loadErr)
+	if s.file == nil {
 		return res, nil
 	}
 	// §6: Handedits werden nicht bekämpft, sondern gemeldet. Das Aufsaugen
-	// per `reconcile` ist ein eigener Meilenstein; festgehalten ist die
-	// Abweichung oben bereits als Ereignis.
-	res.Drift = drift
-	t.State = to
-	if err := t.Save(); err != nil {
+	// per `reconcile` ist ein eigener Meilenstein.
+	s.file.State = tr.To
+	if err := s.file.Save(); err != nil {
 		return nil, err
 	}
 	return res, nil

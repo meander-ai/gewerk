@@ -21,6 +21,7 @@
   .fanout { font-size: .78rem; color: #777; }
   .moves { margin-top: .4rem; display: flex; gap: .3rem; flex-wrap: wrap; }
   button { font: inherit; font-size: .8rem; padding: .15rem .5rem; cursor: pointer; }
+  .adv { font-weight: 600; }
   .empty { padding: .7rem .8rem; color: #999; font-size: .85rem; }
   .ghost { flex: 0 0 6rem; border: 1px dashed #8886; border-radius: 6px;
            padding: .6rem; color: #999; font-size: .8rem; background: none;
@@ -58,6 +59,8 @@
           <div class="fanout">Perspektiven {{.Have}} von {{.Total}}{{if .Open}} — offen: {{range $i, $r := .Open}}{{if $i}}, {{end}}{{$r}}{{end}}{{end}}</div>
         {{end}}
         <div class="moves">
+          <button class="adv" title="fertig — Router und Gates suchen das Ziel"
+            onclick="advance()">▸ weiter</button>
           {{range index $.Moves .ID}}
             <button onclick="move('{{$.Brand}}', '{{$state}}', '{{.}}')" data-task="{{$.Brand}}">{{.}}</button>
           {{end}}
@@ -115,10 +118,14 @@ function done(res) {
     (e.allowed_next ? '\n  möglich: ' + e.allowed_next.join(', ') : '') +
     (e.hint ? '\n  ' + e.hint : '');
 }
+function taskOf(el) { return el.closest('.task').querySelector('.id').textContent; }
 function move(_brand, from, to) {
-  const el = event.target.closest('.task');
-  const task = el.querySelector('.id').textContent;
-  post('/api/task/move', {task: task, to: to}).then(done);
+  post('/api/task/move', {task: taskOf(event.target), to: to}).then(done);
+}
+// `advance` nennt kein Ziel — das ist der ganze Punkt. Wohin es geht, sagt
+// hinterher die Antwort.
+function advance() {
+  post('/api/task/advance', {task: taskOf(event.target)}).then(done);
 }
 // addState('') fügt vor dem Endzustand ein — dieselbe Vorgabe wie in der CLI,
 // weil die Vorgabe im Kommando steht und nicht in der Oberfläche.

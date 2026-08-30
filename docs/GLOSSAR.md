@@ -41,6 +41,30 @@ wäre er keiner.
 Beide lassen sich nicht mit `board remove` entfernen — §4.2 verlangt genau
 einen von jedem, und welcher der nächste sein soll, weiß nur der Nutzer.
 
+### Router
+Ein Prozess, der beim Verlassen einer Spalte entscheidet, wohin die Aufgabe
+geht. Er hängt an der **Spalte**, nicht an einer → Kante: zu dem Zeitpunkt ist
+noch keine gewählt, das ist ja die Frage.
+
+Anders als ein `cmd`-Gate ist er ein Protokoll-Prozess nach §4.3 — stdout ist
+das Urteil, ein Exitcode != 0 ein Defekt. Er bekommt `allowed_next` und
+antwortet `{pass, reason, next?}`. `pass: false` hält die Aufgabe zurück,
+`next` wählt, ein fehlendes `next` heißt „entscheide du". Nur → `advance` ruft
+ihn auf. Siehe [ADR 0016](adr/0016-advance-das-gate-entscheidet-wohin.md).
+
+### advance
+`gewerk task advance <task>` — die Meldung „fertig", ohne Ziel. Für Agenten an
+die Stelle von `task move` getreten (§5.2: „eine Arbeitsanweisung, keine
+Auswahl"). Das Ziel bestimmen → Router und die Kantenreihenfolge.
+
+### Routing-Tabelle
+Die Reihenfolge in `transitions`, gelesen als das, was → `advance` daraus
+macht: erste Kante, deren Gates alle bestehen, gewinnt. Eine Kante ohne Gates
+fängt alles ab, was hinter ihr steht — sie gehört ans Ende.
+
+Rückwärtskanten stehen nicht in der Tabelle: Nacharbeit ist eine Entscheidung,
+kein Standardweg. Ein Router darf sie trotzdem wählen.
+
 ### Gestrandet (stranded)
 Eine Aufgabe in einer Spalte, die `board.states` nicht mehr kennt. Entsteht,
 wenn jemand die Config von Hand kürzt, ohne die Aufgaben darin abzuräumen: sie

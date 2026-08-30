@@ -175,7 +175,12 @@ func TestAgentflaeche(t *testing.T) {
 	}
 	// §5.2 nennt `next` ausdrücklich das Einstiegskommando für Agenten.
 	// `board show` bleibt draußen: das wäre die Auswahl, die §5.2 ablehnt.
-	want := "next,task.move,task.show"
+	//
+	// `task.move` ist mit ADR 0016 herausgefallen und `task.advance` an seine
+	// Stelle getreten. Die Fläche ist gleich groß geblieben, aber sie sagt
+	// etwas anderes: ein Ziel zu nennen ist eine Entscheidung, "ich bin
+	// fertig" ist eine Meldung. §5.2 will das zweite.
+	want := "next,task.advance,task.show"
 	if strings.Join(got, ",") != want {
 		t.Fatalf("Agentenfläche = %v, erwartet [%s]", got, want)
 	}

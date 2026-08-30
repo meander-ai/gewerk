@@ -176,29 +176,41 @@ var commands = []Command{
 	},
 	{
 		Name:    "task.move",
-		Summary: "bewegt eine Aufgabe in eine andere Spalte",
+		Summary: "bewegt eine Aufgabe in eine genannte Spalte (für Menschen)",
 		Args: []Arg{
 			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
 			{Name: "to", Type: TypeStateRef, Required: true, Desc: "Zielspalte"},
 			{Name: "note", Type: TypeStr, Desc: "Begründung, landet im Event-Log"},
 		},
 		NeedsProject: true,
-		AgentVisible: true,
+		// Für Agenten ist `task advance` an diese Stelle getreten. Ein Ziel zu
+		// nennen heißt zu entscheiden, wohin die Arbeit geht; §5.2 gibt dem
+		// Agenten aber eine Arbeitsanweisung und keine Auswahl. Wer die
+		// Entscheidung trotzdem an eine Rolle geben will, trägt `task.move`
+		// in ihre `commands` ein — `agentVisible` regelt das Angebot, nicht
+		// das Recht.
+		AgentVisible: false,
 		Effect: func(c *Ctx, a Args) (any, error) {
 			return c.Project.Move(a.Str("task"), a.Str("to"), a.Str("note"), c.Actor)
 		},
-		Human: func(v any) string {
-			r := v.(*engine.MoveResult)
-			var b strings.Builder
-			for _, g := range r.Gates {
-				fmt.Fprintf(&b, "  gate %-20s bestanden\n", g.Gate)
-			}
-			fmt.Fprintf(&b, "%s  %s -> %s  (%s)\n", r.Task, r.From, r.To, r.Event)
-			if r.Drift != "" {
-				fmt.Fprintf(&b, "  hinweis: %s\n", r.Drift)
-			}
-			return b.String()
+		Human: moveHuman,
+	},
+	{
+		Name:    "task.advance",
+		Summary: "meldet eine Aufgabe als fertig; über das Ziel entscheiden Router und Gates",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
+			{Name: "note", Type: TypeStr, Desc: "Begründung, landet im Event-Log"},
 		},
+		NeedsProject: true,
+		// §5.2: "Der Agent bekommt eine Arbeitsanweisung, keine Auswahl."
+		// Genau das ist der Unterschied zu `task move` — hier nennt er kein
+		// Ziel, er sagt nur, dass er fertig ist.
+		AgentVisible: true,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return c.Project.Advance(a.Str("task"), a.Str("note"), c.Actor)
+		},
+		Human: moveHuman,
 	},
 	{
 		Name:    "task.show",
