@@ -10,8 +10,24 @@
 # Projektentscheidungen — hier stehen nur Vorgaben.
 set -eu
 
-MODEL="${GEWERK_PI_MODEL:-anthropic/claude-opus-5}"
+MODEL="${GEWERK_PI_MODEL:-anthropic/claude-opus-5-5}"
 THINKING="${GEWERK_PI_THINKING:-medium}"
+
+# Der Käfig (ADR 0018): pi-permit.ts fragt vor jedem Werkzeugaufruf
+# `gewerk permit`. Fehlt die Datei, startet kein Lauf — ein Agent ohne Käfig,
+# der glaubt, in einem zu sitzen, ist schlimmer als keiner.
+#
+# --no-extensions schaltet die Suche nach weiteren Erweiterungen ab. Pis
+# `tool_call`-Handler sehen und ändern die Eingabe der Reihe nach, und nichts
+# prüft danach erneut. Eine Erweiterung aus dem Worktree, die der Agent selbst
+# schreiben kann, liefe sonst nach dieser und könnte den erlaubten Pfad
+# umbiegen. Wer weitere will, hängt sie hier mit -e an.
+here=$(cd "$(dirname "$0")" && pwd)
+permit_ext="$here/pi-permit.ts"
+if [ ! -f "$permit_ext" ]; then
+  echo "gewerk: $permit_ext fehlt — ohne den Käfig startet kein Lauf" >&2
+  exit 1
+fi
 
 stream=$(mktemp)
 trap 'rm -f "$stream"' EXIT
@@ -19,7 +35,24 @@ trap 'rm -f "$stream"' EXIT
 # Die Arbeitsanweisung. Der gerenderte Kontext (§4.7) sagt dem Agenten, wer er
 # ist und was gilt; hier steht nur das Mechanische: was zu schreiben und wie zu
 # übergeben ist.
-prompt="Du arbeitest an Aufgabe ${GEWERK_TASK} in der Rolle ${GEWERK_ROLE}.
+if [ "${GEWERK_KIND:-}" = "judge" ]; then
+  # Ein Richterlauf (ADR 0024): gestartet von einem judge-Gate, mitten in
+  # einem Übergang. Er urteilt und übergibt nicht — ein `advance` aus diesem
+  # Lauf heraus wiese gewerk ohnehin ab.
+  prompt="Du urteilst als ${GEWERK_ROLE} über Aufgabe ${GEWERK_TASK}, bevor sie
+die Spalte ${GEWERK_STATE} verlassen darf.
+
+Prüfe die Arbeit. Dann schreibe dein Urteil nach ${GEWERK_ARTIFACT}.
+Die Datei ist Markdown. Ihre erste Zeile ist genau eines dieser Worte:
+  ${GEWERK_JUDGE_ACCEPT}   wenn die Arbeit die Aufgabe erfüllt
+  ${GEWERK_JUDGE_REJECT}   wenn nicht
+Darunter steht deine Begründung. Schreibe das andere Wort nirgends in die
+Datei — steht das ablehnende darin, gilt die Arbeit als abgelehnt.
+
+Übergib die Aufgabe nicht und ändere keinen Code. Ändere nichts unter
+.gewerk/ von Hand außer deiner Urteilsdatei."
+else
+  prompt="Du arbeitest an Aufgabe ${GEWERK_TASK} in der Rolle ${GEWERK_ROLE}.
 Die Aufgabe steht in der Spalte ${GEWERK_STATE}.
 
 Wenn du fertig bist:
@@ -29,11 +62,12 @@ Wenn du fertig bist:
    Eine Überschrift schreibt man als: ## Name
    Ohne diese Datei lehnt das Gate den Übergang ab, und der nächste Lauf
    startet blind.
-2. Übergib mit: gewerk task move ${GEWERK_TASK} <spalte> --actor ${GEWERK_ROLE}
-   Erlaubte Spalten: ${GEWERK_ALLOWED_NEXT}
+2. Melde dich fertig mit: gewerk task advance ${GEWERK_TASK} --actor ${GEWERK_ROLE}
+   Wohin die Aufgabe danach geht, entscheiden Router und Gates, nicht du.
 
 Ändere nichts unter .gewerk/ von Hand. Zustand wird ausschließlich über die
 CLI geschrieben."
+fi
 
 # --append-system-prompt nimmt einen Dateipfad und hängt den Inhalt an.
 # Der Kontext steht damit im stabilen Teil des Prompts — §4.7 nennt das
@@ -52,6 +86,7 @@ CLI geschrieben."
 #
 # Alles, was dieses Skript braucht, steht in den GEWERK_*-Variablen.
 if pi --print --mode json \
+      --no-extensions -e "$permit_ext" \
       --model "$MODEL" \
       --thinking "$THINKING" \
       --append-system-prompt "$GEWERK_CONTEXT_FILE" \

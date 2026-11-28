@@ -157,3 +157,32 @@ reicht alles andere Byte für Byte durch — dieselbe Entscheidung wie in
 - `reconcile` ist `agentVisible: false`. §6 handelt von Hand-Änderungen an
   Dateien; ein Agent, der sie aufsaugen dürfte, bekäme einen Weg, seinen
   eigenen Zug am Prozess vorbei zu beglaubigen.
+
+## Nachtrag: `--move` — durch die Gates, nicht um sie herum
+
+Parallel zu diesem ADR war eine zweite Fassung von `reconcile` entstanden, die
+jeden Handedit als Zug durch die Gates versuchte; der Projektinhaber hatte sie
+so gewählt. Beim Zusammenführen blieb dieser ADR die Grundlage, und die zweite
+Fassung kam als ausdrücklicher Zusatz dazu:
+
+```sh
+gewerk reconcile --move
+```
+
+- Eine Abweichung des Caches wird zuerst als Zug versucht, über denselben Weg
+  wie `task move`: dieselben Gates, `requireHuman`, ein `judge`-Gate startet
+  seinen Richter. Das Ereignis trägt `source: manual_edit`, der Akteur ist
+  `human`.
+- Geht der Zug nicht durch — keine Kante, ein Gate lehnt ab oder ist defekt —,
+  gilt die Regel dieses ADRs: die Datei folgt dem Log, zeilengenau über
+  `task.Front`.
+- Gezählt wird jede Abweichung genau einmal: `prepare()` hält sie fest, ob der
+  Zug gelingt oder nicht; danach schreibt `--move` kein zweites
+  `drift_detected`.
+- `--move` schreibt immer. Wer es sagt, will ziehen; eine Vorschau ist der
+  Aufruf ohne Flag.
+
+Der Einwand oben — „es wäre ein Weg um jedes Gate" — gilt für das
+unbedingte Übernehmen und bleibt richtig. `--move` übernimmt nicht unbedingt:
+es fragt dieselben Gates, die `task move` fragt. Der Standard bleibt, dass die
+Datei dem Log folgt; nur wer `--move` sagt, meint den Handedit als Zug.

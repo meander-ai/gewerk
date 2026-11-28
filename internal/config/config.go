@@ -170,6 +170,18 @@ type Gate struct {
 	// Reject ist die Zeichenkette, an der ein ablehnendes Ergebnis erkannt
 	// wird.
 	Reject string `json:"reject,omitempty"`
+
+	// Role ist für `judge` die urteilende Rolle. Sie muss eine andere sein
+	// als die, die in der Ausgangsspalte arbeitet (§4.3).
+	Role string `json:"role,omitempty"`
+	// Accept ist für `judge` die Zeichenkette eines zustimmenden Urteils.
+	// Wie `reject` aus der Config, nicht aus dem Code: eine feste
+	// Zeichenkette wäre eine Sprachannahme über fremde Projekte (ADR 0012).
+	Accept string `json:"accept,omitempty"`
+	// Budget begrenzt für `judge` die Summe, die Richterläufe dieses Gates
+	// für eine Aufgabe kosten dürfen — in der Währung der Preistabelle.
+	// Null heißt: kein Budget (§9).
+	Budget float64 `json:"budget,omitempty"`
 }
 
 // Die unterstützten Gate-Typen.
@@ -181,6 +193,11 @@ const (
 	// GateTypeQuorum fasst die Ergebnisdateien mehrerer Perspektiven
 	// zusammen (§4.3, §4.9).
 	GateTypeQuorum = "quorum"
+	// GateTypeJudge startet den Lauf einer anderen Rolle und lässt sie
+	// urteilen (§4.3, ADR 0024).
+	GateTypeJudge = "judge"
+	// GateTypeSchema prüft die Struktur der Aufgabendatei (§4.3).
+	GateTypeSchema = "schema"
 )
 
 // RolePlaceholder steht im Artefaktnamen eines Fanouts für die Rolle.
@@ -245,6 +262,12 @@ func (g Gate) ID() string {
 		// Der Platzhalter gehört nicht in den Namen: das Gate steht für alle
 		// Perspektiven zusammen, nicht für eine.
 		return slug(strings.ReplaceAll(g.Artifact, RolePlaceholder, ""))
+	}
+	if g.Type == GateTypeJudge {
+		return slug("judge-" + g.Role)
+	}
+	if g.Type == GateTypeSchema {
+		return slug("schema-" + strings.Join(g.Sections, "-"))
 	}
 	return slug(g.Run)
 }
@@ -396,6 +419,32 @@ func (c *Config) normalizeAndValidate() error {
 				}
 				if g.Run != "" || len(g.Sections) > 0 {
 					return fmt.Errorf("%s: gates[%d]: `run`/`sections` gehören zu anderen Typen", where, j)
+				}
+			case GateTypeSchema:
+				if len(g.Sections) == 0 {
+					return fmt.Errorf("%s: gates[%d]: `schema` braucht `sections` — welche Abschnitte die Aufgabe tragen muss", where, j)
+				}
+				if g.Run != "" || g.Artifact != "" || g.Role != "" || g.Require != "" || g.BlockOn != "" || g.Reject != "" || g.Accept != "" {
+					return fmt.Errorf("%s: gates[%d]: `schema` kennt nur `sections`", where, j)
+				}
+			case GateTypeJudge:
+				if strings.TrimSpace(g.Role) == "" {
+					return fmt.Errorf("%s: gates[%d]: `judge` braucht `role` — wer urteilt", where, j)
+				}
+				if strings.TrimSpace(g.Accept) == "" || strings.TrimSpace(g.Reject) == "" {
+					return fmt.Errorf("%s: gates[%d]: `judge` braucht `accept` und `reject` — woran sonst wäre das Urteil zu erkennen", where, j)
+				}
+				if strings.Contains(g.Accept, g.Reject) || strings.Contains(g.Reject, g.Accept) {
+					// "BESTANDEN" in "NICHT BESTANDEN": jedes Nein wäre
+					// auch ein Ja.
+					return fmt.Errorf("%s: gates[%d]: `accept` und `reject` dürfen einander nicht enthalten", where, j)
+				}
+				if g.Budget < 0 {
+					return fmt.Errorf("%s: gates[%d]: `budget` ist negativ", where, j)
+				}
+				if g.Run != "" || g.Artifact != "" || len(g.Sections) > 0 || g.Require != "" || g.BlockOn != "" {
+					return fmt.Errorf("%s: gates[%d]: `run`, `artifact`, `sections`, `require`, `blockOn` gehören zu anderen Typen — "+
+						"der Richter schreibt seine eigene Datei je Lauf", where, j)
 				}
 			case GateTypeArtifact:
 				if strings.TrimSpace(g.Artifact) == "" {

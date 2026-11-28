@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/scope"
@@ -54,6 +55,11 @@ type Ask struct {
 	// bekannt ist.
 	TaskTools []string
 	TaskGrant []string
+	// Artifact ist die Ergebnisdatei dieses Laufs (GEWERK_ARTIFACT). §4.8
+	// schreibt sie vor, und sie liegt unter .gewerk/tasks/ — in keinem
+	// Scope einer Rolle. Ohne Ausnahme sperrte der Käfig genau den einen
+	// Write, ohne den das Gate den Übergang ablehnt.
+	Artifact string
 }
 
 // Permit beantwortet, ob eine Rolle in einer Spalte ein Werkzeug benutzen darf.
@@ -181,8 +187,7 @@ var verlangt = map[string]string{
 // scope.Set.Why hilft hier nicht, es schweigt genau dann, wenn ein Pfad
 // draußen ist. Die Auskunft entsteht aus Deny.Blocks, RoleRead und
 // ScopeOwners.
-func (p *Project) pathReasons(access scope.Access, subject config.Subject, a Ask) []string {
-	var out []string
+func (p *Project) pathReasons(access scope.Access, subject config.Subject, a Ask) (out []string) {
 	rel := relOf(p.Root, a.Workspace, a.Path)
 
 	if pat, blocked := access.Deny.Blocks(rel); blocked {
@@ -190,6 +195,21 @@ func (p *Project) pathReasons(access scope.Access, subject config.Subject, a Ask
 		// Eine Sperre überstimmt alles; weitere Gründe wären Beiwerk.
 		return out
 	}
+	// Die eigene Ergebnisdatei, und nur sie: Invariante 6 sagt, kein anderer
+	// Lauf fasst sie an — also darf dieser es. Ein breiter Scope über
+	// .gewerk/tasks/** ließe ihn die Dateien anderer Läufe überschreiben.
+	// Die Sperrliste oben hat trotzdem schon gesprochen.
+	if a.Artifact != "" && filepath.IsAbs(a.Path) &&
+		echt(filepath.Clean(a.Path)) == echt(filepath.Clean(a.Artifact)) {
+		return nil
+	}
+	// §6, Punkt 2: wer am Zustand vorbeischreiben will, bekommt gesagt, wie
+	// es richtig geht. Agenten korrigieren sich dann meist selbst.
+	defer func() {
+		if len(out) > 0 && schreibende[a.Tool] && strings.HasPrefix(rel, brand.Dir+"/") {
+			out = append(out, "Zustand schreibt nur die CLI: `gewerk task advance <id>` meldet die Arbeit fertig")
+		}
+	}()
 	if !access.Read.Contains(rel) {
 		if p.Config.RoleRead(subject.Role).Contains(rel) {
 			out = append(out, fmt.Sprintf("%s liegt im Scope der Rolle, aber nicht mehr nach der Kaskade in %q", rel, subject.State))
@@ -269,19 +289,45 @@ func listOr(items []string, leer string) string {
 // überquert Schrägstriche, also trifft `src/web/**` auch
 // `src/web/../../etc/passwd`. Clean macht daraus `../etc/passwd`, und das
 // trifft nichts mehr.
+//
+// Viertens werden Symlinks aufgelöst, bei Pfad und Basis. Sonst zeigt
+// `src/web/x.ts` als Link auf `.env`, der Name trifft den Scope, und das
+// Werkzeug liest, was die Sperrliste verbietet.
 func relOf(root, workspace, path string) string {
 	if !filepath.IsAbs(path) {
 		return filepath.ToSlash(filepath.Clean(path))
 	}
+	path = echt(filepath.Clean(path))
 	for _, basis := range []string{workspace, root} {
 		if basis == "" {
 			continue
 		}
-		if r, err := filepath.Rel(basis, path); err == nil && !strings.HasPrefix(r, "..") {
+		if r, err := filepath.Rel(echt(basis), path); err == nil && r != ".." && !strings.HasPrefix(r, "../") {
 			return filepath.ToSlash(r)
 		}
 	}
 	// Außerhalb von beidem: unverändert lassen, damit kein Muster
 	// versehentlich trifft.
 	return filepath.ToSlash(filepath.Clean(path))
+}
+
+// echt löst Symlinks auf, auch für einen Pfad, den es noch nicht gibt.
+//
+// Eine Datei, die `write` gleich anlegt, existiert noch nicht; ihr Verzeichnis
+// aber schon, und das kann ein Link sein. Aufgelöst wird deshalb der längste
+// existierende Vorfahr, der Rest wird angehängt.
+func echt(path string) string {
+	rest := ""
+	cur := path
+	for {
+		if r, err := filepath.EvalSymlinks(cur); err == nil {
+			return filepath.Join(r, rest)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return path
+		}
+		rest = filepath.Join(filepath.Base(cur), rest)
+		cur = parent
+	}
 }

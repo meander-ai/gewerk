@@ -65,16 +65,21 @@ func Route(state string, r config.Router, req RouteRequest) (RouteResult, error)
 		timeout = d
 	}
 
+	// Ein Router entscheidet über den Weg einer Aufgabe, nicht über ihren
+	// Code — er läuft an der Wurzel, wo Zustand und seine Skripte liegen.
+	// Wer den Code braucht, findet ihn unter ${workspace}.
 	out, err := proc.Run(proc.Call{
 		Name:    "router " + strconv.Quote(state),
-		Command: r.Run,
-		Dir:     req.Workspace,
+		Command: expandPaths(r.Run, req.Request),
+		Dir:     req.root(),
 		Stdin:   req,
 		Env: map[string]string{
 			"GEWERK_TASK":         taskID(req.Task),
 			"GEWERK_FROM":         req.From,
 			"GEWERK_ALLOWED_NEXT": strings.Join(req.AllowedNext, ","),
 			"GEWERK_GATE":         state,
+			"GEWERK_ROOT":         req.root(),
+			"GEWERK_WORKSPACE":    req.Workspace,
 		},
 		Timeout: timeout,
 	})

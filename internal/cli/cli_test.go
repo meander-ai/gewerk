@@ -650,8 +650,13 @@ func TestM3(t *testing.T) {
 		if env.Data.Task == "" {
 			t.Fatalf("Durchlauf %d: next nennt keine Aufgabe:\n%s", i, out)
 		}
-		if c, _, e := run(t, root, "run", "--task", env.Data.Task, "--role", "dev"); c != 0 {
+		c, ausgabe, e := run(t, root, "run", "--task", env.Data.Task, "--role", "dev")
+		if c != 0 {
 			t.Fatalf("Lauf %d gescheitert: %s", i, e)
+		}
+		// Die Meldung nennt die Spalte nach dem Lauf, nicht die vom Start.
+		if want := "steht in " + state() + ";"; !strings.Contains(ausgabe, want) {
+			t.Errorf("Lauf %d: %q fehlt in\n%s", i, want, ausgabe)
 		}
 	}
 	if got := state(); got != "review" {
@@ -1716,5 +1721,408 @@ func TestPermitRechnetGegenDenWorkspace(t *testing.T) {
 	if c, _, _ := run(t, root, "permit", "--tool", "edit",
 		"--path", filepath.Join(ws, "lib/y.go")); c == 0 {
 		t.Error("der Scope gilt im Workspace nicht")
+	}
+}
+
+// TestPermitFolgtSymlinks: der Name trifft den Scope, das Ziel nicht. Ohne
+// Auflösung liest `read src/web/geheim` die Datei, die die Sperrliste
+// verbietet — und ein verlinktes Verzeichnis öffnet einen ganzen Baum.
+func TestPermitFolgtSymlinks(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	web := filepath.Join(root, "src", "web")
+	if err := os.MkdirAll(web, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".env.local"), []byte("X=1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "infra"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, ".env.local"), filepath.Join(web, "geheim")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "infra"), filepath.Join(web, "lib")); err != nil {
+		t.Fatal(err)
+	}
+
+	if c, _, _ := run(t, root, "permit", "--tool", "read", "--path", filepath.Join(web, "geheim")); c == 0 {
+		t.Error("ein Link auf .env.local war lesbar")
+	}
+	// Eine Datei, die es noch nicht gibt, in einem verlinkten Verzeichnis.
+	if c, _, _ := run(t, root, "permit", "--tool", "write", "--path", filepath.Join(web, "lib", "neu.ts")); c == 0 {
+		t.Error("über ein verlinktes Verzeichnis war infra/ beschreibbar")
+	}
+	// Und der gewöhnliche Fall bleibt erlaubt.
+	if c, _, errb := run(t, root, "permit", "--tool", "write", "--path", filepath.Join(web, "neu.ts")); c != 0 {
+		t.Errorf("eine neue Datei in src/web verboten: %s", errb)
+	}
+}
+
+// TestPermitVerzeichnis: Suchwerkzeuge zeigen auf Verzeichnisse. Ein
+// Verzeichnis im Scope ist erlaubt, die ganze Wurzel nicht, solange kein
+// Scope sie ganz abdeckt.
+func TestPermitVerzeichnis(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	if c, _, errb := run(t, root, "permit", "--tool", "grep", "--path", filepath.Join(root, "src", "web")); c != 0 {
+		t.Errorf("grep in src/web verboten: %s", errb)
+	}
+	if c, _, _ := run(t, root, "permit", "--tool", "grep", "--path", root); c == 0 {
+		t.Error("grep über die ganze Wurzel erlaubt, obwohl nur src/web im Scope liegt")
+	}
+}
+
+// TestImLaufHandeltDieRolle: ein freigegebenes `gewerk task advance *`
+// reicht sonst für `--actor human`. Im Lauf ist der Akteur die Rolle des
+// Laufs, was immer er behauptet.
+func TestImLaufHandeltDieRolle(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_RUN", "run-1")
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+
+	c, _, errb := run(t, root, "--actor", "human", "task", "move", "104", "doing")
+	if c == 0 {
+		t.Fatal("im Lauf als Mensch gehandelt")
+	}
+	if !strings.Contains(errb, "COMMAND_DENIED") {
+		t.Errorf("falscher Fehler:\n%s", errb)
+	}
+	// Ohne --actor ist es die Rolle, und die darf `task.move` nicht.
+	if c, _, _ := run(t, root, "task", "move", "104", "doing"); c == 0 {
+		t.Fatal("ohne --actor als Mensch gehandelt")
+	}
+	// Die Erlaubnisfrage geht trotzdem: der Käfig stellt sie aus dem Lauf.
+	if c, _, errb := run(t, root, "permit", "--tool", "read", "--path", "src/web/x.ts"); c != 0 {
+		t.Fatalf("permit im Lauf abgewiesen: %s", errb)
+	}
+}
+
+// TestPermitEigeneErgebnisdatei: §4.8 schreibt sie vor, und sie liegt in
+// keinem Scope. Genau sie ist erlaubt — keine andere Datei daneben, und auch
+// sie nicht in einer readonly-Spalte vorbei an deny.
+func TestPermitEigeneErgebnisdatei(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	eigene := filepath.Join(root, brand.Dir, "tasks", "104", "doing.md")
+	t.Setenv("GEWERK_ARTIFACT", eigene)
+
+	if c, _, errb := run(t, root, "permit", "--tool", "write", "--path", eigene); c != 0 {
+		t.Fatalf("die eigene Ergebnisdatei war gesperrt: %s", errb)
+	}
+	fremde := filepath.Join(root, brand.Dir, "tasks", "104", "review.security.md")
+	if c, _, _ := run(t, root, "permit", "--tool", "write", "--path", fremde); c == 0 {
+		t.Error("die Ergebnisdatei eines anderen Laufs war beschreibbar")
+	}
+	// Ohne GEWERK_ARTIFACT keine Ausnahme.
+	t.Setenv("GEWERK_ARTIFACT", "")
+	if c, _, _ := run(t, root, "permit", "--tool", "write", "--path", eigene); c == 0 {
+		t.Error("ohne GEWERK_ARTIFACT erlaubt")
+	}
+	// deny gewinnt auch hier.
+	gesperrt := filepath.Join(root, ".env.ergebnis")
+	t.Setenv("GEWERK_ARTIFACT", gesperrt)
+	if c, _, _ := run(t, root, "permit", "--tool", "write", "--path", gesperrt); c == 0 {
+		t.Error("eine Ergebnisdatei unter deny war beschreibbar")
+	}
+}
+
+// TestRunnersUpdate: ohne --write ändert sich nichts und der Unterschied
+// steht da; mit --write kommt die ausgelieferte Fassung, und die eigene
+// bleibt als .alt liegen. Danach ist alles aktuell.
+func TestRunnersUpdate(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	dir := filepath.Join(root, brand.Dir, "runners")
+	eigen := "#!/bin/sh\n# meine Anpassung\nexec pi\n"
+	if err := os.WriteFile(filepath.Join(dir, "pi.sh"), []byte(eigen), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "pi-permit.ts")); err != nil {
+		t.Fatal(err)
+	}
+	cfg := `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b"}],
+	  "roles":{"dev":{"commands":["next"]}}}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	c, out, e := run(t, root, "runners", "update")
+	if c != 0 {
+		t.Fatalf("update: %s", e)
+	}
+	for _, braucht := range []string{"abweichend    .gewerk/runners/pi.sh", "fehlt         .gewerk/runners/pi-permit.ts",
+		"-# meine Anpassung", "+permit_ext=", "ohne `tools`: dev"} {
+		if !strings.Contains(out, braucht) {
+			t.Errorf("%q fehlt in\n%s", braucht, out)
+		}
+	}
+	if raw, _ := os.ReadFile(filepath.Join(dir, "pi.sh")); string(raw) != eigen {
+		t.Fatal("ohne --write geschrieben")
+	}
+
+	if c, _, e := run(t, root, "runners", "update", "--write"); c != 0 {
+		t.Fatalf("update --write: %s", e)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(dir, "pi.sh.alt")); string(raw) != eigen {
+		t.Error("die eigene Fassung ist nicht als .alt erhalten")
+	}
+	info, err := os.Stat(filepath.Join(dir, "pi.sh"))
+	if err != nil || info.Mode().Perm()&0o100 == 0 {
+		t.Errorf("pi.sh nicht ausführbar: %v %v", info.Mode(), err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "pi-permit.ts")); err != nil {
+		t.Error("pi-permit.ts nicht angelegt")
+	}
+
+	_, out, _ = run(t, root, "runners", "update")
+	if strings.Count(out, "aktuell") != 2 {
+		t.Errorf("nach --write nicht aktuell:\n%s", out)
+	}
+}
+
+// TestRunnersUpdateIstNichtAgentensichtbar: wer den Adapter tauscht, tauscht
+// den Käfig.
+func TestRunnersUpdateIstNichtAgentensichtbar(t *testing.T) {
+	for _, c := range registry.All() {
+		if c.Name == "runners.update" && c.AgentVisible {
+			t.Fatal("runners.update steht auf der Agentenfläche")
+		}
+	}
+}
+
+// TestTaskArtifactsLayer: die Übergabe aus §4.8. Eine Rolle ohne jeden Scope
+// bekommt die Ergebnisdatei der eigenen Aufgabe in den Kontext — nicht die
+// einer anderen Aufgabe, und keinen Befund einer fremden Perspektive (deny
+// aus ADR 0012 gilt weiter).
+func TestTaskArtifactsLayer(t *testing.T) {
+	root := fanoutProject(t)
+	cfg := strings.Replace(fanoutCfg,
+		`"dev":{"grant":["weit"],"commands":["task.move","next"]},`,
+		`"dev":{"grant":["weit"],"commands":["task.move","next"]},
+   "richter":{"commands":["next"],
+          "layers":[{"type":"taskArtifacts","paths":["umsetzung.md","review.*.md"]}]},`, 1)
+	cfg = strings.Replace(cfg, `"sec":{"grant":["weit"],"commands":["task.move","next"],
+          "layers":[{"type":"kb","paths":[".gewerk/tasks/**/review.*.md"]}]},`,
+		`"sec":{"grant":["weit"],"commands":["task.move","next"],
+          "layers":[{"type":"taskArtifacts","paths":["review.*.md"]}]},`, 1)
+	if strings.Count(cfg, `"type":"taskArtifacts"`) != 2 {
+		t.Fatalf("die Testconfig ist nicht umgebaut:\n%s", cfg)
+	}
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, brand.Dir, "tasks")
+	for p, body := range map[string]string{
+		"104/umsetzung.md": "UMSETZUNG-104\n",
+		"7/umsetzung.md":   "UMSETZUNG-7\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, p), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	befund(t, root, "sec", "GEHEIM-SEC\n")
+	befund(t, root, "a11y", "GEHEIM-A11Y\n")
+
+	_, ctx, errb := run(t, root, "context", "--task", "104", "--role", "richter")
+	if !strings.Contains(ctx, "UMSETZUNG-104") {
+		t.Fatalf("die eigene Ergebnisdatei fehlt ohne Scope:\n%s%s", ctx, errb)
+	}
+	if strings.Contains(ctx, "UMSETZUNG-7") {
+		t.Error("die Ergebnisdatei einer anderen Aufgabe steht im Kontext")
+	}
+
+	_, ctx, _ = run(t, root, "context", "--task", "104", "--role", "sec")
+	if strings.Contains(ctx, "GEHEIM-A11Y") {
+		t.Fatalf("Ankereffekt über taskArtifacts:\n%s", ctx)
+	}
+	if !strings.Contains(ctx, "GEHEIM-SEC") {
+		t.Errorf("der eigene Befund fehlt:\n%s", ctx)
+	}
+
+	// Ein Pfad statt eines Namens ist eine ungültige Config.
+	bad := strings.Replace(cfg, `"paths":["umsetzung.md","review.*.md"]`, `"paths":["../7/umsetzung.md"]`, 1)
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(bad), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, errb := run(t, root, "context", "--task", "104", "--role", "richter"); c == 0 {
+		t.Error("ein Pfad in taskArtifacts wurde angenommen")
+	} else if !strings.Contains(errb, "Dateinamen") {
+		t.Errorf("Begründung fehlt: %s", errb)
+	}
+}
+
+// TestSchemaGateMitDerVorlage: eine frisch angelegte Aufgabe trägt nur die
+// Platzhalter der Vorlage. Das schema-Gate lässt sie nicht nach `doing`, bis
+// ein Kriterium dasteht.
+func TestSchemaGateMitDerVorlage(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	cfg := `{"version":1,"board":{"states":["backlog","doing","done"]},
+	  "transitions":[{"from":"backlog","to":"doing","gates":[{"type":"schema","sections":["Akzeptanzkriterien"]}]},
+	    {"from":"doing","to":"done"}]}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, e := run(t, root, "task", "create", "1", "Login"); c != 0 {
+		t.Fatalf("create: %s", e)
+	}
+	c, _, errb := run(t, root, "task", "move", "1", "doing")
+	if c == 0 {
+		t.Fatal("die leere Vorlage kam durch")
+	}
+	if !strings.Contains(errb, "Akzeptanzkriterien") {
+		t.Errorf("Begründung nennt den Abschnitt nicht: %s", errb)
+	}
+
+	files, _ := filepath.Glob(filepath.Join(root, brand.Dir, "tasks", "1-*.md"))
+	raw, _ := os.ReadFile(files[0])
+	filled := strings.Replace(string(raw), "- [ ]", "- [ ] Login mit gültigem Passwort klappt", 1)
+	if err := os.WriteFile(files[0], []byte(filled), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, errb := run(t, root, "task", "move", "1", "doing"); c != 0 {
+		t.Fatalf("ausgefüllte Aufgabe abgewiesen: %s", errb)
+	}
+}
+
+// TestCmdGateLaeuftImArbeitsbereich: unter Isolation übergibt ein Agent aus
+// seinem Worktree. Ein `cmd`-Gate an der Wurzel prüfte den alten Stand —
+// es muss dort laufen, wo gearbeitet wurde. Aber nur dort: ein beliebiges
+// Verzeichnis aus der Umgebung zählt nicht.
+func TestCmdGateLaeuftImArbeitsbereich(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	cfg := `{"version":1,"board":{"states":["backlog","doing","done"]},
+	  "transitions":[{"from":"backlog","to":"doing"},
+	    {"from":"doing","to":"done","gates":[{"name":"stand","run":"test -f arbeit.txt"}]}],
+	  "roles":{"dev":{"commands":["next"],"isolation":{"type":"worktree"}}}}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, root, "task", "create", "1", "Probe")
+	run(t, root, "task", "move", "1", "doing")
+
+	// Der Worktree liegt dort, wo die Rolle ihn für Aufgabe 1 hätte. Nur
+	// dort liegt die Arbeit.
+	wt := filepath.Join(root, ".worktrees", "1")
+	if err := os.MkdirAll(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, "arbeit.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Ein fremdes Verzeichnis mit derselben Datei wird nicht angenommen.
+	fremd := t.TempDir()
+	os.WriteFile(filepath.Join(fremd, "arbeit.txt"), []byte("x"), 0o644)
+	t.Setenv("GEWERK_WORKSPACE", fremd)
+	if c, _, _ := run(t, root, "task", "move", "1", "done"); c == 0 {
+		t.Fatal("ein fremdes Verzeichnis aus der Umgebung wurde als Arbeitsbereich genommen")
+	}
+
+	t.Setenv("GEWERK_WORKSPACE", wt)
+	if c, _, errb := run(t, root, "task", "move", "1", "done"); c != 0 {
+		t.Fatalf("das Gate lief nicht im Worktree: %s", errb)
+	}
+}
+
+// TestPermitZeigtDenWegZurCLI: §6, Punkt 2 — wer am Zustand vorbeischreiben
+// will, erfährt, welches Kommando es richtig macht.
+func TestPermitZeigtDenWegZurCLI(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	c, _, errb := run(t, root, "permit", "--tool", "edit", "--path", ".gewerk/tasks/104-oauth-refresh.md")
+	if c == 0 {
+		t.Fatal("Frontmatter von Hand beschreibbar")
+	}
+	if !strings.Contains(errb, "gewerk task advance") {
+		t.Errorf("kein Hinweis auf die CLI:\n%s", errb)
+	}
+}
+
+// TestGateSkriptUnterIsolation: mit einem echten `git worktree`. Das
+// Gate-Skript liegt nur an der Wurzel, nicht eingecheckt — im Worktree gibt es
+// es nicht. Mit ${root} läuft es und prüft den Code im Worktree; ohne zeigt
+// der Pfad ins Leere, und das muss als Ablehnung sichtbar werden.
+func TestGateSkriptUnterIsolation(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git fehlt")
+	}
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	os.WriteFile(filepath.Join(root, "README"), []byte("x"), 0o644)
+	git("add", "README")
+	git("commit", "-q", "-m", "init")
+	git("worktree", "add", "-q", ".worktrees/1")
+
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	// Nur an der Wurzel, nicht eingecheckt.
+	os.MkdirAll(filepath.Join(root, brand.Dir, "gates"), 0o755)
+	os.WriteFile(filepath.Join(root, brand.Dir, "gates", "probe.sh"), []byte("test -f arbeit.txt\n"), 0o755)
+	// Die Arbeit liegt nur im Worktree.
+	wt := filepath.Join(root, ".worktrees", "1")
+	os.WriteFile(filepath.Join(wt, "arbeit.txt"), []byte("x"), 0o644)
+
+	cfg := func(gateRun string) {
+		t.Helper()
+		c := `{"version":1,"board":{"states":["backlog","doing","done"]},
+		  "transitions":[{"from":"backlog","to":"doing"},
+		    {"from":"doing","to":"done","gates":[{"name":"probe","run":"` + gateRun + `"}]}]}`
+		if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Ohne ${root}: das Skript gibt es im Worktree nicht.
+	cfg("sh .gewerk/gates/probe.sh")
+	if c, _, e := run(t, root, "task", "create", "1", "Probe"); c != 0 {
+		t.Fatalf("create: %s", e)
+	}
+	if c, _, e := run(t, root, "task", "move", "1", "doing"); c != 0 {
+		t.Fatalf("move: %s", e)
+	}
+	t.Setenv("GEWERK_WORKSPACE", wt)
+	c, _, errb := run(t, root, "task", "move", "1", "done")
+	if c == 0 {
+		t.Fatal("ein Skript, das im Worktree fehlt, hat bestanden")
+	}
+	if !strings.Contains(errb, "GATE_FAILED") {
+		t.Errorf("der Fehlgriff ist nicht als Ablehnung sichtbar:\n%s", errb)
+	}
+
+	// Mit ${root}: das Skript von der Wurzel, geprüft wird der Worktree.
+	cfg("sh ${root}/.gewerk/gates/probe.sh")
+	if c, _, errb := run(t, root, "task", "move", "1", "done"); c != 0 {
+		t.Fatalf("mit ${root} abgelehnt: %s", errb)
 	}
 }

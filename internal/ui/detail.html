@@ -10,6 +10,25 @@
 {{template "d-brief" .Brief}}
 
 <div class="feld">
+  <h3>Werkzeuge je Spalte</h3>
+  <p class="warum">Was der Käfig vor jedem Werkzeugaufruf entscheidet (ADR 0018): gewährt über
+    <code>tools</code>, verengt von Projekt, Gewerk und Spalte. Eine Aufgabe kann weiter verengen.
+    Die eigene Ergebnisdatei darf der Agent immer schreiben.</p>
+  {{if .OhneTools}}<div class="warnung">Dieser Agent führt keine <code>tools</code> — unter dem Käfig
+    darf er nichts, nicht einmal lesen. Werkzeugmengen stehen unter
+    <a href="/einstellungen/toolsets">Werkzeuge</a>.</div>{{end}}
+  {{range .Werkzeuge}}
+  <p><code>{{.Spalte}}</code>
+    {{if .Fehler}}<span class="warnung">{{.Fehler}}</span>
+    {{else if .Tools}}{{range $i, $t := .Tools}}{{if $i}}, {{end}}{{$t}}{{end}}
+    {{else}}<span class="hint">keine</span>{{end}}
+    {{range .Shell}}<br><span class="hint">Shell: {{.}}</span>{{end}}
+    {{range .Weg}}<br><span class="hint">weggenommen: {{.}}</span>{{end}}
+  </p>
+  {{end}}
+</div>
+
+<div class="feld">
   <h3>Der Agent</h3>
   <p class="warum">Dasselbe JSON, das unter <code>roles</code> in der Config steht (ADR 0002).
     Gespeichert wird ersetzend: was hier fehlt, fehlt danach.</p>
@@ -68,7 +87,13 @@ function rolleWeg(name) {
   <div class="zeile"><button onclick="eintragSpeichern(this)">speichern</button></div>
 </div>
 {{else}}
-<p class="hint">Noch keiner. Links anlegen.</p>
+<p class="hint">Noch keiner.{{if not .Anlegbar}} Links anlegen.{{end}}</p>
+{{end}}
+{{if .Anlegbar}}
+<form class="zeile" style="margin-top:1rem" onsubmit="neuAnlegen(event, '{{.Section}}')">
+  <input placeholder="Name des neuen Eintrags" required>
+  <button type="submit">anlegen</button>
+</form>
 {{end}}
 {{end}}
 
@@ -178,13 +203,25 @@ function boardSpeichern() {
         <label>Datei <input class="g-artifact" value="{{.Artifact}}"
           placeholder="review-${role}.md"></label>
       </div>
-      <div class="zeile nur-artifact">
+      <div class="zeile nur-artifact nur-schema">
         <label>Abschnitte <input class="g-sections" value="{{.SectionsCSV}}"
           placeholder="Urteil, Begründung"></label>
       </div>
       <div class="zeile nur-quorum">
         <label>verlangt <input class="g-require" value="{{.Require}}" placeholder="all oder 2"></label>
         <label>blockiert bei <input class="g-blockon" value="{{.BlockOn}}" placeholder="any_reject"></label>
+      </div>
+      <div class="zeile nur-judge">
+        <label>Richter
+          <select class="g-role">
+            <option value="">—</option>
+            {{$r := .Role}}{{range $.Rollen}}<option{{if eq . $r}} selected{{end}}>{{.}}</option>{{end}}
+          </select>
+        </label>
+        <label>Zustimmung erkannt an <input class="g-accept" value="{{.Accept}}" placeholder="URTEIL: BESTANDEN"></label>
+        <label>Budget <input class="g-budget" value="{{.BudgetText}}" placeholder="0.50" size="6"></label>
+      </div>
+      <div class="zeile nur-quorum nur-judge">
         <label>Ablehnung erkannt an <input class="g-reject" value="{{.Reject}}" placeholder="ABGELEHNT"></label>
       </div>
       <div class="zeile">
@@ -263,7 +300,7 @@ function gateSpeichern(el) {
   const spec = {type: typ};
   if (typ === 'cmd') { spec.run = v('.g-run'); }
   if (typ === 'artifact' || typ === 'quorum') { spec.artifact = v('.g-artifact'); }
-  if (typ === 'artifact') {
+  if (typ === 'artifact' || typ === 'schema') {
     const s = v('.g-sections').split(',').map(x => x.trim()).filter(Boolean);
     if (s.length) { spec.sections = s; }
   }
@@ -271,6 +308,18 @@ function gateSpeichern(el) {
     if (v('.g-require')) { spec.require = v('.g-require'); }
     if (v('.g-blockon')) { spec.blockOn = v('.g-blockon'); }
     if (v('.g-reject'))  { spec.reject  = v('.g-reject'); }
+  }
+  if (typ === 'judge') {
+    spec.role = v('.g-role');
+    spec.accept = v('.g-accept');
+    spec.reject = v('.g-reject');
+    // Ein leeres Feld ist „kein Budget", nicht null Euro.
+    const b = v('.g-budget').trim().replace(',', '.');
+    if (b) {
+      const n = Number(b);
+      if (!isFinite(n) || n < 0) { g.querySelector('.g-hint').textContent = 'Budget ist keine Zahl'; return; }
+      spec.budget = n;
+    }
   }
   // Umbenennen heißt: unter dem alten Namen weg, unter dem neuen hin. Der
   // Name ist die Kennung, und eine Kennung ändert man nicht im Vorbeigehen.

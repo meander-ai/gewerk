@@ -16,6 +16,20 @@ go test ./...
 go test -tags sqlite ./...
 ```
 
+`go test ./...` ruft nie ein Modell auf. Den ganzen Kreis mit echtem Modell —
+`gewerk run` → `pi.sh` → Pi mit Käfig → Artefakt → `task advance` → `review` —
+fährt ein eigener Test, nur auf Zuruf:
+
+```sh
+GEWERK_LIVE=1 go test ./internal/cli -run Live -v                     # Sonnet 5.5, rund 2 Cent
+GEWERK_LIVE=1 GEWERK_LIVE_MODEL=ollama/qwen3:14b go test ./internal/cli -run Live -v
+```
+
+Die Zugangsdaten liest Pi aus seiner eigenen Konfiguration
+(`~/.pi/agent/auth.json`); ein Key gehört weder ins Repo noch in eine
+exportierte Variable, die jeder Agent erbt. Der Test prüft auch, dass die
+Preistabelle das Modell kennt.
+
 ## Der Kreis in sechs Zeilen
 
 ```sh
@@ -569,6 +583,18 @@ um jedes Gate ([ADR 0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md)
 Geschrieben wird genau diese eine Zeile; der `meta:`-Block bleibt Byte für Byte
 stehen, samt Reihenfolge und Kommentaren.
 
+Wer den Handedit als Absicht meint, sagt es ausdrücklich:
+
+```sh
+gewerk reconcile --move       # erst als Zug durch die Gates versuchen
+```
+
+Dann wird jede Abweichung zuerst als `task move` versucht — mit denselben Gates,
+`requireHuman` und einem Richter, falls einer an der Kante steht —, nur mit
+`source: manual_edit`. Geht der Zug durch, folgt das Log der Datei; sonst gilt
+die Regel oben, und die Datei folgt dem Log. Das ist kein Weg um die Gates,
+sondern einer durch sie hindurch.
+
 Ohne `--write` wird nichts angefasst — deshalb gehört die Prüfform in
 `pre-commit` und in CI:
 
@@ -852,7 +878,10 @@ geprüft, vor jedem Kommando — ein neu hinzugefügtes Kommando ist damit
 standardmäßig geschützt statt standardmäßig offen.
 
 `init` legt `.gewerk/runners/pi.sh` an und überschreibt es nie: Modell,
-Denktiefe und Werkzeugwahl sind deine Entscheidungen. Ein Adapter für einen
+Denktiefe und Werkzeugwahl sind deine Entscheidungen. Was sich in der
+ausgelieferten Fassung geändert hat, zeigt `gewerk runners update` als Diff;
+`--write` übernimmt es und lässt die eigene Fassung als `pi.sh.alt` liegen.
+So kommt auch ein bestehendes Projekt an den Käfig. Ein Adapter für einen
 anderen Agenten ist eine weitere Datei — siehe
 [ADR 0008](docs/adr/0008-runner-als-prozess.md).
 
@@ -918,6 +947,71 @@ identisches Präfix über viele Läufe lässt den Prompt-Cache greifen, und das
 ist laut §4.7 der größte einzelne Kostenhebel im System. `--explain` weist
 deshalb aus, wie groß das Präfix tatsächlich ist.
 
+## Der Käfig: was ein Agent tun darf
+
+`deny` kürzt nicht nur den Prompt, es verhindert auch. Vor jedem
+Werkzeugaufruf fragt die Pi-Erweiterung `.gewerk/runners/pi-permit.ts`:
+
+```sh
+$ GEWERK_ROLE=dev GEWERK_STATE=doing gewerk permit --tool read --path .env.local
+TOOL_DENIED: "dev" darf `read` auf .env.local hier nicht benutzen
+  .env.local ist gesperrt: deny **/.env* (projekt)
+```
+
+Welche Werkzeuge eine Rolle hat, steht in `toolsets` — wieder gewährt nur die
+Rolle, alle anderen Ebenen verengen:
+
+```json
+"toolsets": {
+  "lesen":     { "tools": ["read", "grep", "find", "ls"] },
+  "schreiben": { "tools": ["edit", "write"] },
+  "uebergabe": { "tools": ["bash"], "bash": ["gewerk task advance *"] }
+},
+"roles":  { "dev": { "tools": ["lesen", "schreiben", "uebergabe"] } },
+"states": { "review": { "tools": ["lesen"] } }
+```
+
+Eine Rolle ohne `tools` hat keine Werkzeuge. Ihre eigene Ergebnisdatei
+(`GEWERK_ARTIFACT`) darf sie immer schreiben, keine andere daneben. Eine Kommandozeile mit Pipe,
+Verkettung, Substitution oder Quotes wird abgelehnt. Wer in einem Lauf
+`--actor human` behauptet, wird abgewiesen. Alles, was unklar ist, ist eine
+Ablehnung, und jede Ablehnung landet als `tool_denied` im Log.
+
+Was der Käfig *nicht* hält — eine gewährte Shell, Suchen in erlaubten
+Verzeichnissen, ein Pi ohne die Erweiterung — steht in
+[ADR 0018](docs/adr/0018-der-kaefig.md).
+
+## Bevor jemand anfängt
+
+```json
+{"from": "ready", "to": "doing", "gates": [{"type": "schema", "sections": ["Akzeptanzkriterien"]}]}
+```
+
+Das `schema`-Gate prüft die Aufgabendatei selbst: die genannten Abschnitte
+müssen dastehen und Inhalt tragen. Die leere Checkbox `- [ ]` aus der Vorlage
+zählt nicht als Inhalt — eine Aufgabe ohne Kriterien nach `doing` zu schicken
+hieße, dass der Agent sie erfindet. Dieselbe Regel gilt für die Abschnitte
+eines `artifact`-Gates.
+
+## Ein Richter vor dem Übergang
+
+```json
+{"from": "doing", "to": "review", "gates": [
+  {"type": "artifact", "artifact": "umsetzung.md", "sections": ["Umsetzungsnotiz"]},
+  {"type": "judge", "role": "richter",
+   "accept": "URTEIL: BESTANDEN", "reject": "URTEIL: ABGELEHNT", "budget": 0.50}
+]}
+```
+
+Meldet sich der Entwickler mit `task advance` fertig, startet das Gate einen
+Lauf der Rolle `richter`. Der Richter sieht die Umsetzungsnotiz über den Layer
+`{"type": "taskArtifacts", "paths": ["umsetzung.md"]}`, schreibt sein Urteil
+in eine eigene Datei je Lauf und übergibt nicht. Ein kaputter Richter ist ein
+Defekt des Gates, kein Urteil; ein verbrauchtes Budget hält die Aufgabe an
+(`BUDGET_EXHAUSTED`) und lenkt sie nicht auf eine andere Kante. Warum hier ein
+Gate einen Lauf startet, obwohl §4.8 das Menschen vorbehält, steht in
+[ADR 0024](docs/adr/0024-judge-ein-lauf-im-gate.md).
+
 ## Der Punkt, an dem alles hängt
 
 Der `state` im Frontmatter ist ein **Cache**, nicht die Wahrheit. Wer ihn von
@@ -933,6 +1027,7 @@ $ gewerk task show 7
 
 Das ist HANDOVER.md §2, Invariante 2, und der Grund, warum `internal/projection`
 existiert und nicht erst später dazukommt.
+
 
 ## Aufbau
 
@@ -994,11 +1089,13 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0015](docs/adr/0015-spalten-aendern-ohne-die-config-zu-verlieren.md) — Eigenschaften wandern mit dem Ziel
 - [0016](docs/adr/0016-advance-das-gate-entscheidet-wohin.md) — `advance`: das Gate entscheidet, wohin
 - [0017](docs/adr/0017-die-kaskade.md) — die Kaskade: nur die Rolle gewährt, alle anderen verengen
+- [0018](docs/adr/0018-der-kaefig.md) — der Käfig: gewerk entscheidet, der Harness setzt durch
 - [0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md) — `reconcile` saugt in genau eine Richtung auf
 - [0020](docs/adr/0020-migrate-schritte-als-daten-dokumente-statt-strukturen.md) — `migrate`: Schritte als Daten, Dokumente statt Strukturen
 - [0021](docs/adr/0021-eine-vorhandene-datei-wird-aufgenommen-nicht-ueberschrieben.md) — eine vorhandene Datei wird aufgenommen, nicht überschrieben
 - [0022](docs/adr/0022-fremdfelder-ziehen-um-das-schema-bleibt.md) — Fremdfelder ziehen um, das Schema bleibt
 - [0023](docs/adr/0023-der-dateiname-traegt-die-kennung.md) — der Dateiname trägt die Kennung, und ein Kommando stellt das her
+- [0024](docs/adr/0024-judge-ein-lauf-im-gate.md) — judge: ein Lauf im Gate
 
 ## Offen
 
@@ -1006,7 +1103,12 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 billigere Alternative zu Worktrees genannt wird. Begründet in
 [ADR 0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md).
 
-**Aus §4.3 nicht gebaut:** die Gate-Typen `schema` und `judge`.
+**Claude Haiku 5.5 kostet über 100 000 Token Prompt mehr** (0,50/2,50 statt
+0,10/0,50 $ je MTok). Die Preistabelle kennt keine Staffel und führt den
+unteren Satz; ein Lauf mit größerem Prompt wird zu billig ausgewiesen.
+
+**Der Käfig hat nur einen Harness:** Pi. Ein Hook für Claude Code wäre eine
+weitere dünne Datei, die dieselbe Frage stellt.
 
 **Der Kreis ist durchgelaufen** — mit einem lokalen Modell über Ollama. Der
 Agent schrieb sein Artefakt, rief selbst `gewerk task move` auf, das Gate

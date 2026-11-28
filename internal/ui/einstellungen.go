@@ -120,6 +120,8 @@ func (s *Server) detail(ctx *registry.Ctx, team *registry.TeamView, bereich, nam
 		}
 		return exec("d-agent", map[string]any{
 			"Name": name, "Spec": string(spec),
+			"Werkzeuge": werkzeugeJeSpalte(cfg, name),
+			"OhneTools": len(role.Tools) == 0,
 			"Brief":     briefOrEmpty(brief, config.LevelRole, name),
 			"Gewerke":   cfg.GewerkeOf(name),
 			"ActsIn":    actsIn,
@@ -148,14 +150,16 @@ func (s *Server) detail(ctx *registry.Ctx, team *registry.TeamView, bereich, nam
 		return s.spalteDetail(ctx, name)
 
 	case config.SectionScopes, config.SectionBundles, config.SectionStates,
-		config.SectionRunners, config.SectionRouters:
+		config.SectionRunners, config.SectionRouters, config.SectionToolsets:
 		for _, a := range configAbschnitteVon(cfg) {
 			if a.Section != bereich {
 				continue
 			}
+			// Die Abschnitte der Gruppe „Rechte" und „Ausführung" haben in
+			// der Seitenleiste kein Formular — angelegt wird hier.
 			return exec("d-eintraege", map[string]any{
 				"Titel": a.Titel, "Warum": a.Warum,
-				"Section": a.Section, "Eintraege": a.Eintraege})
+				"Section": a.Section, "Eintraege": a.Eintraege, "Anlegbar": true})
 		}
 	}
 	return "", errNoCommand("bereich " + bereich)
@@ -230,6 +234,7 @@ func navGruppen(c *config.Config, bereich, name string) []navGruppe {
 		{Titel: "Rechte", Punkte: []navPunkt{
 			einzeln("Scopes", config.SectionScopes),
 			einzeln("Bundles", config.SectionBundles),
+			einzeln("Werkzeuge", config.SectionToolsets),
 		}},
 		{Titel: "Ausführung", Punkte: []navPunkt{
 			einzeln("Runner", config.SectionRunners),
@@ -245,19 +250,20 @@ func plural(n int, ein, viele string) string {
 }
 
 // layerTypen ist die Gedächtnisstütze auf der Agentenseite.
-var layerTypen = []string{"kb", "workflow", "roleBrief", "taskSections", "taskRefs", "lastRejection"}
+var layerTypen = []string{"kb", "workflow", "roleBrief", "taskSections", "taskRefs", "lastRejection", "taskArtifacts"}
 
 // vorlagen sind die Startpunkte für neue Einträge. Sie stehen hier und nicht
 // in der Seite: welches JSON gültig ist, weiß der Server.
 func vorlagen() map[string]string {
 	return map[string]string{
-		"agent":               `{"commands":["next","task.advance","task.show"],"layers":[{"type":"workflow"},{"type":"taskSections","sections":["Beschreibung","Akzeptanzkriterien"]}]}`,
-		config.SectionGewerke: `{"roles":[],"states":[]}`,
-		config.SectionScopes:  `{"read":["docs/**"]}`,
-		config.SectionBundles: `[]`,
-		config.SectionStates:  `{"readonly":true}`,
-		config.SectionRunners: `{"run":"sh .gewerk/runners/pi.sh","timeout":"30m"}`,
-		config.SectionRouters: `{"run":"sh routers/urteil.sh"}`,
+		"agent":                `{"commands":["next","task.advance","task.show"],"layers":[{"type":"workflow"},{"type":"taskSections","sections":["Beschreibung","Akzeptanzkriterien"]}]}`,
+		config.SectionGewerke:  `{"roles":[],"states":[]}`,
+		config.SectionScopes:   `{"read":["docs/**"]}`,
+		config.SectionBundles:  `[]`,
+		config.SectionStates:   `{"readonly":true}`,
+		config.SectionRunners:  `{"run":"sh .gewerk/runners/pi.sh","timeout":"30m"}`,
+		config.SectionToolsets: `{"tools":["read","grep","find","ls"]}`,
+		config.SectionRouters:  `{"run":"sh routers/urteil.sh"}`,
 	}
 }
 
@@ -279,10 +285,13 @@ type gateView struct {
 	Name        string
 	Type        string
 	SectionsCSV string
+	// BudgetText ist das Budget eines judge-Gates als Feldwert; leer, wenn
+	// keines gesetzt ist — eine 0 im Feld läse sich wie „nichts erlaubt".
+	BudgetText string
 }
 
 // gateTypen sind die Typen aus §4.3.
-var gateTypen = []string{config.GateTypeCmd, config.GateTypeArtifact, config.GateTypeQuorum}
+var gateTypen = []string{config.GateTypeCmd, config.GateTypeArtifact, config.GateTypeQuorum, config.GateTypeJudge, config.GateTypeSchema}
 
 func gateTyp(g config.Gate) string {
 	if g.Type == "" {
@@ -319,8 +328,12 @@ func (s *Server) spalteDetail(ctx *registry.Ctx, name string) (template.HTML, er
 		if tr, ok := cfg.Transition(e.From, e.To); ok {
 			k.Assign, k.RequireHuman = tr.Assign, tr.RequireHuman
 			for _, g := range tr.Gates {
-				k.Gates = append(k.Gates, gateView{Gate: g, Name: g.ID(),
-					Type: gateTyp(g), SectionsCSV: strings.Join(g.Sections, ", ")})
+				gv := gateView{Gate: g, Name: g.ID(),
+					Type: gateTyp(g), SectionsCSV: strings.Join(g.Sections, ", ")}
+				if g.Budget > 0 {
+					gv.BudgetText = strconv.FormatFloat(g.Budget, 'f', -1, 64)
+				}
+				k.Gates = append(k.Gates, gv)
 			}
 			// Ohne Gates: der Rest der Kante, den ein Klick auf eine
 			// Auswahlliste mitschicken muss, ohne die Gates zu verlieren.
@@ -363,4 +376,46 @@ func (s *Server) spalteDetail(ctx *registry.Ctx, name string) (template.HTML, er
 		"Regel": string(regel), "HatRegel": hatRegel,
 		"Brief": briefOrEmpty(brief, config.LevelState, name),
 	})
+}
+
+// werkzeugZeile ist das aufgelöste Werkzeugrecht eines Agenten in einer Spalte.
+type werkzeugZeile struct {
+	Spalte string
+	Tools  []string
+	// Shell sind die Kommandomuster, die in *jeder* Ebene stehen müssen —
+	// je Ebene eine Zeile, wie BashAllowed sie prüft.
+	Shell []string
+	// Weg nennt, was eine verengende Ebene weggenommen hat, und welche.
+	Weg []string
+	// Fehler steht da, wenn die Kaskade nicht auflösbar ist.
+	Fehler string
+}
+
+// werkzeugeJeSpalte löst die Werkzeug-Kaskade für jede Spalte auf.
+//
+// Dieselbe Funktion, die `permit` fragt (config.Tools) — die Seite zeigt
+// also, was der Käfig entscheiden wird, nicht eine zweite Lesart davon.
+// Ohne Aufgabe: deren Ebene kann nur weiter verengen.
+func werkzeugeJeSpalte(cfg *config.Config, role string) []werkzeugZeile {
+	var out []werkzeugZeile
+	for _, st := range cfg.Board.States {
+		z := werkzeugZeile{Spalte: st}
+		t, err := cfg.Tools(config.Subject{Role: role, State: st})
+		if err != nil {
+			z.Fehler = err.Error()
+			out = append(out, z)
+			continue
+		}
+		z.Tools = t.Names
+		for _, term := range t.Bash {
+			if len(term) > 0 {
+				z.Shell = append(z.Shell, strings.Join(term, " · "))
+			}
+		}
+		for _, n := range sortedKeysOf(t.Eng) {
+			z.Weg = append(z.Weg, n+" ("+t.Eng[n]+")")
+		}
+		out = append(out, z)
+	}
+	return out
 }

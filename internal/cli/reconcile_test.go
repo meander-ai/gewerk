@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -116,5 +117,93 @@ func TestReconcileInDerHilfe(t *testing.T) {
 	}
 	if strings.Contains(out, "* reconcile") {
 		t.Fatal("reconcile ist für Agenten sichtbar")
+	}
+}
+
+// --move (Nachtrag zu ADR 0019): ein Handedit entlang einer offenen Kante
+// wird zum Zug — durch die Gates. Wo keiner geht, gilt die Regel ohne
+// --move: die Datei folgt dem Log. Gezählt wird jede Abweichung genau einmal.
+func TestReconcileMove(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	cfg := `{"version":1,"board":{"states":["backlog","doing","review","done"]},
+	  "transitions":[{"from":"backlog","to":"doing"},
+	    {"from":"doing","to":"review","gates":[{"name":"nie","run":"false"}]},
+	    {"from":"review","to":"done"}]}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"1", "2", "3"} {
+		if c, _, e := run(t, root, "task", "create", id, "Probe "+id); c != 0 {
+			t.Fatalf("create %s: %s", id, e)
+		}
+	}
+	run(t, root, "task", "move", "3", "doing")
+
+	setState := func(id, to string) string {
+		t.Helper()
+		files, _ := filepath.Glob(filepath.Join(root, brand.Dir, "tasks", id+"-*.md"))
+		raw, _ := os.ReadFile(files[0])
+		lines := strings.Split(string(raw), "\n")
+		for i, l := range lines {
+			if strings.HasPrefix(l, "state:") {
+				lines[i] = "state: " + to
+			}
+		}
+		os.WriteFile(files[0], []byte(strings.Join(lines, "\n")), 0o644)
+		return files[0]
+	}
+	setState("1", "doing")        // offene Kante, kein Gate
+	f2 := setState("2", "done")   // keine Kante
+	f3 := setState("3", "review") // Gate lehnt ab
+
+	c, out, errb := run(t, root, "reconcile", "--move")
+	if c != 0 {
+		t.Fatalf("reconcile --move: %s", errb)
+	}
+	if !strings.Contains(out, "als Zug durch die Gates übernommen") {
+		t.Errorf("kein Zug gemeldet:\n%s", out)
+	}
+	state := func(id string) string {
+		_, o, _ := run(t, root, "--json", "task", "show", id)
+		var env struct {
+			Data struct{ State string } `json:"data"`
+		}
+		json.Unmarshal([]byte(o), &env)
+		return env.Data.State
+	}
+	if got := state("1"); got != "doing" {
+		t.Errorf("1: %q, erwartet doing (gezogen)", got)
+	}
+	if got := state("2"); got != "backlog" {
+		t.Errorf("2: %q, erwartet backlog (keine Kante)", got)
+	}
+	if got := state("3"); got != "doing" {
+		t.Errorf("3: %q, erwartet doing (Gate lehnt ab)", got)
+	}
+	for f, want := range map[string]string{f2: "state: backlog", f3: "state: doing"} {
+		raw, _ := os.ReadFile(f)
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%s folgt nicht dem Log:\n%s", filepath.Base(f), raw)
+		}
+	}
+	var log strings.Builder
+	files, _ := filepath.Glob(filepath.Join(root, brand.Dir, "events", "*.jsonl"))
+	for _, f := range files {
+		raw, _ := os.ReadFile(f)
+		log.Write(raw)
+	}
+	if n := strings.Count(log.String(), `"drift_detected"`); n != 3 {
+		t.Errorf("%d Abweichungen im Log, erwartet genau 3", n)
+	}
+	if !strings.Contains(log.String(), `"source":"manual_edit","to":"doing"`) {
+		t.Error("der Zug trägt nicht source manual_edit")
+	}
+	// Danach: nichts mehr offen.
+	if c, _, e := run(t, root, "reconcile"); c != 0 {
+		t.Errorf("nach --move noch Befunde: %s", e)
 	}
 }

@@ -57,6 +57,9 @@ const (
 	LayerTaskSections = "taskSections"
 	LayerTaskRefs     = "taskRefs"
 	LayerRejection    = "lastRejection"
+	// LayerTaskArtifacts rendert Ergebnisdateien der eigenen Aufgabe — die
+	// Übergabe aus §4.8. `paths` sind Dateinamen im Artefaktverzeichnis.
+	LayerTaskArtifacts = "taskArtifacts"
 )
 
 // Role ist eine Rolle.
@@ -441,6 +444,9 @@ func (c *Config) validateRoles() error {
 	if err := c.validateToolsets(); err != nil {
 		return err
 	}
+	if err := c.validateJudges(); err != nil {
+		return err
+	}
 	for _, name := range c.RoleNames() {
 		r := c.Roles[name]
 		if r.Runner != "" {
@@ -500,6 +506,20 @@ func validateLayers(role string, layers []LayerSpec) error {
 		case LayerTaskSections:
 			if len(l.Sections) == 0 {
 				return fmt.Errorf("%s: `taskSections` braucht `sections`", where)
+			}
+		case LayerTaskArtifacts:
+			if len(l.Paths) == 0 {
+				return fmt.Errorf("%s: `taskArtifacts` braucht `paths` — Dateinamen im Artefaktverzeichnis der Aufgabe", where)
+			}
+			for _, g := range l.Paths {
+				if err := checkGlob(g); err != nil {
+					return fmt.Errorf("%s: %w", where, err)
+				}
+				// Ein Name, kein Pfad: sonst führte `../2/umsetzung.md` in
+				// eine fremde Aufgabe.
+				if strings.ContainsAny(g, `/\`) || strings.Contains(g, "..") {
+					return fmt.Errorf("%s: `taskArtifacts`: %q ist ein Pfad; erlaubt sind Dateinamen der eigenen Aufgabe", where, g)
+				}
 			}
 		case LayerWorkflow, LayerTaskRefs, LayerRejection:
 			// ohne Argumente
@@ -654,4 +674,49 @@ func (c *Config) SiblingArtifacts(state, role string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// validateJudges prüft, was ein judge-Gate über Rollen voraussetzt.
+//
+// §4.3: das Urteil kommt „zwingend von einer **anderen** Rolle als der
+// ausführenden". Hier wird geprüft, was die Config darüber sagt; zur Laufzeit
+// prüft die Engine noch einmal gegen den Akteur.
+func (c *Config) validateJudges() error {
+	// Die Kennung eines judge-Gates trägt sein Budget und seinen Namen im Log.
+	// Zwei Gates mit derselben Kennung an verschiedenen Kanten teilten sich
+	// beides still — dann wäre es kein Budget „je Gate" mehr.
+	ids := map[string]string{}
+	for i, t := range c.Transitions {
+		for j, g := range t.Gates {
+			if g.Type != GateTypeJudge {
+				continue
+			}
+			where := fmt.Sprintf("transitions[%d] (%s -> %s): gates[%d]", i, t.From, t.To, j)
+			if prev, dup := ids[g.ID()]; dup {
+				return fmt.Errorf("%s: die Kennung %q trägt schon %s — ein `name` trennt die beiden, sonst teilen sie Budget und Log", where, g.ID(), prev)
+			}
+			ids[g.ID()] = where
+			r, ok := c.Roles[g.Role]
+			if !ok {
+				return fmt.Errorf("%s: `judge` nennt die Rolle %q, die es nicht gibt", where, g.Role)
+			}
+			if r.Isolation != nil {
+				// Er urteilt über den Stand dessen, der übergibt. Ein eigener
+				// Worktree zeigte ihm einen anderen.
+				return fmt.Errorf("%s: die urteilende Rolle %q trägt `isolation` — sie bekäme einen eigenen Worktree statt des Stands, über den sie urteilt", where, g.Role)
+			}
+			if c.RoleActsIn(t.From, g.Role) {
+				return fmt.Errorf("%s: %q arbeitet selbst in %q und kann darüber nicht urteilen (§4.3)", where, g.Role, t.From)
+			}
+			for _, cmd := range r.Commands {
+				// Ein Richter, der übergibt, entschiede selbst, wohin die
+				// Arbeit geht — und ein `advance` aus seinem Lauf heraus
+				// liefe wieder durch dieses Gate.
+				if cmd == "task.move" || cmd == "task.advance" {
+					return fmt.Errorf("%s: die urteilende Rolle %q darf %q nicht führen — ein Richter übergibt nicht", where, g.Role, cmd)
+				}
+			}
+		}
+	}
+	return nil
 }

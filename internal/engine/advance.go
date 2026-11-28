@@ -154,8 +154,7 @@ func (p *Project) Advance(id, note string, actor Actor) (*MoveResult, error) {
 	for _, tr := range cands {
 		passed, rejected, broken := p.tryGates(s, tr, actor)
 		if broken != nil {
-			return nil, &Error{Code: CodeGateBroken, Message: broken.Error(),
-				Hint: "das Gate selbst ist fehlerhaft, nicht die Aufgabe"}
+			return nil, brokenError(broken)
 		}
 		if rejected != nil {
 			info.Skipped = append(info.Skipped, SkippedEdge{

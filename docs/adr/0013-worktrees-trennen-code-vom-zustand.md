@@ -53,6 +53,39 @@ Durchgesetzt wird das durch drei Dinge:
 Der Test dazu prüft alle drei Richtungen: die Wurzel bleibt unverändert, der
 Worktree ändert sich, und im Worktree entsteht kein zweites Log.
 
+### Nachtrag 2026-11-28: wo ein Gate läuft
+
+„Gates bleiben an der Wurzel" galt für ihre *Definition* und den Zustand,
+den sie lesen. Ein `cmd`-Gate lief aber auch dort — `go test` an der
+Wurzel prüfte unter Isolation den alten Stand, nicht die Arbeit im
+Worktree. Jetzt trägt die Gate-Anfrage beides getrennt:
+
+- `root` — Aufgaben, Artefakte, Log. Daraus lesen `artifact`, `schema`,
+  `quorum`.
+- `workspace` — der Code. Dort läuft `cmd`, und darüber urteilt ein Richter
+  (ADR 0024). Übernommen aus `GEWERK_WORKSPACE` des übergebenden Laufs, aber
+  nur, wenn es im Projekt liegt.
+
+Daraus folgt dieselbe Falle wie bei den Runnern: ein Gate-Skript unter
+`.gewerk/gates/` liegt an der Wurzel, im Worktree nur in der eingecheckten
+Fassung — oder gar nicht. Deshalb gilt `${root}` auch in der Zeile eines
+Gates, und `GEWERK_ROOT` und `GEWERK_WORKSPACE` stehen in seiner Umgebung:
+
+```json
+{"name": "tests", "run": "sh ${root}/.gewerk/gates/npm-test.sh"}
+```
+
+Wer `sh .gewerk/gates/npm-test.sh` schreibt, bekommt unter Isolation eine
+Ablehnung mit Exitcode 127 — sichtbar, nicht still. Der Test dazu arbeitet
+mit einem echten `git worktree`.
+
+Router laufen dagegen an der Wurzel: sie entscheiden über den Weg einer
+Aufgabe, nicht über ihren Code. Wer den Code braucht, findet ihn unter
+`${workspace}`.
+
+Für Gate-Skripte, die das stdin-JSON lesen: `workspace` heißt jetzt „wo
+der Code liegt"; Artefakte und Aufgaben findet ein Skript unter `root`.
+
 ## Zurückführen bleibt Menschensache
 
 §4.9 ist ausdrücklich: „Für v1: Merge zurück ist **nicht** Agentensache."

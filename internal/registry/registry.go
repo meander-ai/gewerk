@@ -411,6 +411,7 @@ var commands = []Command{
 		Summary: "prüft Frontmatter gegen das Log; mit --write saugt es Hand-Änderungen auf",
 		Args: []Arg{
 			{Name: "write", Type: TypeFlag, Desc: "die Abweichung ins Log schreiben und die Dateien nachziehen"},
+			{Name: "move", Type: TypeFlag, Desc: "einen Handedit zuerst als Zug durch die Gates versuchen; geht er nicht durch, folgt die Datei dem Log. Schreibt."},
 		},
 		NeedsProject: true,
 		// §6 handelt von Hand-Änderungen an Dateien. Ein Agent, der sie
@@ -419,6 +420,19 @@ var commands = []Command{
 		AgentVisible: false,
 		Effect:       doReconcile,
 		Human:        reconcileHuman,
+	},
+	{
+		Name:    "runners.update",
+		Summary: "vergleicht die Runner-Dateien mit der ausgelieferten Fassung; --write übernimmt sie",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die ausgelieferte Fassung schreiben; eine abweichende bleibt als <name>.alt liegen"},
+		},
+		NeedsProject: true,
+		// Der Adapter bestimmt, unter welchem Käfig ein Agent läuft. Ein
+		// Agent, der ihn tauschen dürfte, tauschte seinen Käfig.
+		AgentVisible: false,
+		Effect:       doRunnersUpdate,
+		Human:        runnersHuman,
 	},
 	{
 		Name:         "workflow",

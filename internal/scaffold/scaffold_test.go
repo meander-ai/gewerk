@@ -63,7 +63,7 @@ func TestInitIstWiederholbar(t *testing.T) {
 		t.Fatalf("eigene Config wurde überschrieben:\n%s", got)
 	}
 	// Beide nutzer-eigenen Dateien bleiben unangetastet.
-	if strings.Join(res.Skipped, ",") != ".gewerk/runners/pi.sh,.gewerk/config.json,.gewerk/pricing.json" {
+	if strings.Join(res.Skipped, ",") != ".gewerk/runners/pi.sh,.gewerk/runners/pi-permit.ts,.gewerk/config.json,.gewerk/pricing.json" {
 		t.Fatalf("skipped = %v", res.Skipped)
 	}
 }
@@ -128,13 +128,29 @@ func TestPreistabelleLaedt(t *testing.T) {
 	if tab == nil || tab.Version == "" {
 		t.Fatal("keine Version")
 	}
-	// §4.5: Sätze, die niemand nachgeschlagen hat, bleiben null statt geraten.
-	r, ok := tab.Models["claude-opus-5"]
-	if !ok || r.Input == nil || r.Output == nil {
-		t.Fatalf("Grundsätze fehlen: %+v", r)
+	// Die ausgelieferten Sätze sind von der Preisseite abgeschrieben (`source`,
+	// `checked`). Abgeschriebenes prüft man gegen die Regel, nach der es
+	// gebildet ist: Cache-Writes kosten 1,25× bzw. 2× den Eingabesatz, ein
+	// Cache-Read weniger als die Eingabe. Ein Tippfehler fällt so auf, statt
+	// still jede Auswertung zu verfälschen.
+	if len(tab.Models) == 0 {
+		t.Fatal("keine Modelle")
 	}
-	if r.CacheRead != nil || r.CacheWrite != nil {
-		t.Fatal("Cache-Sätze sind gefüllt — sie waren nicht belegt und sollen null bleiben")
+	for name, r := range tab.Models {
+		if r.Input == nil || r.Output == nil || r.CacheRead == nil || r.CacheWrite == nil || r.CacheWrite1h == nil {
+			t.Errorf("%s: ein Satz fehlt: %+v", name, r)
+			continue
+		}
+		in := *r.Input
+		if d := *r.CacheWrite - 1.25*in; d > 1e-9 || d < -1e-9 {
+			t.Errorf("%s: cache_write %v ist nicht 1,25 × input %v", name, *r.CacheWrite, in)
+		}
+		if d := *r.CacheWrite1h - 2*in; d > 1e-9 || d < -1e-9 {
+			t.Errorf("%s: cache_write_1h %v ist nicht 2 × input %v", name, *r.CacheWrite1h, in)
+		}
+		if *r.CacheRead >= in {
+			t.Errorf("%s: cache_read %v ist nicht billiger als input %v", name, *r.CacheRead, in)
+		}
 	}
 }
 
@@ -169,11 +185,11 @@ func TestStandardconfigErfuelltSchema(t *testing.T) {
 func TestSchemaLehntAbWasDieMaschineAblehnt(t *testing.T) {
 	s := compile(t, "config.schema.json", configSchema)
 	cases := map[string]string{
-		"unbekanntes feld": `{"version":1,"board":{"states":["a","b"]},"transitions":[],"rollen":{}}`,
-		"gate ohne run":    `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"cmd"}]}]}`,
-		"gate-typ aus M-x": `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","run":"x"}]}]}`,
-		"eine spalte":      `{"version":1,"board":{"states":["a"]},"transitions":[]}`,
-		"doppelte spalte":  `{"version":1,"board":{"states":["a","a"]},"transitions":[]}`,
+		"unbekanntes feld":     `{"version":1,"board":{"states":["a","b"]},"transitions":[],"rollen":{}}`,
+		"gate ohne run":        `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"cmd"}]}]}`,
+		"unbekannter gate-typ": `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"orakel","run":"x"}]}]}`,
+		"eine spalte":          `{"version":1,"board":{"states":["a"]},"transitions":[]}`,
+		"doppelte spalte":      `{"version":1,"board":{"states":["a","a"]},"transitions":[]}`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {

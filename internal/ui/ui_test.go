@@ -777,3 +777,106 @@ func TestFarbenSindAbgeleitetUndStabil(t *testing.T) {
 		t.Error("die Seitenleiste färbt die Spalten nicht")
 	}
 }
+
+// TestWerkzeugeInDerUI: Toolsets haben eine eigene Seite, und die
+// Agentenseite zeigt je Spalte, was der Käfig entscheiden wird — samt der
+// Ebene, die etwas weggenommen hat.
+func TestWerkzeugeInDerUI(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "review", "done"]},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "review"},
+	     {"from": "review", "to": "done"}],
+	  "toolsets": {
+	    "lesen": {"tools": ["read", "grep"]},
+	    "schreiben": {"tools": ["edit", "write"]},
+	    "uebergabe": {"tools": ["bash"], "bash": ["gewerk task advance *"]}},
+	  "states": {"review": {"readonly": true, "tools": ["lesen"]}},
+	  "roles": {
+	    "dev": {"commands": ["next"], "tools": ["lesen", "schreiben", "uebergabe"]},
+	    "stumm": {"commands": ["next"]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	liste := seite(t, s, "/einstellungen/toolsets")
+	for _, braucht := range []string{`href="/einstellungen/toolsets"`, "uebergabe",
+		`onsubmit="neuAnlegen(event, 'toolsets')"`,
+		"Shell: gewerk task advance *", `data-section="toolsets"`} {
+		if !strings.Contains(liste, braucht) {
+			t.Errorf("die Werkzeugseite kennt %q nicht", braucht)
+		}
+	}
+
+	dev := seite(t, s, "/einstellungen/agent/dev")
+	if !strings.Contains(dev, "Werkzeuge je Spalte") {
+		t.Fatal("die Agentenseite zeigt keine Werkzeuge")
+	}
+	if !strings.Contains(dev, "weggenommen: edit (spalte") {
+		t.Errorf("die Spalte review nimmt edit weg, die Seite sagt es nicht:\n%s", dev)
+	}
+	if strings.Contains(dev, "führt keine") {
+		t.Error("Warnung bei einem Agenten mit tools")
+	}
+
+	stumm := seite(t, s, "/einstellungen/agent/stumm")
+	if !strings.Contains(stumm, "führt keine") {
+		t.Error("keine Warnung bei einem Agenten ohne tools")
+	}
+
+	// Anlegen geht über denselben Weg wie jeder Abschnitt.
+	if code, env := post(t, s, Route("config.set"), map[string]any{
+		"section": "toolsets", "name": "suchen", "spec": `{"tools":["find","ls"]}`}); code != 200 || !env.OK {
+		t.Fatalf("toolset anlegen: %d %+v", code, env.Error)
+	}
+	if !strings.Contains(seite(t, s, "/einstellungen/toolsets"), "find, ls") {
+		t.Error("das neue Toolset fehlt")
+	}
+}
+
+// TestGateEditorKenntJudge: eine Kante mit Richter wird mit ihren Feldern
+// gezeigt, und über denselben Weg wie das Formular gespeichert, bleiben alle
+// vier erhalten. Kannte der Editor den Typ nicht, verlöre ein Speichern
+// `role`, `accept`, `reject` und `budget` — und die Config wäre ungültig.
+func TestGateEditorKenntJudge(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [
+	    {"from": "backlog", "to": "doing", "assign": "dev"},
+	    {"from": "doing", "to": "done", "gates": [{"name": "richter", "type": "judge", "role": "lektor",
+	       "accept": "URTEIL: JA", "reject": "URTEIL: NEIN", "budget": 0.5}]}
+	  ],
+	  "roles": {"dev": {"commands": ["next"]}, "lektor": {"commands": ["next"]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p := seite(t, s, "/einstellungen/spalte/doing")
+	for _, braucht := range []string{
+		"g-role", "g-accept", "g-budget", "nur-judge",
+		`<option selected>lektor</option>`, `value="URTEIL: JA"`, `value="URTEIL: NEIN"`, `value="0.5"`,
+		`<option selected>judge</option>`,
+	} {
+		if !strings.Contains(p, braucht) {
+			t.Errorf("der Gate-Editor zeigt %q nicht", braucht)
+		}
+	}
+
+	// Gespeichert wie vom Formular: dieselbe Route, dasselbe JSON.
+	if code, env := post(t, s, Route("gate.set"), map[string]any{
+		"from": "doing", "to": "done", "name": "richter",
+		"spec": `{"type":"judge","role":"lektor","accept":"URTEIL: JA","reject":"URTEIL: NEIN","budget":0.75}`}); code != http.StatusOK {
+		t.Fatalf("gate.set: %d %+v", code, env.Error)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, brand.Dir, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, braucht := range []string{`"role": "lektor"`, `"accept": "URTEIL: JA"`, `"reject": "URTEIL: NEIN"`, `"budget": 0.75`} {
+		if !strings.Contains(string(raw), braucht) {
+			t.Errorf("%s fehlt nach dem Speichern:\n%s", braucht, raw)
+		}
+	}
+}

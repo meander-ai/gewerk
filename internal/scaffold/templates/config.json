@@ -14,5 +14,13 @@
     { "from": "doing", "to": "review" },
     { "from": "review", "to": "doing" },
     { "from": "review", "to": "done", "requireHuman": true }
-  ]
+  ],
+  "toolsets": {
+    "lesen": { "tools": ["read", "grep", "find", "ls"] },
+    "schreiben": { "tools": ["edit", "write"] },
+    "uebergabe": {
+      "tools": ["bash"],
+      "bash": ["gewerk task advance *", "gewerk task show *", "gewerk next *"]
+    }
+  }
 }

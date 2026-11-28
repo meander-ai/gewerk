@@ -146,6 +146,26 @@ func setup(cmd registry.Command, opts options, now func() time.Time) (*registry.
 	// wirkt requireHuman (§4.1) auch dann, wenn ein Runner das Flag vergisst,
 	// nur eben zugunsten des Menschen.
 	actor := engine.Human()
+	if run := os.Getenv("GEWERK_RUN"); run != "" {
+		// Innerhalb eines Laufs ist der Akteur die Rolle des Laufs, nicht
+		// wer er zu sein behauptet. Sonst reicht ein freigegebenes
+		// `gewerk task advance *` für `--actor human`, und der Agent umgeht
+		// die Kommandoprüfung und requireHuman mit einem Wort (ADR 0018).
+		role := os.Getenv("GEWERK_ROLE")
+		if opts.actor != "" && opts.actor != role {
+			return nil, &engine.Error{
+				Code:    engine.CodeCommandDenied,
+				Message: fmt.Sprintf("im Lauf %s handelt die Rolle %q, nicht %q", run, role, opts.actor),
+				Hint:    "--actor weglassen oder die Rolle des Laufs nennen",
+			}
+		}
+		opts.actor = role
+		if role == "" {
+			// Ein Lauf ohne Rolle ist ein kaputter Aufbau. Als Mensch
+			// weiterzumachen wäre der eine Ausgang, der etwas freigibt.
+			opts.actor = "?"
+		}
+	}
 	if opts.actor != "" && opts.actor != "human" {
 		// Wer nicht Mensch ist, handelt als Rolle. Ein zweites Flag dafür
 		// wäre redundant und kollidierte mit `context --role` aus §5.3.
@@ -182,6 +202,13 @@ func setup(cmd registry.Command, opts options, now func() time.Time) (*registry.
 // ausweist, die es nicht gibt, wird abgewiesen und nicht durchgelassen.
 func permit(p *engine.Project, actor engine.Actor, cmd registry.Command) error {
 	if actor.IsHuman() {
+		return nil
+	}
+	// Die Erlaubnisfrage selbst stellt der Käfig, nicht der Agent — aber aus
+	// dem Prozess des Laufs, also mit dessen Rolle als Akteur. Sie hier
+	// abzuweisen sperrte jedes Werkzeug. Sie verrät nur ja oder nein und
+	// ändert nichts außer dem Log einer Ablehnung.
+	if cmd.Name == "permit" {
 		return nil
 	}
 	if p.Config.MayRun(actor.Role, cmd.Name) {

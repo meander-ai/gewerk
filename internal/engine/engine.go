@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/meander-ai/gewerk/internal/brand"
@@ -52,6 +53,10 @@ const (
 	// COMMAND_DENIED: das eine verwehrt ein gewerk-Kommando, das andere ein
 	// Werkzeug des Harness.
 	CodeToolDenied = "TOOL_DENIED"
+	// CodeBudgetExhausted: ein judge-Gate hat sein Budget für diese Aufgabe
+	// verbraucht. Kein Urteil über die Aufgabe und kein Defekt des Gates —
+	// ein Mensch entscheidet, ob mehr ausgegeben wird (ADR 0024).
+	CodeBudgetExhausted = "BUDGET_EXHAUSTED"
 	// CodeDrift ist die Antwort von `reconcile`, wenn Befunde stehen bleiben.
 	// Kein Irrtum des Aufrufers, sondern ein Urteil über das Projekt — und
 	// der Exitcode, an dem `pre-commit` und CI das Kommando aufhängen.
@@ -250,10 +255,17 @@ type MoveResult struct {
 // aufgesogen. Andersherum entstünde ein Zustand im Frontmatter, den das Log
 // nie gesehen hat, und das wäre die Invariante 2 auf den Kopf gestellt.
 func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
+	return p.move(id, to, note, actor, event.SourceCLI)
+}
+
+// move ist Move mit der Herkunft des Zugs. `reconcile` zieht über denselben
+// Weg — dieselben Gates, dasselbe Log —, nur mit source manual_edit.
+func (p *Project) move(id, to, note string, actor Actor, source string) (*MoveResult, error) {
 	s, err := p.prepare(id, actor)
 	if err != nil {
 		return nil, err
 	}
+	s.source = source
 	cur := s.cur.State
 
 	if !p.Config.HasState(to) {
@@ -283,8 +295,7 @@ func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
 
 	passed, rejected, broken := p.tryGates(s, tr, actor)
 	if broken != nil {
-		return nil, &Error{Code: CodeGateBroken, Message: broken.Error(),
-			Hint: "das Gate selbst ist fehlerhaft, nicht die Aufgabe"}
+		return nil, brokenError(broken)
 	}
 	if rejected != nil {
 		return nil, &Error{
@@ -310,6 +321,8 @@ type step struct {
 	file  *task.Task
 	drift string
 	req   gate.Request
+	// source steht am task_moved-Ereignis; leer heißt cli.
+	source string
 }
 
 // prepare liest den Ist-Zustand und hält eine Abweichung fest.
@@ -363,7 +376,7 @@ func (p *Project) prepare(id string, actor Actor) (*step, error) {
 		s.drift = fmt.Sprintf("keine Task-Datei zu %s gefunden: %v", id, loadErr)
 	}
 
-	s.req = gate.Request{From: cur.State, Workspace: p.Root}
+	s.req = gate.Request{From: cur.State, Root: p.Root, Workspace: p.codeWorkspace()}
 	if t != nil {
 		s.req.Task = map[string]any{
 			"id": t.ID, "title": t.Title, "state": cur.State,
@@ -392,7 +405,15 @@ func (p *Project) tryGates(s *step, tr *config.Transition, actor Actor) ([]gate.
 	req.To, req.Transition = tr.To, *tr
 	var done []gate.Result
 	for _, g := range tr.Gates {
-		gr, err := gate.Run(g, req)
+		var gr gate.Result
+		var err error
+		if g.Type == config.GateTypeJudge {
+			// Ein Richter ist ein Lauf, kein Prozess mit Urteil auf
+			// stdout — das kann nur die Engine (ADR 0024).
+			gr, err = p.runJudge(s, tr, g, actor)
+		} else {
+			gr, err = gate.Run(g, req)
+		}
 		if err != nil {
 			p.logGate(s.id, g.ID(), tr.From, tr.To, false, "gate defekt: "+err.Error(), nil, actor)
 			return done, nil, fmt.Errorf("gate %q: %w", g.ID(), err)
@@ -417,7 +438,11 @@ func (p *Project) commit(s *step, tr *config.Transition, note string, actor Acto
 
 	res := &MoveResult{Task: s.id, From: tr.From, To: tr.To, Gates: gates, Route: route}
 
-	attrs := map[string]any{"from": tr.From, "to": tr.To, "actor": actor.Name, "source": event.SourceCLI}
+	source := s.source
+	if source == "" {
+		source = event.SourceCLI
+	}
+	attrs := map[string]any{"from": tr.From, "to": tr.To, "actor": actor.Name, "source": source}
 	if note != "" {
 		attrs["note"] = note
 	}
@@ -519,4 +544,41 @@ func AsError(err error) *Error {
 		return e
 	}
 	return &Error{Code: CodeInternal, Message: err.Error()}
+}
+
+// brokenError macht aus dem Fehler eines Gates die Antwort an den Aufrufer.
+//
+// Ein Fehler, der schon einen eigenen Code trägt — etwa ein erschöpftes
+// Budget —, behält ihn. Sonst stünde dort „das Gate ist fehlerhaft", und
+// jemand suchte einen Defekt, wo eine Entscheidung fällig ist.
+func brokenError(err error) *Error {
+	var e *Error
+	if errors.As(err, &e) {
+		return e
+	}
+	return &Error{Code: CodeGateBroken, Message: err.Error(),
+		Hint: "das Gate selbst ist fehlerhaft, nicht die Aufgabe"}
+}
+
+// codeWorkspace ist der Stand, über den Gates und Richter urteilen.
+//
+// Ohne Isolation die Wurzel. Mit Isolation übergibt ein Agent aus seinem
+// Worktree heraus, und der Runner hat GEWERK_WORKSPACE gesetzt (ADR 0013).
+// Angenommen wird der Wert nur, wenn er im Projekt liegt — die Config lässt
+// Worktrees ohnehin nur dort zu. Ein beliebiges Verzeichnis aus der Umgebung
+// wäre ein Weg, ein `cmd`-Gate woanders laufen zu lassen als dort, wo
+// gearbeitet wurde.
+func (p *Project) codeWorkspace() string {
+	ws := os.Getenv("GEWERK_WORKSPACE")
+	if ws == "" {
+		return p.Root
+	}
+	ws = filepath.Clean(ws)
+	if st, err := os.Stat(ws); err != nil || !st.IsDir() {
+		return p.Root
+	}
+	if ws == p.Root || strings.HasPrefix(ws, p.Root+string(filepath.Separator)) {
+		return ws
+	}
+	return p.Root
 }

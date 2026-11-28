@@ -106,15 +106,17 @@
                   "enum": [
                     "cmd",
                     "artifact",
-                    "quorum"
+                    "quorum",
+                    "judge",
+                    "schema"
                   ],
                   "default": "cmd",
-                  "description": "Gate-Typ. `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist. `artifact`: prüft die Ergebnisdatei eines Laufs (§4.8). `quorum`: fasst die Ergebnisse mehrerer Perspektiven zusammen (§4.3, §4.9) und setzt einen `fanout` an derselben Kante voraus. Die Typen schema und judge aus §4.3 kommen später."
+                  "description": "Gate-Typ. `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist. `artifact`: prüft die Ergebnisdatei eines Laufs (§4.8). `quorum`: fasst die Ergebnisse mehrerer Perspektiven zusammen (§4.3, §4.9) und setzt einen `fanout` an derselben Kante voraus. `judge`: startet den Lauf einer anderen Rolle, die über die Arbeit urteilt, bevor der Übergang durchgeht (§4.3, ADR 0024). `schema`: prüft, dass die Aufgabendatei die Abschnitte in `sections` mit Inhalt trägt (§4.3); eine leere Checkbox `- [ ]` zählt nicht als Inhalt."
                 },
                 "run": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Nur für `cmd`: Shell-Zeile, ausgeführt im Projektwurzelverzeichnis. Die Gate-Eingabe (§4.3) liegt als JSON auf stdin; zusätzlich sind GEWERK_TASK, GEWERK_FROM, GEWERK_TO und GEWERK_GATE gesetzt."
+                  "description": "Nur für `cmd`: Shell-Zeile, ausgeführt dort, wo gearbeitet wurde — im Projekt, unter Isolation im Worktree des übergebenden Laufs (ADR 0013). Skripte unter .gewerk/ deshalb mit ${root} aufrufen: `sh ${root}/.gewerk/gates/test.sh`. Die Gate-Eingabe (§4.3) liegt als JSON auf stdin; zusätzlich sind GEWERK_TASK, GEWERK_FROM, GEWERK_TO und GEWERK_GATE gesetzt."
                 },
                 "artifact": {
                   "type": "string",
@@ -127,7 +129,7 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "description": "Nur für `artifact`: Überschriften, die in der Datei stehen und Text enthalten müssen. Eine leere Überschrift zählt als fehlend."
+                  "description": "Für `artifact`: Überschriften, die in der Ergebnisdatei stehen und Text enthalten müssen. Für `schema`: dasselbe für die Aufgabendatei. Eine leere Überschrift — oder eine, unter der nur leere Checkboxen stehen — zählt als fehlend."
                 },
                 "require": {
                   "type": "string",
@@ -143,7 +145,22 @@
                 "reject": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Nur für `quorum` mit `blockOn`: die Zeichenkette, an der eine Ablehnung im Befund erkannt wird."
+                  "description": "Für `quorum` mit `blockOn`: die Zeichenkette, an der eine Ablehnung im Befund erkannt wird. Für `judge`: das Wort eines ablehnenden Urteils; steht es in der Urteilsdatei, gilt die Arbeit als abgelehnt."
+                },
+                "role": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Nur für `judge`: die urteilende Rolle. Sie darf nicht selbst in der Ausgangsspalte arbeiten und weder `task.move` noch `task.advance` führen — ein Richter übergibt nicht."
+                },
+                "accept": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Nur für `judge`: das Wort eines zustimmenden Urteils. `accept` und `reject` dürfen einander nicht enthalten."
+                },
+                "budget": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Nur für `judge`: was alle Richterläufe dieses Gates für eine Aufgabe zusammen kosten dürfen, in der Währung der Preistabelle. Geprüft vor jedem Lauf; ist es verbraucht, bleibt die Aufgabe stehen (BUDGET_EXHAUSTED). Ohne Angabe: kein Budget."
                 }
               },
               "anyOf": [
@@ -155,6 +172,16 @@
                 {
                   "required": [
                     "artifact"
+                  ]
+                },
+                {
+                  "required": [
+                    "role"
+                  ]
+                },
+                {
+                  "required": [
+                    "sections"
                   ]
                 }
               ],
@@ -361,9 +388,10 @@
                     "roleBrief",
                     "taskSections",
                     "taskRefs",
-                    "lastRejection"
+                    "lastRejection",
+                    "taskArtifacts"
                   ],
-                  "description": "Art des Bausteins (§4.7). kb und roleBrief sind stabil und bilden das cachefähige Präfix; taskSections, taskRefs und lastRejection hängen an der Aufgabe."
+                  "description": "Art des Bausteins (§4.7). kb und roleBrief sind stabil und bilden das cachefähige Präfix; taskSections, taskRefs, lastRejection und taskArtifacts hängen an der Aufgabe. taskArtifacts rendert Ergebnisdateien früherer Läufe derselben Aufgabe (§4.8); `paths` sind dort Dateinamen."
                 },
                 "paths": {
                   "type": "array",

@@ -45,6 +45,9 @@ type Finding struct {
 	// dass das Frontmatter nachgezogen wurde. Ohne --write bleibt beides leer.
 	Event string `json:"event,omitempty"`
 	Fixed bool   `json:"fixed,omitempty"`
+	// Moved sagt, dass `--move` den Handedit als Zug durch die Gates ins Log
+	// übernommen hat — die einzige Stelle, an der das Log der Datei folgt.
+	Moved bool `json:"moved,omitempty"`
 }
 
 // Fixable sagt, ob `reconcile --write` diesen Befund auflösen kann.
@@ -98,6 +101,25 @@ func (r *ReconcileReport) Fixed() int { return len(r.Findings) - r.Open() }
 // (Invariante 2), die Datei folgt. Aus dem Frontmatter einen Zug zu machen
 // wäre ein Weg, die Gates zu umgehen — siehe ADR 0019.
 func (p *Project) Reconcile(write bool) (*ReconcileReport, error) {
+	return p.reconcile(write, false)
+}
+
+// ReconcileMove ist Reconcile mit `--move` (Nachtrag zu ADR 0019).
+//
+// Eine Abweichung des Caches wird zuerst als Zug versucht: der Handedit ist
+// die Absicht eines Menschen, die Aufgabe dorthin zu bewegen. Gezogen wird
+// über denselben Weg wie `task move` — dieselben Gates, `requireHuman`, ein
+// `judge` startet seinen Richter —, nur mit source manual_edit. Der Einwand
+// aus ADR 0019, das sei ein Weg um jedes Gate, trifft diesen Weg nicht: er
+// geht durch sie hindurch.
+//
+// Geht der Zug nicht durch, gilt die Regel des ADR wie ohne `--move`: die
+// Datei folgt dem Log. Schreibt immer — wer `--move` sagt, will ziehen.
+func (p *Project) ReconcileMove() (*ReconcileReport, error) {
+	return p.reconcile(true, true)
+}
+
+func (p *Project) reconcile(write, move bool) (*ReconcileReport, error) {
 	board, err := p.Board()
 	if err != nil {
 		return nil, err
@@ -123,6 +145,23 @@ func (p *Project) Reconcile(write bool) (*ReconcileReport, error) {
 		}
 		f := Finding{Task: pt.ID, Kind: DriftCache, Cached: t.State,
 			Actual: pt.State, Path: relPath(p.Root, t.Path)}
+		if move {
+			// prepare() hält die Abweichung fest, ob der Zug gelingt oder
+			// nicht — deshalb danach kein zweites drift_detected.
+			_, err := p.move(pt.ID, t.State, "aus dem Frontmatter übernommen", Human(), event.SourceManualEdit)
+			if err == nil {
+				f.Fixed, f.Moved = true, true
+				f.Detail = fmt.Sprintf("als Zug %s -> %s übernommen", pt.State, t.State)
+				rep.Findings = append(rep.Findings, f)
+				continue
+			}
+			f.Detail = "kein Zug: " + firstLine(err.Error())
+			if err := p.followLog(&f, t, pt); err != nil {
+				return nil, err
+			}
+			rep.Findings = append(rep.Findings, f)
+			continue
+		}
 		if write {
 			if err := p.absorb(&f, t, pt); err != nil {
 				return nil, err
@@ -174,6 +213,11 @@ func (p *Project) absorb(f *Finding, t *task.Task, pt *projection.Task) error {
 		return err
 	}
 	f.Event = ev
+	return p.followLog(f, t, pt)
+}
+
+// followLog setzt das Frontmatter auf den Stand des Logs.
+func (p *Project) followLog(f *Finding, t *task.Task, pt *projection.Task) error {
 	// Geschrieben wird über `task.Front` und nicht über `Save()`: dieses
 	// Kommando setzt eine Zeile, und der `meta:`-Block gehört dem Nutzer
 	// (Invariante 1).
