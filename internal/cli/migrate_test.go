@@ -137,12 +137,43 @@ func TestMigrateLaeuftOhneGeladeneConfig(t *testing.T) {
 		t.Fatal("eine Config mit unbekanntem Feld wurde geladen")
 	}
 	// `migrate` kommt durch und meldet, woran es liegt.
-	c, _, errOut := run(t, root, "migrate")
+	c, out, errOut := run(t, root, "--json", "migrate")
 	if c == 0 {
 		t.Fatalf("migrate endete mit 0, obwohl die Config nicht lädt:\n%s", errOut)
 	}
-	if !strings.Contains(errOut, "lanes") {
-		t.Fatalf("migrate nennt das unbekannte Feld nicht:\n%s", errOut)
+	var env Envelope
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatalf("stdout ist kein Envelope: %v\n%s", err, out)
+	}
+	if env.Error == nil || env.Error.Code != engine.CodeMigrationBlocked {
+		t.Fatalf("Code = %+v — eine Datei, die nicht lädt, ist kein Fall für ein Update", env.Error)
+	}
+	if len(env.Error.Reasons) != 1 || !strings.Contains(env.Error.Reasons[0], "lanes") {
+		t.Fatalf("Reasons = %v", env.Error.Reasons)
+	}
+	if strings.Contains(env.Error.Hint, "neueres") {
+		t.Fatalf("der Hinweis schickt an die falsche Stelle: %q", env.Error.Hint)
+	}
+}
+
+// TestMigrateZuNeuIstEinUpdate: der eine Fall, gegen den ein neueres Binary
+// hilft, bekommt auch den Code dafür.
+func TestMigrateZuNeuIstEinUpdate(t *testing.T) {
+	root := project(t)
+	path := filepath.Join(root, brand.Dir, "tasks", "211-zu-neu.md")
+	if err := os.WriteFile(path, []byte("---\nid: \"211\"\nstate: backlog\nschema: 9\n---\nText\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, out, _ := run(t, root, "--json", "migrate")
+	if c == 0 {
+		t.Fatal("exit = 0")
+	}
+	var env Envelope
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatal(err)
+	}
+	if env.Error == nil || env.Error.Code != engine.CodeSchemaTooNew {
+		t.Fatalf("Code = %+v", env.Error)
 	}
 }
 

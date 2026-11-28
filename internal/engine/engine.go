@@ -61,8 +61,15 @@ const (
 	CodeMigrationPending = "MIGRATION_PENDING"
 	// CodeSchemaTooNew meldet das Gegenteil: eine Datei ist neuer als dieses
 	// Programm. Dagegen hilft kein Migrationsschritt, nur ein neues Binary.
+	// Getrennt von MIGRATION_BLOCKED, weil nur hier ein Update die Antwort
+	// ist — "aktualisiere das Programm" auf ein kaputtes Frontmatter zu
+	// antworten schickt den Nutzer an die falsche Stelle.
 	CodeSchemaTooNew = "SCHEMA_TOO_NEW"
-	CodeInternal     = "INTERNAL"
+	// CodeMigrationBlocked meldet alles andere, was eine Migration aufhält:
+	// eine unlesbare Datei, eine Lücke in den Schritten, ein gescheiterter
+	// Schritt, ein Ergebnis das nicht lädt.
+	CodeMigrationBlocked = "MIGRATION_BLOCKED"
+	CodeInternal         = "INTERNAL"
 )
 
 // Error ist ein Fehler mit Handlungsanweisung (§5.2).

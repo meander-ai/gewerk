@@ -409,6 +409,9 @@ func TestZuNeuWirdGemeldet(t *testing.T) {
 	if len(plan.Blocked) != 1 || !strings.Contains(plan.Blocked[0].Reason, "neuer") {
 		t.Fatalf("Blocked = %+v", plan.Blocked)
 	}
+	if plan.Blocked[0].Kind != BlockedTooNew || !plan.AllTooNew() {
+		t.Fatalf("der eine Fall, gegen den ein Update hilft, ist nicht als solcher erkannt: %+v", plan.Blocked)
+	}
 	if plan.Open() == 0 {
 		t.Fatal("ein zu neues Dokument hält den Exitcode nicht oben")
 	}
@@ -430,6 +433,10 @@ func TestLueckeInDenSchritten(t *testing.T) {
 	if len(plan.Blocked) != 1 || !strings.Contains(plan.Blocked[0].Reason, "kein Schritt") {
 		t.Fatalf("Blocked = %+v", plan.Blocked)
 	}
+	// Gegen eine Lücke in den Schritten hilft kein neueres Binary.
+	if plan.Blocked[0].Kind != BlockedNoPath || plan.AllTooNew() {
+		t.Fatalf("Kind = %q", plan.Blocked[0].Kind)
+	}
 }
 
 // TestKaputtesFrontmatterBlockiertNurSichSelbst: eine unlesbare Datei darf den
@@ -445,6 +452,9 @@ func TestKaputtesFrontmatterBlockiertNurSichSelbst(t *testing.T) {
 	}
 	if len(plan.Blocked) != 1 || len(plan.Tasks) != 1 {
 		t.Fatalf("Plan = %+v / blocked %+v", plan.Tasks, plan.Blocked)
+	}
+	if plan.Blocked[0].Kind != BlockedUnreadable || plan.AllTooNew() {
+		t.Fatalf("Kind = %q — eine kaputte Datei ist kein Fall für ein Update", plan.Blocked[0].Kind)
 	}
 }
 
@@ -469,6 +479,9 @@ func TestSchrittDerKaputtMacht(t *testing.T) {
 	}
 	if len(plan.Blocked) != 1 || !strings.Contains(plan.Blocked[0].Reason, "lädt nicht") {
 		t.Fatalf("Blocked = %+v", plan.Blocked)
+	}
+	if plan.Blocked[0].Kind != BlockedInvalidResult {
+		t.Fatalf("Kind = %q", plan.Blocked[0].Kind)
 	}
 	got, err := os.ReadFile(path)
 	if err != nil {

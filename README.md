@@ -858,6 +858,7 @@ internal/
   render/            reine Funktion: Eingabe -> Blöcke -> Markdown
   assemble/          sammelt ein, was render braucht; hier lebt jede Unreinheit
   engine/            Zustandsmaschine
+  migrate/           Schemaversionen: Schritte als Daten, Dokumente statt Strukturen
   registry/          Kommandos einmal als Daten (§5.1)
   cli/               Parser und Envelope, erzeugt aus der Registry
   scaffold/          `init`, mit eingebetteten Schemata

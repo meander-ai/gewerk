@@ -69,11 +69,17 @@ func migrationError(plan *migrate.Plan) *engine.Error {
 		e.Message = fmt.Sprintf("%s auf einer älteren Schemaversion",
 			zahlwort(plan.Pending(), "ein Dokument steht", "%d Dokumente stehen"))
 		e.Hint = fmt.Sprintf("`%s migrate --write` führt sie nach", brand.Name)
-	default:
+	case plan.AllTooNew():
+		// Der eine Fall, gegen den ein Update hilft.
 		e.Code = engine.CodeSchemaTooNew
 		e.Message = fmt.Sprintf("%s nicht migrieren",
 			zahlwort(len(plan.Blocked), "ein Dokument lässt sich", "%d Dokumente lassen sich"))
 		e.Hint = fmt.Sprintf("dagegen hilft kein Schritt, nur ein neueres `%s`", brand.Name)
+	default:
+		e.Code = engine.CodeMigrationBlocked
+		e.Message = fmt.Sprintf("%s nicht migrieren",
+			zahlwort(len(plan.Blocked), "ein Dokument lässt sich", "%d Dokumente lassen sich"))
+		e.Hint = "die Gründe stehen oben; was sich nicht lesen lässt, gehört von Hand angesehen"
 	}
 	if plan.Done() > 0 {
 		e.Message = fmt.Sprintf("%s nachgeführt, %s offen",

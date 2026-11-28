@@ -119,12 +119,46 @@ type DocPlan struct {
 	Done bool `json:"done,omitempty"`
 }
 
+// Gründe, aus denen ein Dokument nicht migriert werden kann.
+//
+// Die Unterscheidung ist bedeutungstragend und nicht Buchhaltung: gegen ein zu
+// neues Dokument hilft nur ein neueres Programm, gegen alles andere hilft das
+// nicht. Ohne die Angabe müsste der Bericht beide Fälle gleich beantworten und
+// stünde in der Hälfte davon falsch.
+const (
+	// BlockedTooNew: das Dokument ist neuer als dieses Programm.
+	BlockedTooNew = "too_new"
+	// BlockedNoPath: es gibt keine Kette von Schritten bis zum Ziel.
+	BlockedNoPath = "no_path"
+	// BlockedUnreadable: die Datei lässt sich nicht lesen.
+	BlockedUnreadable = "unreadable"
+	// BlockedStepFailed: ein Schritt ist gescheitert.
+	BlockedStepFailed = "step_failed"
+	// BlockedInvalidResult: das Ergebnis des Schrittes lädt nicht.
+	BlockedInvalidResult = "invalid_result"
+)
+
 // Blocked ist ein Dokument, das nicht migriert werden kann.
 type Blocked struct {
 	Path   string `json:"path"`
+	Kind   string `json:"kind"`
 	From   int    `json:"from"`
 	To     int    `json:"to"`
 	Reason string `json:"reason"`
+}
+
+// AllTooNew sagt, ob jedes blockierte Dokument neuer ist als dieses Programm —
+// der eine Fall, gegen den ein neueres Binary hilft.
+func (p *Plan) AllTooNew() bool {
+	if len(p.Blocked) == 0 {
+		return false
+	}
+	for _, b := range p.Blocked {
+		if b.Kind != BlockedTooNew {
+			return false
+		}
+	}
+	return true
 }
 
 // Plan ist die Antwort von `migrate`: was sich ändern würde, oder was sich
@@ -205,13 +239,13 @@ func runConfig(root string, o Options, p *Plan) error {
 	path := relTo(root, doc.Path())
 
 	if from > o.ConfigTarget {
-		p.Blocked = append(p.Blocked, Blocked{Path: path, From: from, To: o.ConfigTarget,
+		p.Blocked = append(p.Blocked, Blocked{Path: path, Kind: BlockedTooNew, From: from, To: o.ConfigTarget,
 			Reason: fmt.Sprintf("version %d ist neuer als dieses Programm (%d)", from, o.ConfigTarget)})
 		return nil
 	}
 	steps := configPath(o.ConfigSteps, from, o.ConfigTarget)
 	if steps == nil && from != o.ConfigTarget {
-		p.Blocked = append(p.Blocked, Blocked{Path: path, From: from, To: o.ConfigTarget,
+		p.Blocked = append(p.Blocked, Blocked{Path: path, Kind: BlockedNoPath, From: from, To: o.ConfigTarget,
 			Reason: fmt.Sprintf("kein Schritt führt von version %d nach %d", from, o.ConfigTarget)})
 		return nil
 	}
@@ -223,7 +257,7 @@ func runConfig(root string, o Options, p *Plan) error {
 	for _, s := range steps {
 		changes, err := s.Apply(doc)
 		if err != nil {
-			p.Blocked = append(p.Blocked, Blocked{Path: path, From: s.From, To: s.To,
+			p.Blocked = append(p.Blocked, Blocked{Path: path, Kind: BlockedStepFailed, From: s.From, To: s.To,
 				Reason: "schritt fehlgeschlagen: " + err.Error()})
 			return nil
 		}
@@ -231,7 +265,7 @@ func runConfig(root string, o Options, p *Plan) error {
 		doc.SetVersion(s.To)
 	}
 	if err := doc.Validate(); err != nil {
-		p.Blocked = append(p.Blocked, Blocked{Path: path, From: from, To: o.ConfigTarget,
+		p.Blocked = append(p.Blocked, Blocked{Path: path, Kind: BlockedInvalidResult, From: from, To: o.ConfigTarget,
 			Reason: "das Ergebnis lädt nicht: " + firstLine(err.Error())})
 		return nil
 	}
@@ -268,7 +302,7 @@ func runTasks(root string, o Options, p *Plan) error {
 		front, body, err := task.LoadFront(path)
 		if err != nil {
 			p.Blocked = append(p.Blocked, Blocked{Path: relTo(root, path),
-				Reason: firstLine(err.Error())})
+				Kind: BlockedUnreadable, Reason: firstLine(err.Error())})
 			continue
 		}
 		if plan := migrateTask(root, path, front, body, o, p); plan != nil {
@@ -285,18 +319,18 @@ func migrateTask(root, path string, front *task.Front, body string, o Options, p
 	rel := relTo(root, path)
 	from := schemaOf(front)
 	if from < 0 {
-		p.Blocked = append(p.Blocked, Blocked{Path: rel, To: o.TaskTarget,
+		p.Blocked = append(p.Blocked, Blocked{Path: rel, Kind: BlockedUnreadable, To: o.TaskTarget,
 			Reason: "`schema` ist keine Zahl"})
 		return nil
 	}
 	if from > o.TaskTarget {
-		p.Blocked = append(p.Blocked, Blocked{Path: rel, From: from, To: o.TaskTarget,
+		p.Blocked = append(p.Blocked, Blocked{Path: rel, Kind: BlockedTooNew, From: from, To: o.TaskTarget,
 			Reason: fmt.Sprintf("schema %d ist neuer als dieses Programm (%d)", from, o.TaskTarget)})
 		return nil
 	}
 	steps := taskPath(o.TaskSteps, from, o.TaskTarget)
 	if steps == nil && from != o.TaskTarget {
-		p.Blocked = append(p.Blocked, Blocked{Path: rel, From: from, To: o.TaskTarget,
+		p.Blocked = append(p.Blocked, Blocked{Path: rel, Kind: BlockedNoPath, From: from, To: o.TaskTarget,
 			Reason: fmt.Sprintf("kein Schritt führt von schema %d nach %d", from, o.TaskTarget)})
 		return nil
 	}
@@ -311,13 +345,13 @@ func migrateTask(root, path string, front *task.Front, body string, o Options, p
 	for _, s := range steps {
 		changes, err := s.Apply(front)
 		if err != nil {
-			p.Blocked = append(p.Blocked, Blocked{Path: rel, From: s.From, To: s.To,
+			p.Blocked = append(p.Blocked, Blocked{Path: rel, Kind: BlockedStepFailed, From: s.From, To: s.To,
 				Reason: "schritt fehlgeschlagen: " + err.Error()})
 			return nil
 		}
 		plan.Changes = append(plan.Changes, changes...)
 		if err := front.Set("schema", s.To); err != nil {
-			p.Blocked = append(p.Blocked, Blocked{Path: rel, From: s.From, To: s.To,
+			p.Blocked = append(p.Blocked, Blocked{Path: rel, Kind: BlockedStepFailed, From: s.From, To: s.To,
 				Reason: err.Error()})
 			return nil
 		}
@@ -325,13 +359,13 @@ func migrateTask(root, path string, front *task.Front, body string, o Options, p
 	// Invariante 1 gilt auch für das Ergebnis eines Schrittes: ein erfundenes
 	// Systemfeld fällt hier auf und nicht beim nächsten Laden.
 	if err := front.Validate(); err != nil {
-		p.Blocked = append(p.Blocked, Blocked{Path: rel, From: from, To: o.TaskTarget,
+		p.Blocked = append(p.Blocked, Blocked{Path: rel, Kind: BlockedInvalidResult, From: from, To: o.TaskTarget,
 			Reason: "das Ergebnis lädt nicht: " + firstLine(err.Error())})
 		return nil
 	}
 	if o.Write {
 		if err := task.WriteFront(path, front, body); err != nil {
-			p.Blocked = append(p.Blocked, Blocked{Path: rel, From: from, To: o.TaskTarget,
+			p.Blocked = append(p.Blocked, Blocked{Path: rel, Kind: BlockedStepFailed, From: from, To: o.TaskTarget,
 				Reason: err.Error()})
 			return nil
 		}
