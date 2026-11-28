@@ -52,7 +52,11 @@ const (
 	// COMMAND_DENIED: das eine verwehrt ein gewerk-Kommando, das andere ein
 	// Werkzeug des Harness.
 	CodeToolDenied = "TOOL_DENIED"
-	CodeInternal   = "INTERNAL"
+	// CodeBudgetExhausted: ein judge-Gate hat sein Budget für diese Aufgabe
+	// verbraucht. Kein Urteil über die Aufgabe und kein Defekt des Gates —
+	// ein Mensch entscheidet, ob mehr ausgegeben wird (ADR 0019).
+	CodeBudgetExhausted = "BUDGET_EXHAUSTED"
+	CodeInternal        = "INTERNAL"
 )
 
 // Error ist ein Fehler mit Handlungsanweisung (§5.2).
@@ -250,8 +254,7 @@ func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
 
 	passed, rejected, broken := p.tryGates(s, tr, actor)
 	if broken != nil {
-		return nil, &Error{Code: CodeGateBroken, Message: broken.Error(),
-			Hint: "das Gate selbst ist fehlerhaft, nicht die Aufgabe"}
+		return nil, brokenError(broken)
 	}
 	if rejected != nil {
 		return nil, &Error{
@@ -359,7 +362,15 @@ func (p *Project) tryGates(s *step, tr *config.Transition, actor Actor) ([]gate.
 	req.To, req.Transition = tr.To, *tr
 	var done []gate.Result
 	for _, g := range tr.Gates {
-		gr, err := gate.Run(g, req)
+		var gr gate.Result
+		var err error
+		if g.Type == config.GateTypeJudge {
+			// Ein Richter ist ein Lauf, kein Prozess mit Urteil auf
+			// stdout — das kann nur die Engine (ADR 0019).
+			gr, err = p.runJudge(s, tr, g, actor)
+		} else {
+			gr, err = gate.Run(g, req)
+		}
 		if err != nil {
 			p.logGate(s.id, g.ID(), tr.From, tr.To, false, "gate defekt: "+err.Error(), nil, actor)
 			return done, nil, fmt.Errorf("gate %q: %w", g.ID(), err)
@@ -485,4 +496,18 @@ func AsError(err error) *Error {
 		return e
 	}
 	return &Error{Code: CodeInternal, Message: err.Error()}
+}
+
+// brokenError macht aus dem Fehler eines Gates die Antwort an den Aufrufer.
+//
+// Ein Fehler, der schon einen eigenen Code trägt — etwa ein erschöpftes
+// Budget —, behält ihn. Sonst stünde dort „das Gate ist fehlerhaft", und
+// jemand suchte einen Defekt, wo eine Entscheidung fällig ist.
+func brokenError(err error) *Error {
+	var e *Error
+	if errors.As(err, &e) {
+		return e
+	}
+	return &Error{Code: CodeGateBroken, Message: err.Error(),
+		Hint: "das Gate selbst ist fehlerhaft, nicht die Aufgabe"}
 }

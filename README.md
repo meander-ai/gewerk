@@ -786,6 +786,25 @@ Was der Käfig *nicht* hält — eine gewährte Shell, Suchen in erlaubten
 Verzeichnissen, ein Pi ohne die Erweiterung — steht in
 [ADR 0018](docs/adr/0018-der-kaefig.md).
 
+## Ein Richter vor dem Übergang
+
+```json
+{"from": "doing", "to": "review", "gates": [
+  {"type": "artifact", "artifact": "umsetzung.md", "sections": ["Umsetzungsnotiz"]},
+  {"type": "judge", "role": "richter",
+   "accept": "URTEIL: BESTANDEN", "reject": "URTEIL: ABGELEHNT", "budget": 0.50}
+]}
+```
+
+Meldet sich der Entwickler mit `task advance` fertig, startet das Gate einen
+Lauf der Rolle `richter`. Der Richter sieht die Umsetzungsnotiz über den Layer
+`{"type": "taskArtifacts", "paths": ["umsetzung.md"]}`, schreibt sein Urteil
+in eine eigene Datei je Lauf und übergibt nicht. Ein kaputter Richter ist ein
+Defekt des Gates, kein Urteil; ein verbrauchtes Budget hält die Aufgabe an
+(`BUDGET_EXHAUSTED`) und lenkt sie nicht auf eine andere Kante. Warum hier ein
+Gate einen Lauf startet, obwohl §4.8 das Menschen vorbehält, steht in
+[ADR 0019](docs/adr/0019-judge-ein-lauf-im-gate.md).
+
 ## Der Punkt, an dem alles hängt
 
 Der `state` im Frontmatter ist ein **Cache**, nicht die Wahrheit. Wer ihn von
@@ -862,6 +881,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0016](docs/adr/0016-advance-das-gate-entscheidet-wohin.md) — `advance`: das Gate entscheidet, wohin
 - [0017](docs/adr/0017-die-kaskade.md) — die Kaskade: nur die Rolle gewährt, alle anderen verengen
 - [0018](docs/adr/0018-der-kaefig.md) — der Käfig: gewerk entscheidet, der Harness setzt durch
+- [0019](docs/adr/0019-judge-ein-lauf-im-gate.md) — judge: ein Lauf im Gate
 
 ## Offen
 
@@ -869,7 +889,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 billigere Alternative zu Worktrees genannt wird. Begründet in
 [ADR 0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md).
 
-**Aus §4.3 nicht gebaut:** die Gate-Typen `schema` und `judge`.
+**Aus §4.3 nicht gebaut:** der Gate-Typ `schema`.
 
 **Claude Haiku 5.5 kostet über 100 000 Token Prompt mehr** (0,50/2,50 statt
 0,10/0,50 $ je MTok). Die Preistabelle kennt keine Staffel und führt den

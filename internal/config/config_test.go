@@ -81,9 +81,39 @@ func TestRejects(t *testing.T) {
 		{
 			// Ein Gate-Typ aus einem späteren Meilenstein darf nicht
 			// durchrutschen — es liefe nie und niemandem fiele es auf.
-			"gate-typ aus spaeterem meilenstein",
-			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","run":"x"}]}]}`,
+			"unbekannter gate-typ",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"orakel","run":"x"}]}]}`,
 			"unbekannter Gate-Typ",
+		},
+		{
+			"judge ohne role",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","accept":"JA","reject":"NEIN"}]}]}`,
+			"braucht `role`",
+		},
+		{
+			"judge ohne urteilsworte",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","role":"r"}]}]}`,
+			"`accept` und `reject`",
+		},
+		{
+			"judge mit verschachtelten worten",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","role":"r","accept":"BESTANDEN","reject":"NICHT BESTANDEN"}]}]}`,
+			"einander nicht enthalten",
+		},
+		{
+			"judge über die eigene arbeit",
+			`{"version":1,"board":{"states":["a","b","c"]},"transitions":[{"from":"a","to":"b","assign":"r"},{"from":"b","to":"c"},{"from":"a","to":"c","gates":[{"type":"judge","role":"r","accept":"JA","reject":"NEIN"}]}],"roles":{"r":{"commands":["next"]}}}`,
+			"kann darüber nicht urteilen",
+		},
+		{
+			"richter der übergibt",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","role":"r","accept":"JA","reject":"NEIN"}]}],"roles":{"r":{"commands":["task.advance"]}}}`,
+			"ein Richter übergibt nicht",
+		},
+		{
+			"judge mit unbekannter rolle",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","role":"r","accept":"JA","reject":"NEIN"}]}],"roles":{"x":{"commands":["next"]}}}`,
+			"die es nicht gibt",
 		},
 		{
 			"artefakt-gate ohne dateinamen",

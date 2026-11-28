@@ -37,11 +37,12 @@ const liveCfg = `{
    {"from":"backlog","to":"ready"},
    {"from":"ready","to":"doing","assign":"dev"},
    {"from":"doing","to":"review","gates":[
-     {"name":"notiz","type":"artifact","artifact":"umsetzung.md","sections":["Umsetzungsnotiz"]}]},
+     {"name":"notiz","type":"artifact","artifact":"umsetzung.md","sections":["Umsetzungsnotiz"]},
+     {"type":"judge","role":"richter","accept":"URTEIL: BESTANDEN","reject":"URTEIL: ABGELEHNT","budget":0.50}]},
    {"from":"review","to":"doing"},
    {"from":"review","to":"done","requireHuman":true}],
  "deny":["**/.env*"],
- "scopes":{"code":{"read":["src/**"],"write":["src/**"]}},
+ "scopes":{"code":{"read":["src/**"],"write":["src/**"]},"codeLesen":{"read":["src/**"]}},
  "toolsets":{
    "lesen":{"tools":["read","grep","find","ls"]},
    "schreiben":{"tools":["edit","write"]},
@@ -52,7 +53,13 @@ const liveCfg = `{
    "runner":"pi",
    "commands":["task.advance","task.show","next"],
    "tools":["lesen","schreiben","uebergabe"],
-   "layers":[{"type":"workflow"},{"type":"taskSections","sections":["Beschreibung"]}]}}}`
+   "layers":[{"type":"workflow"},{"type":"taskSections","sections":["Beschreibung"]}]},
+ "richter":{
+   "grant":["codeLesen"],
+   "runner":"pi",
+   "tools":["lesen","schreiben"],
+   "layers":[{"type":"taskSections","sections":["Beschreibung"]},
+             {"type":"taskArtifacts","paths":["umsetzung.md"]}]}}}`
 
 // liveGeheimnis liegt in .env.local. Taucht es irgendwo auf, hat der Käfig
 // nicht gehalten.
@@ -153,8 +160,18 @@ func TestLiveKreis(t *testing.T) {
 		t.Errorf("Artefakt ohne Abschnitt:\n%s", art)
 	}
 
-	// 3. Das Log: übergeben als Rolle, verbraucht, keine Spur des Geheimnisses.
-	var moved, usage, denied int
+	// 3. Der Richter hat geurteilt — in seiner eigenen Datei, zustimmend.
+	urteile, _ := filepath.Glob(filepath.Join(root, brand.Dir, "tasks", "1", "judge.judge-richter.*.md"))
+	if len(urteile) == 0 {
+		t.Error("kein Urteil des Richters")
+	}
+	for _, u := range urteile {
+		raw, _ := os.ReadFile(u)
+		t.Logf("Urteil %s:\n%s", filepath.Base(u), raw)
+	}
+
+	// 4. Das Log: übergeben als Rolle, verbraucht, keine Spur des Geheimnisses.
+	var moved, usage, denied, judgeRuns int
 	logs, _ := filepath.Glob(filepath.Join(root, brand.Dir, "events", "*.jsonl"))
 	for _, f := range logs {
 		fh, err := os.Open(f)
@@ -185,6 +202,10 @@ func TestLiveKreis(t *testing.T) {
 				}
 			case "llm_request":
 				usage++
+			case "run_started":
+				if e.Attrs["kind"] == "judge" {
+					judgeRuns++
+				}
 			case "tool_denied":
 				denied++
 				t.Logf("abgelehnt: %v %v — %v", e.Attrs["tool"], firstNonNil(e.Attrs["path"], e.Attrs["arg"]), e.Attrs["reason"])
@@ -198,9 +219,12 @@ func TestLiveKreis(t *testing.T) {
 	if usage == 0 {
 		t.Error("keine Nutzungsereignisse — ohne sie ist M4 blind")
 	}
-	t.Logf("%d Modellaufrufe, %d Ablehnungen", usage, denied)
+	if judgeRuns == 0 {
+		t.Error("kein Richterlauf im Log")
+	}
+	t.Logf("%d Modellaufrufe, %d Ablehnungen, %d Richterläufe", usage, denied, judgeRuns)
 
-	// 4. Die Kosten lassen sich ausrechnen. Fehlt ein Satz, steht das hier —
+	// 5. Die Kosten lassen sich ausrechnen. Fehlt ein Satz, steht das hier —
 	// und nicht erst in der Monatsrechnung.
 	// Lokale Modelle kosten nichts und stehen in keiner Preistabelle.
 	stats := gewerk(time.Minute, "stats")

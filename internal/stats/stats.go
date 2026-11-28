@@ -494,3 +494,12 @@ func sortedCostKeys(m map[costKey]*Cost) []costKey {
 	})
 	return out
 }
+
+// EventCost ist der Betrag eines llm_request-Ereignisses nach der Tabelle.
+//
+// Exportiert für das Budget eines judge-Gates (ADR 0019): dieselbe Rechnung
+// wie in der Auswertung, nicht eine zweite. Fehlt ein Satz, nennt missing,
+// welcher — dann ist der Betrag nicht bekannt, und null wäre gelogen.
+func EventCost(e event.Event, table *pricing.Table) (amount float64, missing []string) {
+	return deriveEvent(e, table)
+}

@@ -35,7 +35,24 @@ trap 'rm -f "$stream"' EXIT
 # Die Arbeitsanweisung. Der gerenderte Kontext (§4.7) sagt dem Agenten, wer er
 # ist und was gilt; hier steht nur das Mechanische: was zu schreiben und wie zu
 # übergeben ist.
-prompt="Du arbeitest an Aufgabe ${GEWERK_TASK} in der Rolle ${GEWERK_ROLE}.
+if [ "${GEWERK_KIND:-}" = "judge" ]; then
+  # Ein Richterlauf (ADR 0019): gestartet von einem judge-Gate, mitten in
+  # einem Übergang. Er urteilt und übergibt nicht — ein `advance` aus diesem
+  # Lauf heraus wiese gewerk ohnehin ab.
+  prompt="Du urteilst als ${GEWERK_ROLE} über Aufgabe ${GEWERK_TASK}, bevor sie
+die Spalte ${GEWERK_STATE} verlassen darf.
+
+Prüfe die Arbeit. Dann schreibe dein Urteil nach ${GEWERK_ARTIFACT}.
+Die Datei ist Markdown. Ihre erste Zeile ist genau eines dieser Worte:
+  ${GEWERK_JUDGE_ACCEPT}   wenn die Arbeit die Aufgabe erfüllt
+  ${GEWERK_JUDGE_REJECT}   wenn nicht
+Darunter steht deine Begründung. Schreibe das andere Wort nirgends in die
+Datei — steht das ablehnende darin, gilt die Arbeit als abgelehnt.
+
+Übergib die Aufgabe nicht und ändere keinen Code. Ändere nichts unter
+.gewerk/ von Hand außer deiner Urteilsdatei."
+else
+  prompt="Du arbeitest an Aufgabe ${GEWERK_TASK} in der Rolle ${GEWERK_ROLE}.
 Die Aufgabe steht in der Spalte ${GEWERK_STATE}.
 
 Wenn du fertig bist:
@@ -50,6 +67,7 @@ Wenn du fertig bist:
 
 Ändere nichts unter .gewerk/ von Hand. Zustand wird ausschließlich über die
 CLI geschrieben."
+fi
 
 # --append-system-prompt nimmt einen Dateipfad und hängt den Inhalt an.
 # Der Kontext steht damit im stabilen Teil des Prompts — §4.7 nennt das

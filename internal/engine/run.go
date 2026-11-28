@@ -42,9 +42,17 @@ type RunResult struct {
 // und erst dort prüfen die Gates — darunter das Artefakt-Gate, das seine
 // Ergebnisdatei verlangt.
 func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) (*RunResult, error) {
-	req.Run = mintRunID(req.Task, req.Role, p.now())
+	// Ein Richterlauf bringt seine Kennung mit: das Gate muss die
+	// Urteilsdatei kennen, bevor der Lauf beginnt (ADR 0019).
+	if req.Run == "" {
+		req.Run = mintRunID(req.Task, req.Role, p.now())
+	}
 	req.Root = p.Root
-	req.Workspace = p.Root
+	// Ebenso den Arbeitsbereich: ein Richter beurteilt den Stand, in dem
+	// gearbeitet wurde — unter Isolation der Worktree, nicht die Wurzel.
+	if req.Workspace == "" {
+		req.Workspace = p.Root
+	}
 
 	// Isolation (§4.9). Der Code wandert in einen Worktree, der Zustand
 	// nicht: Log, Config und Artefakte bleiben unter p.Root.
@@ -100,6 +108,13 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	if wt != nil {
 		startAttrs["worktree"] = relTo(p.Root, wt.Path)
 		startAttrs["branch"] = wt.Branch
+	}
+	if req.Kind != "" {
+		startAttrs["kind"] = req.Kind
+	}
+	if req.Gate != "" {
+		// Das Budget eines judge-Gates rechnet über genau diese Läufe.
+		startAttrs["gate"] = req.Gate
 	}
 	if _, err := p.Events.Append(event.TypeRunStarted, startAttrs, runRel); err != nil {
 		return nil, err

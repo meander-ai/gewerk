@@ -444,6 +444,9 @@ func (c *Config) validateRoles() error {
 	if err := c.validateToolsets(); err != nil {
 		return err
 	}
+	if err := c.validateJudges(); err != nil {
+		return err
+	}
 	for _, name := range c.RoleNames() {
 		r := c.Roles[name]
 		if r.Runner != "" {
@@ -671,4 +674,36 @@ func (c *Config) SiblingArtifacts(state, role string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// validateJudges prüft, was ein judge-Gate über Rollen voraussetzt.
+//
+// §4.3: das Urteil kommt „zwingend von einer **anderen** Rolle als der
+// ausführenden". Hier wird geprüft, was die Config darüber sagt; zur Laufzeit
+// prüft die Engine noch einmal gegen den Akteur.
+func (c *Config) validateJudges() error {
+	for i, t := range c.Transitions {
+		for j, g := range t.Gates {
+			if g.Type != GateTypeJudge {
+				continue
+			}
+			where := fmt.Sprintf("transitions[%d] (%s -> %s): gates[%d]", i, t.From, t.To, j)
+			r, ok := c.Roles[g.Role]
+			if !ok {
+				return fmt.Errorf("%s: `judge` nennt die Rolle %q, die es nicht gibt", where, g.Role)
+			}
+			if c.RoleActsIn(t.From, g.Role) {
+				return fmt.Errorf("%s: %q arbeitet selbst in %q und kann darüber nicht urteilen (§4.3)", where, g.Role, t.From)
+			}
+			for _, cmd := range r.Commands {
+				// Ein Richter, der übergibt, entschiede selbst, wohin die
+				// Arbeit geht — und ein `advance` aus seinem Lauf heraus
+				// liefe wieder durch dieses Gate.
+				if cmd == "task.move" || cmd == "task.advance" {
+					return fmt.Errorf("%s: die urteilende Rolle %q darf %q nicht führen — ein Richter übergibt nicht", where, g.Role, cmd)
+				}
+			}
+		}
+	}
+	return nil
 }

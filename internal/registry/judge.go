@@ -1,0 +1,69 @@
+package registry
+
+import (
+	"fmt"
+	"path/filepath"
+	"time"
+
+	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/easyt1ger/gewerk/internal/runner"
+)
+
+// Das judge-Gate braucht einen Lauf, und einen Lauf vorbereiten — Kontext
+// rendern, Runner auflösen — kann nur dieses Paket. Eingehängt wird beim
+// Laden des Pakets: CLI und UI importieren es beide, keiner kann es
+// vergessen (ADR 0019).
+func init() {
+	engine.Judge = judgeRun
+}
+
+func judgeRun(p *engine.Project, call engine.JudgeCall) (*engine.RunResult, error) {
+	c := &Ctx{Root: p.Root, Project: p, Actor: call.Actor}
+	cfg := p.Config
+
+	name, spec, err := cfg.RunnerFor(call.Role)
+	if err != nil {
+		return nil, err
+	}
+	timeout := runner.DefaultTimeout
+	if spec.Timeout != "" {
+		if d, err := time.ParseDuration(spec.Timeout); err == nil {
+			timeout = d
+		}
+	}
+
+	// Gerendert wie jeder andere Lauf: für die Rolle des Richters, in der
+	// Spalte, aus der übergeben werden soll. Was er von der Arbeit sieht,
+	// bestimmen seine Layer — die Ergebnisdatei bringt `taskArtifacts`.
+	b, err := buildBundle(c, call.Task, call.Role)
+	if err != nil {
+		return nil, err
+	}
+	rel, err := filepath.Rel(p.Root, call.Verdict)
+	if err != nil {
+		return nil, fmt.Errorf("urteilsdatei: %w", err)
+	}
+
+	return p.ExecuteRun(
+		runner.Spec{Name: name, Command: spec.Run, Timeout: timeout},
+		runner.Request{
+			Run: call.Run, Task: call.Task, Title: b.Task.Title,
+			Role: call.Role, State: call.State,
+			Workspace: call.Workspace,
+			Context:   b.Markdown,
+			// Ein Richter übergibt nicht. Keine Ziele, und der Adapter
+			// erfährt über Kind, dass er nur urteilt.
+			AllowedNext: nil,
+			Artifacts: []runner.Artifact{{
+				Path: filepath.ToSlash(rel),
+				For:  call.State,
+			}},
+			Commands: cfg.Roles[call.Role].Commands,
+			Kind:     runner.KindJudge,
+			Gate:     call.Gate.ID(),
+			Accept:   call.Gate.Accept,
+			Reject:   call.Gate.Reject,
+		},
+		call.Actor,
+	)
+}

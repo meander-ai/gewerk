@@ -185,11 +185,11 @@ func TestStandardconfigErfuelltSchema(t *testing.T) {
 func TestSchemaLehntAbWasDieMaschineAblehnt(t *testing.T) {
 	s := compile(t, "config.schema.json", configSchema)
 	cases := map[string]string{
-		"unbekanntes feld": `{"version":1,"board":{"states":["a","b"]},"transitions":[],"rollen":{}}`,
-		"gate ohne run":    `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"cmd"}]}]}`,
-		"gate-typ aus M-x": `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","run":"x"}]}]}`,
-		"eine spalte":      `{"version":1,"board":{"states":["a"]},"transitions":[]}`,
-		"doppelte spalte":  `{"version":1,"board":{"states":["a","a"]},"transitions":[]}`,
+		"unbekanntes feld":     `{"version":1,"board":{"states":["a","b"]},"transitions":[],"rollen":{}}`,
+		"gate ohne run":        `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"cmd"}]}]}`,
+		"unbekannter gate-typ": `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"orakel","run":"x"}]}]}`,
+		"eine spalte":          `{"version":1,"board":{"states":["a"]},"transitions":[]}`,
+		"doppelte spalte":      `{"version":1,"board":{"states":["a","a"]},"transitions":[]}`,
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {

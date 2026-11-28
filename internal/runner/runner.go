@@ -75,7 +75,22 @@ type Request struct {
 	Artifacts   []Artifact `json:"artifacts,omitempty"`
 	// Commands nennt die Kommandos, die die Rolle aufrufen darf (§4.6).
 	Commands []string `json:"commands,omitempty"`
+
+	// Kind ist leer für einen gewöhnlichen Lauf und "judge" für den Lauf
+	// eines Richters (ADR 0019). Der Adapter braucht die Unterscheidung: ein
+	// Richter schreibt sein Urteil und übergibt nicht.
+	Kind string `json:"kind,omitempty"`
+	// Gate nennt bei einem Richterlauf das Gate, für das er urteilt.
+	Gate string `json:"gate,omitempty"`
+	// Accept und Reject sind bei einem Richterlauf die Worte aus der Config,
+	// an denen das Gate sein Urteil erkennt. Der Adapter muss sie dem Modell
+	// wörtlich nennen — geraten trifft es sie nicht.
+	Accept string `json:"accept,omitempty"`
+	Reject string `json:"reject,omitempty"`
 }
+
+// KindJudge kennzeichnet den Lauf eines Richters.
+const KindJudge = "judge"
 
 // Result ist das, was nach einem Lauf feststeht.
 type Result struct {
@@ -122,6 +137,9 @@ func Run(s Spec, req Request) (*Result, error) {
 			"GEWERK_ALLOWED_NEXT":      strings.Join(req.AllowedNext, ","),
 			"GEWERK_ARTIFACT":          firstArtifact(req.Artifacts, rootOr(req)),
 			"GEWERK_ARTIFACT_SECTIONS": firstSections(req.Artifacts),
+			"GEWERK_KIND":              req.Kind,
+			"GEWERK_JUDGE_ACCEPT":      req.Accept,
+			"GEWERK_JUDGE_REJECT":      req.Reject,
 		},
 		Timeout: timeout,
 	})
