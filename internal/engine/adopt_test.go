@@ -99,6 +99,9 @@ func TestAdoptNimmtAufUndLaesstDieDateiInRuhe(t *testing.T) {
 	if string(got) != vonHand {
 		t.Fatalf("die Datei wurde angefasst:\n%s", got)
 	}
+	if rep.Candidates[0].Cached {
+		t.Fatal("eine Datei mit `state` braucht keine Änderung")
+	}
 
 	// Die Aufgabe steht im Log, in der Spalte, die die Datei nennt.
 	if st := mustState(t, p, "210"); st != "review" {
@@ -199,6 +202,26 @@ func TestAdoptOhneStateNimmtDenAnfang(t *testing.T) {
 	if got := mustState(t, p, "212"); got != p.Config.Board.Start {
 		t.Fatalf("Zustand = %q, erwartet %q", got, p.Config.Board.Start)
 	}
+	// Und die Zeile steht jetzt in der Datei. Ohne sie stünde die Karte vom
+	// ersten Augenblick an als Abweichung da, und ein Import von hundert
+	// Karten zählte hundertmal als "am Prozess vorbei" (§6).
+	if !rep.Candidates[0].Cached {
+		t.Fatal("der Bericht sagt nicht, dass die Zeile ergänzt wurde")
+	}
+	tk, err := task.Find(p.TasksDir(), "212")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tk.State != p.Config.Board.Start {
+		t.Fatalf("frontmatter = %q", tk.State)
+	}
+	rec, err := p.Reconcile(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Open() != 0 {
+		t.Fatalf("nach dem Aufnehmen weicht die Karte ab: %+v", rec.Findings)
+	}
 }
 
 // TestAdoptEinzelnUndReihenfolge: mit Kennung genau eine, ohne alle — in
@@ -255,25 +278,105 @@ func TestAdoptKennungSchonImLog(t *testing.T) {
 	}
 }
 
-// TestAdoptKaputtesFrontmatter: eine Datei, die nicht lädt, kann nicht ins
-// Log — und die Meldung zeigt auf die Datei und nicht auf das Log.
-func TestAdoptKaputtesFrontmatter(t *testing.T) {
+// TestAdoptMeldetUnlesbareDateien: beim Aufnehmen eines fremden Boards ist ein
+// unbekanntes Feld im Frontmatter der Normalfall (Invariante 1 lässt eigene
+// Felder nur unter `meta:` zu). Würden solche Dateien übergangen, meldete das
+// Kommando "keine Datei, die im Log fehlt" und endete mit 0, während hundert
+// Karten unlesbar im Verzeichnis liegen.
+func TestAdoptMeldetUnlesbareDateien(t *testing.T) {
 	p := setup(t, "")
-	karte(t, p, "213-kaputt.md", "kein frontmatter\n")
+	karte(t, p, "213-fremdfeld.md", "---\nid: \"213\"\nprioritaet: hoch\nstate: ready\n---\nText\n")
+	karte(t, p, "214-kaputt.md", "kein frontmatter\n")
 
 	rep, err := p.Adopt("", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rep.Candidates) != 0 {
-		t.Fatalf("eine unlesbare Datei wurde zum Kandidaten: %+v", rep.Candidates)
+	if len(rep.Candidates) != 2 || rep.Refused() != 2 || rep.Adopted() != 0 {
+		t.Fatalf("Bericht = %+v", rep)
 	}
+	for _, c := range rep.Candidates {
+		if !strings.Contains(c.Refused, "lädt nicht") {
+			t.Fatalf("Begründung = %q", c.Refused)
+		}
+	}
+	if len(created(t, p)) != 0 {
+		t.Fatal("eine unlesbare Datei wurde aufgenommen")
+	}
+
+	// Mit Kennung zeigt die Meldung auf die Datei, nicht auf das Log.
 	_, err = p.Adopt("213", true)
 	if err == nil {
 		t.Fatal("eine unlesbare Datei wurde angenommen")
 	}
 	if !strings.Contains(err.Error(), "lädt nicht") {
 		t.Fatalf("Meldung = %v", err)
+	}
+}
+
+// TestAdoptLehntDoppelteKennungAb: welche von zwei Dateien gilt, kann nur der
+// Autor sagen (ADR 0019). `taskFiles` behält die erste — eine zu wählen wäre
+// genau die Entscheidung, die kein Kommando treffen darf.
+func TestAdoptLehntDoppelteKennungAb(t *testing.T) {
+	p := setup(t, "")
+	karte(t, p, "215-eine.md", "---\nid: \"215\"\nstate: ready\n---\nEine\n")
+	karte(t, p, "215-andere.md", "---\nid: \"215\"\nstate: doing\n---\nAndere\n")
+
+	rep, err := p.Adopt("", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Adopted() != 0 || rep.Refused() == 0 {
+		t.Fatalf("Bericht = %+v", rep)
+	}
+	if len(created(t, p)) != 0 {
+		t.Fatal("eine von zwei Dateien wurde stillschweigend gewählt")
+	}
+	if _, err := p.Adopt("215", true); err == nil {
+		t.Fatal("mit Kennung wurde eine der beiden gewählt")
+	}
+}
+
+// TestAdoptLehntFremdenDateinamenAb: die Zustandsmaschine sucht die Datei zu
+// einer Aufgabe über den Dateinamen, dieses Kommando liest die Kennung aus dem
+// Frontmatter. Weichen beide ab, wäre die Aufgabe im Log und ihre Datei für
+// jeden Zug unerreichbar — `task advance` liefe durch, ohne das Frontmatter
+// nachzuziehen.
+func TestAdoptLehntFremdenDateinamenAb(t *testing.T) {
+	p := setup(t, "")
+	karte(t, p, "oauth.md", "---\nid: \"210\"\ntitle: Eigener Name\nstate: review\n---\nText\n")
+
+	rep, err := p.Adopt("", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Adopted() != 0 || rep.Refused() != 1 {
+		t.Fatalf("Bericht = %+v", rep)
+	}
+	if !strings.Contains(rep.Candidates[0].Refused, "210-<slug>.md") {
+		t.Fatalf("die Begründung sagt nicht, wie die Datei heißen muss: %q", rep.Candidates[0].Refused)
+	}
+	if len(created(t, p)) != 0 {
+		t.Fatal("die Karte wurde aufgenommen und ihre Datei ist unerreichbar")
+	}
+
+	// Richtig benannt geht sie durch, und ein Zug zieht die Datei nach.
+	if err := os.Rename(filepath.Join(p.TasksDir(), "oauth.md"),
+		filepath.Join(p.TasksDir(), "210-oauth.md")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Adopt("", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Move("210", "done", "", Human()); err != nil {
+		t.Fatal(err)
+	}
+	tk, err := task.Find(p.TasksDir(), "210")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tk.State != "done" {
+		t.Fatalf("das Frontmatter wurde nicht nachgezogen: %q", tk.State)
 	}
 }
 

@@ -45,8 +45,14 @@ Ohne Kennung alle Dateien, die im Log fehlen; mit Kennung genau eine. Trocken,
 bis `--write` kommt.
 
 Geschrieben wird genau ein Ereignis je Datei: `task_created` mit `title` und
-`state` aus dem Frontmatter, `actor: human`, `source: manual_edit`. **Die Datei
-wird nicht angefasst** — sie ist schon, was sie sein soll.
+`state` aus dem Frontmatter, `actor: human`, `source: manual_edit`.
+
+Von der Datei wird **höchstens die Zeile `state`** angefasst, und nur wenn sie
+fehlt: ohne sie stünde die Karte vom ersten Augenblick an als Abweichung da,
+und ein Import von hundert Karten zählte hundertmal als „am Prozess vorbei"
+(§6). Nach dem Aufnehmen stimmen Datei und Log überein — dieselbe Zusage wie
+bei `reconcile`. Prosa, `meta:`-Block und Kommentare bleiben unberührt
+(Invariante 1).
 
 Kein neuer Ereignistyp. Die Aufgabe ist wirklich entstanden; dass sie neben dem
 Prozess entstand, sagt `source` — genau die Unterscheidung, für die es das Feld
@@ -77,13 +83,28 @@ Daraus folgen drei Grenzen:
   hat, wird sie nicht aufgenommen: die Aufgabe stünde vom ersten Ereignis an
   gestrandet da (ADR 0015). Dieses Kommando soll ein Board herüberholen, nicht
   einen Schaden anlegen.
-- **Sichtbar in der Auswertung.** `source: manual_edit` heißt, dass `stats`
-  diese Karten von denen unterscheiden kann, die der Prozess selbst angelegt
-  hat. Eine Spalte ohne vorangehenden Zug ist eine Behauptung der Datei, und
-  sie bleibt als solche lesbar.
+- **Sichtbar in der Auswertung.** `gewerk stats` zählt die aufgenommenen Karten
+  getrennt (`adopted`) und sagt dazu, dass ihre Verweildauer erst ab dem
+  Aufnehmen zählt. Das ist keine Kosmetik: eine mitgebrachte Karte hat vor
+  ihrem ersten Ereignis keine Geschichte, und ohne die Zahl daneben sieht ein
+  Import aus wie hundert Karten, die gerade erst in `review` gekommen sind.
 
 Eine Datei ohne `state` landet am Anfang. Das ist die einzige Annahme des
-Kommandos und die harmloseste, die es gibt.
+Kommandos und die harmloseste, die es gibt; die Zeile wird dabei ergänzt.
+
+### Vier Dinge werden abgelehnt, nicht entschieden
+
+Beim Aufnehmen eines fremden Boards ist keiner dieser Fälle exotisch:
+
+| Abgelehnt | Warum |
+|---|---|
+| Spalte nicht im Board | Die Aufgabe stünde vom ersten Ereignis an gestrandet da (ADR 0015). |
+| Dateiname trägt die Kennung nicht | Die Zustandsmaschine sucht die Datei über den Dateinamen (`task.Find`), dieses Kommando liest die Kennung aus dem Frontmatter. Weichen beide ab, ist die Aufgabe im Log und ihre Datei für jeden Zug unerreichbar: `task advance` liefe durch, ohne das Frontmatter nachzuziehen, und jeder `reconcile` danach fände eine Abweichung, die niemand verursacht hat. |
+| Datei lädt nicht | Ein eigenes Feld auf oberster Ebene lehnt `task.Load` ab (Invariante 1) — beim Übernehmen eines fremden Formats der Normalfall. Würden solche Dateien übergangen, meldete das Kommando „keine Datei, die im Log fehlt" und endete mit 0, während hundert Karten unlesbar im Verzeichnis liegen. Das ist die Antwort, die am teuersten falsch ist. |
+| Doppelte Kennung | Welche von zwei Dateien gilt, kann nur der Autor sagen — ADR 0019 nennt genau das die Entscheidung, die kein Kommando trifft. |
+
+Alle vier erscheinen im Bericht mit `!` und halten mit `--write` den Exitcode
+oben.
 
 ### Trocken ist der Standard, aber dies ist kein Gate
 

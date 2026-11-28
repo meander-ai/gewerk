@@ -91,8 +91,8 @@ func adoptHuman(v any) string {
 		fmt.Fprintf(&b, "\n%s im Log, nichts geschrieben. Mit --write aufnehmen.\n",
 			zahlwort(len(rep.Candidates), "eine Datei fehlt", "%d Dateien fehlen"))
 		if rep.Refused() > 0 {
-			fmt.Fprintf(&b, "%s mit ! käme so nicht durch.\n",
-				zahlwort(rep.Refused(), "Die eine Zeile", "Die %d Zeilen"))
+			fmt.Fprintf(&b, "%s so nicht durch.\n",
+				zahlwort(rep.Refused(), "Die eine Zeile mit ! käme", "Die %d Zeilen mit ! kämen"))
 		}
 		b.WriteString("Die Spalte kommt aus der Datei; durch ein Gate ist dabei keine gegangen.\n")
 		return b.String()

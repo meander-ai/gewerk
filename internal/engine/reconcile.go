@@ -151,6 +151,9 @@ func (p *Project) Reconcile(write bool) (*ReconcileReport, error) {
 			Detail: fmt.Sprintf("nur im Frontmatter vorhanden; `%s task adopt %s` nimmt sie ins Log auf", brand.Name, id),
 		})
 	}
+	// Auch eine unlesbare Datei wurde angesehen. Ohne sie zu zählen stand im
+	// Bericht "3 von 2 Aufgaben" — eine Meldung, die niemand ernst nimmt.
+	rep.Checked += len(broken)
 	rep.Findings = append(rep.Findings, broken...)
 	return rep, nil
 }

@@ -434,9 +434,20 @@ Die Spalte kommt aus der Datei; durch ein Gate ist dabei keine gegangen.
 ```
 
 Geschrieben wird je Datei ein `task_created` mit `source: manual_edit` — die
-Karte ist entstanden, aber neben dem Prozess, und `gewerk stats` kann das
-unterscheiden. Die Datei selbst wird **nicht** angefasst: Prosa, `meta:`-Block
+Karte ist entstanden, aber neben dem Prozess. `gewerk stats` zählt diese Karten
+getrennt und sagt dazu, dass ihre Verweildauer erst ab dem Aufnehmen zählt: vor
+ihrem ersten Ereignis haben sie keine Geschichte.
+
+Von der Datei wird höchstens die Zeile `state` angefasst, und nur wenn sie
+fehlt — sonst stünde die Karte sofort als Abweichung da. Prosa, `meta:`-Block
 und Kommentare bleiben, wie sie sind.
+
+Abgelehnt wird, was eine Entscheidung bräuchte: eine Spalte, die das Board
+nicht hat; ein Dateiname, der die Kennung nicht trägt (`oauth.md` mit
+`id: "210"` — die Zustandsmaschine findet die Datei dann nie); eine Datei, die
+nicht lädt (ein eigenes Feld auf oberster Ebene lehnt das Schema ab, es gehört
+unter `meta:`); zwei Dateien mit derselben Kennung. Solche Zeilen tragen ein
+`!`, und mit `--write` endet der Lauf dann ungleich null.
 
 Die Spalte kommt aus dem Frontmatter, nicht vom Anfang des Boards — ein
 mitgebrachtes Board, das vollständig in `backlog` landet, ist kein übernommenes
