@@ -361,9 +361,10 @@
                     "roleBrief",
                     "taskSections",
                     "taskRefs",
-                    "lastRejection"
+                    "lastRejection",
+                    "taskArtifacts"
                   ],
-                  "description": "Art des Bausteins (§4.7). kb und roleBrief sind stabil und bilden das cachefähige Präfix; taskSections, taskRefs und lastRejection hängen an der Aufgabe."
+                  "description": "Art des Bausteins (§4.7). kb und roleBrief sind stabil und bilden das cachefähige Präfix; taskSections, taskRefs, lastRejection und taskArtifacts hängen an der Aufgabe. taskArtifacts rendert Ergebnisdateien früherer Läufe derselben Aufgabe (§4.8); `paths` sind dort Dateinamen."
                 },
                 "paths": {
                   "type": "array",

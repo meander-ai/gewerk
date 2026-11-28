@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/easyt1ger/gewerk/internal/brand"
 	"github.com/easyt1ger/gewerk/internal/config"
 	"github.com/easyt1ger/gewerk/internal/event"
 	"github.com/easyt1ger/gewerk/internal/render"
@@ -169,6 +170,8 @@ func Build(req Request) (*Result, error) {
 			l.Sections = spec.Sections
 		case config.LayerRejection:
 			l.Rejection = lastRejection(req.Config, req.Events, req.Task.ID)
+		case config.LayerTaskArtifacts:
+			l.Docs = collectArtifacts(req.Tree, req.Task.ID, spec.Paths, access, rep, seen)
 		}
 		in.Layers = append(in.Layers, l)
 	}
@@ -307,6 +310,45 @@ func collect(t *Tree, pats []scope.Pattern, access scope.Access, rep *Report, se
 			Reason: src + " -> " + strings.Join(sources(access.Read.Why(f)), " + "),
 			Tokens: render.EstimateTokens(content),
 		})
+	}
+	return docs
+}
+
+// collectArtifacts sammelt Ergebnisdateien der eigenen Aufgabe (§4.8).
+//
+// Anders als collect fragt es den Scope nicht: diese Dateien liegen in keinem
+// Scope einer Rolle, und sie sind kein Wissen, das man kuratiert, sondern die
+// Übergabe — ohne sie startet der nächste Lauf blind. `deny` gilt trotzdem
+// und zuerst. Damit hält auch die Sperre gegen Ankereffekte (ADR 0012): eine
+// Perspektive, die `review.*.md` anfordert, bekommt die Befunde der anderen
+// nicht.
+func collectArtifacts(t *Tree, id string, names []string, access scope.Access, rep *Report, seen map[string]bool) []render.Doc {
+	var pats []scope.Pattern
+	for _, n := range names {
+		pats = append(pats, scope.Pattern{
+			Glob:   brand.Dir + "/tasks/" + id + "/" + n,
+			Source: "layer.taskArtifacts",
+		})
+	}
+	var docs []render.Doc
+	for _, f := range t.Match(pats) {
+		if seen[f] {
+			continue
+		}
+		seen[f] = true
+		if pat, blocked := access.Deny.Blocks(f); blocked {
+			rep.add(Entry{Path: f, Mark: MarkOut, Reason: "deny: " + pat.Source})
+			continue
+		}
+		content, err := readDoc(filepath.Join(t.Root, f))
+		if err != nil {
+			rep.add(Entry{Path: f, Mark: MarkOut, Reason: err.Error()})
+			continue
+		}
+		docs = append(docs, render.Doc{Path: f, Content: content})
+		rep.add(Entry{Path: f, Mark: MarkIn,
+			Reason: "layer.taskArtifacts -> eigene Aufgabe",
+			Tokens: render.EstimateTokens(content)})
 	}
 	return docs
 }

@@ -57,6 +57,9 @@ const (
 	LayerTaskSections = "taskSections"
 	LayerTaskRefs     = "taskRefs"
 	LayerRejection    = "lastRejection"
+	// LayerTaskArtifacts rendert Ergebnisdateien der eigenen Aufgabe — die
+	// Übergabe aus §4.8. `paths` sind Dateinamen im Artefaktverzeichnis.
+	LayerTaskArtifacts = "taskArtifacts"
 )
 
 // Role ist eine Rolle.
@@ -500,6 +503,20 @@ func validateLayers(role string, layers []LayerSpec) error {
 		case LayerTaskSections:
 			if len(l.Sections) == 0 {
 				return fmt.Errorf("%s: `taskSections` braucht `sections`", where)
+			}
+		case LayerTaskArtifacts:
+			if len(l.Paths) == 0 {
+				return fmt.Errorf("%s: `taskArtifacts` braucht `paths` — Dateinamen im Artefaktverzeichnis der Aufgabe", where)
+			}
+			for _, g := range l.Paths {
+				if err := checkGlob(g); err != nil {
+					return fmt.Errorf("%s: %w", where, err)
+				}
+				// Ein Name, kein Pfad: sonst führte `../2/umsetzung.md` in
+				// eine fremde Aufgabe.
+				if strings.ContainsAny(g, `/\`) || strings.Contains(g, "..") {
+					return fmt.Errorf("%s: `taskArtifacts`: %q ist ein Pfad; erlaubt sind Dateinamen der eigenen Aufgabe", where, g)
+				}
 			}
 		case LayerWorkflow, LayerTaskRefs, LayerRejection:
 			// ohne Argumente

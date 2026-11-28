@@ -131,7 +131,7 @@ func Blocks(in Input) []Block {
 
 	for _, l := range in.Layers {
 		switch l.Type {
-		case "kb", "roleBrief", "taskRefs", KindBoardBrief, KindGewerkBrief, KindStateBrief:
+		case "kb", "roleBrief", "taskRefs", "taskArtifacts", KindBoardBrief, KindGewerkBrief, KindStateBrief:
 			for _, d := range l.Docs {
 				if seen[d.Path] {
 					continue
@@ -271,6 +271,8 @@ func kindHeading(kind string) string {
 		return "Verweise aus der Aufgabe"
 	case "lastRejection":
 		return "Rückweisung"
+	case "taskArtifacts":
+		return "Ergebnisse früherer Läufe"
 	}
 	return kind
 }

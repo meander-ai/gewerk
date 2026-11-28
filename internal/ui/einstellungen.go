@@ -250,7 +250,7 @@ func plural(n int, ein, viele string) string {
 }
 
 // layerTypen ist die Gedächtnisstütze auf der Agentenseite.
-var layerTypen = []string{"kb", "workflow", "roleBrief", "taskSections", "taskRefs", "lastRejection"}
+var layerTypen = []string{"kb", "workflow", "roleBrief", "taskSections", "taskRefs", "lastRejection", "taskArtifacts"}
 
 // vorlagen sind die Startpunkte für neue Einträge. Sie stehen hier und nicht
 // in der Seite: welches JSON gültig ist, weiß der Server.

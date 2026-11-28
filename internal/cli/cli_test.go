@@ -1898,3 +1898,67 @@ func TestRunnersUpdateIstNichtAgentensichtbar(t *testing.T) {
 		}
 	}
 }
+
+// TestTaskArtifactsLayer: die Übergabe aus §4.8. Eine Rolle ohne jeden Scope
+// bekommt die Ergebnisdatei der eigenen Aufgabe in den Kontext — nicht die
+// einer anderen Aufgabe, und keinen Befund einer fremden Perspektive (deny
+// aus ADR 0012 gilt weiter).
+func TestTaskArtifactsLayer(t *testing.T) {
+	root := fanoutProject(t)
+	cfg := strings.Replace(fanoutCfg,
+		`"dev":{"grant":["weit"],"commands":["task.move","next"]},`,
+		`"dev":{"grant":["weit"],"commands":["task.move","next"]},
+   "richter":{"commands":["next"],
+          "layers":[{"type":"taskArtifacts","paths":["umsetzung.md","review.*.md"]}]},`, 1)
+	cfg = strings.Replace(cfg, `"sec":{"grant":["weit"],"commands":["task.move","next"],
+          "layers":[{"type":"kb","paths":[".gewerk/tasks/**/review.*.md"]}]},`,
+		`"sec":{"grant":["weit"],"commands":["task.move","next"],
+          "layers":[{"type":"taskArtifacts","paths":["review.*.md"]}]},`, 1)
+	if strings.Count(cfg, `"type":"taskArtifacts"`) != 2 {
+		t.Fatalf("die Testconfig ist nicht umgebaut:\n%s", cfg)
+	}
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, brand.Dir, "tasks")
+	for p, body := range map[string]string{
+		"104/umsetzung.md": "UMSETZUNG-104\n",
+		"7/umsetzung.md":   "UMSETZUNG-7\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, p), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	befund(t, root, "sec", "GEHEIM-SEC\n")
+	befund(t, root, "a11y", "GEHEIM-A11Y\n")
+
+	_, ctx, errb := run(t, root, "context", "--task", "104", "--role", "richter")
+	if !strings.Contains(ctx, "UMSETZUNG-104") {
+		t.Fatalf("die eigene Ergebnisdatei fehlt ohne Scope:\n%s%s", ctx, errb)
+	}
+	if strings.Contains(ctx, "UMSETZUNG-7") {
+		t.Error("die Ergebnisdatei einer anderen Aufgabe steht im Kontext")
+	}
+
+	_, ctx, _ = run(t, root, "context", "--task", "104", "--role", "sec")
+	if strings.Contains(ctx, "GEHEIM-A11Y") {
+		t.Fatalf("Ankereffekt über taskArtifacts:\n%s", ctx)
+	}
+	if !strings.Contains(ctx, "GEHEIM-SEC") {
+		t.Errorf("der eigene Befund fehlt:\n%s", ctx)
+	}
+
+	// Ein Pfad statt eines Namens ist eine ungültige Config.
+	bad := strings.Replace(cfg, `"paths":["umsetzung.md","review.*.md"]`, `"paths":["../7/umsetzung.md"]`, 1)
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(bad), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, errb := run(t, root, "context", "--task", "104", "--role", "richter"); c == 0 {
+		t.Error("ein Pfad in taskArtifacts wurde angenommen")
+	} else if !strings.Contains(errb, "Dateinamen") {
+		t.Errorf("Begründung fehlt: %s", errb)
+	}
+}
