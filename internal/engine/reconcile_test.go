@@ -58,7 +58,7 @@ func TestReconcileFindetUnberuehrteKarte(t *testing.T) {
 	}
 	handedit(t, p, "104", "done")
 
-	rep, err := p.Reconcile(false, Human())
+	rep, err := p.Reconcile(false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestReconcilePruefungSchreibtNichts(t *testing.T) {
 	}
 	logBefore := snapshot(t, p.Dir("events"))
 
-	if _, err := p.Reconcile(false, Human()); err != nil {
+	if _, err := p.Reconcile(false); err != nil {
 		t.Fatal(err)
 	}
 	after, err := os.ReadFile(path)
@@ -119,7 +119,7 @@ func TestReconcileSaugtAuf(t *testing.T) {
 	}
 	handedit(t, p, "104", "done")
 
-	rep, err := p.Reconcile(true, Human())
+	rep, err := p.Reconcile(true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,6 +154,33 @@ func TestReconcileSaugtAuf(t *testing.T) {
 	}
 }
 
+// TestReconcileSchreibtImmerHuman: §6 nennt den Akteur wörtlich, und zwar
+// unabhängig davon, wer nachgesehen hat. Deshalb nimmt `Reconcile` keinen
+// Akteur an — eine Rolle, die das Kommando aufrufen darf, schreibt trotzdem
+// `actor: human` und keine `acting_as`-Relation (ADR 0019).
+func TestReconcileSchreibtImmerHuman(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("104", "OAuth Refresh", Actor{Name: "dev", Role: "dev"}); err != nil {
+		t.Fatal(err)
+	}
+	handedit(t, p, "104", "done")
+	if _, err := p.Reconcile(true); err != nil {
+		t.Fatal(err)
+	}
+	evs := driftEvents(t, p)
+	if len(evs) != 1 {
+		t.Fatalf("%d Ereignisse", len(evs))
+	}
+	if evs[0].Attrs["actor"] != "human" {
+		t.Fatalf("actor = %v", evs[0].Attrs["actor"])
+	}
+	for _, r := range evs[0].Rel {
+		if r.Qualifier == "acting_as" {
+			t.Fatalf("die Abweichung wurde einer Rolle zugeschrieben: %+v", evs[0].Rel)
+		}
+	}
+}
+
 // TestReconcileIstIdempotent: das Kommando läuft in `pre-commit`, also oft.
 // Zählte es dieselbe Hand-Änderung jedes Mal mit, wäre die Kennzahl aus §6
 // "wie oft lief reconcile" und nicht "wie oft wurde am Prozess vorbeigearbeitet".
@@ -165,14 +192,14 @@ func TestReconcileIstIdempotent(t *testing.T) {
 	handedit(t, p, "104", "done")
 
 	for i := 0; i < 3; i++ {
-		if _, err := p.Reconcile(true, Human()); err != nil {
+		if _, err := p.Reconcile(true); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if n := len(driftEvents(t, p)); n != 1 {
 		t.Fatalf("%d Ereignisse nach drei Durchläufen", n)
 	}
-	rep, err := p.Reconcile(false, Human())
+	rep, err := p.Reconcile(false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +231,7 @@ func TestReconcileMeldetWasEsNichtAufloest(t *testing.T) {
 	// Datei mit kaputtem Frontmatter.
 	writeFile(t, filepath.Join(p.TasksDir(), "9-kaputt.md"), "kein frontmatter\n")
 
-	rep, err := p.Reconcile(true, Human())
+	rep, err := p.Reconcile(true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +284,7 @@ func TestReconcileLaesstMetaInRuhe(t *testing.T) {
 		"  zebra: letztes\n  # gehört dem Nutzer\n  alpha: erstes\n---\n\n## Beschreibung\n\nText.\n"
 	writeFile(t, tk.Path, src)
 
-	if _, err := p.Reconcile(true, Human()); err != nil {
+	if _, err := p.Reconcile(true); err != nil {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(tk.Path)
@@ -273,7 +300,7 @@ func TestReconcileLaesstMetaInRuhe(t *testing.T) {
 // TestReconcileOhneAufgaben: ein frisches Projekt ist in Ordnung.
 func TestReconcileOhneAufgaben(t *testing.T) {
 	p := setup(t, "")
-	rep, err := p.Reconcile(false, Human())
+	rep, err := p.Reconcile(false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +319,7 @@ func TestReconcileReihenfolge(t *testing.T) {
 		}
 		handedit(t, p, id, "done")
 	}
-	rep, err := p.Reconcile(false, Human())
+	rep, err := p.Reconcile(false)
 	if err != nil {
 		t.Fatal(err)
 	}

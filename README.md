@@ -486,6 +486,12 @@ Aufgabe im Log ohne Datei, eine Datei ohne Eintrag im Log, ein kaputtes
 Frontmatter, zwei Dateien mit derselben Kennung. Dafür gibt es keine Antwort,
 die ein Kommando geben kann.
 
+Für den zweiten Fall gibt es heute auch keinen Ausweg: `task create` legt eine
+neue Datei an und überschreibt eine vorhandene samt ihrer Prosa. Wer ein Board
+als Dateien mitbringt, braucht dafür erst ein Kommando, das eine vorhandene
+Datei annimmt — es steht als offener Punkt in
+[ADR 0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md).
+
 ## Das Board im Browser
 
 ```sh

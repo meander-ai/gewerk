@@ -18,7 +18,7 @@ import (
 // der Unterschied zwischen "ich habe nachgesehen" und "es ist in Ordnung":
 // ein Gate, das bei Befund mit 0 endet, ist kein Gate.
 func doReconcile(c *Ctx, a Args) (any, error) {
-	rep, err := c.Project.Reconcile(a.Flag("write"), c.Actor)
+	rep, err := c.Project.Reconcile(a.Flag("write"))
 	if err != nil {
 		return nil, err
 	}

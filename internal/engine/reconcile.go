@@ -97,7 +97,7 @@ func (r *ReconcileReport) Fixed() int { return len(r.Findings) - r.Open() }
 // Aufgesogen wird in genau einer Richtung: das Log ist die Wahrheit
 // (Invariante 2), die Datei folgt. Aus dem Frontmatter einen Zug zu machen
 // wäre ein Weg, die Gates zu umgehen — siehe ADR 0019.
-func (p *Project) Reconcile(write bool, actor Actor) (*ReconcileReport, error) {
+func (p *Project) Reconcile(write bool) (*ReconcileReport, error) {
 	board, err := p.Board()
 	if err != nil {
 		return nil, err
@@ -124,7 +124,7 @@ func (p *Project) Reconcile(write bool, actor Actor) (*ReconcileReport, error) {
 		f := Finding{Task: pt.ID, Kind: DriftCache, Cached: t.State,
 			Actual: pt.State, Path: relPath(p.Root, t.Path)}
 		if write {
-			if err := p.absorb(&f, t, pt, actor); err != nil {
+			if err := p.absorb(&f, t, pt); err != nil {
 				return nil, err
 			}
 		}
@@ -144,8 +144,11 @@ func (p *Project) Reconcile(write bool, actor Actor) (*ReconcileReport, error) {
 		rep.Checked++
 		rep.Findings = append(rep.Findings, Finding{
 			Task: id, Kind: DriftUntracked, Cached: files[id].State,
-			Path:   relPath(p.Root, files[id].Path),
-			Detail: fmt.Sprintf("nur im Frontmatter vorhanden; `%s task create %s` legt sie im Log an", brand.Name, id),
+			Path: relPath(p.Root, files[id].Path),
+			// Kein Hinweis auf `task create`: das legt eine neue Datei an
+			// und überschriebe diese samt ihrer Prosa. Eine vorhandene
+			// Datei ins Log aufzunehmen kann heute kein Kommando.
+			Detail: fmt.Sprintf("nur im Frontmatter vorhanden; `%s task create` würde die Datei überschreiben", brand.Name),
 		})
 	}
 	rep.Findings = append(rep.Findings, broken...)
@@ -158,8 +161,12 @@ func (p *Project) Reconcile(write bool, actor Actor) (*ReconcileReport, error) {
 // dazwischen ab, steht die Abweichung im Log und die Datei hinkt weiter
 // hinterher — der nächste Aufruf räumt das auf. Andersherum wäre die
 // Hand-Änderung verschwunden, ohne dass sie je gezählt wurde.
-func (p *Project) absorb(f *Finding, t *task.Task, pt *projection.Task, actor Actor) error {
-	ev, err := p.logDrift(pt.ID, t.State, pt.State, actor)
+func (p *Project) absorb(f *Finding, t *task.Task, pt *projection.Task) error {
+	// §6 nennt den Akteur wörtlich: `actor: human`. Und zwar unabhängig
+	// davon, wer nachgesehen hat — die Änderung ist irgendwann zwischen zwei
+	// Läufen geschehen, und wer sie findet, ist nicht, wer sie gemacht hat.
+	// Deshalb nimmt dieses Kommando gar keinen Akteur an (ADR 0019).
+	ev, err := p.logDrift(pt.ID, t.State, pt.State, Human())
 	if err != nil {
 		return err
 	}

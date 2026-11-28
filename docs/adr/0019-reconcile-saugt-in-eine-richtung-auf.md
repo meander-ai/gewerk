@@ -84,7 +84,7 @@ etwas über dieselbe Aufgabe, und zwar etwas Verschiedenes (`cache`). Die
 | Befund | Warum kein Kommando das auflöst |
 |---|---|
 | `missing_file` | Die Datei trägt Prosa. Sie ist das einzige im System, was nicht aus dem Log wiederherstellbar ist; ein erzeugter Rumpf wäre eine Behauptung. |
-| `untracked` | Eine Datei ohne Eintrag im Log beschreibt eine Aufgabe, die es im Prozess nie gab. `task create` ist der Weg, und der ist eine Entscheidung. |
+| `untracked` | Eine Datei ohne Eintrag im Log beschreibt eine Aufgabe, die es im Prozess nie gab. Und es gibt heute **keinen** Weg, sie aufzunehmen: `task create` legt eine neue Datei an und überschreibt die vorhandene samt Prosa (siehe unten). |
 | `unreadable` | Ein kaputtes Frontmatter ist ein Fehler in der Datei, keine Abweichung. |
 | `ambiguous` | Zwei Dateien mit derselben Kennung: welche gilt, kann niemand außer dem Autor sagen. |
 
@@ -103,6 +103,10 @@ wer `reconcile` aufgerufen hat. Der Grund ist, dass es keinen Aufrufkontext
 gibt: die Änderung ist irgendwann zwischen zwei Läufen geschehen, und wer
 nachsieht, ist nicht, wer geändert hat. `prepare()` trägt weiter den Akteur
 seines Aufrufs ein; dort gibt es diesen Kontext.
+
+Damit das keine Frage der Sorgfalt bleibt, nimmt `Reconcile()` **keinen**
+Akteur an. Ein Kommando, das einen annimmt und dann verwirft, schreibt beim
+nächsten Umbau doch den Aufrufer hinein.
 
 Beide schreiben das Ereignis über eine Stelle (`logDrift`). Zwei Schreiber
 desselben Typs laufen auseinander, und `stats` zählt diese Ereignisse: die
@@ -143,6 +147,14 @@ reicht alles andere Byte für Byte durch — dieselbe Entscheidung wie in
   tut das. Das ist eine Ungleichheit, die bleibt, bis `Save()` ebenfalls über
   `Front` schreibt. Sie hier mitzuerledigen hätte jeden Schreibpfad des Kerns
   berührt, und das ist eine andere Änderung als dieses Kommando.
+- **Offen und nicht von diesem Kommando zu lösen:** eine vorhandene Datei ins
+  Log aufzunehmen geht nicht. `engine.Create` prüft nur, ob die Aufgabe im Log
+  steht, und schreibt die Datei dann über `Save()` — eine von Hand
+  geschriebene Datei verliert dabei Prosa und `meta:`-Block. Für ein Projekt,
+  das seine Karten als Dateien mitbringt, bleibt `reconcile` damit rot, ohne
+  dass es einen vorgesehenen Ausweg gibt. Das ist eine eigene Entscheidung
+  (ein `task adopt`, oder ein `create`, das eine vorhandene Datei annimmt
+  statt sie zu überschreiben) und gehört in ein eigenes ADR.
 - `reconcile` ist `agentVisible: false`. §6 handelt von Hand-Änderungen an
   Dateien; ein Agent, der sie aufsaugen dürfte, bekäme einen Weg, seinen
   eigenen Zug am Prozess vorbei zu beglaubigen.
