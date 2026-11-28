@@ -26,10 +26,16 @@ var Timeout = 10 * time.Minute
 
 // Request ist die Eingabe eines Gates (§4.3).
 type Request struct {
-	Task         any           `json:"task"`
-	From         string        `json:"from"`
-	To           string        `json:"to"`
-	Workspace    string        `json:"workspace"`
+	Task any    `json:"task"`
+	From string `json:"from"`
+	To   string `json:"to"`
+	// Workspace ist, wo der Code liegt — unter Isolation der Worktree des
+	// Laufs, der übergibt (ADR 0013). Dort läuft ein `cmd`-Gate: `go test`
+	// an der Wurzel prüfte den alten Stand, nicht die Arbeit.
+	Workspace string `json:"workspace"`
+	// Root ist, wo der Zustand liegt: Aufgaben, Artefakte, Log. Bleibt bei
+	// Isolation die Projektwurzel.
+	Root         string        `json:"root"`
 	EventLogTail []event.Event `json:"event_log_tail"`
 
 	// Transition ist die Kante, an der geprüft wird. Ein Quorum-Gate braucht
@@ -119,4 +125,14 @@ func taskID(t any) string {
 		return v.TaskID()
 	}
 	return ""
+}
+
+// root ist der Ort des Zustands. Fehlt er, ist es der Arbeitsbereich — ohne
+// Isolation sind beide dasselbe, und so bleibt eine Anfrage, die nur
+// `workspace` kennt, gültig.
+func (r Request) root() string {
+	if r.Root != "" {
+		return r.Root
+	}
+	return r.Workspace
 }

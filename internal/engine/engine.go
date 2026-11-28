@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/easyt1ger/gewerk/internal/brand"
@@ -333,7 +334,7 @@ func (p *Project) prepare(id string, actor Actor) (*step, error) {
 		s.drift = fmt.Sprintf("keine Task-Datei zu %s gefunden: %v", id, loadErr)
 	}
 
-	s.req = gate.Request{From: cur.State, Workspace: p.Root}
+	s.req = gate.Request{From: cur.State, Root: p.Root, Workspace: p.codeWorkspace()}
 	if t != nil {
 		s.req.Task = map[string]any{
 			"id": t.ID, "title": t.Title, "state": cur.State,
@@ -510,4 +511,27 @@ func brokenError(err error) *Error {
 	}
 	return &Error{Code: CodeGateBroken, Message: err.Error(),
 		Hint: "das Gate selbst ist fehlerhaft, nicht die Aufgabe"}
+}
+
+// codeWorkspace ist der Stand, über den Gates und Richter urteilen.
+//
+// Ohne Isolation die Wurzel. Mit Isolation übergibt ein Agent aus seinem
+// Worktree heraus, und der Runner hat GEWERK_WORKSPACE gesetzt (ADR 0013).
+// Angenommen wird der Wert nur, wenn er im Projekt liegt — die Config lässt
+// Worktrees ohnehin nur dort zu. Ein beliebiges Verzeichnis aus der Umgebung
+// wäre ein Weg, ein `cmd`-Gate woanders laufen zu lassen als dort, wo
+// gearbeitet wurde.
+func (p *Project) codeWorkspace() string {
+	ws := os.Getenv("GEWERK_WORKSPACE")
+	if ws == "" {
+		return p.Root
+	}
+	ws = filepath.Clean(ws)
+	if st, err := os.Stat(ws); err != nil || !st.IsDir() {
+		return p.Root
+	}
+	if ws == p.Root || strings.HasPrefix(ws, p.Root+string(filepath.Separator)) {
+		return ws
+	}
+	return p.Root
 }

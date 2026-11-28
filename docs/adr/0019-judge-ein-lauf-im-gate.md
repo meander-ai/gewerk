@@ -127,10 +127,6 @@ teurer Reviewer nicht unbemerkt das Task-Budget sprengt". Ja:
   heraus, also in einer eigenen Gruppe. Wird der äußere Lauf mit SIGKILL
   beendet, stirbt das `gewerk`, das den Richter überwacht — der Richter läuft
   bis zu seinem natürlichen Ende weiter, ohne Timeout.
-- **Gates prüfen an der Wurzel, der Richter nicht.** ADR 0013 lässt Gates an
-  der Wurzel laufen. Der Richter bekommt dagegen den Arbeitsbereich des
-  Akteurs (`GEWERK_WORKSPACE`), denn unter Isolation läge an der Wurzel der
-  alte Stand. Für `cmd`-Gates unter Isolation gilt das noch nicht.
 - **Aus der UI blockiert der Richter den Knopf.** `task advance` im Browser
   wartet, bis der Richter geurteilt hat. Der UI-Server setzt keine
   Zeitgrenze, abgebrochen wird also nichts — es dauert nur.

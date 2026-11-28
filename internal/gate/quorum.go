@@ -36,7 +36,7 @@ func runQuorum(g config.Gate, tr config.Transition, req Request) (Result, error)
 		return Result{}, fmt.Errorf("gate %q: kein Artefaktverzeichnis in der Eingabe", g.ID())
 	}
 
-	verdicts := Tally(g, tr, req.Workspace, dir)
+	verdicts := Tally(g, tr, req.root(), dir)
 	have, rejected := 0, []string{}
 	var missing []string
 	for _, v := range verdicts {

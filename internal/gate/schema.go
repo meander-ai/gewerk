@@ -24,7 +24,7 @@ func runSchema(g config.Gate, req Request) (Result, error) {
 		res.Reason = "keine Task-Datei — ohne sie gibt es keine Struktur zu prüfen"
 		return res, nil
 	}
-	raw, err := os.ReadFile(filepath.Join(req.Workspace, rel))
+	raw, err := os.ReadFile(filepath.Join(req.root(), rel))
 	if err != nil {
 		res.Reason = fmt.Sprintf("%s nicht lesbar: %v", rel, err)
 		return res, nil

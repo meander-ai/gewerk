@@ -94,12 +94,7 @@ func (p *Project) runJudge(s *step, tr *config.Transition, g config.Gate, actor 
 
 	// Der Stand, über den geurteilt wird: wo der Akteur gearbeitet hat. Unter
 	// Isolation ist das der Worktree; die Wurzel wäre der alte Stand.
-	workspace := p.Root
-	if ws := os.Getenv("GEWERK_WORKSPACE"); ws != "" {
-		if st, err := os.Stat(ws); err == nil && st.IsDir() {
-			workspace = ws
-		}
-	}
+	workspace := s.req.Workspace
 
 	rr, err := Judge(p, JudgeCall{
 		Task: s.id, Role: g.Role, State: tr.From, Gate: g,

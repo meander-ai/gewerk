@@ -30,7 +30,7 @@ func runArtifact(g config.Gate, req Request) (Result, error) {
 		return Result{}, fmt.Errorf("gate %q: kein Artefaktverzeichnis in der Eingabe", g.ID())
 	}
 	rel := filepath.Join(dir, g.Artifact)
-	path := filepath.Join(req.Workspace, rel)
+	path := filepath.Join(req.root(), rel)
 
 	raw, err := os.ReadFile(path)
 	if err != nil {

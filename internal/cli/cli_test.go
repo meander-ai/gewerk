@@ -1999,3 +1999,47 @@ func TestSchemaGateMitDerVorlage(t *testing.T) {
 		t.Fatalf("ausgefüllte Aufgabe abgewiesen: %s", errb)
 	}
 }
+
+// TestCmdGateLaeuftImArbeitsbereich: unter Isolation übergibt ein Agent aus
+// seinem Worktree. Ein `cmd`-Gate an der Wurzel prüfte den alten Stand —
+// es muss dort laufen, wo gearbeitet wurde. Aber nur dort: ein beliebiges
+// Verzeichnis aus der Umgebung zählt nicht.
+func TestCmdGateLaeuftImArbeitsbereich(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	cfg := `{"version":1,"board":{"states":["backlog","doing","done"]},
+	  "transitions":[{"from":"backlog","to":"doing"},
+	    {"from":"doing","to":"done","gates":[{"name":"stand","run":"test -f arbeit.txt"}]}],
+	  "roles":{"dev":{"commands":["next"],"isolation":{"type":"worktree"}}}}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run(t, root, "task", "create", "1", "Probe")
+	run(t, root, "task", "move", "1", "doing")
+
+	// Der Worktree liegt dort, wo die Rolle ihn für Aufgabe 1 hätte. Nur
+	// dort liegt die Arbeit.
+	wt := filepath.Join(root, ".worktrees", "1")
+	if err := os.MkdirAll(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wt, "arbeit.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Ein fremdes Verzeichnis mit derselben Datei wird nicht angenommen.
+	fremd := t.TempDir()
+	os.WriteFile(filepath.Join(fremd, "arbeit.txt"), []byte("x"), 0o644)
+	t.Setenv("GEWERK_WORKSPACE", fremd)
+	if c, _, _ := run(t, root, "task", "move", "1", "done"); c == 0 {
+		t.Fatal("ein fremdes Verzeichnis aus der Umgebung wurde als Arbeitsbereich genommen")
+	}
+
+	t.Setenv("GEWERK_WORKSPACE", wt)
+	if c, _, errb := run(t, root, "task", "move", "1", "done"); c != 0 {
+		t.Fatalf("das Gate lief nicht im Worktree: %s", errb)
+	}
+}
