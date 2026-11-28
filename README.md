@@ -408,6 +408,41 @@ Beide Kommandos sind Menschen vorbehalten (`agentVisible: false`). Das Board ist
 der Vertrag, unter dem Agenten arbeiten; wer ihn ändern darf, arbeitet nicht
 mehr darunter.
 
+## Wenn der Vertrag sich ändert
+
+Der Frontmatter- und der Config-Vertrag tragen eine Version. `migrate` führt
+Dateien von einer älteren auf die aktuelle — es läuft ab Tag eins mit, weil
+eine nicht migrierbare Version das Ende des Projekts wäre (§8):
+
+```sh
+gewerk migrate                # zeigen, was sich ändern würde; Exitcode 1, wenn etwas aussteht
+gewerk migrate --write        # nachführen
+```
+
+```
+$ gewerk migrate
+MIGRATION_PENDING: 2 Dokumente stehen auf einer älteren Schemaversion
+  .gewerk/config.json          0 -> 1: `version: 1` ergänzt
+  .gewerk/tasks/210-...md      0 -> 1: `schema: 1` ergänzt
+  `gewerk migrate --write` führt sie nach
+```
+
+Version 0 heißt „unversioniert": eine Datei, die nie durch die Hand des
+Frameworks ging. Ein von Hand entstandenes Board kommt damit in einem Zug auf
+den Vertrag.
+
+Der `meta:`-Block bleibt dabei unberührt — samt Reihenfolge, Einrückung und
+Kommentaren (Invariante 1). Ein Schritt arbeitet auf dem Dokument, nicht auf
+der Struktur, und was er nicht anfasst, steht hinterher Byte für Byte so da
+([ADR 0020](docs/adr/0020-migrate-schritte-als-daten-dokumente-statt-strukturen.md)).
+
+Ein Schritt führt um genau **eine** Version weiter; der Weg von 1 nach 3 ist die
+Kette 1→2→3. Fehlt ein Glied, wird das gemeldet statt übersprungen. Jedes
+Dokument trägt seine Version selbst — ein Lauf, der abbricht, lässt die übrigen
+Dateien auf der alten Version stehen, und der nächste nimmt genau die übrigen.
+Das Event-Log wird nicht angefasst: es ist append-only, und ein älterer Client
+darf ein neueres Log lesen (§4.4).
+
 ## Wenn jemand am Prozess vorbei arbeitet
 
 Die Task-Datei ist eine Textdatei, und irgendwann schreibt jemand `state: done`
@@ -830,7 +865,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 
 ## Nachschlagen
 
-- **[Glossar](docs/GLOSSAR.md)** — 63 Begriffe: was sie bedeuten, wo sie im
+- **[Glossar](docs/GLOSSAR.md)** — 77 Begriffe: was sie bedeuten, wo sie im
   HANDOVER.md herkommen, und warum sie so geschnitten sind. Samt einer Liste
   der Begriffe, die es bewusst *nicht* gibt.
 
@@ -854,6 +889,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0016](docs/adr/0016-advance-das-gate-entscheidet-wohin.md) — `advance`: das Gate entscheidet, wohin
 - [0017](docs/adr/0017-die-kaskade.md) — die Kaskade: nur die Rolle gewährt, alle anderen verengen
 - [0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md) — `reconcile` saugt in genau eine Richtung auf
+- [0020](docs/adr/0020-migrate-schritte-als-daten-dokumente-statt-strukturen.md) — `migrate`: Schritte als Daten, Dokumente statt Strukturen
 
 ## Offen
 

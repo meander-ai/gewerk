@@ -349,6 +349,21 @@ var commands = []Command{
 		Human:        learnHuman,
 	},
 	{
+		Name:    "migrate",
+		Summary: "führt Task-Dateien und Config auf die aktuelle Schemaversion",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die Dateien wirklich nachführen"},
+		},
+		// Ohne Projekt: `config.Load` lehnt unbekannte Felder ab und würde
+		// eine Config älterer Form abweisen, bevor ein Schritt sie anfassen
+		// könnte — das Kommando wäre genau dann unbenutzbar, wenn es
+		// gebraucht wird. Es sucht die Wurzel selbst.
+		NeedsProject: false,
+		AgentVisible: false,
+		Effect:       doMigrate,
+		Human:        migrateHuman,
+	},
+	{
 		Name:    "reconcile",
 		Summary: "prüft Frontmatter gegen das Log; mit --write saugt es Hand-Änderungen auf",
 		Args: []Arg{
