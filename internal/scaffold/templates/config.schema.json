@@ -116,7 +116,7 @@
                 "run": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Nur für `cmd`: Shell-Zeile, ausgeführt dort, wo gearbeitet wurde — im Projekt, unter Isolation im Worktree des übergebenden Laufs (ADR 0013). Die Gate-Eingabe (§4.3) liegt als JSON auf stdin; zusätzlich sind GEWERK_TASK, GEWERK_FROM, GEWERK_TO und GEWERK_GATE gesetzt."
+                  "description": "Nur für `cmd`: Shell-Zeile, ausgeführt dort, wo gearbeitet wurde — im Projekt, unter Isolation im Worktree des übergebenden Laufs (ADR 0013). Skripte unter .gewerk/ deshalb mit ${root} aufrufen: `sh ${root}/.gewerk/gates/test.sh`. Die Gate-Eingabe (§4.3) liegt als JSON auf stdin; zusätzlich sind GEWERK_TASK, GEWERK_FROM, GEWERK_TO und GEWERK_GATE gesetzt."
                 },
                 "artifact": {
                   "type": "string",

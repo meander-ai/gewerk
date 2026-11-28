@@ -58,8 +58,8 @@ const (
 	// ein Mensch entscheidet, ob mehr ausgegeben wird (ADR 0019).
 	CodeBudgetExhausted = "BUDGET_EXHAUSTED"
 	// CodeDrift: Frontmatter und Log weichen ab (`reconcile --check`).
-	CodeDrift = "DRIFT"
-	CodeInternal        = "INTERNAL"
+	CodeDrift    = "DRIFT"
+	CodeInternal = "INTERNAL"
 )
 
 // Error ist ein Fehler mit Handlungsanweisung (§5.2).

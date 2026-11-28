@@ -11,6 +11,7 @@ package gate
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/easyt1ger/gewerk/internal/config"
@@ -81,16 +82,22 @@ func Run(g config.Gate, req Request) (Result, error) {
 
 func runCmd(g config.Gate, req Request) (Result, error) {
 
+	// Das Gate läuft, wo der Code liegt; seine Skripte liegen aber unter
+	// .gewerk/ an der Wurzel. Im Worktree zeigte `sh .gewerk/gates/x.sh` auf
+	// die eingecheckte Kopie — veraltet oder gar nicht da. Dieselbe Falle wie
+	// bei Runnern, dieselbe Lösung: ${root} (ADR 0013).
 	out, err := proc.Run(proc.Call{
 		Name:    "gate " + strconv.Quote(g.ID()),
-		Command: g.Run,
+		Command: expandPaths(g.Run, req),
 		Dir:     req.Workspace,
 		Stdin:   req,
 		Env: map[string]string{
-			"GEWERK_TASK": taskID(req.Task),
-			"GEWERK_FROM": req.From,
-			"GEWERK_TO":   req.To,
-			"GEWERK_GATE": g.ID(),
+			"GEWERK_TASK":      taskID(req.Task),
+			"GEWERK_FROM":      req.From,
+			"GEWERK_TO":        req.To,
+			"GEWERK_GATE":      g.ID(),
+			"GEWERK_ROOT":      req.root(),
+			"GEWERK_WORKSPACE": req.Workspace,
 		},
 		Timeout: Timeout,
 	})
@@ -135,4 +142,11 @@ func (r Request) root() string {
 		return r.Root
 	}
 	return r.Workspace
+}
+
+// expandPaths setzt ${root} und ${workspace} in die Befehlszeile eines Gates
+// oder Routers ein — wie runner.expandPaths für Runner.
+func expandPaths(cmd string, req Request) string {
+	cmd = strings.ReplaceAll(cmd, "${root}", req.root())
+	return strings.ReplaceAll(cmd, "${workspace}", req.Workspace)
 }

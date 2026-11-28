@@ -66,6 +66,26 @@ Worktree. Jetzt trägt die Gate-Anfrage beides getrennt:
   (ADR 0019). Übernommen aus `GEWERK_WORKSPACE` des übergebenden Laufs, aber
   nur, wenn es im Projekt liegt.
 
+Daraus folgt dieselbe Falle wie bei den Runnern: ein Gate-Skript unter
+`.gewerk/gates/` liegt an der Wurzel, im Worktree nur in der eingecheckten
+Fassung — oder gar nicht. Deshalb gilt `${root}` auch in der Zeile eines
+Gates, und `GEWERK_ROOT` und `GEWERK_WORKSPACE` stehen in seiner Umgebung:
+
+```json
+{"name": "tests", "run": "sh ${root}/.gewerk/gates/npm-test.sh"}
+```
+
+Wer `sh .gewerk/gates/npm-test.sh` schreibt, bekommt unter Isolation eine
+Ablehnung mit Exitcode 127 — sichtbar, nicht still. Der Test dazu arbeitet
+mit einem echten `git worktree`.
+
+Router laufen dagegen an der Wurzel: sie entscheiden über den Weg einer
+Aufgabe, nicht über ihren Code. Wer den Code braucht, findet ihn unter
+`${workspace}`.
+
+Für Gate-Skripte, die das stdin-JSON lesen: `workspace` heißt jetzt „wo
+der Code liegt"; Artefakte und Aufgaben findet ein Skript unter `root`.
+
 ## Zurückführen bleibt Menschensache
 
 §4.9 ist ausdrücklich: „Für v1: Merge zurück ist **nicht** Agentensache."

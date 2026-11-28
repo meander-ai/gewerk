@@ -2058,3 +2058,71 @@ func TestPermitZeigtDenWegZurCLI(t *testing.T) {
 		t.Errorf("kein Hinweis auf die CLI:\n%s", errb)
 	}
 }
+
+// TestGateSkriptUnterIsolation: mit einem echten `git worktree`. Das
+// Gate-Skript liegt nur an der Wurzel, nicht eingecheckt — im Worktree gibt es
+// es nicht. Mit ${root} läuft es und prüft den Code im Worktree; ohne zeigt
+// der Pfad ins Leere, und das muss als Ablehnung sichtbar werden.
+func TestGateSkriptUnterIsolation(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git fehlt")
+	}
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	git := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	os.WriteFile(filepath.Join(root, "README"), []byte("x"), 0o644)
+	git("add", "README")
+	git("commit", "-q", "-m", "init")
+	git("worktree", "add", "-q", ".worktrees/1")
+
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	// Nur an der Wurzel, nicht eingecheckt.
+	os.MkdirAll(filepath.Join(root, brand.Dir, "gates"), 0o755)
+	os.WriteFile(filepath.Join(root, brand.Dir, "gates", "probe.sh"), []byte("test -f arbeit.txt\n"), 0o755)
+	// Die Arbeit liegt nur im Worktree.
+	wt := filepath.Join(root, ".worktrees", "1")
+	os.WriteFile(filepath.Join(wt, "arbeit.txt"), []byte("x"), 0o644)
+
+	cfg := func(gateRun string) {
+		t.Helper()
+		c := `{"version":1,"board":{"states":["backlog","doing","done"]},
+		  "transitions":[{"from":"backlog","to":"doing"},
+		    {"from":"doing","to":"done","gates":[{"name":"probe","run":"` + gateRun + `"}]}]}`
+		if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(c), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Ohne ${root}: das Skript gibt es im Worktree nicht.
+	cfg("sh .gewerk/gates/probe.sh")
+	if c, _, e := run(t, root, "task", "create", "1", "Probe"); c != 0 {
+		t.Fatalf("create: %s", e)
+	}
+	if c, _, e := run(t, root, "task", "move", "1", "doing"); c != 0 {
+		t.Fatalf("move: %s", e)
+	}
+	t.Setenv("GEWERK_WORKSPACE", wt)
+	c, _, errb := run(t, root, "task", "move", "1", "done")
+	if c == 0 {
+		t.Fatal("ein Skript, das im Worktree fehlt, hat bestanden")
+	}
+	if !strings.Contains(errb, "GATE_FAILED") {
+		t.Errorf("der Fehlgriff ist nicht als Ablehnung sichtbar:\n%s", errb)
+	}
+
+	// Mit ${root}: das Skript von der Wurzel, geprüft wird der Worktree.
+	cfg("sh ${root}/.gewerk/gates/probe.sh")
+	if c, _, errb := run(t, root, "task", "move", "1", "done"); c != 0 {
+		t.Fatalf("mit ${root} abgelehnt: %s", errb)
+	}
+}
