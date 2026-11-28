@@ -833,6 +833,21 @@ $ gewerk task show 7
 Das ist HANDOVER.md §2, Invariante 2, und der Grund, warum `internal/projection`
 existiert und nicht erst später dazukommt.
 
+Bekämpft wird der Handedit trotzdem nicht. `gewerk reconcile` nimmt ihn als
+Absicht und versucht ihn als Zug — durch dieselben Gates wie `task move`:
+
+```sh
+$ gewerk reconcile
+7      log ready      datei done       würde zurücksetzen
+       kein Übergang von "ready" nach "done"
+$ gewerk reconcile --write
+7      log ready      datei done       zurückgesetzt
+```
+
+Geht der Zug durch, steht er mit `source: manual_edit` im Log; sonst folgt das
+Frontmatter wieder dem Log. Gezählt wird die Abweichung in beiden Fällen
+([ADR 0020](docs/adr/0020-reconcile-handedits-als-zug.md)).
+
 ## Aufbau
 
 ```
@@ -894,6 +909,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0017](docs/adr/0017-die-kaskade.md) — die Kaskade: nur die Rolle gewährt, alle anderen verengen
 - [0018](docs/adr/0018-der-kaefig.md) — der Käfig: gewerk entscheidet, der Harness setzt durch
 - [0019](docs/adr/0019-judge-ein-lauf-im-gate.md) — judge: ein Lauf im Gate
+- [0020](docs/adr/0020-reconcile-handedits-als-zug.md) — reconcile: ein Handedit ist ein Zug, der durch die Gates muss
 
 ## Offen
 
@@ -909,8 +925,8 @@ unteren Satz; ein Lauf mit größerem Prompt wird zu billig ausgewiesen.
 weitere dünne Datei, die dieselbe Frage stellt. Die Board-UI zeigt `tools`
 und `toolsets` noch nicht; sie stehen nur in der Config.
 
-**Aus §6 nicht gebaut:** `gewerk reconcile`. Die Abweichung wird erkannt und
-als Ereignis festgehalten, aufgesogen wird sie noch nicht.
+**Aus §6 nicht gebaut:** der `pre-commit`-Hook als Netz unter `reconcile`
+(ADR 0020).
 
 **Der Kreis ist durchgelaufen** — mit einem lokalen Modell über Ollama. Der
 Agent schrieb sein Artefakt, rief selbst `gewerk task move` auf, das Gate

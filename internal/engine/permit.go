@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/easyt1ger/gewerk/internal/brand"
 	"github.com/easyt1ger/gewerk/internal/config"
 	"github.com/easyt1ger/gewerk/internal/event"
 	"github.com/easyt1ger/gewerk/internal/scope"
@@ -186,8 +187,7 @@ var verlangt = map[string]string{
 // scope.Set.Why hilft hier nicht, es schweigt genau dann, wenn ein Pfad
 // draußen ist. Die Auskunft entsteht aus Deny.Blocks, RoleRead und
 // ScopeOwners.
-func (p *Project) pathReasons(access scope.Access, subject config.Subject, a Ask) []string {
-	var out []string
+func (p *Project) pathReasons(access scope.Access, subject config.Subject, a Ask) (out []string) {
 	rel := relOf(p.Root, a.Workspace, a.Path)
 
 	if pat, blocked := access.Deny.Blocks(rel); blocked {
@@ -203,6 +203,13 @@ func (p *Project) pathReasons(access scope.Access, subject config.Subject, a Ask
 		echt(filepath.Clean(a.Path)) == echt(filepath.Clean(a.Artifact)) {
 		return nil
 	}
+	// §6, Punkt 2: wer am Zustand vorbeischreiben will, bekommt gesagt, wie
+	// es richtig geht. Agenten korrigieren sich dann meist selbst.
+	defer func() {
+		if len(out) > 0 && schreibende[a.Tool] && strings.HasPrefix(rel, brand.Dir+"/") {
+			out = append(out, "Zustand schreibt nur die CLI: `gewerk task advance <id>` meldet die Arbeit fertig")
+		}
+	}()
 	if !access.Read.Contains(rel) {
 		if p.Config.RoleRead(subject.Role).Contains(rel) {
 			out = append(out, fmt.Sprintf("%s liegt im Scope der Rolle, aber nicht mehr nach der Kaskade in %q", rel, subject.State))

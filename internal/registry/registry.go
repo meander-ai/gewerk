@@ -349,6 +349,20 @@ var commands = []Command{
 		Human:        learnHuman,
 	},
 	{
+		Name:    "reconcile",
+		Summary: "gleicht Frontmatter und Log ab; --write zieht Handedits durch die Gates oder setzt sie zurück",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "ziehen bzw. zurücksetzen; ohne nur berichten"},
+		},
+		NeedsProject: true,
+		// §6: Handedits sind Sache von Menschen. Ein Agent, der seine eigenen
+		// Frontmatter-Änderungen aufsaugen ließe, umginge die CLI mit einem
+		// Umweg über sie.
+		AgentVisible: false,
+		Effect:       doReconcile,
+		Human:        reconcileHuman,
+	},
+	{
 		Name:    "runners.update",
 		Summary: "vergleicht die Runner-Dateien mit der ausgelieferten Fassung; --write übernimmt sie",
 		Args: []Arg{

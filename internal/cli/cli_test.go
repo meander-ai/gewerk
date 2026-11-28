@@ -2043,3 +2043,18 @@ func TestCmdGateLaeuftImArbeitsbereich(t *testing.T) {
 		t.Fatalf("das Gate lief nicht im Worktree: %s", errb)
 	}
 }
+
+// TestPermitZeigtDenWegZurCLI: §6, Punkt 2 — wer am Zustand vorbeischreiben
+// will, erfährt, welches Kommando es richtig macht.
+func TestPermitZeigtDenWegZurCLI(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	c, _, errb := run(t, root, "permit", "--tool", "edit", "--path", ".gewerk/tasks/104-oauth-refresh.md")
+	if c == 0 {
+		t.Fatal("Frontmatter von Hand beschreibbar")
+	}
+	if !strings.Contains(errb, "gewerk task advance") {
+		t.Errorf("kein Hinweis auf die CLI:\n%s", errb)
+	}
+}

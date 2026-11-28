@@ -222,10 +222,17 @@ type MoveResult struct {
 // aufgesogen. Andersherum entstünde ein Zustand im Frontmatter, den das Log
 // nie gesehen hat, und das wäre die Invariante 2 auf den Kopf gestellt.
 func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
+	return p.move(id, to, note, actor, event.SourceCLI)
+}
+
+// move ist Move mit der Herkunft des Zugs. `reconcile` zieht über denselben
+// Weg — dieselben Gates, dasselbe Log —, nur mit source manual_edit.
+func (p *Project) move(id, to, note string, actor Actor, source string) (*MoveResult, error) {
 	s, err := p.prepare(id, actor)
 	if err != nil {
 		return nil, err
 	}
+	s.source = source
 	cur := s.cur.State
 
 	if !p.Config.HasState(to) {
@@ -281,6 +288,8 @@ type step struct {
 	file  *task.Task
 	drift string
 	req   gate.Request
+	// source steht am task_moved-Ereignis; leer heißt cli.
+	source string
 }
 
 // prepare liest den Ist-Zustand und hält eine Abweichung fest.
@@ -396,7 +405,11 @@ func (p *Project) commit(s *step, tr *config.Transition, note string, actor Acto
 
 	res := &MoveResult{Task: s.id, From: tr.From, To: tr.To, Gates: gates, Route: route}
 
-	attrs := map[string]any{"from": tr.From, "to": tr.To, "actor": actor.Name, "source": event.SourceCLI}
+	source := s.source
+	if source == "" {
+		source = event.SourceCLI
+	}
+	attrs := map[string]any{"from": tr.From, "to": tr.To, "actor": actor.Name, "source": source}
 	if note != "" {
 		attrs["note"] = note
 	}
