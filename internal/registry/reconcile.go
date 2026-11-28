@@ -59,7 +59,7 @@ func driftError(rep *engine.ReconcileReport) *engine.Error {
 	case fixable > 0:
 		e.Hint = "die Dateien ließen sich nicht schreiben"
 	default:
-		e.Hint = "diese Befunde löst kein Kommando auf — das Log ist die Wahrheit, die Prosa gehört der Datei"
+		e.Hint = "das Log ist die Wahrheit, die Prosa gehört der Datei — die Zeilen oben sagen, was jeweils fehlt"
 	}
 	if rep.Fixed() > 0 {
 		e.Message = fmt.Sprintf("%s aufgesogen, %s offen",
@@ -99,7 +99,8 @@ func findingLine(f engine.Finding) string {
 	case engine.DriftMissingFile:
 		return fmt.Sprintf("%-6s steht in %q, hat aber keine Datei", f.Task, f.Actual)
 	case engine.DriftUntracked:
-		return fmt.Sprintf("%-6s %s — im Log unbekannt", f.Task, f.Path)
+		return fmt.Sprintf("%-6s %s — im Log unbekannt; `%s task adopt %s` nimmt sie auf",
+			f.Task, f.Path, brand.Name, f.Task)
 	case engine.DriftUnreadable:
 		return fmt.Sprintf("%-6s %s lädt nicht: %s", f.Task, f.Path, f.Detail)
 	case engine.DriftAmbiguous:

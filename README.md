@@ -408,6 +408,47 @@ Beide Kommandos sind Menschen vorbehalten (`agentVisible: false`). Das Board ist
 der Vertrag, unter dem Agenten arbeiten; wer ihn ändern darf, arbeitet nicht
 mehr darunter.
 
+## Ein Board mitbringen
+
+Ein Projekt, das schon Karten als Dateien hat, legt sie ins `tasks`-Verzeichnis
+und hebt sie in einem Zug ins Log:
+
+```sh
+gewerk migrate --write        # Dateien auf den Frontmatter-Vertrag heben
+gewerk task adopt             # ansehen, mit welcher Spalte jede Karte ankommt
+gewerk task adopt --write     # aufnehmen; die Dateien bleiben unberührt
+gewerk reconcile              # still
+```
+
+```
+$ gewerk task adopt
+  210    review       Mitgebracht 210
+         .gewerk/tasks/210-mitgebracht.md
+! 211    gibtsnicht   Mitgebracht 211
+         .gewerk/tasks/211-mitgebracht.md
+         die Datei steht auf "gibtsnicht", und diese Spalte gibt es im Board nicht
+
+2 Dateien fehlen im Log, nichts geschrieben. Mit --write aufnehmen.
+Die eine Zeile mit ! käme so nicht durch.
+Die Spalte kommt aus der Datei; durch ein Gate ist dabei keine gegangen.
+```
+
+Geschrieben wird je Datei ein `task_created` mit `source: manual_edit` — die
+Karte ist entstanden, aber neben dem Prozess, und `gewerk stats` kann das
+unterscheiden. Die Datei selbst wird **nicht** angefasst: Prosa, `meta:`-Block
+und Kommentare bleiben, wie sie sind.
+
+Die Spalte kommt aus dem Frontmatter, nicht vom Anfang des Boards — ein
+mitgebrachtes Board, das vollständig in `backlog` landet, ist kein übernommenes
+Board. Das ist der eine Fall, in dem eine Datei einen Zustand bestimmt, und er
+ist eng begrenzt: nur Menschen (`agentVisible: false`), nur Spalten, die es
+gibt, und nur Karten, über die das Log noch nichts sagt. Danach gilt wieder das
+Log ([ADR 0021](docs/adr/0021-eine-vorhandene-datei-wird-aufgenommen-nicht-ueberschrieben.md)).
+
+`gewerk task create` legt dagegen eine **neue** Aufgabe an und lehnt ab, wenn zu
+der Kennung schon eine Datei liegt — eine vorhandene Datei wird nie
+überschrieben.
+
 ## Wenn der Vertrag sich ändert
 
 Der Frontmatter- und der Config-Vertrag tragen eine Version. `migrate` führt
@@ -486,11 +527,7 @@ Aufgabe im Log ohne Datei, eine Datei ohne Eintrag im Log, ein kaputtes
 Frontmatter, zwei Dateien mit derselben Kennung. Dafür gibt es keine Antwort,
 die ein Kommando geben kann.
 
-Für den zweiten Fall gibt es heute auch keinen Ausweg: `task create` legt eine
-neue Datei an und überschreibt eine vorhandene samt ihrer Prosa. Wer ein Board
-als Dateien mitbringt, braucht dafür erst ein Kommando, das eine vorhandene
-Datei annimmt — es steht als offener Punkt in
-[ADR 0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md).
+Für den zweiten Fall gibt es `task adopt` — siehe unten.
 
 ## Das Board im Browser
 
@@ -872,7 +909,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 
 ## Nachschlagen
 
-- **[Glossar](docs/GLOSSAR.md)** — 77 Begriffe: was sie bedeuten, wo sie im
+- **[Glossar](docs/GLOSSAR.md)** — 78 Begriffe: was sie bedeuten, wo sie im
   HANDOVER.md herkommen, und warum sie so geschnitten sind. Samt einer Liste
   der Begriffe, die es bewusst *nicht* gibt.
 
@@ -897,6 +934,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0017](docs/adr/0017-die-kaskade.md) — die Kaskade: nur die Rolle gewährt, alle anderen verengen
 - [0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md) — `reconcile` saugt in genau eine Richtung auf
 - [0020](docs/adr/0020-migrate-schritte-als-daten-dokumente-statt-strukturen.md) — `migrate`: Schritte als Daten, Dokumente statt Strukturen
+- [0021](docs/adr/0021-eine-vorhandene-datei-wird-aufgenommen-nicht-ueberschrieben.md) — eine vorhandene Datei wird aufgenommen, nicht überschrieben
 
 ## Offen
 

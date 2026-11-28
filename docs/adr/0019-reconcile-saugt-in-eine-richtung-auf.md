@@ -84,7 +84,7 @@ etwas über dieselbe Aufgabe, und zwar etwas Verschiedenes (`cache`). Die
 | Befund | Warum kein Kommando das auflöst |
 |---|---|
 | `missing_file` | Die Datei trägt Prosa. Sie ist das einzige im System, was nicht aus dem Log wiederherstellbar ist; ein erzeugter Rumpf wäre eine Behauptung. |
-| `untracked` | Eine Datei ohne Eintrag im Log beschreibt eine Aufgabe, die es im Prozess nie gab. Und es gibt heute **keinen** Weg, sie aufzunehmen: `task create` legt eine neue Datei an und überschreibt die vorhandene samt Prosa (siehe unten). |
+| `untracked` | Eine Datei ohne Eintrag im Log beschreibt eine Aufgabe, die es im Prozess nie gab. Sie ins Log zu heben ist eine Entscheidung und ein eigener Handgriff: `task adopt` ([ADR 0021](0021-eine-vorhandene-datei-wird-aufgenommen-nicht-ueberschrieben.md)). |
 | `unreadable` | Ein kaputtes Frontmatter ist ein Fehler in der Datei, keine Abweichung. |
 | `ambiguous` | Zwei Dateien mit derselben Kennung: welche gilt, kann niemand außer dem Autor sagen. |
 
@@ -147,14 +147,13 @@ reicht alles andere Byte für Byte durch — dieselbe Entscheidung wie in
   tut das. Das ist eine Ungleichheit, die bleibt, bis `Save()` ebenfalls über
   `Front` schreibt. Sie hier mitzuerledigen hätte jeden Schreibpfad des Kerns
   berührt, und das ist eine andere Änderung als dieses Kommando.
-- **Offen und nicht von diesem Kommando zu lösen:** eine vorhandene Datei ins
-  Log aufzunehmen geht nicht. `engine.Create` prüft nur, ob die Aufgabe im Log
-  steht, und schreibt die Datei dann über `Save()` — eine von Hand
-  geschriebene Datei verliert dabei Prosa und `meta:`-Block. Für ein Projekt,
-  das seine Karten als Dateien mitbringt, bleibt `reconcile` damit rot, ohne
-  dass es einen vorgesehenen Ausweg gibt. Das ist eine eigene Entscheidung
-  (ein `task adopt`, oder ein `create`, das eine vorhandene Datei annimmt
-  statt sie zu überschreiben) und gehört in ein eigenes ADR.
+- **Nachtrag:** der `untracked`-Befund hatte zunächst keinen Ausweg, und der
+  naheliegende zerstörte Arbeit — `engine.Create` prüfte nur das Log und
+  schrieb die Datei über `Save()` neu. Beides ist mit `task adopt` und einer
+  Prüfung in `Create` geregelt
+  ([ADR 0021](0021-eine-vorhandene-datei-wird-aufgenommen-nicht-ueberschrieben.md)).
+  Die Richtungsregel dieses ADRs bleibt unberührt: aufgenommen wird eine Karte
+  genau einmal, solange das Log nichts über sie sagt. Danach gilt das Log.
 - `reconcile` ist `agentVisible: false`. §6 handelt von Hand-Änderungen an
   Dateien; ein Agent, der sie aufsaugen dürfte, bekäme einen Weg, seinen
   eigenen Zug am Prozess vorbei zu beglaubigen.

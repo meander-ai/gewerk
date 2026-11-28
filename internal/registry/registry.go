@@ -235,6 +235,22 @@ var commands = []Command{
 		Human: taskEditHuman,
 	},
 	{
+		Name:    "task.adopt",
+		Summary: "nimmt vorhandene Task-Dateien ins Log auf, ohne sie anzufassen",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Desc: "eine einzelne Aufgabe; ohne Angabe alle, die im Log fehlen"},
+			{Name: "write", Type: TypeFlag, Desc: "die Ereignisse wirklich schreiben"},
+		},
+		NeedsProject: true,
+		// Ein Agent, der eine Datei ins Log heben dürfte, könnte sich eine
+		// Aufgabe in jeder Spalte erfinden — mit `state: done` in der Datei
+		// auch hinter jedem Gate. §4.8: Läufe und Karten gehören dem
+		// Menschen.
+		AgentVisible: false,
+		Effect:       doAdopt,
+		Human:        adoptHuman,
+	},
+	{
 		Name:    "task.show",
 		Summary: "zeigt eine Aufgabe mit ihrem projizierten Zustand",
 		Args: []Arg{

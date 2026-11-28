@@ -58,7 +58,32 @@ func TestMeldungenSindFertigeSaetze(t *testing.T) {
 		{Checked: 2, Written: true, Tasks: []migrate.DocPlan{done(doc)}}} {
 		pruefe(t, migrateHuman(plan))
 	}
+
+	gut := engine.AdoptCandidate{Task: "210", Title: "Mitgebracht", State: "review", Path: "t/210.md"}
+	schlecht := engine.AdoptCandidate{Task: "211", State: "gibtsnicht", Path: "t/211.md",
+		Refused: "die Spalte gibt es nicht"}
+	for _, rep := range []*engine.AdoptReport{
+		{}, {Candidates: []engine.AdoptCandidate{gut}},
+		{Candidates: []engine.AdoptCandidate{gut, gut, schlecht}},
+		{Written: true, Candidates: []engine.AdoptCandidate{angenommen(gut)}},
+		{Written: true, Candidates: []engine.AdoptCandidate{angenommen(gut), angenommen(gut)}},
+	} {
+		pruefe(t, adoptHuman(rep))
+	}
+	for _, rep := range []*engine.AdoptReport{
+		{Written: true, Candidates: []engine.AdoptCandidate{schlecht}},
+		{Written: true, Candidates: []engine.AdoptCandidate{schlecht, schlecht}},
+		{Written: true, Candidates: []engine.AdoptCandidate{angenommen(gut), schlecht}},
+	} {
+		e := refusedError(rep)
+		pruefe(t, e.Message, e.Hint)
+		for _, r := range e.Reasons {
+			pruefe(t, r)
+		}
+	}
 }
+
+func angenommen(c engine.AdoptCandidate) engine.AdoptCandidate { c.Event = "e-1"; return c }
 
 func fixed(f engine.Finding) engine.Finding  { f.Fixed, f.Event = true, "e-1"; return f }
 func done(d migrate.DocPlan) migrate.DocPlan { d.Done = true; return d }

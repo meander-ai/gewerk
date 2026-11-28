@@ -145,10 +145,10 @@ func (p *Project) Reconcile(write bool) (*ReconcileReport, error) {
 		rep.Findings = append(rep.Findings, Finding{
 			Task: id, Kind: DriftUntracked, Cached: files[id].State,
 			Path: relPath(p.Root, files[id].Path),
-			// Kein Hinweis auf `task create`: das legt eine neue Datei an
-			// und überschriebe diese samt ihrer Prosa. Eine vorhandene
-			// Datei ins Log aufzunehmen kann heute kein Kommando.
-			Detail: fmt.Sprintf("nur im Frontmatter vorhanden; `%s task create` würde die Datei überschreiben", brand.Name),
+			// Nicht `task create`: das legt eine *neue* Datei an. Für eine
+			// vorhandene ist `task adopt` der Weg — es schreibt das
+			// Ereignis und lässt die Datei, wie sie ist (ADR 0021).
+			Detail: fmt.Sprintf("nur im Frontmatter vorhanden; `%s task adopt %s` nimmt sie ins Log auf", brand.Name, id),
 		})
 	}
 	rep.Findings = append(rep.Findings, broken...)

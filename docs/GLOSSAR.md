@@ -241,6 +241,19 @@ Aufgesogen wird sie von `gewerk reconcile` (§6), und zwar in genau eine
 Richtung: die Datei folgt dem Log. Aus einem von Hand geschriebenen `state`
 wird kein Zug — das wäre ein Weg um jedes Gate (ADR 0019).
 
+### Aufnehmen (adopt)
+Eine vorhandene Task-Datei ins Log heben: ein `task_created` mit `title` und
+`state` aus dem Frontmatter, `actor: human`, `source: manual_edit`. Die Datei
+wird nicht angefasst.
+
+Der eine Fall, in dem eine Datei einen Zustand **bestimmt** — weil es keine
+Projektion gibt, der sie widerspräche. Aufgenommen wird eine Karte genau
+einmal; danach gilt das Log, und ein Handedit ist wieder eine → Abweichung.
+
+Eng begrenzt: nur Menschen, nur Spalten, die das Board kennt, nur Karten ohne
+Log-Geschichte (ADR 0021). `task create` dagegen legt eine *neue* Aufgabe an
+und lehnt ab, wenn zu der Kennung schon eine Datei liegt.
+
 ### Objekt
 Ein Ding, auf das sich Ereignisse beziehen: `task-104`, `role-dev`, `run-3c1`,
 `gate-tests`. §4.4 nennt als Typen task, role, run, gate, artifact, context.

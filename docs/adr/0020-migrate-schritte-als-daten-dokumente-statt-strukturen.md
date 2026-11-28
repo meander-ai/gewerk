@@ -165,8 +165,8 @@ gemacht, das sich im Nachhinein ändert. Dann wäre es kein Log.
   (§10.2: nicht vorbauen).
 - `migrate` legt keine Aufgaben an und bewegt keine. Eine Datei ohne Eintrag im
   Log bleibt eine Datei ohne Eintrag im Log; das meldet `reconcile` (ADR 0019),
-  und einen Weg, sie aufzunehmen, gibt es dort noch nicht — `task create`
-  würde sie überschreiben.
+  und ins Log hebt sie `task adopt` (ADR 0021) — `migrate` führt Dateien nach,
+  es legt keine Aufgaben an.
 - Ein blockiertes Dokument trägt seinen Grund als Art (`too_new`, `no_path`,
   `unreadable`, `step_failed`, `invalid_result`). Nur wenn jedes blockierte
   Dokument zu neu ist, lautet die Antwort `SCHEMA_TOO_NEW` samt "nimm ein

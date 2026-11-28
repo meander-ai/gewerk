@@ -182,6 +182,22 @@ func (p *Project) Create(id, title string, actor Actor) (*task.Task, error) {
 			fmt.Sprintf("`%s task show %s` zeigt die vorhandene Aufgabe", brand.Name, id),
 			"task %s existiert bereits", id)
 	}
+	// Eine vorhandene Datei wird nicht überschrieben.
+	//
+	// Die Prüfung über dem Log allein genügte nicht: eine von Hand
+	// geschriebene Datei steht im Log nicht, und `Save()` schriebe sie
+	// kommentarlos neu. Weg wären die Prosa und der `meta:`-Block — das
+	// einzige im System, was nicht aus dem Log wiederherstellbar ist. Der
+	// Weg für so eine Datei ist `task adopt` (ADR 0021).
+	if paths := task.Paths(p.TasksDir(), id); len(paths) > 0 {
+		return nil, &Error{
+			Code: CodeTaskExists,
+			Message: fmt.Sprintf("zu task %s liegt schon eine Datei: %s",
+				id, relPath(p.Root, paths[0])),
+			Hint: fmt.Sprintf("`%s task adopt %s` nimmt sie ins Log auf, ohne sie anzufassen",
+				brand.Name, id),
+		}
+	}
 	if title == "" {
 		title = id
 	}
