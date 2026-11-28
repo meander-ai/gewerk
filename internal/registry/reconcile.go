@@ -14,9 +14,26 @@ type ReconcileView struct {
 }
 
 func doReconcile(c *Ctx, a Args) (any, error) {
+	if a.Flag("check") && a.Flag("write") {
+		return nil, &engine.Error{Code: engine.CodeConfigInvalid,
+			Message: "--check und --write schließen einander aus",
+			Hint:    "--check prüft nur und endet mit Fehler bei einer Abweichung"}
+	}
 	items, err := c.Project.Reconcile(a.Flag("write"), c.Actor)
 	if err != nil {
 		return nil, err
+	}
+	// Für einen pre-commit-Hook (§6, Punkt 3): eine Abweichung ist ein
+	// Fehler, und der Commit hält an, bis jemand `reconcile --write` ruft.
+	if a.Flag("check") && len(items) > 0 {
+		var reasons []string
+		for _, it := range items {
+			reasons = append(reasons, fmt.Sprintf("%s: log %q, datei %q — %s", it.Task, it.Log, it.File, it.Outcome))
+		}
+		return nil, &engine.Error{Code: engine.CodeDrift,
+			Message: fmt.Sprintf("%d Aufgaben weichen vom Log ab", len(items)),
+			Reasons: reasons,
+			Hint:    "`gewerk reconcile --write` zieht sie durch die Gates oder setzt sie zurück"}
 	}
 	return &ReconcileView{Items: items, Write: a.Flag("write")}, nil
 }

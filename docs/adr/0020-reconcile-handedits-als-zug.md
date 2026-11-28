@@ -60,7 +60,12 @@ Werkzeugs unter `.gewerk/` nennt jetzt zusätzlich den richtigen Weg:
 
 ## Was offen bleibt
 
-- **Punkt 3 aus §6, `pre-commit` als Netz darunter,** ist nicht gebaut. Ein
-  Hook, der `gewerk reconcile` ohne `--write` aufruft und bei einer Abweichung
-  abbricht, wäre ein paar Zeilen — aber er gehört dem Nutzer, nicht `init`.
+- **Punkt 3 aus §6, `pre-commit` als Netz darunter:** `gewerk reconcile
+  --check` endet bei einer Abweichung mit `DRIFT`. Der Hook selbst gehört
+  dem Nutzer, nicht `init` — er ist eine Zeile:
+
+  ```sh
+  # .git/hooks/pre-commit
+  exec gewerk reconcile --check
+  ```
 - **Prosa-Edits** sind kein Thema für reconcile: Prosa gehört der Datei.

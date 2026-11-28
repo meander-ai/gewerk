@@ -925,8 +925,9 @@ unteren Satz; ein Lauf mit größerem Prompt wird zu billig ausgewiesen.
 weitere dünne Datei, die dieselbe Frage stellt. Die Board-UI zeigt `tools`
 und `toolsets` noch nicht; sie stehen nur in der Config.
 
-**Aus §6 nicht gebaut:** der `pre-commit`-Hook als Netz unter `reconcile`
-(ADR 0020).
+**Der `pre-commit`-Hook aus §6** wird nicht installiert, er gehört dir:
+`exec gewerk reconcile --check` in `.git/hooks/pre-commit` hält einen Commit
+an, solange Frontmatter und Log abweichen (ADR 0020).
 
 **Der Kreis ist durchgelaufen** — mit einem lokalen Modell über Ollama. Der
 Agent schrieb sein Artefakt, rief selbst `gewerk task move` auf, das Gate

@@ -57,6 +57,8 @@ const (
 	// verbraucht. Kein Urteil über die Aufgabe und kein Defekt des Gates —
 	// ein Mensch entscheidet, ob mehr ausgegeben wird (ADR 0019).
 	CodeBudgetExhausted = "BUDGET_EXHAUSTED"
+	// CodeDrift: Frontmatter und Log weichen ab (`reconcile --check`).
+	CodeDrift = "DRIFT"
 	CodeInternal        = "INTERNAL"
 )
 

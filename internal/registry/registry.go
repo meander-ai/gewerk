@@ -353,6 +353,7 @@ var commands = []Command{
 		Summary: "gleicht Frontmatter und Log ab; --write zieht Handedits durch die Gates oder setzt sie zurück",
 		Args: []Arg{
 			{Name: "write", Type: TypeFlag, Desc: "ziehen bzw. zurücksetzen; ohne nur berichten"},
+			{Name: "check", Type: TypeFlag, Desc: "nur prüfen; endet mit Fehler bei einer Abweichung — für einen pre-commit-Hook"},
 		},
 		NeedsProject: true,
 		// §6: Handedits sind Sache von Menschen. Ein Agent, der seine eigenen

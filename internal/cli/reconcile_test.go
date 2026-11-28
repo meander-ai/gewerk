@@ -138,3 +138,20 @@ func TestReconcileLegtAn(t *testing.T) {
 		t.Fatalf("die Aufgabe ist nicht im Log: %s", e)
 	}
 }
+
+// TestReconcileCheck: für den pre-commit-Hook aus §6, Punkt 3.
+func TestReconcileCheck(t *testing.T) {
+	root := reconcileProject(t)
+	run(t, root, "task", "create", "1", "Probe")
+	if c, _, e := run(t, root, "reconcile", "--check"); c != 0 {
+		t.Fatalf("im Einklang, trotzdem Fehler: %s", e)
+	}
+	handEdit(t, root, "1", "doing")
+	c, _, errb := run(t, root, "reconcile", "--check")
+	if c == 0 || !strings.Contains(errb, "DRIFT") {
+		t.Fatalf("Abweichung nicht gemeldet: %s", errb)
+	}
+	if judgeState(t, root) != "backlog" {
+		t.Error("--check hat gezogen")
+	}
+}
