@@ -126,6 +126,11 @@ func TestRejects(t *testing.T) {
 			"teilen sie Budget und Log",
 		},
 		{
+			"richter mit eigener isolation",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","role":"r","accept":"JA","reject":"NEIN"}]}],"roles":{"r":{"commands":["next"],"isolation":{"type":"worktree"}}}}`,
+			"trägt `isolation`",
+		},
+		{
 			"judge mit unbekannter rolle",
 			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","role":"r","accept":"JA","reject":"NEIN"}]}],"roles":{"x":{"commands":["next"]}}}`,
 			"die es nicht gibt",

@@ -49,7 +49,9 @@ die Aufgabe, `run_finished`.
 
 - **In der Config:** die urteilende Rolle darf nicht in der Ausgangsspalte
   arbeiten (`assign`, Gewerk, Fanout — `RoleActsIn`), und sie darf weder
-  `task.move` noch `task.advance` führen. Ein Richter übergibt nicht.
+  `task.move` noch `task.advance` führen. Ein Richter übergibt nicht. Sie
+  trägt auch keine `isolation`: ein eigener Worktree zeigte ihr einen anderen
+  Stand als den, über den sie urteilt.
 - **Zur Laufzeit:** ist der Akteur des Übergangs die Rolle des Richters,
   ist das Gate defekt. Das ist zugleich die Sperre gegen Rekursion: ein
   Richter, der aus seinem Lauf heraus übergäbe, käme genau dort an.
@@ -124,9 +126,6 @@ teurer Reviewer nicht unbemerkt das Task-Budget sprengt". Ja:
 - **Aus der UI blockiert der Richter den Knopf.** `task advance` im Browser
   wartet, bis der Richter geurteilt hat. Der UI-Server setzt keine
   Zeitgrenze, abgebrochen wird also nichts — es dauert nur.
-- **Ein Richter mit eigener Isolation** bekäme seinen eigenen Worktree statt
-  des Stands, über den er urteilt. Richterrollen sollten keine `isolation`
-  tragen.
 
 ## Nachtrag: der verwaiste Richter
 

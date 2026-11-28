@@ -700,6 +700,11 @@ func (c *Config) validateJudges() error {
 			if !ok {
 				return fmt.Errorf("%s: `judge` nennt die Rolle %q, die es nicht gibt", where, g.Role)
 			}
+			if r.Isolation != nil {
+				// Er urteilt über den Stand dessen, der übergibt. Ein eigener
+				// Worktree zeigte ihm einen anderen.
+				return fmt.Errorf("%s: die urteilende Rolle %q trägt `isolation` — sie bekäme einen eigenen Worktree statt des Stands, über den sie urteilt", where, g.Role)
+			}
 			if c.RoleActsIn(t.From, g.Role) {
 				return fmt.Errorf("%s: %q arbeitet selbst in %q und kann darüber nicht urteilen (§4.3)", where, g.Role, t.From)
 			}
