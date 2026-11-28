@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/event"
-	"github.com/easyt1ger/gewerk/internal/pricing"
-	"github.com/easyt1ger/gewerk/internal/runner"
-	"github.com/easyt1ger/gewerk/internal/usage"
-	"github.com/easyt1ger/gewerk/internal/worktree"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/runner"
+	"github.com/meander-ai/gewerk/internal/usage"
+	"github.com/meander-ai/gewerk/internal/worktree"
 )
 
 // RunResult beschreibt einen ausgeführten Lauf.
@@ -43,7 +43,7 @@ type RunResult struct {
 // Ergebnisdatei verlangt.
 func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) (*RunResult, error) {
 	// Ein Richterlauf bringt seine Kennung mit: das Gate muss die
-	// Urteilsdatei kennen, bevor der Lauf beginnt (ADR 0019).
+	// Urteilsdatei kennen, bevor der Lauf beginnt (ADR 0024).
 	if req.Run == "" {
 		req.Run = mintRunID(req.Task, req.Role, p.now())
 	}

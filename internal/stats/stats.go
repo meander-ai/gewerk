@@ -14,9 +14,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/event"
-	"github.com/easyt1ger/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/pricing"
 )
 
 // SplitRule beschreibt, wie ein Aufruf zugeordnet wird, der mehrere Aufgaben
@@ -114,6 +114,13 @@ type Report struct {
 	// Drift zählt, wie oft am Prozess vorbeigearbeitet wurde (§6).
 	Drift int `json:"drift"`
 
+	// Adopted zählt die Aufgaben, die als vorhandene Datei ins Log gehoben
+	// wurden (`task adopt`, ADR 0021). Sie sind neben dem Prozess entstanden
+	// und haben keine Geschichte vor ihrem ersten Ereignis — ihre
+	// Verweildauer zählt erst ab dem Aufnehmen, und wer die Zahlen liest,
+	// muss wissen, wie viele davon betroffen sind.
+	Adopted int `json:"adopted"`
+
 	Runs       int `json:"runs"`
 	RunsFailed int `json:"runs_failed"`
 
@@ -202,6 +209,9 @@ func Compute(evs []event.Event, cfg *config.Config, table *pricing.Table) Report
 			id := subject(e)
 			if id == "" {
 				continue
+			}
+			if attrString(e, "source") == event.SourceManualEdit {
+				rep.Adopted++
 			}
 			st := attrString(e, "state")
 			entered[st]++
@@ -497,7 +507,7 @@ func sortedCostKeys(m map[costKey]*Cost) []costKey {
 
 // EventCost ist der Betrag eines llm_request-Ereignisses nach der Tabelle.
 //
-// Exportiert für das Budget eines judge-Gates (ADR 0019): dieselbe Rechnung
+// Exportiert für das Budget eines judge-Gates (ADR 0024): dieselbe Rechnung
 // wie in der Auswertung, nicht eine zweite. Fehlt ein Satz, nennt missing,
 // welcher — dann ist der Betrag nicht bekannt, und null wäre gelogen.
 func EventCost(e event.Event, table *pricing.Table) (amount float64, missing []string) {

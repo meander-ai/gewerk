@@ -67,11 +67,9 @@ func (t *Task) UnmarshalYAML(node *yaml.Node) error {
 	if node.Kind != yaml.MappingNode {
 		return fmt.Errorf("frontmatter muss eine Zuordnung sein")
 	}
-	known := map[string]bool{"id": true, "title": true, "state": true, "kb": true,
-		"grant": true, "tools": true, "schema": true, "meta": true}
 	var unknown []string
 	for i := 0; i+1 < len(node.Content); i += 2 {
-		if key := node.Content[i].Value; !known[key] {
+		if key := node.Content[i].Value; !IsSystemField(key) {
 			unknown = append(unknown, key)
 		}
 	}
@@ -164,33 +162,51 @@ func Slug(title string) string {
 	return strings.Trim(s, "-")
 }
 
-// Find sucht die Datei zu einer ID in dir. Der Dateiname trägt einen Slug, die
-// ID ist der Präfix davor.
-func Find(dir, id string) (*Task, error) {
+// Paths nennt die Dateien, die zu einer ID gehören — nach Dateiname, wie
+// `Find` sie sucht.
+//
+// Getrennt von `Find`, weil die Frage "gibt es dazu schon eine Datei?" keine
+// geladene Aufgabe braucht und auch dann beantwortet werden muss, wenn die
+// Datei nicht lädt. Wer eine Datei anlegt, muss sie stellen: eine vorhandene
+// Datei zu überschreiben kostet Prosa, und die steht nirgends sonst.
+func Paths(dir, id string) []string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("task %s nicht gefunden (kein tasks-Verzeichnis)", id)
-		}
-		return nil, err
+		return nil
 	}
-	var names []string
+	var out []string
 	for _, e := range entries {
 		n := e.Name()
 		if e.IsDir() || !strings.HasSuffix(n, ".md") {
 			continue
 		}
 		if n == id+".md" || strings.HasPrefix(n, id+"-") {
-			names = append(names, n)
+			out = append(out, filepath.Join(dir, n))
 		}
 	}
-	sort.Strings(names)
+	sort.Strings(out)
+	return out
+}
+
+// Find sucht die Datei zu einer ID in dir. Der Dateiname trägt einen Slug, die
+// ID ist der Präfix davor.
+func Find(dir, id string) (*Task, error) {
+	if _, err := os.ReadDir(dir); err != nil {
+		if os.IsNotExist(err) {
+			return nil, fmt.Errorf("task %s nicht gefunden (kein tasks-Verzeichnis)", id)
+		}
+		return nil, err
+	}
+	names := Paths(dir, id)
 	switch len(names) {
 	case 0:
 		return nil, fmt.Errorf("task %s nicht gefunden", id)
 	case 1:
-		return Load(filepath.Join(dir, names[0]))
+		return Load(names[0])
 	default:
+		for i, n := range names {
+			names[i] = filepath.Base(n)
+		}
 		return nil, fmt.Errorf("task %s ist mehrdeutig: %s", id, strings.Join(names, ", "))
 	}
 }

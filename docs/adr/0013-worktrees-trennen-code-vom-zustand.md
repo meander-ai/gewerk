@@ -63,7 +63,7 @@ Worktree. Jetzt trägt die Gate-Anfrage beides getrennt:
 - `root` — Aufgaben, Artefakte, Log. Daraus lesen `artifact`, `schema`,
   `quorum`.
 - `workspace` — der Code. Dort läuft `cmd`, und darüber urteilt ein Richter
-  (ADR 0019). Übernommen aus `GEWERK_WORKSPACE` des übergebenden Laufs, aber
+  (ADR 0024). Übernommen aus `GEWERK_WORKSPACE` des übergebenden Laufs, aber
   nur, wenn es im Projekt liegt.
 
 Daraus folgt dieselbe Falle wie bei den Runnern: ein Gate-Skript unter

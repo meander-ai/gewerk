@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/event"
 )
 
 // Epoch ist der Zeitstempel für Anfangswerte von Objektattributen.

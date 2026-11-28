@@ -17,7 +17,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/brand"
 )
 
 // Rates sind die Sätze eines Modells je Bezugsmenge.

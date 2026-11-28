@@ -1,6 +1,6 @@
 package engine
 
-// Das judge-Gate (§4.3, ADR 0019).
+// Das judge-Gate (§4.3, ADR 0024).
 //
 // Ein Richter ist eine andere Rolle, die über die Arbeit urteilt, bevor der
 // Übergang durchgeht. Anders als `cmd` oder `quorum` ist das kein Prozess mit
@@ -11,7 +11,7 @@ package engine
 // §4.8 sagt, ein Mensch löse Läufe aus. Ein judge-Gate weicht davon an genau
 // einer Stelle ab, und nur so weit: der Lauf steht fest in der Config, an
 // einer Kante, für eine Rolle. Kein Agent wählt ihn, keiner kann ihn
-// auslassen. Die Abwägung steht in ADR 0019.
+// auslassen. Die Abwägung steht in ADR 0024.
 
 import (
 	"fmt"
@@ -19,11 +19,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/event"
-	"github.com/easyt1ger/gewerk/internal/gate"
-	"github.com/easyt1ger/gewerk/internal/pricing"
-	"github.com/easyt1ger/gewerk/internal/stats"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/gate"
+	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/stats"
 )
 
 // JudgeCall ist der Auftrag an den Lauf eines Richters.

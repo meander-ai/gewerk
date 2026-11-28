@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/registry"
-	"github.com/easyt1ger/gewerk/internal/scaffold"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/registry"
+	"github.com/meander-ai/gewerk/internal/scaffold"
 )
 
 func server(t *testing.T) (*httptest.Server, string) {

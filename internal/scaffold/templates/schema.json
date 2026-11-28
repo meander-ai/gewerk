@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/easyt1ger/gewerk/task.schema.json",
+  "$id": "https://github.com/meander-ai/gewerk/task.schema.json",
   "title": "gewerk Task-Frontmatter",
   "description": "Der Frontmatter-Vertrag. HANDOVER.md §2, Invariante 1: die Systemfelder gehören dem Framework; eigene Felder gehören ausschließlich unter `meta`.",
   "type": "object",

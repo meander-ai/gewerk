@@ -23,7 +23,7 @@ func TestHelperNested(t *testing.T) {
 
 // TestVerschachtelteGruppeStirbtMit: der äußere Prozess wird nach kurzer
 // Zeit abgebrochen. Der innere Schläfer läuft in seiner eigenen Gruppe und
-// träfe der Kill des Äußeren nicht — er muss trotzdem enden (ADR 0019).
+// träfe der Kill des Äußeren nicht — er muss trotzdem enden (ADR 0024).
 func TestVerschachtelteGruppeStirbtMit(t *testing.T) {
 	exe, err := os.Executable()
 	if err != nil {

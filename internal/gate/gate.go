@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/event"
-	"github.com/easyt1ger/gewerk/internal/proc"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/proc"
 )
 
 // Timeout begrenzt die Laufzeit eines Gates. Ein hängendes Gate blockiert

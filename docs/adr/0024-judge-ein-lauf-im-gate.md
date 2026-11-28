@@ -1,4 +1,4 @@
-# ADR 0019 — judge: ein Lauf im Gate
+# ADR 0024 — judge: ein Lauf im Gate
 
 - Status: akzeptiert
 - Datum: 2026-11-28

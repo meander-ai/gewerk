@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/config"
 )
 
 // runArtifact prüft die Ergebnisdatei eines Laufs.

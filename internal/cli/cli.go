@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/registry"
-	"github.com/easyt1ger/gewerk/internal/ui"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/registry"
+	"github.com/meander-ai/gewerk/internal/ui"
 )
 
 // Version des Programms.
@@ -27,7 +27,7 @@ import (
 // Meilensteinen. Ein Binary, das `board add` noch nicht kennt, sich aber
 // genauso meldet wie eines, das es kennt, kostet den Nutzer die Zeit, die er
 // mit der Suche nach dem Fehler an der falschen Stelle verbringt.
-const Version = "0.16.0"
+const Version = "0.20.0"
 
 // Exitcodes.
 const (

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/brand"
 )
 
 // Dieselbe Lage wie der Käfig-Test in internal/cli: eine Rolle, ein Scope,

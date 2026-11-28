@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/easyt1ger/gewerk/config.schema.json",
+  "$id": "https://github.com/meander-ai/gewerk/config.schema.json",
   "title": "gewerk Projektdefinition",
   "description": "Board, Zustandsübergänge und Gates. Der kanonische Eingang des Systems (HANDOVER.md §4.1, docs/adr/0002).",
   "type": "object",
@@ -111,7 +111,7 @@
                     "schema"
                   ],
                   "default": "cmd",
-                  "description": "Gate-Typ. `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist. `artifact`: prüft die Ergebnisdatei eines Laufs (§4.8). `quorum`: fasst die Ergebnisse mehrerer Perspektiven zusammen (§4.3, §4.9) und setzt einen `fanout` an derselben Kante voraus. `judge`: startet den Lauf einer anderen Rolle, die über die Arbeit urteilt, bevor der Übergang durchgeht (§4.3, ADR 0019). `schema`: prüft, dass die Aufgabendatei die Abschnitte in `sections` mit Inhalt trägt (§4.3); eine leere Checkbox `- [ ]` zählt nicht als Inhalt."
+                  "description": "Gate-Typ. `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist. `artifact`: prüft die Ergebnisdatei eines Laufs (§4.8). `quorum`: fasst die Ergebnisse mehrerer Perspektiven zusammen (§4.3, §4.9) und setzt einen `fanout` an derselben Kante voraus. `judge`: startet den Lauf einer anderen Rolle, die über die Arbeit urteilt, bevor der Übergang durchgeht (§4.3, ADR 0024). `schema`: prüft, dass die Aufgabendatei die Abschnitte in `sections` mit Inhalt trägt (§4.3); eine leere Checkbox `- [ ]` zählt nicht als Inhalt."
                 },
                 "run": {
                   "type": "string",

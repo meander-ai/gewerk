@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/config"
 )
 
 // runSchema prüft die Struktur der Aufgabendatei (§4.3: „`schema(...)` —

@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/config"
 )
 
 // Verdict ist das Urteil einer Perspektive.

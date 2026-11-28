@@ -36,7 +36,7 @@ trap 'rm -f "$stream"' EXIT
 # ist und was gilt; hier steht nur das Mechanische: was zu schreiben und wie zu
 # übergeben ist.
 if [ "${GEWERK_KIND:-}" = "judge" ]; then
-  # Ein Richterlauf (ADR 0019): gestartet von einem judge-Gate, mitten in
+  # Ein Richterlauf (ADR 0024): gestartet von einem judge-Gate, mitten in
   # einem Übergang. Er urteilt und übergibt nicht — ein `advance` aus diesem
   # Lauf heraus wiese gewerk ohnehin ab.
   prompt="Du urteilst als ${GEWERK_ROLE} über Aufgabe ${GEWERK_TASK}, bevor sie

@@ -23,8 +23,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/proc"
-	"github.com/easyt1ger/gewerk/internal/usage"
+	"github.com/meander-ai/gewerk/internal/proc"
+	"github.com/meander-ai/gewerk/internal/usage"
 )
 
 // DefaultTimeout begrenzt einen Lauf. Großzügig, weil ein Agent lange
@@ -77,7 +77,7 @@ type Request struct {
 	Commands []string `json:"commands,omitempty"`
 
 	// Kind ist leer für einen gewöhnlichen Lauf und "judge" für den Lauf
-	// eines Richters (ADR 0019). Der Adapter braucht die Unterscheidung: ein
+	// eines Richters (ADR 0024). Der Adapter braucht die Unterscheidung: ein
 	// Richter schreibt sein Urteil und übergibt nicht.
 	Kind string `json:"kind,omitempty"`
 	// Gate nennt bei einem Richterlauf das Gate, für das er urteilt.

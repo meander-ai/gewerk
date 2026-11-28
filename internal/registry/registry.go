@@ -18,11 +18,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/projection"
-	"github.com/easyt1ger/gewerk/internal/scaffold"
-	"github.com/easyt1ger/gewerk/internal/task"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/scaffold"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // ArgType benennt die Art eines Arguments. Die Typen sind bedeutungstragend:
@@ -235,6 +235,37 @@ var commands = []Command{
 		Human: taskEditHuman,
 	},
 	{
+		Name:    "task.import",
+		Summary: "legt fremde Frontmatter-Felder unter `meta:`, damit die Dateien laden",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die Felder wirklich verschieben"},
+		},
+		// Ohne Projekt wie `migrate`: eine Datei mit Feldern auf oberster
+		// Ebene lädt nicht, und dieses Kommando ist genau das, was man dann
+		// aufruft.
+		NeedsProject: false,
+		// Welche Felder dem Nutzer gehören, entscheidet der Nutzer.
+		AgentVisible: false,
+		Effect:       doImport,
+		Human:        importHuman,
+	},
+	{
+		Name:    "task.adopt",
+		Summary: "nimmt vorhandene Task-Dateien ins Log auf, ohne sie anzufassen",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Desc: "eine einzelne Aufgabe; ohne Angabe alle, die im Log fehlen"},
+			{Name: "write", Type: TypeFlag, Desc: "die Ereignisse wirklich schreiben"},
+		},
+		NeedsProject: true,
+		// Ein Agent, der eine Datei ins Log heben dürfte, könnte sich eine
+		// Aufgabe in jeder Spalte erfinden — mit `state: done` in der Datei
+		// auch hinter jedem Gate. §4.8: Läufe und Karten gehören dem
+		// Menschen.
+		AgentVisible: false,
+		Effect:       doAdopt,
+		Human:        adoptHuman,
+	},
+	{
 		Name:    "task.show",
 		Summary: "zeigt eine Aufgabe mit ihrem projizierten Zustand",
 		Args: []Arg{
@@ -349,16 +380,30 @@ var commands = []Command{
 		Human:        learnHuman,
 	},
 	{
-		Name:    "reconcile",
-		Summary: "gleicht Frontmatter und Log ab; --write zieht Handedits durch die Gates oder setzt sie zurück",
+		Name:    "migrate",
+		Summary: "führt Task-Dateien und Config auf die aktuelle Schemaversion",
 		Args: []Arg{
-			{Name: "write", Type: TypeFlag, Desc: "ziehen bzw. zurücksetzen; ohne nur berichten"},
-			{Name: "check", Type: TypeFlag, Desc: "nur prüfen; endet mit Fehler bei einer Abweichung — für einen pre-commit-Hook"},
+			{Name: "write", Type: TypeFlag, Desc: "die Dateien wirklich nachführen"},
+		},
+		// Ohne Projekt: `config.Load` lehnt unbekannte Felder ab und würde
+		// eine Config älterer Form abweisen, bevor ein Schritt sie anfassen
+		// könnte — das Kommando wäre genau dann unbenutzbar, wenn es
+		// gebraucht wird. Es sucht die Wurzel selbst.
+		NeedsProject: false,
+		AgentVisible: false,
+		Effect:       doMigrate,
+		Human:        migrateHuman,
+	},
+	{
+		Name:    "reconcile",
+		Summary: "prüft Frontmatter gegen das Log; mit --write saugt es Hand-Änderungen auf",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die Abweichung ins Log schreiben und die Dateien nachziehen"},
 		},
 		NeedsProject: true,
-		// §6: Handedits sind Sache von Menschen. Ein Agent, der seine eigenen
-		// Frontmatter-Änderungen aufsaugen ließe, umginge die CLI mit einem
-		// Umweg über sie.
+		// §6 handelt von Hand-Änderungen an Dateien. Ein Agent, der sie
+		// aufsaugen dürfte, bekäme damit einen Weg, seinen eigenen Zug am
+		// Prozess vorbei zu beglaubigen.
 		AgentVisible: false,
 		Effect:       doReconcile,
 		Human:        reconcileHuman,

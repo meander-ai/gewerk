@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/easyt1ger/gewerk/pricing.schema.json",
+  "$id": "https://github.com/meander-ai/gewerk/pricing.schema.json",
   "title": "gewerk Preistabelle",
   "description": "Versionierte Umrechnung von Token in Geld (HANDOVER.md §4.5). Token werden im Event-Log als Fakten festgehalten; diese Tabelle wird erst beim Auswerten herangezogen. Ein `null`-Satz heißt: nicht nachgeschlagen. Die Auswertung rät nicht darüber hinweg, sondern meldet die Lücke.",
   "type": "object",

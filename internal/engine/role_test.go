@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/task"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // mitScopes ist ein Board mit Scopes, aber ohne Rollen — der Ausgangspunkt,

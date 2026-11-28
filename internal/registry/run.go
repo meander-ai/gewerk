@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/runner"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/runner"
 )
 
 func doRun(c *Ctx, a Args) (*engine.RunResult, error) {

@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/brand"
 )
 
-// Das judge-Gate mit einem Probe-Runner statt eines Modells (ADR 0019). Der
+// Das judge-Gate mit einem Probe-Runner statt eines Modells (ADR 0024). Der
 // Richter ist ein Shell-Skript, das sein Verhalten aus JUDGE_MODE liest —
 // Runner erben die Umgebung.
 

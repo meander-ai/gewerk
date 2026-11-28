@@ -12,7 +12,7 @@ package projection
 import (
 	"sort"
 
-	"github.com/easyt1ger/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/event"
 )
 
 // Task ist der projizierte Zustand einer Aufgabe.
@@ -130,6 +130,13 @@ func attrString(ev event.Event, key string) string {
 	}
 	return ""
 }
+
+// LessID ist die Ordnung, in der Aufgaben überall aufgezählt werden.
+//
+// Exportiert, weil nicht jede Liste von Aufgaben aus der Projektion kommt:
+// `reconcile` zählt auch Dateien auf, die im Log nicht stehen, und zwei
+// Ordnungen in einem Bericht wären eine Ordnung zu viel.
+func LessID(a, b string) bool { return lessID(a, b) }
 
 // lessID sortiert IDs numerisch, wo sie mit einer Zahl beginnen ("104" vor
 // "1041", aber auch "9" vor "104"), sonst lexikografisch.

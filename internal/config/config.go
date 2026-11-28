@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/brand"
 )
 
 // Version ist der aktuelle Config-Vertrag.
@@ -194,7 +194,7 @@ const (
 	// zusammen (§4.3, §4.9).
 	GateTypeQuorum = "quorum"
 	// GateTypeJudge startet den Lauf einer anderen Rolle und lässt sie
-	// urteilen (§4.3, ADR 0019).
+	// urteilen (§4.3, ADR 0024).
 	GateTypeJudge = "judge"
 	// GateTypeSchema prüft die Struktur der Aufgabendatei (§4.3).
 	GateTypeSchema = "schema"

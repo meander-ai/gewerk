@@ -125,7 +125,7 @@ func Run(c Call) (Outcome, error) {
 		env = append(env, k+"="+c.Env[k])
 	}
 
-	// Verschachtelte Prozessgruppen (ADR 0019): ein Richter startet aus dem
+	// Verschachtelte Prozessgruppen (ADR 0024): ein Richter startet aus dem
 	// Lauf eines Agenten heraus, in seiner eigenen Gruppe. Wird der äußere
 	// Lauf abgebrochen, trifft der Kill nur dessen Gruppe — der Richter liefe
 	// ohne Zeitgrenze weiter. Deshalb meldet jeder Start seine Gruppe bei

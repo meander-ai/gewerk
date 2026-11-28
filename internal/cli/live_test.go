@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/brand"
 )
 
 // Der Live-Test fährt den ganzen Kreis mit einem echten Modell:

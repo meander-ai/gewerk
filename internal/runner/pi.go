@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/usage"
+	"github.com/meander-ai/gewerk/internal/usage"
 )
 
 // ParsePi liest Pis JSON-Ereignisstrom (`pi --mode json`) und macht daraus

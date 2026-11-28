@@ -14,12 +14,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/event"
-	"github.com/easyt1ger/gewerk/internal/render"
-	"github.com/easyt1ger/gewerk/internal/scope"
-	"github.com/easyt1ger/gewerk/internal/task"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/render"
+	"github.com/meander-ai/gewerk/internal/scope"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // MaxDocBytes begrenzt, wie groß eine einzelne Datei sein darf, die in den

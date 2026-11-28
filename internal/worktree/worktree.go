@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/proc"
+	"github.com/meander-ai/gewerk/internal/proc"
 )
 
 // Timeout begrenzt die Git-Aufrufe. Ein Worktree anzulegen dauert Sekunden;

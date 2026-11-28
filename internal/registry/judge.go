@@ -5,14 +5,14 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/runner"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/runner"
 )
 
 // Das judge-Gate braucht einen Lauf, und einen Lauf vorbereiten — Kontext
 // rendern, Runner auflösen — kann nur dieses Paket. Eingehängt wird beim
 // Laden des Pakets: CLI und UI importieren es beide, keiner kann es
-// vergessen (ADR 0019).
+// vergessen (ADR 0024).
 func init() {
 	engine.Judge = judgeRun
 }

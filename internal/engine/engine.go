@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/event"
-	"github.com/easyt1ger/gewerk/internal/gate"
-	"github.com/easyt1ger/gewerk/internal/projection"
-	"github.com/easyt1ger/gewerk/internal/task"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/gate"
+	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // Fehlercodes. §5.2 verlangt "Fehler mit Handlungsanweisung" — der Code ist
@@ -55,11 +55,30 @@ const (
 	CodeToolDenied = "TOOL_DENIED"
 	// CodeBudgetExhausted: ein judge-Gate hat sein Budget für diese Aufgabe
 	// verbraucht. Kein Urteil über die Aufgabe und kein Defekt des Gates —
-	// ein Mensch entscheidet, ob mehr ausgegeben wird (ADR 0019).
+	// ein Mensch entscheidet, ob mehr ausgegeben wird (ADR 0024).
 	CodeBudgetExhausted = "BUDGET_EXHAUSTED"
-	// CodeDrift: Frontmatter und Log weichen ab (`reconcile --check`).
-	CodeDrift    = "DRIFT"
-	CodeInternal = "INTERNAL"
+	// CodeDrift ist die Antwort von `reconcile`, wenn Befunde stehen bleiben.
+	// Kein Irrtum des Aufrufers, sondern ein Urteil über das Projekt — und
+	// der Exitcode, an dem `pre-commit` und CI das Kommando aufhängen.
+	CodeDrift = "DRIFT"
+	// CodeMigrationPending meldet Dateien, die noch auf einer älteren
+	// Schemaversion stehen (§8).
+	CodeMigrationPending = "MIGRATION_PENDING"
+	// CodeSchemaTooNew meldet das Gegenteil: eine Datei ist neuer als dieses
+	// Programm. Dagegen hilft kein Migrationsschritt, nur ein neues Binary.
+	// Getrennt von MIGRATION_BLOCKED, weil nur hier ein Update die Antwort
+	// ist — "aktualisiere das Programm" auf ein kaputtes Frontmatter zu
+	// antworten schickt den Nutzer an die falsche Stelle.
+	CodeSchemaTooNew = "SCHEMA_TOO_NEW"
+	// CodeSchemaInvalid meldet eine Task-Datei, die auch nach dem Umzug der
+	// Fremdfelder nicht lädt (`task import`). Dann ist es kein Fremdfeld
+	// mehr, sondern ein Schaden in der Datei.
+	CodeSchemaInvalid = "SCHEMA_INVALID"
+	// CodeMigrationBlocked meldet alles andere, was eine Migration aufhält:
+	// eine unlesbare Datei, eine Lücke in den Schritten, ein gescheiterter
+	// Schritt, ein Ergebnis das nicht lädt.
+	CodeMigrationBlocked = "MIGRATION_BLOCKED"
+	CodeInternal         = "INTERNAL"
 )
 
 // Error ist ein Fehler mit Handlungsanweisung (§5.2).
@@ -172,6 +191,22 @@ func (p *Project) Create(id, title string, actor Actor) (*task.Task, error) {
 			fmt.Sprintf("`%s task show %s` zeigt die vorhandene Aufgabe", brand.Name, id),
 			"task %s existiert bereits", id)
 	}
+	// Eine vorhandene Datei wird nicht überschrieben.
+	//
+	// Die Prüfung über dem Log allein genügte nicht: eine von Hand
+	// geschriebene Datei steht im Log nicht, und `Save()` schriebe sie
+	// kommentarlos neu. Weg wären die Prosa und der `meta:`-Block — das
+	// einzige im System, was nicht aus dem Log wiederherstellbar ist. Der
+	// Weg für so eine Datei ist `task adopt` (ADR 0021).
+	if paths := task.Paths(p.TasksDir(), id); len(paths) > 0 {
+		return nil, &Error{
+			Code: CodeTaskExists,
+			Message: fmt.Sprintf("zu task %s liegt schon eine Datei: %s",
+				id, relPath(p.Root, paths[0])),
+			Hint: fmt.Sprintf("`%s task adopt %s` nimmt sie ins Log auf, ohne sie anzufassen",
+				brand.Name, id),
+		}
+	}
 	if title == "" {
 		title = id
 	}
@@ -220,7 +255,7 @@ type MoveResult struct {
 // Schreibreihenfolge: das Event ist der Punkt, ab dem der Übergang gilt. Der
 // Frontmatter-Cache wird danach nachgezogen; schlägt das fehl, ist der
 // Übergang trotzdem geschehen und die Datei hinkt hinterher. Genau diesen Fall
-// sieht §6 vor — er wird als Abweichung gemeldet und später von `reconcile`
+// sieht §6 vor — er wird als Abweichung gemeldet und von `reconcile`
 // aufgesogen. Andersherum entstünde ein Zustand im Frontmatter, den das Log
 // nie gesehen hat, und das wäre die Invariante 2 auf den Kopf gestellt.
 func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
@@ -334,10 +369,10 @@ func (p *Project) prepare(id string, actor Actor) (*step, error) {
 		s.file = t
 		if t.State != cur.State {
 			s.drift = fmt.Sprintf("frontmatter stand auf %q, das Log auf %q — Frontmatter folgt dem Log", t.State, cur.State)
-			if _, err := p.Events.Append(event.TypeDriftDetected, map[string]any{
-				"cached": t.State, "actual": cur.State,
-				"actor": actor.Name, "source": event.SourceManualEdit,
-			}, relFor(id, actor)); err != nil {
+			// Dasselbe Ereignis wie in `reconcile`, geschrieben an einer
+			// Stelle: `stats` zählt es als Kennzahl aus §6, und die darf
+			// nicht davon abhängen, auf welchem Weg die Abweichung auffiel.
+			if _, err := p.logDrift(id, t.State, cur.State, actor); err != nil {
 				fmt.Fprintf(os.Stderr, "warnung: abweichung nicht protokolliert: %v\n", err)
 			}
 		}
@@ -378,7 +413,7 @@ func (p *Project) tryGates(s *step, tr *config.Transition, actor Actor) ([]gate.
 		var err error
 		if g.Type == config.GateTypeJudge {
 			// Ein Richter ist ein Lauf, kein Prozess mit Urteil auf
-			// stdout — das kann nur die Engine (ADR 0019).
+			// stdout — das kann nur die Engine (ADR 0024).
 			gr, err = p.runJudge(s, tr, g, actor)
 		} else {
 			gr, err = gate.Run(g, req)
@@ -432,8 +467,9 @@ func (p *Project) commit(s *step, tr *config.Transition, note string, actor Acto
 	if s.file == nil {
 		return res, nil
 	}
-	// §6: Handedits werden nicht bekämpft, sondern gemeldet. Das Aufsaugen
-	// per `reconcile` ist ein eigener Meilenstein.
+	// §6: Handedits werden nicht bekämpft, sondern gemeldet. Hier folgt der
+	// Cache dem Zug, den dieser Aufruf gerade gemacht hat; eine Abweichung
+	// an einer Aufgabe, die niemand mehr anfasst, findet `reconcile`.
 	s.file.State = tr.To
 	if err := s.file.Save(); err != nil {
 		return nil, err

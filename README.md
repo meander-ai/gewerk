@@ -422,6 +422,163 @@ Beide Kommandos sind Menschen vorbehalten (`agentVisible: false`). Das Board ist
 der Vertrag, unter dem Agenten arbeiten; wer ihn ändern darf, arbeitet nicht
 mehr darunter.
 
+## Ein Board mitbringen
+
+Ein Projekt, das schon Karten als Dateien hat, legt sie ins `tasks`-Verzeichnis
+und hebt sie in vier Schritten ins Log. Jeder beseitigt genau einen Grund:
+
+```sh
+gewerk task import --write    # fremde Frontmatter-Felder unter `meta:` legen
+gewerk migrate --write        # Dateien auf den Frontmatter-Vertrag heben
+gewerk task adopt             # ansehen, mit welcher Spalte jede Karte ankommt
+gewerk task adopt --write     # aufnehmen; die Dateien bleiben unberührt
+gewerk reconcile              # still
+```
+
+Kommen die Karten aus einem anderen Werkzeug, tragen sie ihre Felder dort, wo
+sie sie gewohnt sind — auf der obersten Ebene. Das lehnt das Schema ab
+(Invariante 1), und zwar so gründlich, dass vorher keines der anderen
+Kommandos weiterkommt:
+
+```
+$ gewerk task import
+  210-auth.md                  prioritaet, labels
+
+Eine Datei trägt fremde Felder; nichts geschrieben. Mit --write umziehen.
+Verschoben wird der Wortlaut: Listen, Verschachtelung und Kommentare bleiben.
+```
+
+`task import` beseitigt genau diesen Grund und übersetzt kein Format: es
+benennt nichts um, bildet keine Werte ab und bewegt keine Datei. Die
+Einrückung kommt aus dem vorhandenen `meta:`-Block, nicht aus einer festen
+Zwei — sonst lädt die Datei hinterher nicht
+([ADR 0022](docs/adr/0022-fremdfelder-ziehen-um-das-schema-bleibt.md)).
+
+Was es **nicht** löst: den Dateinamen. `task adopt` verlangt
+`<kennung>-<slug>.md`, weil die Zustandsmaschine die Datei über den Namen
+sucht, und sagt jeweils, wie sie heißen müsste. Das Umbenennen ist ein
+`git mv`.
+
+```
+$ gewerk task adopt
+  210    review       Mitgebracht 210
+         .gewerk/tasks/210-mitgebracht.md
+! 211    gibtsnicht   Mitgebracht 211
+         .gewerk/tasks/211-mitgebracht.md
+         die Datei steht auf "gibtsnicht", und diese Spalte gibt es im Board nicht
+
+2 Dateien fehlen im Log, nichts geschrieben. Mit --write aufnehmen.
+Die eine Zeile mit ! käme so nicht durch.
+Die Spalte kommt aus der Datei; durch ein Gate ist dabei keine gegangen.
+```
+
+Geschrieben wird je Datei ein `task_created` mit `source: manual_edit` — die
+Karte ist entstanden, aber neben dem Prozess. `gewerk stats` zählt diese Karten
+getrennt und sagt dazu, dass ihre Verweildauer erst ab dem Aufnehmen zählt: vor
+ihrem ersten Ereignis haben sie keine Geschichte.
+
+Von der Datei wird höchstens die Zeile `state` angefasst, und nur wenn sie
+fehlt — sonst stünde die Karte sofort als Abweichung da. Prosa, `meta:`-Block
+und Kommentare bleiben, wie sie sind.
+
+Abgelehnt wird, was eine Entscheidung bräuchte: eine Spalte, die das Board
+nicht hat; ein Dateiname, der die Kennung nicht trägt (`oauth.md` mit
+`id: "210"` — die Zustandsmaschine findet die Datei dann nie); eine Datei, die
+nicht lädt (ein eigenes Feld auf oberster Ebene lehnt das Schema ab, es gehört
+unter `meta:`); zwei Dateien mit derselben Kennung. Solche Zeilen tragen ein
+`!`, und mit `--write` endet der Lauf dann ungleich null.
+
+Die Spalte kommt aus dem Frontmatter, nicht vom Anfang des Boards — ein
+mitgebrachtes Board, das vollständig in `backlog` landet, ist kein übernommenes
+Board. Das ist der eine Fall, in dem eine Datei einen Zustand bestimmt, und er
+ist eng begrenzt: nur Menschen (`agentVisible: false`), nur Spalten, die es
+gibt, und nur Karten, über die das Log noch nichts sagt. Danach gilt wieder das
+Log ([ADR 0021](docs/adr/0021-eine-vorhandene-datei-wird-aufgenommen-nicht-ueberschrieben.md)).
+
+`gewerk task create` legt dagegen eine **neue** Aufgabe an und lehnt ab, wenn zu
+der Kennung schon eine Datei liegt — eine vorhandene Datei wird nie
+überschrieben.
+
+## Wenn der Vertrag sich ändert
+
+Der Frontmatter- und der Config-Vertrag tragen eine Version. `migrate` führt
+Dateien von einer älteren auf die aktuelle — es läuft ab Tag eins mit, weil
+eine nicht migrierbare Version das Ende des Projekts wäre (§8):
+
+```sh
+gewerk migrate                # zeigen, was sich ändern würde; Exitcode 1, wenn etwas aussteht
+gewerk migrate --write        # nachführen
+```
+
+```
+$ gewerk migrate
+MIGRATION_PENDING: 2 Dokumente stehen auf einer älteren Schemaversion
+  .gewerk/config.json          0 -> 1: `version: 1` ergänzt
+  .gewerk/tasks/210-...md      0 -> 1: `schema: 1` ergänzt
+  `gewerk migrate --write` führt sie nach
+```
+
+Version 0 heißt „unversioniert": eine Datei, die nie durch die Hand des
+Frameworks ging. Ein von Hand entstandenes Board kommt damit in einem Zug auf
+den Vertrag.
+
+Der `meta:`-Block bleibt dabei unberührt — samt Reihenfolge, Einrückung und
+Kommentaren (Invariante 1). Ein Schritt arbeitet auf dem Dokument, nicht auf
+der Struktur, und was er nicht anfasst, steht hinterher Byte für Byte so da
+([ADR 0020](docs/adr/0020-migrate-schritte-als-daten-dokumente-statt-strukturen.md)).
+
+Ein Schritt führt um genau **eine** Version weiter; der Weg von 1 nach 3 ist die
+Kette 1→2→3. Fehlt ein Glied, wird das gemeldet statt übersprungen. Jedes
+Dokument trägt seine Version selbst — ein Lauf, der abbricht, lässt die übrigen
+Dateien auf der alten Version stehen, und der nächste nimmt genau die übrigen.
+Das Event-Log wird nicht angefasst: es ist append-only, und ein älterer Client
+darf ein neueres Log lesen (§4.4).
+
+## Wenn jemand am Prozess vorbei arbeitet
+
+Die Task-Datei ist eine Textdatei, und irgendwann schreibt jemand `state: done`
+direkt hinein. Das wird nicht bekämpft, sondern aufgesogen (§6):
+
+```sh
+gewerk reconcile              # nur prüfen; Exitcode 1, wenn etwas abweicht
+gewerk reconcile --write      # ins Log schreiben und die Dateien nachziehen
+```
+
+```
+$ gewerk reconcile
+DRIFT: 1 von 3 Aufgaben weichen vom Log ab
+  104    frontmatter "done", log "review" — von Hand geändert
+  `gewerk reconcile --write` schreibt die Abweichung ins Log und zieht die Dateien nach
+```
+
+Aufgesogen wird in genau **eine** Richtung: die Datei folgt dem Log. Aus
+`state: done` im Frontmatter wird kein Zug — sonst wäre die Textdatei ein Weg
+um jedes Gate ([ADR 0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md)).
+Geschrieben wird genau diese eine Zeile; der `meta:`-Block bleibt Byte für Byte
+stehen, samt Reihenfolge und Kommentaren.
+
+Ohne `--write` wird nichts angefasst — deshalb gehört die Prüfform in
+`pre-commit` und in CI:
+
+```sh
+#!/bin/sh
+gewerk reconcile || exit 1
+```
+
+Ein Hook mit `--write` änderte die Dateien nach dem `git add`; committet wäre
+dann nicht das, was geprüft wurde.
+
+`gewerk stats` zählt diese Ereignisse — §6 nennt die Häufigkeit selbst eine
+Kennzahl, „wie oft wird am Prozess vorbeigearbeitet". Deshalb setzt `--write`
+den Cache zurück: sonst zählte jeder Lauf dieselbe Änderung erneut.
+
+Was `reconcile` **nicht** auflöst, meldet es und hält den Exitcode oben: eine
+Aufgabe im Log ohne Datei, eine Datei ohne Eintrag im Log, ein kaputtes
+Frontmatter, zwei Dateien mit derselben Kennung. Dafür gibt es keine Antwort,
+die ein Kommando geben kann.
+
+Für den zweiten Fall gibt es `task adopt` — siehe unten.
+
 ## Das Board im Browser
 
 ```sh
@@ -815,7 +972,7 @@ in eine eigene Datei je Lauf und übergibt nicht. Ein kaputter Richter ist ein
 Defekt des Gates, kein Urteil; ein verbrauchtes Budget hält die Aufgabe an
 (`BUDGET_EXHAUSTED`) und lenkt sie nicht auf eine andere Kante. Warum hier ein
 Gate einen Lauf startet, obwohl §4.8 das Menschen vorbehält, steht in
-[ADR 0019](docs/adr/0019-judge-ein-lauf-im-gate.md).
+[ADR 0024](docs/adr/0024-judge-ein-lauf-im-gate.md).
 
 ## Der Punkt, an dem alles hängt
 
@@ -833,20 +990,6 @@ $ gewerk task show 7
 Das ist HANDOVER.md §2, Invariante 2, und der Grund, warum `internal/projection`
 existiert und nicht erst später dazukommt.
 
-Bekämpft wird der Handedit trotzdem nicht. `gewerk reconcile` nimmt ihn als
-Absicht und versucht ihn als Zug — durch dieselben Gates wie `task move`:
-
-```sh
-$ gewerk reconcile
-7      log ready      datei done       würde zurücksetzen
-       kein Übergang von "ready" nach "done"
-$ gewerk reconcile --write
-7      log ready      datei done       zurückgesetzt
-```
-
-Geht der Zug durch, steht er mit `source: manual_edit` im Log; sonst folgt das
-Frontmatter wieder dem Log. Gezählt wird die Abweichung in beiden Fällen
-([ADR 0020](docs/adr/0020-reconcile-handedits-als-zug.md)).
 
 ## Aufbau
 
@@ -871,6 +1014,7 @@ internal/
   render/            reine Funktion: Eingabe -> Blöcke -> Markdown
   assemble/          sammelt ein, was render braucht; hier lebt jede Unreinheit
   engine/            Zustandsmaschine
+  migrate/           Schemaversionen: Schritte als Daten, Dokumente statt Strukturen
   registry/          Kommandos einmal als Daten (§5.1)
   cli/               Parser und Envelope, erzeugt aus der Registry
   scaffold/          `init`, mit eingebetteten Schemata
@@ -884,7 +1028,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 
 ## Nachschlagen
 
-- **[Glossar](docs/GLOSSAR.md)** — 63 Begriffe: was sie bedeuten, wo sie im
+- **[Glossar](docs/GLOSSAR.md)** — 79 Begriffe: was sie bedeuten, wo sie im
   HANDOVER.md herkommen, und warum sie so geschnitten sind. Samt einer Liste
   der Begriffe, die es bewusst *nicht* gibt.
 
@@ -908,8 +1052,11 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0016](docs/adr/0016-advance-das-gate-entscheidet-wohin.md) — `advance`: das Gate entscheidet, wohin
 - [0017](docs/adr/0017-die-kaskade.md) — die Kaskade: nur die Rolle gewährt, alle anderen verengen
 - [0018](docs/adr/0018-der-kaefig.md) — der Käfig: gewerk entscheidet, der Harness setzt durch
-- [0019](docs/adr/0019-judge-ein-lauf-im-gate.md) — judge: ein Lauf im Gate
-- [0020](docs/adr/0020-reconcile-handedits-als-zug.md) — reconcile: ein Handedit ist ein Zug, der durch die Gates muss
+- [0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md) — `reconcile` saugt in genau eine Richtung auf
+- [0020](docs/adr/0020-migrate-schritte-als-daten-dokumente-statt-strukturen.md) — `migrate`: Schritte als Daten, Dokumente statt Strukturen
+- [0021](docs/adr/0021-eine-vorhandene-datei-wird-aufgenommen-nicht-ueberschrieben.md) — eine vorhandene Datei wird aufgenommen, nicht überschrieben
+- [0022](docs/adr/0022-fremdfelder-ziehen-um-das-schema-bleibt.md) — Fremdfelder ziehen um, das Schema bleibt
+- [0024](docs/adr/0024-judge-ein-lauf-im-gate.md) — judge: ein Lauf im Gate
 
 ## Offen
 
@@ -922,12 +1069,7 @@ billigere Alternative zu Worktrees genannt wird. Begründet in
 unteren Satz; ein Lauf mit größerem Prompt wird zu billig ausgewiesen.
 
 **Der Käfig hat nur einen Harness:** Pi. Ein Hook für Claude Code wäre eine
-weitere dünne Datei, die dieselbe Frage stellt. Die Board-UI zeigt `tools`
-und `toolsets` noch nicht; sie stehen nur in der Config.
-
-**Der `pre-commit`-Hook aus §6** wird nicht installiert, er gehört dir:
-`exec gewerk reconcile --check` in `.git/hooks/pre-commit` hält einen Commit
-an, solange Frontmatter und Log abweichen (ADR 0020).
+weitere dünne Datei, die dieselbe Frage stellt.
 
 **Der Kreis ist durchgelaufen** — mit einem lokalen Modell über Ollama. Der
 Agent schrieb sein Artefakt, rief selbst `gewerk task move` auf, das Gate
