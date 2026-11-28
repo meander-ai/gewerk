@@ -6,6 +6,7 @@ import (
 
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/migrate"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // TestMeldungenSindFertigeSaetze: eine Meldung mit einem "%!(EXTRA ...)" darin
@@ -84,6 +85,37 @@ func TestMeldungenSindFertigeSaetze(t *testing.T) {
 }
 
 func angenommen(c engine.AdoptCandidate) engine.AdoptCandidate { c.Event = "e-1"; return c }
+
+// TestImportMeldungenSindFertigeSaetze: dasselbe für `task import`.
+func TestImportMeldungenSindFertigeSaetze(t *testing.T) {
+	gut := task.ImportFile{Path: "104-auth.md", ID: "104", Moved: []string{"prioritaet", "labels"}}
+	schlecht := task.ImportFile{Path: "211-doppelt.md", Refused: "`meta:` führt `ticket` bereits"}
+	fertig := gut
+	fertig.Done = true
+
+	for _, rep := range []*task.ImportReport{
+		{Checked: 1}, {Checked: 7},
+		{Checked: 2, Skipped: []string{"notizen.md"}},
+		{Checked: 3, Skipped: []string{"a.md", "b.md"}},
+		{Checked: 2, Files: []task.ImportFile{gut}},
+		{Checked: 3, Files: []task.ImportFile{gut, schlecht}},
+		{Checked: 2, Written: true, Files: []task.ImportFile{fertig}},
+		{Checked: 3, Written: true, Files: []task.ImportFile{fertig, fertig}},
+	} {
+		pruefe(t, importHuman(rep))
+	}
+	for _, rep := range []*task.ImportReport{
+		{Checked: 2, Written: true, Files: []task.ImportFile{schlecht}},
+		{Checked: 3, Written: true, Files: []task.ImportFile{schlecht, schlecht}},
+		{Checked: 3, Written: true, Files: []task.ImportFile{fertig, schlecht}},
+	} {
+		e := importError(rep)
+		pruefe(t, e.Message, e.Hint)
+		for _, r := range e.Reasons {
+			pruefe(t, r)
+		}
+	}
+}
 
 func fixed(f engine.Finding) engine.Finding  { f.Fixed, f.Event = true, "e-1"; return f }
 func done(d migrate.DocPlan) migrate.DocPlan { d.Done = true; return d }

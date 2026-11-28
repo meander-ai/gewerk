@@ -235,6 +235,21 @@ var commands = []Command{
 		Human: taskEditHuman,
 	},
 	{
+		Name:    "task.import",
+		Summary: "legt fremde Frontmatter-Felder unter `meta:`, damit die Dateien laden",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die Felder wirklich verschieben"},
+		},
+		// Ohne Projekt wie `migrate`: eine Datei mit Feldern auf oberster
+		// Ebene lädt nicht, und dieses Kommando ist genau das, was man dann
+		// aufruft.
+		NeedsProject: false,
+		// Welche Felder dem Nutzer gehören, entscheidet der Nutzer.
+		AgentVisible: false,
+		Effect:       doImport,
+		Human:        importHuman,
+	},
+	{
 		Name:    "task.adopt",
 		Summary: "nimmt vorhandene Task-Dateien ins Log auf, ohne sie anzufassen",
 		Args: []Arg{

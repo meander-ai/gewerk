@@ -65,6 +65,10 @@ const (
 	// ist — "aktualisiere das Programm" auf ein kaputtes Frontmatter zu
 	// antworten schickt den Nutzer an die falsche Stelle.
 	CodeSchemaTooNew = "SCHEMA_TOO_NEW"
+	// CodeSchemaInvalid meldet eine Task-Datei, die auch nach dem Umzug der
+	// Fremdfelder nicht lädt (`task import`). Dann ist es kein Fremdfeld
+	// mehr, sondern ein Schaden in der Datei.
+	CodeSchemaInvalid = "SCHEMA_INVALID"
 	// CodeMigrationBlocked meldet alles andere, was eine Migration aufhält:
 	// eine unlesbare Datei, eine Lücke in den Schritten, ein gescheiterter
 	// Schritt, ein Ergebnis das nicht lädt.
