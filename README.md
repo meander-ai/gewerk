@@ -683,7 +683,10 @@ geprüft, vor jedem Kommando — ein neu hinzugefügtes Kommando ist damit
 standardmäßig geschützt statt standardmäßig offen.
 
 `init` legt `.gewerk/runners/pi.sh` an und überschreibt es nie: Modell,
-Denktiefe und Werkzeugwahl sind deine Entscheidungen. Ein Adapter für einen
+Denktiefe und Werkzeugwahl sind deine Entscheidungen. Was sich in der
+ausgelieferten Fassung geändert hat, zeigt `gewerk runners update` als Diff;
+`--write` übernimmt es und lässt die eigene Fassung als `pi.sh.alt` liegen.
+So kommt auch ein bestehendes Projekt an den Käfig. Ein Adapter für einen
 anderen Agenten ist eine weitere Datei — siehe
 [ADR 0008](docs/adr/0008-runner-als-prozess.md).
 

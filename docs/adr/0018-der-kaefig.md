@@ -137,6 +137,9 @@ Ehrlich aufgeschrieben, damit niemand mehr glaubt, als da ist:
 - **Eine Suche in einem erlaubten Verzeichnis liest jede Datei darin**, auch
   eine gesperrte, die dort liegt. `deny` wird gegen das Verzeichnis geprüft,
   nicht gegen jeden Treffer.
+- **Bestehende Projekte haben ihn erst nach `gewerk runners update --write`.**
+  `init` überschreibt ein vorhandenes `pi.sh` nie; das Update zeigt den Diff,
+  behält die eigene Fassung als `.alt` und weist auf Rollen ohne `tools` hin.
 - **Der Käfig hält so weit, wie die Erweiterung geladen wird.** Wer `pi.sh`
   umschreibt oder Pi ohne sie startet, hat keinen. `pi.sh` bricht ab, wenn die
   Datei fehlt, und Pi selbst bricht bei einem ungültigen `-e` ab — mehr lässt

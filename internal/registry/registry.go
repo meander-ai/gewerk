@@ -349,6 +349,19 @@ var commands = []Command{
 		Human:        learnHuman,
 	},
 	{
+		Name:    "runners.update",
+		Summary: "vergleicht die Runner-Dateien mit der ausgelieferten Fassung; --write übernimmt sie",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die ausgelieferte Fassung schreiben; eine abweichende bleibt als <name>.alt liegen"},
+		},
+		NeedsProject: true,
+		// Der Adapter bestimmt, unter welchem Käfig ein Agent läuft. Ein
+		// Agent, der ihn tauschen dürfte, tauschte seinen Käfig.
+		AgentVisible: false,
+		Effect:       doRunnersUpdate,
+		Human:        runnersHuman,
+	},
+	{
 		Name:         "workflow",
 		Summary:      "zeigt den Graphen: Kanten, Gates, Router, Routing-Tabelle",
 		NeedsProject: true,

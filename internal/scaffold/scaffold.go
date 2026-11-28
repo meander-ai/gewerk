@@ -96,20 +96,13 @@ func Init(root string) (*Result, error) {
 	if err := os.MkdirAll(filepath.Join(base, "runners"), 0o755); err != nil {
 		return nil, err
 	}
-	for _, f := range []struct {
-		name string
-		data []byte
-		mode os.FileMode
-	}{
-		{"pi.sh", piRunner, 0o755},
-		{"pi-permit.ts", piPermit, 0o644},
-	} {
-		path := filepath.Join(base, "runners", f.name)
+	for _, f := range Runners() {
+		path := filepath.Join(base, "runners", f.Name)
 		if _, err := os.Stat(path); err == nil {
 			res.Skipped = append(res.Skipped, rel(root, path))
 			continue
 		}
-		if err := os.WriteFile(path, f.data, f.mode); err != nil {
+		if err := os.WriteFile(path, f.Data, f.Mode); err != nil {
 			return nil, err
 		}
 		res.Created = append(res.Created, rel(root, path))
@@ -161,4 +154,23 @@ func appendGitignore(root, entry string) error {
 		body += "\n"
 	}
 	return os.WriteFile(path, []byte(body+entry+"\n"), 0o644)
+}
+
+// RunnerFile ist eine ausgelieferte Datei unter .gewerk/runners/.
+type RunnerFile struct {
+	Name string
+	Data []byte
+	Mode os.FileMode
+}
+
+// Runners nennt die Dateien, die `init` unter .gewerk/runners/ anlegt.
+//
+// Eine Liste an einer Stelle: `init` legt sie an, `runners update` vergleicht
+// gegen sie. Zwei Listen liefen auseinander, und dann meldete `update` eine
+// Datei als aktuell, die `init` gar nicht mehr ausliefert.
+func Runners() []RunnerFile {
+	return []RunnerFile{
+		{"pi.sh", piRunner, 0o755},
+		{"pi-permit.ts", piPermit, 0o644},
+	}
 }

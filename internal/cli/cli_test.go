@@ -1831,3 +1831,70 @@ func TestPermitEigeneErgebnisdatei(t *testing.T) {
 		t.Error("eine Ergebnisdatei unter deny war beschreibbar")
 	}
 }
+
+// TestRunnersUpdate: ohne --write ändert sich nichts und der Unterschied
+// steht da; mit --write kommt die ausgelieferte Fassung, und die eigene
+// bleibt als .alt liegen. Danach ist alles aktuell.
+func TestRunnersUpdate(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	dir := filepath.Join(root, brand.Dir, "runners")
+	eigen := "#!/bin/sh\n# meine Anpassung\nexec pi\n"
+	if err := os.WriteFile(filepath.Join(dir, "pi.sh"), []byte(eigen), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "pi-permit.ts")); err != nil {
+		t.Fatal(err)
+	}
+	cfg := `{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b"}],
+	  "roles":{"dev":{"commands":["next"]}}}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	c, out, e := run(t, root, "runners", "update")
+	if c != 0 {
+		t.Fatalf("update: %s", e)
+	}
+	for _, braucht := range []string{"abweichend    .gewerk/runners/pi.sh", "fehlt         .gewerk/runners/pi-permit.ts",
+		"-# meine Anpassung", "+permit_ext=", "ohne `tools`: dev"} {
+		if !strings.Contains(out, braucht) {
+			t.Errorf("%q fehlt in\n%s", braucht, out)
+		}
+	}
+	if raw, _ := os.ReadFile(filepath.Join(dir, "pi.sh")); string(raw) != eigen {
+		t.Fatal("ohne --write geschrieben")
+	}
+
+	if c, _, e := run(t, root, "runners", "update", "--write"); c != 0 {
+		t.Fatalf("update --write: %s", e)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(dir, "pi.sh.alt")); string(raw) != eigen {
+		t.Error("die eigene Fassung ist nicht als .alt erhalten")
+	}
+	info, err := os.Stat(filepath.Join(dir, "pi.sh"))
+	if err != nil || info.Mode().Perm()&0o100 == 0 {
+		t.Errorf("pi.sh nicht ausführbar: %v %v", info.Mode(), err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "pi-permit.ts")); err != nil {
+		t.Error("pi-permit.ts nicht angelegt")
+	}
+
+	_, out, _ = run(t, root, "runners", "update")
+	if strings.Count(out, "aktuell") != 2 {
+		t.Errorf("nach --write nicht aktuell:\n%s", out)
+	}
+}
+
+// TestRunnersUpdateIstNichtAgentensichtbar: wer den Adapter tauscht, tauscht
+// den Käfig.
+func TestRunnersUpdateIstNichtAgentensichtbar(t *testing.T) {
+	for _, c := range registry.All() {
+		if c.Name == "runners.update" && c.AgentVisible {
+			t.Fatal("runners.update steht auf der Agentenfläche")
+		}
+	}
+}
