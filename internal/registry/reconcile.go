@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/engine"
 )
 
 // doReconcile prüft ohne Zutun und schreibt nur auf Zuruf.

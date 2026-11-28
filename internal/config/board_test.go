@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/brand"
 )
 
 // template ist die ausgelieferte Vorlage — dieselbe Datei, die `gewerk init`

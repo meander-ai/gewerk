@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/ocel"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/ocel"
 )
 
 // DefaultExport ist der Ort, an den der Export ohne Angabe geschrieben wird.

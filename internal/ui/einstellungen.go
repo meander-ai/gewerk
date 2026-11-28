@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/registry"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/registry"
 )
 
 //go:embed einstellungen.html

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/pricing"
 )
 
 // LearnView ist die Antwort von `pricing learn`.

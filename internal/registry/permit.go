@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/task"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // Die Erlaubnisfrage als Kommando.

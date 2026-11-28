@@ -7,12 +7,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/gate"
-	"github.com/easyt1ger/gewerk/internal/projection"
-	"github.com/easyt1ger/gewerk/internal/runner"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/gate"
+	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/runner"
 )
 
 // NextView ist die Antwort von `next`.

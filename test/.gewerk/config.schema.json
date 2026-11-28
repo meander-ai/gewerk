@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/easyt1ger/gewerk/config.schema.json",
+  "$id": "https://github.com/meander-ai/gewerk/config.schema.json",
   "title": "gewerk Projektdefinition",
   "description": "Board, Zustandsübergänge und Gates. Der kanonische Eingang des Systems (HANDOVER.md §4.1, docs/adr/0002).",
   "type": "object",

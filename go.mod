@@ -1,4 +1,4 @@
-module github.com/easyt1ger/gewerk
+module github.com/meander-ai/gewerk
 
 go 1.27.0
 

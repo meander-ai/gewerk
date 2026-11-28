@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/event"
-	"github.com/easyt1ger/gewerk/internal/projection"
-	"github.com/easyt1ger/gewerk/internal/task"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // AdoptCandidate ist eine Datei, die im Log noch nicht steht.

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/pricing"
-	"github.com/easyt1ger/gewerk/internal/stats"
+	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/stats"
 )
 
 func doStats(c *Ctx, a Args) (any, error) {

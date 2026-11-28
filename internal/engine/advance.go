@@ -30,9 +30,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/gate"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/gate"
 )
 
 // RouteInfo sagt, wie das Ziel zustande kam.

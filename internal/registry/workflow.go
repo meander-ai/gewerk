@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/engine"
 )
 
 // WorkflowView ist die Antwort von `workflow`.

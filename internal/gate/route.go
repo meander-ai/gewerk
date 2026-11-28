@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/proc"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/proc"
 )
 
 // RouteRequest ist, was ein Router auf stdin sieht.

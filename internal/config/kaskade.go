@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/scope"
+	"github.com/meander-ai/gewerk/internal/scope"
 )
 
 // Level benennt eine Ebene der Kaskade.

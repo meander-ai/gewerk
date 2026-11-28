@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/brand"
 )
 
 // write legt eine Config an und gibt die Projektwurzel zurück.

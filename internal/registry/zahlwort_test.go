@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/migrate"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/migrate"
 )
 
 // TestMeldungenSindFertigeSaetze: eine Meldung mit einem "%!(EXTRA ...)" darin

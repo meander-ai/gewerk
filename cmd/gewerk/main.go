@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/cli"
+	"github.com/meander-ai/gewerk/internal/cli"
 )
 
 func main() {

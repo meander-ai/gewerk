@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/brand"
 )
 
 // handgeschriebeneConfig: eigene Reihenfolge, eigene Zeilenumbrüche, ein

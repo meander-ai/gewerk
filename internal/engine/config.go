@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/config"
 )
 
 // EntryChange ist das Ergebnis von `config set` und `config remove`.
