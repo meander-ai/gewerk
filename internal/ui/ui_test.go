@@ -777,3 +777,60 @@ func TestFarbenSindAbgeleitetUndStabil(t *testing.T) {
 		t.Error("die Seitenleiste färbt die Spalten nicht")
 	}
 }
+
+// TestWerkzeugeInDerUI: Toolsets haben eine eigene Seite, und die
+// Agentenseite zeigt je Spalte, was der Käfig entscheiden wird — samt der
+// Ebene, die etwas weggenommen hat.
+func TestWerkzeugeInDerUI(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "review", "done"]},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "review"},
+	     {"from": "review", "to": "done"}],
+	  "toolsets": {
+	    "lesen": {"tools": ["read", "grep"]},
+	    "schreiben": {"tools": ["edit", "write"]},
+	    "uebergabe": {"tools": ["bash"], "bash": ["gewerk task advance *"]}},
+	  "states": {"review": {"readonly": true, "tools": ["lesen"]}},
+	  "roles": {
+	    "dev": {"commands": ["next"], "tools": ["lesen", "schreiben", "uebergabe"]},
+	    "stumm": {"commands": ["next"]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	liste := seite(t, s, "/einstellungen/toolsets")
+	for _, braucht := range []string{`href="/einstellungen/toolsets"`, "uebergabe",
+		`onsubmit="neuAnlegen(event, 'toolsets')"`,
+		"Shell: gewerk task advance *", `data-section="toolsets"`} {
+		if !strings.Contains(liste, braucht) {
+			t.Errorf("die Werkzeugseite kennt %q nicht", braucht)
+		}
+	}
+
+	dev := seite(t, s, "/einstellungen/agent/dev")
+	if !strings.Contains(dev, "Werkzeuge je Spalte") {
+		t.Fatal("die Agentenseite zeigt keine Werkzeuge")
+	}
+	if !strings.Contains(dev, "weggenommen: edit (spalte") {
+		t.Errorf("die Spalte review nimmt edit weg, die Seite sagt es nicht:\n%s", dev)
+	}
+	if strings.Contains(dev, "führt keine") {
+		t.Error("Warnung bei einem Agenten mit tools")
+	}
+
+	stumm := seite(t, s, "/einstellungen/agent/stumm")
+	if !strings.Contains(stumm, "führt keine") {
+		t.Error("keine Warnung bei einem Agenten ohne tools")
+	}
+
+	// Anlegen geht über denselben Weg wie jeder Abschnitt.
+	if code, env := post(t, s, Route("config.set"), map[string]any{
+		"section": "toolsets", "name": "suchen", "spec": `{"tools":["find","ls"]}`}); code != 200 || !env.OK {
+		t.Fatalf("toolset anlegen: %d %+v", code, env.Error)
+	}
+	if !strings.Contains(seite(t, s, "/einstellungen/toolsets"), "find, ls") {
+		t.Error("das neue Toolset fehlt")
+	}
+}

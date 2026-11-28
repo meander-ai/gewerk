@@ -131,6 +131,9 @@ func configAbschnitteVon(cfg *config.Config) []configAbschnitt {
 		{Section: config.SectionBundles, Titel: "Bundles",
 			Warum:   "Mehrere Scopes unter einem Namen. Innerhalb von `grant` werden sie vereinigt — verengt wird erst zwischen den Ebenen (§4.6). HANDOVER.md §4.6 nennt genau das ein „Gewerk\"; hier heißt es Bundle (ADR 0017).",
 			Vorlage: `[]`},
+		{Section: config.SectionToolsets, Titel: "Werkzeuge",
+			Warum:   "Womit ein Agent arbeiten darf: benannte Mengen von Werkzeugen, für eine Shell dazu die erlaubten Kommandozeilen. Nur der Agent gewährt über `tools`; Projekt, Gewerk, Spalte und Aufgabe verengen. Ein Agent ohne `tools` hat keine Werkzeuge — der Käfig sperrt dann jeden Aufruf (ADR 0018).",
+			Vorlage: `{"tools": ["read", "grep", "find", "ls"]}`},
 		{Section: config.SectionRunners, Titel: "Runner",
 			Warum:   "Der Prozess, mit dem `gewerk run` einen Agenten ausführt. Ein Runner ist ein Prozess, kein eingebauter Anbieter (ADR 0008).",
 			Vorlage: `{"run": "sh .gewerk/runners/pi.sh", "timeout": "30m"}`},
@@ -151,6 +154,16 @@ func configAbschnitteVon(cfg *config.Config) []configAbschnitt {
 			for _, n := range sortedKeysOf(cfg.Bundles) {
 				out[i].Eintraege = append(out[i].Eintraege, configEintrag{
 					Name: n, Kurz: strings.Join(cfg.Bundles[n], ", "), Spec: spec(cfg.Bundles[n])})
+			}
+		case config.SectionToolsets:
+			for _, n := range sortedKeysOf(cfg.Toolsets) {
+				ts := cfg.Toolsets[n]
+				kurz := strings.Join(ts.Tools, ", ")
+				if len(ts.Bash) > 0 {
+					kurz += "  Shell: " + strings.Join(ts.Bash, " · ")
+				}
+				out[i].Eintraege = append(out[i].Eintraege,
+					configEintrag{Name: n, Kurz: kurz, Spec: spec(ts)})
 			}
 		case config.SectionRunners:
 			for _, n := range sortedKeysOf(cfg.Runners) {

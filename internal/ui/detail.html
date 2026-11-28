@@ -10,6 +10,25 @@
 {{template "d-brief" .Brief}}
 
 <div class="feld">
+  <h3>Werkzeuge je Spalte</h3>
+  <p class="warum">Was der Käfig vor jedem Werkzeugaufruf entscheidet (ADR 0018): gewährt über
+    <code>tools</code>, verengt von Projekt, Gewerk und Spalte. Eine Aufgabe kann weiter verengen.
+    Die eigene Ergebnisdatei darf der Agent immer schreiben.</p>
+  {{if .OhneTools}}<div class="warnung">Dieser Agent führt keine <code>tools</code> — unter dem Käfig
+    darf er nichts, nicht einmal lesen. Werkzeugmengen stehen unter
+    <a href="/einstellungen/toolsets">Werkzeuge</a>.</div>{{end}}
+  {{range .Werkzeuge}}
+  <p><code>{{.Spalte}}</code>
+    {{if .Fehler}}<span class="warnung">{{.Fehler}}</span>
+    {{else if .Tools}}{{range $i, $t := .Tools}}{{if $i}}, {{end}}{{$t}}{{end}}
+    {{else}}<span class="hint">keine</span>{{end}}
+    {{range .Shell}}<br><span class="hint">Shell: {{.}}</span>{{end}}
+    {{range .Weg}}<br><span class="hint">weggenommen: {{.}}</span>{{end}}
+  </p>
+  {{end}}
+</div>
+
+<div class="feld">
   <h3>Der Agent</h3>
   <p class="warum">Dasselbe JSON, das unter <code>roles</code> in der Config steht (ADR 0002).
     Gespeichert wird ersetzend: was hier fehlt, fehlt danach.</p>
@@ -68,7 +87,13 @@ function rolleWeg(name) {
   <div class="zeile"><button onclick="eintragSpeichern(this)">speichern</button></div>
 </div>
 {{else}}
-<p class="hint">Noch keiner. Links anlegen.</p>
+<p class="hint">Noch keiner.{{if not .Anlegbar}} Links anlegen.{{end}}</p>
+{{end}}
+{{if .Anlegbar}}
+<form class="zeile" style="margin-top:1rem" onsubmit="neuAnlegen(event, '{{.Section}}')">
+  <input placeholder="Name des neuen Eintrags" required>
+  <button type="submit">anlegen</button>
+</form>
 {{end}}
 {{end}}
 
