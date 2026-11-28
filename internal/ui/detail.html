@@ -210,6 +210,18 @@ function boardSpeichern() {
       <div class="zeile nur-quorum">
         <label>verlangt <input class="g-require" value="{{.Require}}" placeholder="all oder 2"></label>
         <label>blockiert bei <input class="g-blockon" value="{{.BlockOn}}" placeholder="any_reject"></label>
+      </div>
+      <div class="zeile nur-judge">
+        <label>Richter
+          <select class="g-role">
+            <option value="">—</option>
+            {{$r := .Role}}{{range $.Rollen}}<option{{if eq . $r}} selected{{end}}>{{.}}</option>{{end}}
+          </select>
+        </label>
+        <label>Zustimmung erkannt an <input class="g-accept" value="{{.Accept}}" placeholder="URTEIL: BESTANDEN"></label>
+        <label>Budget <input class="g-budget" value="{{.BudgetText}}" placeholder="0.50" size="6"></label>
+      </div>
+      <div class="zeile nur-quorum nur-judge">
         <label>Ablehnung erkannt an <input class="g-reject" value="{{.Reject}}" placeholder="ABGELEHNT"></label>
       </div>
       <div class="zeile">
@@ -296,6 +308,18 @@ function gateSpeichern(el) {
     if (v('.g-require')) { spec.require = v('.g-require'); }
     if (v('.g-blockon')) { spec.blockOn = v('.g-blockon'); }
     if (v('.g-reject'))  { spec.reject  = v('.g-reject'); }
+  }
+  if (typ === 'judge') {
+    spec.role = v('.g-role');
+    spec.accept = v('.g-accept');
+    spec.reject = v('.g-reject');
+    // Ein leeres Feld ist „kein Budget", nicht null Euro.
+    const b = v('.g-budget').trim().replace(',', '.');
+    if (b) {
+      const n = Number(b);
+      if (!isFinite(n) || n < 0) { g.querySelector('.g-hint').textContent = 'Budget ist keine Zahl'; return; }
+      spec.budget = n;
+    }
   }
   // Umbenennen heißt: unter dem alten Namen weg, unter dem neuen hin. Der
   // Name ist die Kennung, und eine Kennung ändert man nicht im Vorbeigehen.

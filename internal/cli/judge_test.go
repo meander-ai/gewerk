@@ -210,3 +210,21 @@ func TestJudgeBudgetOhnePreis(t *testing.T) {
 		t.Errorf("Budget ohne Preis nicht als unprüfbar gemeldet:\n%s", errb)
 	}
 }
+
+// TestJudgeLehntAbUnterAdvance: der Weg, den ein Agent nimmt. Die Begründung
+// des Richters muss im Envelope stehen — sonst weiß der Agent nicht, was er
+// nachbessern soll —, und die Aufgabe bleibt, wo sie ist.
+func TestJudgeLehntAbUnterAdvance(t *testing.T) {
+	root := judgeProject(t, "")
+	t.Setenv("JUDGE_MODE", "nein")
+	c, out, _ := run(t, root, "--json", "task", "advance", "1")
+	if c == 0 {
+		t.Fatal("advance trotz Ablehnung")
+	}
+	if !strings.Contains(out, "Es fehlt ein Test") {
+		t.Errorf("die Begründung des Richters fehlt im Envelope:\n%s", out)
+	}
+	if got := judgeState(t, root); got != "doing" {
+		t.Errorf("Zustand = %q", got)
+	}
+}

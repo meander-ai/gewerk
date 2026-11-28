@@ -682,12 +682,20 @@ func (c *Config) SiblingArtifacts(state, role string) []string {
 // ausführenden". Hier wird geprüft, was die Config darüber sagt; zur Laufzeit
 // prüft die Engine noch einmal gegen den Akteur.
 func (c *Config) validateJudges() error {
+	// Die Kennung eines judge-Gates trägt sein Budget und seinen Namen im Log.
+	// Zwei Gates mit derselben Kennung an verschiedenen Kanten teilten sich
+	// beides still — dann wäre es kein Budget „je Gate" mehr.
+	ids := map[string]string{}
 	for i, t := range c.Transitions {
 		for j, g := range t.Gates {
 			if g.Type != GateTypeJudge {
 				continue
 			}
 			where := fmt.Sprintf("transitions[%d] (%s -> %s): gates[%d]", i, t.From, t.To, j)
+			if prev, dup := ids[g.ID()]; dup {
+				return fmt.Errorf("%s: die Kennung %q trägt schon %s — ein `name` trennt die beiden, sonst teilen sie Budget und Log", where, g.ID(), prev)
+			}
+			ids[g.ID()] = where
 			r, ok := c.Roles[g.Role]
 			if !ok {
 				return fmt.Errorf("%s: `judge` nennt die Rolle %q, die es nicht gibt", where, g.Role)

@@ -285,10 +285,13 @@ type gateView struct {
 	Name        string
 	Type        string
 	SectionsCSV string
+	// BudgetText ist das Budget eines judge-Gates als Feldwert; leer, wenn
+	// keines gesetzt ist — eine 0 im Feld läse sich wie „nichts erlaubt".
+	BudgetText string
 }
 
 // gateTypen sind die Typen aus §4.3.
-var gateTypen = []string{config.GateTypeCmd, config.GateTypeArtifact, config.GateTypeQuorum}
+var gateTypen = []string{config.GateTypeCmd, config.GateTypeArtifact, config.GateTypeQuorum, config.GateTypeJudge}
 
 func gateTyp(g config.Gate) string {
 	if g.Type == "" {
@@ -325,8 +328,12 @@ func (s *Server) spalteDetail(ctx *registry.Ctx, name string) (template.HTML, er
 		if tr, ok := cfg.Transition(e.From, e.To); ok {
 			k.Assign, k.RequireHuman = tr.Assign, tr.RequireHuman
 			for _, g := range tr.Gates {
-				k.Gates = append(k.Gates, gateView{Gate: g, Name: g.ID(),
-					Type: gateTyp(g), SectionsCSV: strings.Join(g.Sections, ", ")})
+				gv := gateView{Gate: g, Name: g.ID(),
+					Type: gateTyp(g), SectionsCSV: strings.Join(g.Sections, ", ")}
+				if g.Budget > 0 {
+					gv.BudgetText = strconv.FormatFloat(g.Budget, 'f', -1, 64)
+				}
+				k.Gates = append(k.Gates, gv)
 			}
 			// Ohne Gates: der Rest der Kante, den ein Klick auf eine
 			// Auswahlliste mitschicken muss, ohne die Gates zu verlieren.

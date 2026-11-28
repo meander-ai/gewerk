@@ -111,6 +111,11 @@ func TestRejects(t *testing.T) {
 			"ein Richter übergibt nicht",
 		},
 		{
+			"zwei richter mit derselben kennung",
+			`{"version":1,"board":{"states":["a","b","c"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","role":"r","accept":"JA","reject":"NEIN"}]},{"from":"b","to":"c","gates":[{"type":"judge","role":"r","accept":"JA","reject":"NEIN"}]}],"roles":{"r":{"commands":["next"]}}}`,
+			"teilen sie Budget und Log",
+		},
+		{
 			"judge mit unbekannter rolle",
 			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","role":"r","accept":"JA","reject":"NEIN"}]}],"roles":{"x":{"commands":["next"]}}}`,
 			"die es nicht gibt",

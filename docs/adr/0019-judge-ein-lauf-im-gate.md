@@ -91,7 +91,18 @@ enthalten; sonst wäre „NICHT BESTANDEN" auch ein „BESTANDEN".
 Ein kaputter oder ein zahlungsunfähiger Richter lenkt eine Aufgabe also nie
 still auf eine andere Kante.
 
-### 5. Das Budget (§9)
+### 5. Die Begründung erreicht den nächsten Lauf
+
+Lehnt der Richter ab, steht seine Begründung im Fehler von `advance` und in
+der Urteilsdatei. Der nächste Lauf des Entwicklers sieht sie nur, wenn seine
+Rolle sie anfordert — `lastRejection` greift nicht, die Aufgabe ist ja nie
+rückwärts gegangen:
+
+```json
+{"type": "taskArtifacts", "paths": ["umsetzung.md", "judge.*.md"]}
+```
+
+### 6. Das Budget (§9)
 
 §9 fragt, ob judge-Gates ein eigenes Kostenbudget brauchen, „damit ein
 teurer Reviewer nicht unbemerkt das Task-Budget sprengt". Ja:
@@ -104,6 +115,9 @@ teurer Reviewer nicht unbemerkt das Task-Budget sprengt". Ja:
 - **Fehlt ein Satz, ist das Budget nicht prüfbar** — ein Defekt. Unbekannt
   ist nicht null.
 - **Es hält keinen laufenden Richter an.** Es verhindert den nächsten.
+- **Je Gate heißt je Kennung.** Zwei judge-Gates mit derselben Rolle hätten
+  ohne `name` dieselbe Kennung und teilten Budget und Log; die Config lehnt
+  das ab.
 
 ## Was offen bleibt
 
@@ -117,6 +131,9 @@ teurer Reviewer nicht unbemerkt das Task-Budget sprengt". Ja:
   der Wurzel laufen. Der Richter bekommt dagegen den Arbeitsbereich des
   Akteurs (`GEWERK_WORKSPACE`), denn unter Isolation läge an der Wurzel der
   alte Stand. Für `cmd`-Gates unter Isolation gilt das noch nicht.
+- **Aus der UI blockiert der Richter den Knopf.** `task advance` im Browser
+  wartet, bis der Richter geurteilt hat. Der UI-Server setzt keine
+  Zeitgrenze, abgebrochen wird also nichts — es dauert nur.
 - **Ein Richter mit eigener Isolation** bekäme seinen eigenen Worktree statt
   des Stands, über den er urteilt. Richterrollen sollten keine `isolation`
   tragen.
@@ -127,9 +144,13 @@ teurer Reviewer nicht unbemerkt das Task-Budget sprengt". Ja:
   einander, Richter arbeitet selbst in der Spalte, Richter darf übergeben,
   unbekannte Rolle.
 - `internal/cli/judge_test.go` mit einem Probe-Runner: Zustimmung,
-  Ablehnung mit Begründung, drei Defekte (kein Urteil, unlesbares Urteil,
+  Ablehnung mit Begründung (über `move` und über `advance --json`, dem Weg
+  der Agenten), drei Defekte (kein Urteil, unlesbares Urteil,
   Runner-Absturz), ein altes Urteil zählt nicht, Budget hält den dritten
   Lauf auf (ohne ihn zu starten), Budget ohne Preissatz ist unprüfbar.
+- `internal/ui`: der Gate-Editor zeigt Richter, Urteilsworte und Budget und
+  speichert sie über dieselbe Route wie das Formular, ohne etwas zu
+  verlieren.
 - `TestLiveKreis` mit Sonnet 5.5, Entwickler und Richter: der Richter
   urteilte „URTEIL: BESTANDEN" mit Begründung, in seiner eigenen Datei; der
   Käfig verweigerte ihm die Shell, er urteilte durch Lesen.
