@@ -10,7 +10,7 @@
 # Projektentscheidungen — hier stehen nur Vorgaben.
 set -eu
 
-MODEL="${GEWERK_PI_MODEL:-anthropic/claude-opus-5}"
+MODEL="${GEWERK_PI_MODEL:-anthropic/claude-opus-5-5}"
 THINKING="${GEWERK_PI_THINKING:-medium}"
 
 # Der Käfig (ADR 0018): pi-permit.ts fragt vor jedem Werkzeugaufruf

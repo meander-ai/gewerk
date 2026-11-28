@@ -16,6 +16,20 @@ go test ./...
 go test -tags sqlite ./...
 ```
 
+`go test ./...` ruft nie ein Modell auf. Den ganzen Kreis mit echtem Modell —
+`gewerk run` → `pi.sh` → Pi mit Käfig → Artefakt → `task advance` → `review` —
+fährt ein eigener Test, nur auf Zuruf:
+
+```sh
+GEWERK_LIVE=1 go test ./internal/cli -run Live -v                     # Sonnet 5.5, rund 2 Cent
+GEWERK_LIVE=1 GEWERK_LIVE_MODEL=ollama/qwen3:14b go test ./internal/cli -run Live -v
+```
+
+Die Zugangsdaten liest Pi aus seiner eigenen Konfiguration
+(`~/.pi/agent/auth.json`); ein Key gehört weder ins Repo noch in eine
+exportierte Variable, die jeder Agent erbt. Der Test prüft auch, dass die
+Preistabelle das Modell kennt.
+
 ## Der Kreis in sechs Zeilen
 
 ```sh
@@ -853,6 +867,10 @@ billigere Alternative zu Worktrees genannt wird. Begründet in
 [ADR 0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md).
 
 **Aus §4.3 nicht gebaut:** die Gate-Typen `schema` und `judge`.
+
+**Claude Haiku 5.5 kostet über 100 000 Token Prompt mehr** (0,50/2,50 statt
+0,10/0,50 $ je MTok). Die Preistabelle kennt keine Staffel und führt den
+unteren Satz; ein Lauf mit größerem Prompt wird zu billig ausgewiesen.
 
 **Der Käfig hat nur einen Harness:** Pi. Ein Hook für Claude Code wäre eine
 weitere dünne Datei, die dieselbe Frage stellt. Die Board-UI zeigt `tools`
