@@ -45,7 +45,15 @@ var keyLine = regexp.MustCompile(`^([A-Za-z_$][A-Za-z0-9_$.-]*):(\s.*)?$`)
 
 // Canonical ist die Reihenfolge der Systemfelder. Ein Feld, das ein Schritt
 // ergänzt, kommt an seinen Platz und nicht ans Ende.
+//
+// Zugleich die Liste der Felder, die das Framework besitzt (§2, Invariante 1).
+// Eine Quelle für beides, weil sonst `UnmarshalYAML` ein Feld ablehnte, das
+// `task import` für ein Systemfeld hält — oder umgekehrt eines unter `meta:`
+// schöbe, das der Vertrag selbst führt.
 var Canonical = []string{"id", "title", "state", "kb", "grant", "tools", "schema", "meta"}
+
+// IsSystemField sagt, ob ein Feld der obersten Ebene dem Framework gehört.
+func IsSystemField(key string) bool { return index(Canonical, key) >= 0 }
 
 // ParseFront liest Frontmatter und Body einer Task-Datei, ohne YAML zu
 // deuten.
@@ -164,6 +172,129 @@ func (f *Front) Rename(from, to string) bool {
 	f.items[i].key = to
 	f.items[i].lines[0] = to + ":" + val
 	return true
+}
+
+// MoveToMeta verschiebt ein Feld der obersten Ebene samt seinem Wert unter
+// `meta:`.
+//
+// Der Handgriff, mit dem eine Karte aus einem fremden Board in den Vertrag
+// kommt: §2, Invariante 1 lässt eigene Felder nur unter `meta:` zu, und eine
+// Datei mit einem Feld daneben lädt überhaupt nicht. Verschoben wird der
+// Wortlaut — Zeilenumbrüche, Listen, verschachtelte Zuordnungen und
+// Kommentare bleiben, nur um die Einrückung des Blocks versetzt.
+//
+// Kommentarzeilen unmittelbar über dem Feld ziehen mit: ein Kommentar steht
+// über dem, was er erklärt, und bliebe sonst über etwas anderem stehen.
+func (f *Front) MoveToMeta(key string) error {
+	if key == metaKey {
+		return fmt.Errorf("`meta` ist selbst das Ziel")
+	}
+	if !f.Has(key) {
+		return fmt.Errorf("%s steht nicht im Frontmatter", key)
+	}
+	indent, err := f.metaIndent()
+	if err != nil {
+		return err
+	}
+	// Den Zielblock vor allem anderen anlegen: er verschiebt die Indizes,
+	// und ein Index, der vor dem Einfügen ermittelt wurde, zeigt danach auf
+	// die falsche Zeile. Angehängt und nicht einsortiert — `meta` steht in
+	// Canonical zuletzt, und was hier noch dahinter liegt, sind die
+	// Fremdfelder, die gerade umziehen.
+	if !f.Has(metaKey) {
+		f.items = append(f.items, fitem{key: metaKey, lines: []string{metaKey + ":"}})
+	}
+	mi, _ := f.find(metaKey)
+	// Ein Feld, das es unter `meta:` schon gibt, wird nicht überschrieben.
+	// Welcher der beiden Werte gilt, kann nur der Autor sagen.
+	if f.metaHas(mi, indent, key) {
+		return fmt.Errorf("`meta:` führt `%s` bereits", key)
+	}
+	i, _ := f.find(key)
+	from := i
+	for from > 0 && isBareComment(f.items[from-1]) {
+		from--
+	}
+	moved := make([]string, 0, 4)
+	for _, it := range f.items[from : i+1] {
+		moved = append(moved, it.lines...)
+	}
+	for _, ln := range moved {
+		if strings.TrimSpace(ln) == "" {
+			f.items[mi].lines = append(f.items[mi].lines, ln)
+			continue
+		}
+		f.items[mi].lines = append(f.items[mi].lines, indent+ln)
+	}
+	f.items = append(f.items[:from], f.items[i+1:]...)
+	return nil
+}
+
+const metaKey = "meta"
+
+// metaIndent ist die Einrückung, mit der die Felder unter `meta:` stehen.
+//
+// Nicht fest zwei Leerzeichen: YAML verlangt, dass alle Felder einer Zuordnung
+// gleich weit eingerückt sind. Wer seinen Block mit vier Leerzeichen
+// geschrieben hat, bekäme von einer festen Zwei eine Datei, die nicht mehr
+// lädt — und das ist der Fehler, den dieses Kommando beseitigen soll.
+func (f *Front) metaIndent() (string, error) {
+	i, ok := f.find(metaKey)
+	if !ok {
+		return "  ", nil
+	}
+	if v, _ := f.Value(metaKey); v != "" {
+		return "", fmt.Errorf("`meta:` trägt einen Wert (%s) und keine Zuordnung", v)
+	}
+	for _, ln := range f.items[i].lines[1:] {
+		trimmed := strings.TrimLeft(ln, " \t")
+		if trimmed == "" {
+			continue
+		}
+		return ln[:len(ln)-len(trimmed)], nil
+	}
+	// `meta:` steht da, aber leer.
+	return "  ", nil
+}
+
+// metaHas sagt, ob unter `meta:` schon ein Feld dieses Namens steht.
+func (f *Front) metaHas(mi int, indent, key string) bool {
+	for _, ln := range f.items[mi].lines[1:] {
+		rest, ok := cutPrefix(strings.TrimRight(ln, "\r"), indent)
+		if !ok {
+			continue
+		}
+		if name, _, found := strings.Cut(rest, ":"); found && name == key {
+			return true
+		}
+	}
+	return false
+}
+
+func cutPrefix(s, prefix string) (string, bool) {
+	if !strings.HasPrefix(s, prefix) {
+		return s, false
+	}
+	return s[len(prefix):], true
+}
+
+// isBareComment gilt für eine Kommentarzeile in Spalte 0.
+func isBareComment(it fitem) bool {
+	if it.key != "" || len(it.lines) != 1 {
+		return false
+	}
+	return strings.HasPrefix(strings.TrimRight(it.lines[0], "\r"), "#")
+}
+
+// Foreign nennt die Felder der obersten Ebene, die das Framework nicht kennt.
+func (f *Front) Foreign() []string {
+	var out []string
+	for _, it := range f.items {
+		if it.key != "" && !IsSystemField(it.key) {
+			out = append(out, it.key)
+		}
+	}
+	return out
 }
 
 // Remove nimmt ein Feld samt seinen Folgezeilen heraus.

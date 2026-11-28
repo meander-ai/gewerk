@@ -67,11 +67,9 @@ func (t *Task) UnmarshalYAML(node *yaml.Node) error {
 	if node.Kind != yaml.MappingNode {
 		return fmt.Errorf("frontmatter muss eine Zuordnung sein")
 	}
-	known := map[string]bool{"id": true, "title": true, "state": true, "kb": true,
-		"grant": true, "tools": true, "schema": true, "meta": true}
 	var unknown []string
 	for i := 0; i+1 < len(node.Content); i += 2 {
-		if key := node.Content[i].Value; !known[key] {
+		if key := node.Content[i].Value; !IsSystemField(key) {
 			unknown = append(unknown, key)
 		}
 	}

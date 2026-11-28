@@ -196,6 +196,17 @@ gemeldet und nicht angefasst.
 Der Block im Frontmatter, der dir gehört. Das Framework liest hier nichts und
 schreibt hier nichts — es reicht ihn unverändert durch.
 
+### Fremdfeld
+Ein Feld auf der obersten Ebene des → Frontmatters, das das Framework nicht
+kennt. `Load` lehnt es ab — die Datei lädt dann überhaupt nicht, und weder
+`migrate` noch `task adopt` noch `reconcile` kommen weiter.
+
+`gewerk task import` legt es unter → `meta`, mit seinem Wortlaut: Listen,
+Verschachtelung und Kommentare bleiben, die Einrückung kommt aus dem
+vorhandenen Block (ADR 0022). Mehr tut es nicht — Namen umbenennen und Werte
+abbilden ist eine Abbildung zwischen zwei Prozessmodellen, und die erfindet
+kein Framework.
+
 ### Abschnitt (section)
 Eine `##`-Überschrift in der Task-Datei oder in einem → Artefakt. Der
 Kontext-Renderer wählt pro Zustand die sichtbaren Abschnitte; das

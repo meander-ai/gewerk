@@ -411,14 +411,39 @@ mehr darunter.
 ## Ein Board mitbringen
 
 Ein Projekt, das schon Karten als Dateien hat, legt sie ins `tasks`-Verzeichnis
-und hebt sie in einem Zug ins Log:
+und hebt sie in vier Schritten ins Log. Jeder beseitigt genau einen Grund:
 
 ```sh
+gewerk task import --write    # fremde Frontmatter-Felder unter `meta:` legen
 gewerk migrate --write        # Dateien auf den Frontmatter-Vertrag heben
 gewerk task adopt             # ansehen, mit welcher Spalte jede Karte ankommt
 gewerk task adopt --write     # aufnehmen; die Dateien bleiben unberührt
 gewerk reconcile              # still
 ```
+
+Kommen die Karten aus einem anderen Werkzeug, tragen sie ihre Felder dort, wo
+sie sie gewohnt sind — auf der obersten Ebene. Das lehnt das Schema ab
+(Invariante 1), und zwar so gründlich, dass vorher keines der anderen
+Kommandos weiterkommt:
+
+```
+$ gewerk task import
+  210-auth.md                  prioritaet, labels
+
+Eine Datei trägt fremde Felder; nichts geschrieben. Mit --write umziehen.
+Verschoben wird der Wortlaut: Listen, Verschachtelung und Kommentare bleiben.
+```
+
+`task import` beseitigt genau diesen Grund und übersetzt kein Format: es
+benennt nichts um, bildet keine Werte ab und bewegt keine Datei. Die
+Einrückung kommt aus dem vorhandenen `meta:`-Block, nicht aus einer festen
+Zwei — sonst lädt die Datei hinterher nicht
+([ADR 0022](docs/adr/0022-fremdfelder-ziehen-um-das-schema-bleibt.md)).
+
+Was es **nicht** löst: den Dateinamen. `task adopt` verlangt
+`<kennung>-<slug>.md`, weil die Zustandsmaschine die Datei über den Namen
+sucht, und sagt jeweils, wie sie heißen müsste. Das Umbenennen ist ein
+`git mv`.
 
 ```
 $ gewerk task adopt
@@ -920,7 +945,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 
 ## Nachschlagen
 
-- **[Glossar](docs/GLOSSAR.md)** — 78 Begriffe: was sie bedeuten, wo sie im
+- **[Glossar](docs/GLOSSAR.md)** — 79 Begriffe: was sie bedeuten, wo sie im
   HANDOVER.md herkommen, und warum sie so geschnitten sind. Samt einer Liste
   der Begriffe, die es bewusst *nicht* gibt.
 
@@ -946,6 +971,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md) — `reconcile` saugt in genau eine Richtung auf
 - [0020](docs/adr/0020-migrate-schritte-als-daten-dokumente-statt-strukturen.md) — `migrate`: Schritte als Daten, Dokumente statt Strukturen
 - [0021](docs/adr/0021-eine-vorhandene-datei-wird-aufgenommen-nicht-ueberschrieben.md) — eine vorhandene Datei wird aufgenommen, nicht überschrieben
+- [0022](docs/adr/0022-fremdfelder-ziehen-um-das-schema-bleibt.md) — Fremdfelder ziehen um, das Schema bleibt
 
 ## Offen
 

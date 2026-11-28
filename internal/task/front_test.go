@@ -252,3 +252,168 @@ func TestFrontmatterFehlt(t *testing.T) {
 		t.Fatal("eine Datei ohne Frontmatter wurde angenommen")
 	}
 }
+
+// fremdeKarte ist eine Karte aus einem anderen Board: eigene Felder auf
+// oberster Ebene, eine Liste, ein Kommentar.
+const fremdeKarte = `---
+id: "104"
+title: Aus fremdem Board
+state: review
+# das kam aus dem alten Werkzeug
+prioritaet: hoch
+labels:
+  - backend
+  - security
+---
+
+## Beschreibung
+
+Text.
+`
+
+// TestFremdeFelderUnterMeta ist der Handgriff, mit dem eine fremde Karte in
+// den Vertrag kommt (§2, Invariante 1). Verschoben wird der Wortlaut.
+func TestFremdeFelderUnterMeta(t *testing.T) {
+	f, body, err := ParseFront(fremdeKarte)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.Foreign(), ","); got != "prioritaet,labels" {
+		t.Fatalf("Foreign() = %q", got)
+	}
+	for _, key := range f.Foreign() {
+		if err := f.MoveToMeta(key); err != nil {
+			t.Fatalf("%s: %v", key, err)
+		}
+	}
+	if len(f.Foreign()) != 0 {
+		t.Fatalf("es bleiben Fremdfelder: %v", f.Foreign())
+	}
+	want := `---
+id: "104"
+title: Aus fremdem Board
+state: review
+meta:
+  # das kam aus dem alten Werkzeug
+  prioritaet: hoch
+  labels:
+    - backend
+    - security
+---
+
+## Beschreibung
+
+Text.
+`
+	if got := f.Document(body); got != want {
+		t.Fatalf("--- erwartet ---\n%s\n--- bekommen ---\n%s", want, got)
+	}
+	if err := f.Validate(); err != nil {
+		t.Fatalf("das Ergebnis lädt nicht: %v", err)
+	}
+}
+
+// TestUmzugFolgtDerEinrueckung: YAML verlangt, dass alle Felder einer
+// Zuordnung gleich weit eingerückt sind. Eine feste Zwei ergäbe bei einem
+// Block mit vier Leerzeichen eine Datei, die nicht mehr lädt — genau der
+// Fehler, den dieses Kommando beseitigen soll.
+func TestUmzugFolgtDerEinrueckung(t *testing.T) {
+	src := `---
+id: "104"
+state: ready
+prioritaet: hoch
+meta:
+    ticket: INT-77
+---
+`
+	f, body, err := ParseFront(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.MoveToMeta("prioritaet"); err != nil {
+		t.Fatal(err)
+	}
+	got := f.Document(body)
+	if !strings.Contains(got, "    ticket: INT-77\n    prioritaet: hoch\n") {
+		t.Fatalf("Einrückung nicht übernommen:\n%s", got)
+	}
+	if err := f.Validate(); err != nil {
+		t.Fatalf("das Ergebnis lädt nicht: %v", err)
+	}
+}
+
+// TestUmzugLegtMetaAnSeinemPlatzAn: gibt es den Block noch nicht, kommt er an
+// seine Stelle in Canonical — nicht vor `id`.
+func TestUmzugLegtMetaAnSeinemPlatzAn(t *testing.T) {
+	src := "---\nprioritaet: hoch\nid: \"104\"\nstate: ready\n---\n"
+	f, body, err := ParseFront(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.MoveToMeta("prioritaet"); err != nil {
+		t.Fatal(err)
+	}
+	got := f.Document(body)
+	if got != "---\nid: \"104\"\nstate: ready\nmeta:\n  prioritaet: hoch\n---\n" {
+		t.Fatalf("Ergebnis:\n%s", got)
+	}
+}
+
+// TestUmzugUeberschreibtNichts: welcher von zwei Werten gilt, kann nur der
+// Autor sagen.
+func TestUmzugUeberschreibtNichts(t *testing.T) {
+	src := "---\nid: \"104\"\nstate: ready\nticket: NEU-1\nmeta:\n  ticket: ALT-9\n---\n"
+	f, _, err := ParseFront(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = f.MoveToMeta("ticket")
+	if err == nil {
+		t.Fatal("ein vorhandener Eintrag unter meta wurde überschrieben")
+	}
+	if !strings.Contains(err.Error(), "bereits") {
+		t.Fatalf("Meldung = %v", err)
+	}
+}
+
+// TestUmzugLehntSkalaresMetaAb: `meta: hallo` ist keine Zuordnung, in die
+// etwas einziehen könnte.
+func TestUmzugLehntSkalaresMetaAb(t *testing.T) {
+	src := "---\nid: \"104\"\nstate: ready\nticket: NEU-1\nmeta: hallo\n---\n"
+	f, _, err := ParseFront(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.MoveToMeta("ticket"); err == nil {
+		t.Fatal("ein skalares meta wurde als Ziel angenommen")
+	}
+}
+
+// TestUmzugInLeerenBlock: `meta:` steht da, aber ohne Felder.
+func TestUmzugInLeerenBlock(t *testing.T) {
+	src := "---\nid: \"104\"\nstate: ready\nticket: NEU-1\nmeta:\n---\n"
+	f, body, err := ParseFront(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.MoveToMeta("ticket"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Document(body); got != "---\nid: \"104\"\nstate: ready\nmeta:\n  ticket: NEU-1\n---\n" {
+		t.Fatalf("Ergebnis:\n%s", got)
+	}
+}
+
+// TestUmzugVonMetaSelbst: `meta` ist das Ziel und nicht die Fracht.
+func TestUmzugVonMetaSelbst(t *testing.T) {
+	f, _, err := ParseFront(handgeschrieben)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.MoveToMeta("meta"); err == nil {
+		t.Fatal("meta wurde in sich selbst verschoben")
+	}
+	if err := f.MoveToMeta("gibtsnicht"); err == nil {
+		t.Fatal("ein Feld, das es nicht gibt, wurde verschoben")
+	}
+}
