@@ -188,6 +188,20 @@ func Paths(dir, id string) []string {
 	return out
 }
 
+// FileName ist der Dateiname, den eine Aufgabe trägt (§3:
+// `104-oauth-refresh.md`).
+//
+// Eine Quelle für beide Seiten: `Create` legt Dateien so an, `task rename`
+// benennt so um, und `Find` sucht über genau diesen Präfix. Zwei Regeln
+// hätten irgendwann eine Datei ergeben, die angelegt wird und nicht gefunden
+// werden kann.
+func FileName(id, title string) string {
+	if s := Slug(title); s != "" && s != id {
+		return id + "-" + s + ".md"
+	}
+	return id + ".md"
+}
+
 // Find sucht die Datei zu einer ID in dir. Der Dateiname trägt einen Slug, die
 // ID ist der Präfix davor.
 func Find(dir, id string) (*Task, error) {

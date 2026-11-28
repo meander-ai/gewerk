@@ -353,8 +353,12 @@ func TestAdoptLehntFremdenDateinamenAb(t *testing.T) {
 	if rep.Adopted() != 0 || rep.Refused() != 1 {
 		t.Fatalf("Bericht = %+v", rep)
 	}
-	if !strings.Contains(rep.Candidates[0].Refused, "210-<slug>.md") {
-		t.Fatalf("die Begründung sagt nicht, wie die Datei heißen muss: %q", rep.Candidates[0].Refused)
+	// Die Begründung nennt den Zielnamen und das Kommando, das ihn herstellt
+	// (ADR 0023).
+	for _, want := range []string{"210-eigener-name.md", "task rename"} {
+		if !strings.Contains(rep.Candidates[0].Refused, want) {
+			t.Fatalf("die Begründung nennt %q nicht: %q", want, rep.Candidates[0].Refused)
+		}
 	}
 	if len(created(t, p)) != 0 {
 		t.Fatal("die Karte wurde aufgenommen und ihre Datei ist unerreichbar")
