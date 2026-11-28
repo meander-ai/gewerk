@@ -225,7 +225,9 @@ Wenn Frontmatter und Projektion auseinanderlaufen. Wird als Ereignis
 festgehalten, weil §6 die Häufigkeit davon selbst eine nützliche Prozesskennzahl
 nennt: „wie oft wird am Prozess vorbeigearbeitet".
 
-Aufgesogen wird sie noch nicht — `gewerk reconcile` aus §6 ist nicht gebaut.
+Aufgesogen wird sie von `gewerk reconcile` (§6), und zwar in genau eine
+Richtung: die Datei folgt dem Log. Aus einem von Hand geschriebenen `state`
+wird kein Zug — das wäre ein Weg um jedes Gate (ADR 0019).
 
 ### Objekt
 Ein Ding, auf das sich Ereignisse beziehen: `task-104`, `role-dev`, `run-3c1`,
@@ -655,8 +657,6 @@ Zustand.
 
 ## Noch nicht gebaut
 
-- **`gewerk reconcile`** (§6) — Abweichungen werden erkannt und protokolliert,
-  aufgesogen noch nicht.
 - **Gate-Typen `schema` und `judge`** (§4.3).
 - **Das Gate auf disjunkte Scopes** (§4.9) — die billigere Alternative zu
   Worktrees.

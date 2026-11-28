@@ -349,6 +349,20 @@ var commands = []Command{
 		Human:        learnHuman,
 	},
 	{
+		Name:    "reconcile",
+		Summary: "prüft Frontmatter gegen das Log; mit --write saugt es Hand-Änderungen auf",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die Abweichung ins Log schreiben und die Dateien nachziehen"},
+		},
+		NeedsProject: true,
+		// §6 handelt von Hand-Änderungen an Dateien. Ein Agent, der sie
+		// aufsaugen dürfte, bekäme damit einen Weg, seinen eigenen Zug am
+		// Prozess vorbei zu beglaubigen.
+		AgentVisible: false,
+		Effect:       doReconcile,
+		Human:        reconcileHuman,
+	},
+	{
 		Name:         "workflow",
 		Summary:      "zeigt den Graphen: Kanten, Gates, Router, Routing-Tabelle",
 		NeedsProject: true,

@@ -408,6 +408,49 @@ Beide Kommandos sind Menschen vorbehalten (`agentVisible: false`). Das Board ist
 der Vertrag, unter dem Agenten arbeiten; wer ihn ändern darf, arbeitet nicht
 mehr darunter.
 
+## Wenn jemand am Prozess vorbei arbeitet
+
+Die Task-Datei ist eine Textdatei, und irgendwann schreibt jemand `state: done`
+direkt hinein. Das wird nicht bekämpft, sondern aufgesogen (§6):
+
+```sh
+gewerk reconcile              # nur prüfen; Exitcode 1, wenn etwas abweicht
+gewerk reconcile --write      # ins Log schreiben und die Dateien nachziehen
+```
+
+```
+$ gewerk reconcile
+DRIFT: 1 von 3 Aufgaben weichen vom Log ab
+  104    frontmatter "done", log "review" — von Hand geändert
+  `gewerk reconcile --write` schreibt die Abweichung ins Log und zieht die Dateien nach
+```
+
+Aufgesogen wird in genau **eine** Richtung: die Datei folgt dem Log. Aus
+`state: done` im Frontmatter wird kein Zug — sonst wäre die Textdatei ein Weg
+um jedes Gate ([ADR 0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md)).
+Geschrieben wird genau diese eine Zeile; der `meta:`-Block bleibt Byte für Byte
+stehen, samt Reihenfolge und Kommentaren.
+
+Ohne `--write` wird nichts angefasst — deshalb gehört die Prüfform in
+`pre-commit` und in CI:
+
+```sh
+#!/bin/sh
+gewerk reconcile || exit 1
+```
+
+Ein Hook mit `--write` änderte die Dateien nach dem `git add`; committet wäre
+dann nicht das, was geprüft wurde.
+
+`gewerk stats` zählt diese Ereignisse — §6 nennt die Häufigkeit selbst eine
+Kennzahl, „wie oft wird am Prozess vorbeigearbeitet". Deshalb setzt `--write`
+den Cache zurück: sonst zählte jeder Lauf dieselbe Änderung erneut.
+
+Was `reconcile` **nicht** auflöst, meldet es und hält den Exitcode oben: eine
+Aufgabe im Log ohne Datei, eine Datei ohne Eintrag im Log, ein kaputtes
+Frontmatter, zwei Dateien mit derselben Kennung. Dafür gibt es keine Antwort,
+die ein Kommando geben kann.
+
 ## Das Board im Browser
 
 ```sh
@@ -810,6 +853,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0015](docs/adr/0015-spalten-aendern-ohne-die-config-zu-verlieren.md) — Eigenschaften wandern mit dem Ziel
 - [0016](docs/adr/0016-advance-das-gate-entscheidet-wohin.md) — `advance`: das Gate entscheidet, wohin
 - [0017](docs/adr/0017-die-kaskade.md) — die Kaskade: nur die Rolle gewährt, alle anderen verengen
+- [0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md) — `reconcile` saugt in genau eine Richtung auf
 
 ## Offen
 
@@ -818,9 +862,6 @@ billigere Alternative zu Worktrees genannt wird. Begründet in
 [ADR 0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md).
 
 **Aus §4.3 nicht gebaut:** die Gate-Typen `schema` und `judge`.
-
-**Aus §6 nicht gebaut:** `gewerk reconcile`. Die Abweichung wird erkannt und
-als Ereignis festgehalten, aufgesogen wird sie noch nicht.
 
 **Der Kreis ist durchgelaufen** — mit einem lokalen Modell über Ollama. Der
 Agent schrieb sein Artefakt, rief selbst `gewerk task move` auf, das Gate

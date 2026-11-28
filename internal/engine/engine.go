@@ -52,7 +52,17 @@ const (
 	// COMMAND_DENIED: das eine verwehrt ein gewerk-Kommando, das andere ein
 	// Werkzeug des Harness.
 	CodeToolDenied = "TOOL_DENIED"
-	CodeInternal   = "INTERNAL"
+	// CodeDrift ist die Antwort von `reconcile`, wenn Befunde stehen bleiben.
+	// Kein Irrtum des Aufrufers, sondern ein Urteil über das Projekt — und
+	// der Exitcode, an dem `pre-commit` und CI das Kommando aufhängen.
+	CodeDrift = "DRIFT"
+	// CodeMigrationPending meldet Dateien, die noch auf einer älteren
+	// Schemaversion stehen (§8).
+	CodeMigrationPending = "MIGRATION_PENDING"
+	// CodeSchemaTooNew meldet das Gegenteil: eine Datei ist neuer als dieses
+	// Programm. Dagegen hilft kein Migrationsschritt, nur ein neues Binary.
+	CodeSchemaTooNew = "SCHEMA_TOO_NEW"
+	CodeInternal     = "INTERNAL"
 )
 
 // Error ist ein Fehler mit Handlungsanweisung (§5.2).
@@ -213,7 +223,7 @@ type MoveResult struct {
 // Schreibreihenfolge: das Event ist der Punkt, ab dem der Übergang gilt. Der
 // Frontmatter-Cache wird danach nachgezogen; schlägt das fehl, ist der
 // Übergang trotzdem geschehen und die Datei hinkt hinterher. Genau diesen Fall
-// sieht §6 vor — er wird als Abweichung gemeldet und später von `reconcile`
+// sieht §6 vor — er wird als Abweichung gemeldet und von `reconcile`
 // aufgesogen. Andersherum entstünde ein Zustand im Frontmatter, den das Log
 // nie gesehen hat, und das wäre die Invariante 2 auf den Kopf gestellt.
 func (p *Project) Move(id, to, note string, actor Actor) (*MoveResult, error) {
@@ -319,10 +329,10 @@ func (p *Project) prepare(id string, actor Actor) (*step, error) {
 		s.file = t
 		if t.State != cur.State {
 			s.drift = fmt.Sprintf("frontmatter stand auf %q, das Log auf %q — Frontmatter folgt dem Log", t.State, cur.State)
-			if _, err := p.Events.Append(event.TypeDriftDetected, map[string]any{
-				"cached": t.State, "actual": cur.State,
-				"actor": actor.Name, "source": event.SourceManualEdit,
-			}, relFor(id, actor)); err != nil {
+			// Dasselbe Ereignis wie in `reconcile`, geschrieben an einer
+			// Stelle: `stats` zählt es als Kennzahl aus §6, und die darf
+			// nicht davon abhängen, auf welchem Weg die Abweichung auffiel.
+			if _, err := p.logDrift(id, t.State, cur.State, actor); err != nil {
 				fmt.Fprintf(os.Stderr, "warnung: abweichung nicht protokolliert: %v\n", err)
 			}
 		}
@@ -405,8 +415,9 @@ func (p *Project) commit(s *step, tr *config.Transition, note string, actor Acto
 	if s.file == nil {
 		return res, nil
 	}
-	// §6: Handedits werden nicht bekämpft, sondern gemeldet. Das Aufsaugen
-	// per `reconcile` ist ein eigener Meilenstein.
+	// §6: Handedits werden nicht bekämpft, sondern gemeldet. Hier folgt der
+	// Cache dem Zug, den dieser Aufruf gerade gemacht hat; eine Abweichung
+	// an einer Aufgabe, die niemand mehr anfasst, findet `reconcile`.
 	s.file.State = tr.To
 	if err := s.file.Save(); err != nil {
 		return nil, err
