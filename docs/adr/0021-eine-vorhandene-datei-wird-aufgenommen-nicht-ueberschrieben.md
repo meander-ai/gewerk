@@ -92,6 +92,32 @@ Daraus folgen drei Grenzen:
 Eine Datei ohne `state` landet am Anfang. Das ist die einzige Annahme des
 Kommandos und die harmloseste, die es gibt; die Zeile wird dabei ergänzt.
 
+### Diese Regel wurde ausdrücklich bestätigt
+
+Sie berührt Invariante 2 näher als alles andere in diesem Repo, und sie wurde
+deshalb nicht nebenbei getroffen, sondern vorgelegt. Zwei Alternativen standen
+daneben:
+
+- **Immer am Boardanfang aufnehmen.** Hätte die Invariante unberührt gelassen,
+  und das mitgebrachte Board verloren: hundert Karten stünden in `backlog`,
+  und die Information, wo sie wirklich stehen, wäre genau einmal vorhanden
+  gewesen — in der Datei, die man gerade gelesen hat. Sie wieder einzusortieren
+  hieße, hundert Gates über fertige Arbeit laufen zu lassen.
+- **Spalte aus der Datei nur mit einem ausdrücklichen Flag.** Hätte dieselbe
+  Tür gelassen und einen Schalter davor gestellt. Ein Flag, das beim Import
+  immer gesetzt wird, ist keine Grenze, sondern eine Zeile mehr in der
+  Anleitung.
+
+Entschieden wurde für die Spalte aus der Datei. Der Preis ist benannt: `adopt`
+bleibt auch nach dem Import ein Weg für Menschen, eine Karte hinter jedem Gate
+entstehen zu lassen — neue Datei mit `state: done`, ein `adopt --write`, fertig.
+Dagegen steht, was §6 ohnehin über Durchsetzung sagt: ein Agent lässt sich
+technisch nicht am Schreiben hindern, und die Reihenfolge ist „CLI so gut
+machen, dass direkter Dateizugriff unattraktiv ist", nicht „jeden Weg
+versperren". Was zählt, ist dass dieser Weg eng ist, Menschen vorbehalten
+bleibt und im Log als `source: manual_edit` steht, statt sich als regulärer Zug
+auszugeben.
+
 ### Vier Dinge werden abgelehnt, nicht entschieden
 
 Beim Aufnehmen eines fremden Boards ist keiner dieser Fälle exotisch:
