@@ -72,9 +72,17 @@ func driftError(rep *engine.ReconcileReport) *engine.Error {
 // zahlwort setzt die Mehrzahl nur dort, wo es mehr als eines ist. "1 Aufgaben
 // geprüft" liest sich wie ein Fehler im Programm, und ein Bericht, dem man
 // Nachlässigkeit ansieht, wird weniger gelesen.
+//
+// Die Mehrzahlform darf die Zahl enthalten ("%d Aufgaben") oder nicht
+// ("stimmen"). Ohne diese Unterscheidung schrieb die Verbform ein
+// "%!(EXTRA int=2)" mitten in die Meldung — also genau die Nachlässigkeit, die
+// dieser Helfer vermeiden soll.
 func zahlwort(n int, eins, viele string) string {
 	if n == 1 {
 		return eins
+	}
+	if !strings.Contains(viele, "%") {
+		return viele
 	}
 	return fmt.Sprintf(viele, n)
 }
