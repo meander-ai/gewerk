@@ -411,6 +411,7 @@ var commands = []Command{
 		Summary: "prüft Frontmatter gegen das Log; mit --write saugt es Hand-Änderungen auf",
 		Args: []Arg{
 			{Name: "write", Type: TypeFlag, Desc: "die Abweichung ins Log schreiben und die Dateien nachziehen"},
+			{Name: "move", Type: TypeFlag, Desc: "einen Handedit zuerst als Zug durch die Gates versuchen; geht er nicht durch, folgt die Datei dem Log. Schreibt."},
 		},
 		NeedsProject: true,
 		// §6 handelt von Hand-Änderungen an Dateien. Ein Agent, der sie

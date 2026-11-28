@@ -256,7 +256,9 @@ nennt: „wie oft wird am Prozess vorbeigearbeitet".
 
 Aufgesogen wird sie von `gewerk reconcile` (§6), und zwar in genau eine
 Richtung: die Datei folgt dem Log. Aus einem von Hand geschriebenen `state`
-wird kein Zug — das wäre ein Weg um jedes Gate (ADR 0019).
+wird kein Zug — das wäre ein Weg um jedes Gate (ADR 0019). Ausnahme auf
+ausdrücklichen Zuruf: `reconcile --move` versucht den Handedit als Zug *durch*
+die Gates und lässt die Datei nur dann dem Log folgen, wenn er nicht durchgeht.
 
 ### Aufnehmen (adopt)
 Eine vorhandene Task-Datei ins Log heben: ein `task_created` mit `title` und

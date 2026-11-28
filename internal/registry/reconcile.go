@@ -18,7 +18,13 @@ import (
 // der Unterschied zwischen "ich habe nachgesehen" und "es ist in Ordnung":
 // ein Gate, das bei Befund mit 0 endet, ist kein Gate.
 func doReconcile(c *Ctx, a Args) (any, error) {
-	rep, err := c.Project.Reconcile(a.Flag("write"))
+	var rep *engine.ReconcileReport
+	var err error
+	if a.Flag("move") {
+		rep, err = c.Project.ReconcileMove()
+	} else {
+		rep, err = c.Project.Reconcile(a.Flag("write"))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -92,6 +98,13 @@ func findingLine(f engine.Finding) string {
 	switch f.Kind {
 	case engine.DriftCache:
 		s := fmt.Sprintf("%-6s frontmatter %q, log %q", f.Task, f.Cached, f.Actual)
+		if f.Moved {
+			return s + " — als Zug durch die Gates übernommen"
+		}
+		if f.Fixed && f.Detail != "" {
+			// --move ohne Zug: der Grund, warum die Datei dem Log folgt.
+			return s + " — nachgezogen (" + f.Detail + ")"
+		}
 		if f.Fixed {
 			return s + " — nachgezogen"
 		}
@@ -128,6 +141,17 @@ func reconcileHuman(v any) string {
 			fmt.Fprintf(&b, "         ereignis %s  (actor: human, source: manual_edit)\n", f.Event)
 		}
 	}
-	b.WriteString("Das Log gilt; die Dateien stehen jetzt darauf.\n")
+	moved := 0
+	for _, f := range rep.Findings {
+		if f.Moved {
+			moved++
+		}
+	}
+	if moved > 0 {
+		fmt.Fprintf(&b, "%s durch die Gates ins Log übernommen; sonst gilt das Log.\n",
+			zahlwort(moved, "Ein Handedit", "%d Handedits"))
+	} else {
+		b.WriteString("Das Log gilt; die Dateien stehen jetzt darauf.\n")
+	}
 	return b.String()
 }

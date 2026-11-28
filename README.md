@@ -583,6 +583,18 @@ um jedes Gate ([ADR 0019](docs/adr/0019-reconcile-saugt-in-eine-richtung-auf.md)
 Geschrieben wird genau diese eine Zeile; der `meta:`-Block bleibt Byte für Byte
 stehen, samt Reihenfolge und Kommentaren.
 
+Wer den Handedit als Absicht meint, sagt es ausdrücklich:
+
+```sh
+gewerk reconcile --move       # erst als Zug durch die Gates versuchen
+```
+
+Dann wird jede Abweichung zuerst als `task move` versucht — mit denselben Gates,
+`requireHuman` und einem Richter, falls einer an der Kante steht —, nur mit
+`source: manual_edit`. Geht der Zug durch, folgt das Log der Datei; sonst gilt
+die Regel oben, und die Datei folgt dem Log. Das ist kein Weg um die Gates,
+sondern einer durch sie hindurch.
+
 Ohne `--write` wird nichts angefasst — deshalb gehört die Prüfform in
 `pre-commit` und in CI:
 
