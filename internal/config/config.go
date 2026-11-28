@@ -196,6 +196,8 @@ const (
 	// GateTypeJudge startet den Lauf einer anderen Rolle und lässt sie
 	// urteilen (§4.3, ADR 0019).
 	GateTypeJudge = "judge"
+	// GateTypeSchema prüft die Struktur der Aufgabendatei (§4.3).
+	GateTypeSchema = "schema"
 )
 
 // RolePlaceholder steht im Artefaktnamen eines Fanouts für die Rolle.
@@ -263,6 +265,9 @@ func (g Gate) ID() string {
 	}
 	if g.Type == GateTypeJudge {
 		return slug("judge-" + g.Role)
+	}
+	if g.Type == GateTypeSchema {
+		return slug("schema-" + strings.Join(g.Sections, "-"))
 	}
 	return slug(g.Run)
 }
@@ -414,6 +419,13 @@ func (c *Config) normalizeAndValidate() error {
 				}
 				if g.Run != "" || len(g.Sections) > 0 {
 					return fmt.Errorf("%s: gates[%d]: `run`/`sections` gehören zu anderen Typen", where, j)
+				}
+			case GateTypeSchema:
+				if len(g.Sections) == 0 {
+					return fmt.Errorf("%s: gates[%d]: `schema` braucht `sections` — welche Abschnitte die Aufgabe tragen muss", where, j)
+				}
+				if g.Run != "" || g.Artifact != "" || g.Role != "" || g.Require != "" || g.BlockOn != "" || g.Reject != "" || g.Accept != "" {
+					return fmt.Errorf("%s: gates[%d]: `schema` kennt nur `sections`", where, j)
 				}
 			case GateTypeJudge:
 				if strings.TrimSpace(g.Role) == "" {

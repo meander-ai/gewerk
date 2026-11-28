@@ -111,6 +111,16 @@ func TestRejects(t *testing.T) {
 			"ein Richter übergibt nicht",
 		},
 		{
+			"schema ohne abschnitte",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"schema"}]}]}`,
+			"`schema` braucht `sections`",
+		},
+		{
+			"schema mit fremdem feld",
+			`{"version":1,"board":{"states":["a","b"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"schema","sections":["X"],"run":"true"}]}]}`,
+			"kennt nur `sections`",
+		},
+		{
 			"zwei richter mit derselben kennung",
 			`{"version":1,"board":{"states":["a","b","c"]},"transitions":[{"from":"a","to":"b","gates":[{"type":"judge","role":"r","accept":"JA","reject":"NEIN"}]},{"from":"b","to":"c","gates":[{"type":"judge","role":"r","accept":"JA","reject":"NEIN"}]}],"roles":{"r":{"commands":["next"]}}}`,
 			"teilen sie Budget und Log",

@@ -107,10 +107,11 @@
                     "cmd",
                     "artifact",
                     "quorum",
-                    "judge"
+                    "judge",
+                    "schema"
                   ],
                   "default": "cmd",
-                  "description": "Gate-Typ. `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist. `artifact`: prüft die Ergebnisdatei eines Laufs (§4.8). `quorum`: fasst die Ergebnisse mehrerer Perspektiven zusammen (§4.3, §4.9) und setzt einen `fanout` an derselben Kante voraus. `judge`: startet den Lauf einer anderen Rolle, die über die Arbeit urteilt, bevor der Übergang durchgeht (§4.3, ADR 0019). Der Typ schema aus §4.3 kommt später."
+                  "description": "Gate-Typ. `cmd`: eine Shell-Zeile, deren Exitcode das Urteil ist. `artifact`: prüft die Ergebnisdatei eines Laufs (§4.8). `quorum`: fasst die Ergebnisse mehrerer Perspektiven zusammen (§4.3, §4.9) und setzt einen `fanout` an derselben Kante voraus. `judge`: startet den Lauf einer anderen Rolle, die über die Arbeit urteilt, bevor der Übergang durchgeht (§4.3, ADR 0019). `schema`: prüft, dass die Aufgabendatei die Abschnitte in `sections` mit Inhalt trägt (§4.3); eine leere Checkbox `- [ ]` zählt nicht als Inhalt."
                 },
                 "run": {
                   "type": "string",
@@ -128,7 +129,7 @@
                     "type": "string",
                     "minLength": 1
                   },
-                  "description": "Nur für `artifact`: Überschriften, die in der Datei stehen und Text enthalten müssen. Eine leere Überschrift zählt als fehlend."
+                  "description": "Für `artifact`: Überschriften, die in der Ergebnisdatei stehen und Text enthalten müssen. Für `schema`: dasselbe für die Aufgabendatei. Eine leere Überschrift — oder eine, unter der nur leere Checkboxen stehen — zählt als fehlend."
                 },
                 "require": {
                   "type": "string",
@@ -176,6 +177,11 @@
                 {
                   "required": [
                     "role"
+                  ]
+                },
+                {
+                  "required": [
+                    "sections"
                   ]
                 }
               ],

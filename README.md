@@ -786,6 +786,18 @@ Was der Käfig *nicht* hält — eine gewährte Shell, Suchen in erlaubten
 Verzeichnissen, ein Pi ohne die Erweiterung — steht in
 [ADR 0018](docs/adr/0018-der-kaefig.md).
 
+## Bevor jemand anfängt
+
+```json
+{"from": "ready", "to": "doing", "gates": [{"type": "schema", "sections": ["Akzeptanzkriterien"]}]}
+```
+
+Das `schema`-Gate prüft die Aufgabendatei selbst: die genannten Abschnitte
+müssen dastehen und Inhalt tragen. Die leere Checkbox `- [ ]` aus der Vorlage
+zählt nicht als Inhalt — eine Aufgabe ohne Kriterien nach `doing` zu schicken
+hieße, dass der Agent sie erfindet. Dieselbe Regel gilt für die Abschnitte
+eines `artifact`-Gates.
+
 ## Ein Richter vor dem Übergang
 
 ```json
@@ -888,8 +900,6 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 **Aus §4.9 nicht gebaut:** das Gate auf disjunkte Scopes, das dort als
 billigere Alternative zu Worktrees genannt wird. Begründet in
 [ADR 0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md).
-
-**Aus §4.3 nicht gebaut:** der Gate-Typ `schema`.
 
 **Claude Haiku 5.5 kostet über 100 000 Token Prompt mehr** (0,50/2,50 statt
 0,10/0,50 $ je MTok). Die Preistabelle kennt keine Staffel und führt den

@@ -1962,3 +1962,40 @@ func TestTaskArtifactsLayer(t *testing.T) {
 		t.Errorf("Begründung fehlt: %s", errb)
 	}
 }
+
+// TestSchemaGateMitDerVorlage: eine frisch angelegte Aufgabe trägt nur die
+// Platzhalter der Vorlage. Das schema-Gate lässt sie nicht nach `doing`, bis
+// ein Kriterium dasteht.
+func TestSchemaGateMitDerVorlage(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	cfg := `{"version":1,"board":{"states":["backlog","doing","done"]},
+	  "transitions":[{"from":"backlog","to":"doing","gates":[{"type":"schema","sections":["Akzeptanzkriterien"]}]},
+	    {"from":"doing","to":"done"}]}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, e := run(t, root, "task", "create", "1", "Login"); c != 0 {
+		t.Fatalf("create: %s", e)
+	}
+	c, _, errb := run(t, root, "task", "move", "1", "doing")
+	if c == 0 {
+		t.Fatal("die leere Vorlage kam durch")
+	}
+	if !strings.Contains(errb, "Akzeptanzkriterien") {
+		t.Errorf("Begründung nennt den Abschnitt nicht: %s", errb)
+	}
+
+	files, _ := filepath.Glob(filepath.Join(root, brand.Dir, "tasks", "1-*.md"))
+	raw, _ := os.ReadFile(files[0])
+	filled := strings.Replace(string(raw), "- [ ]", "- [ ] Login mit gültigem Passwort klappt", 1)
+	if err := os.WriteFile(files[0], []byte(filled), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, errb := run(t, root, "task", "move", "1", "doing"); c != 0 {
+		t.Fatalf("ausgefüllte Aufgabe abgewiesen: %s", errb)
+	}
+}

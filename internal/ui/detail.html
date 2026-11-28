@@ -203,7 +203,7 @@ function boardSpeichern() {
         <label>Datei <input class="g-artifact" value="{{.Artifact}}"
           placeholder="review-${role}.md"></label>
       </div>
-      <div class="zeile nur-artifact">
+      <div class="zeile nur-artifact nur-schema">
         <label>Abschnitte <input class="g-sections" value="{{.SectionsCSV}}"
           placeholder="Urteil, Begründung"></label>
       </div>
@@ -300,7 +300,7 @@ function gateSpeichern(el) {
   const spec = {type: typ};
   if (typ === 'cmd') { spec.run = v('.g-run'); }
   if (typ === 'artifact' || typ === 'quorum') { spec.artifact = v('.g-artifact'); }
-  if (typ === 'artifact') {
+  if (typ === 'artifact' || typ === 'schema') {
     const s = v('.g-sections').split(',').map(x => x.trim()).filter(Boolean);
     if (s.length) { spec.sections = s; }
   }

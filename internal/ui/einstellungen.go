@@ -291,7 +291,7 @@ type gateView struct {
 }
 
 // gateTypen sind die Typen aus §4.3.
-var gateTypen = []string{config.GateTypeCmd, config.GateTypeArtifact, config.GateTypeQuorum, config.GateTypeJudge}
+var gateTypen = []string{config.GateTypeCmd, config.GateTypeArtifact, config.GateTypeQuorum, config.GateTypeJudge, config.GateTypeSchema}
 
 func gateTyp(g config.Gate) string {
 	if g.Type == "" {

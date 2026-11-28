@@ -73,7 +73,7 @@ func missingSections(body string, want []string) []string {
 			cur, filled = name, false
 			continue
 		}
-		if cur != "" && strings.TrimSpace(line) != "" {
+		if cur != "" && hasText(line) {
 			filled = true
 		}
 	}
@@ -122,4 +122,27 @@ func artifactDir(req Request) string {
 	}
 	s, _ := m["artifacts"].(string)
 	return s
+}
+
+// hasText sagt, ob eine Zeile mehr trägt als Gliederung.
+//
+// Die Vorlage einer Aufgabe legt Akzeptanzkriterien als `- [ ]` an. Ohne
+// diese Prüfung zählte der leere Platzhalter als Inhalt, und ein Gate, das
+// Akzeptanzkriterien verlangt, ließe eine Aufgabe ohne jedes Kriterium durch.
+func hasText(line string) bool {
+	t := strings.TrimSpace(line)
+	for {
+		before := t
+		for _, p := range []string{"- ", "* ", "+ ", "[ ]", "[x]", "[X]"} {
+			t = strings.TrimSpace(strings.TrimPrefix(t, p))
+		}
+		// Aufzählung „1." / „1)"
+		if i := strings.IndexAny(t, ".)"); i > 0 && strings.Trim(t[:i], "0123456789") == "" {
+			t = strings.TrimSpace(t[i+1:])
+		}
+		if t == before {
+			break
+		}
+	}
+	return t != "" && t != "-" && t != "*" && t != "+"
 }
