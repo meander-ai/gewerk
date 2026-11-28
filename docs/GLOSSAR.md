@@ -177,8 +177,20 @@ Antwort — der Nutzer glaubte dann, es hätte eine Wirkung.
 
 ### Systemfeld
 `id`, `title`, `state`, `kb`, `schema`, `meta`. Mehr gibt es nicht. Der Vertrag
-darüber steht in `.gewerk/schema.json` und trägt eine Version, damit
-`gewerk migrate` später etwas hat, woran es sich orientieren kann.
+darüber steht in `.gewerk/schema.json` und trägt eine → Schemaversion, an der
+sich `gewerk migrate` orientiert.
+
+### Schemaversion
+`schema` im Frontmatter, `version` in der Config. Zwei Linien, nicht eine: eine
+Änderung am Frontmatter-Vertrag muss die Config nicht berühren.
+
+**0 heißt unversioniert** — eine Datei, die nie durch die Hand des Frameworks
+ging. Das ist eine Angabe und keine fehlende: `gewerk migrate` hebt sie auf 1.
+
+Ein Migrationsschritt führt um genau eine Version weiter; der Weg von 1 nach 3
+ist die Kette 1→2→3, und eine Lücke heißt „kein Weg" (ADR 0020). Das Ziel ist
+immer die Version des laufenden Programms — ein Dokument, das neuer ist, wird
+gemeldet und nicht angefasst.
 
 ### meta
 Der Block im Frontmatter, der dir gehört. Das Framework liest hier nichts und
@@ -225,7 +237,22 @@ Wenn Frontmatter und Projektion auseinanderlaufen. Wird als Ereignis
 festgehalten, weil §6 die Häufigkeit davon selbst eine nützliche Prozesskennzahl
 nennt: „wie oft wird am Prozess vorbeigearbeitet".
 
-Aufgesogen wird sie noch nicht — `gewerk reconcile` aus §6 ist nicht gebaut.
+Aufgesogen wird sie von `gewerk reconcile` (§6), und zwar in genau eine
+Richtung: die Datei folgt dem Log. Aus einem von Hand geschriebenen `state`
+wird kein Zug — das wäre ein Weg um jedes Gate (ADR 0019).
+
+### Aufnehmen (adopt)
+Eine vorhandene Task-Datei ins Log heben: ein `task_created` mit `title` und
+`state` aus dem Frontmatter, `actor: human`, `source: manual_edit`. Die Datei
+wird nicht angefasst.
+
+Der eine Fall, in dem eine Datei einen Zustand **bestimmt** — weil es keine
+Projektion gibt, der sie widerspräche. Aufgenommen wird eine Karte genau
+einmal; danach gilt das Log, und ein Handedit ist wieder eine → Abweichung.
+
+Eng begrenzt: nur Menschen, nur Spalten, die das Board kennt, nur Karten ohne
+Log-Geschichte (ADR 0021). `task create` dagegen legt eine *neue* Aufgabe an
+und lehnt ab, wenn zu der Kennung schon eine Datei liegt.
 
 ### Objekt
 Ein Ding, auf das sich Ereignisse beziehen: `task-104`, `role-dev`, `run-3c1`,
@@ -655,12 +682,8 @@ Zustand.
 
 ## Noch nicht gebaut
 
-- **`gewerk reconcile`** (§6) — Abweichungen werden erkannt und protokolliert,
-  aufgesogen noch nicht.
 - **Gate-Typen `schema` und `judge`** (§4.3).
 - **Das Gate auf disjunkte Scopes** (§4.9) — die billigere Alternative zu
   Worktrees.
 - **`gewerk kb suggest`** (§4.7) — die Vermutung, wie KB-Verweise in Tasks
   kommen, ohne dass es nervt.
-- **`gewerk migrate`** (§8) — soll ab Tag eins mitlaufen; der Frontmatter- und
-  Config-Vertrag trägt bereits eine Version.

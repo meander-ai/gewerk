@@ -114,6 +114,13 @@ type Report struct {
 	// Drift zählt, wie oft am Prozess vorbeigearbeitet wurde (§6).
 	Drift int `json:"drift"`
 
+	// Adopted zählt die Aufgaben, die als vorhandene Datei ins Log gehoben
+	// wurden (`task adopt`, ADR 0021). Sie sind neben dem Prozess entstanden
+	// und haben keine Geschichte vor ihrem ersten Ereignis — ihre
+	// Verweildauer zählt erst ab dem Aufnehmen, und wer die Zahlen liest,
+	// muss wissen, wie viele davon betroffen sind.
+	Adopted int `json:"adopted"`
+
 	Runs       int `json:"runs"`
 	RunsFailed int `json:"runs_failed"`
 
@@ -202,6 +209,9 @@ func Compute(evs []event.Event, cfg *config.Config, table *pricing.Table) Report
 			id := subject(e)
 			if id == "" {
 				continue
+			}
+			if attrString(e, "source") == event.SourceManualEdit {
+				rep.Adopted++
 			}
 			st := attrString(e, "state")
 			entered[st]++

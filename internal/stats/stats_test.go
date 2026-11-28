@@ -377,3 +377,25 @@ func TestSpaltenaenderungIstKeineNacharbeit(t *testing.T) {
 		t.Fatalf("rework_tasks = %v", rep.ReworkTasks)
 	}
 }
+
+// TestAufgenommeneWerdenGezaehlt: eine Karte, die als vorhandene Datei ins Log
+// gehoben wurde (`task adopt`), hat keine Geschichte vor ihrem ersten
+// Ereignis. Ihre Verweildauer zählt erst ab dem Aufnehmen, und wer die Zahlen
+// liest, muss wissen, wie viele davon betroffen sind (ADR 0021).
+func TestAufgenommeneWerdenGezaehlt(t *testing.T) {
+	evs := []event.Event{
+		{Type: event.TypeTaskCreated, Time: "2026-08-23T10:00:00.000Z",
+			Attrs: map[string]any{"state": "backlog", "source": event.SourceCLI},
+			Rel:   []event.Rel{{Object: event.TaskObj("1"), Qualifier: "subject"}}},
+		{Type: event.TypeTaskCreated, Time: "2026-08-23T10:00:01.000Z",
+			Attrs: map[string]any{"state": "review", "source": event.SourceManualEdit},
+			Rel:   []event.Rel{{Object: event.TaskObj("2"), Qualifier: "subject"}}},
+		{Type: event.TypeTaskCreated, Time: "2026-08-23T10:00:02.000Z",
+			Attrs: map[string]any{"state": "review", "source": event.SourceManualEdit},
+			Rel:   []event.Rel{{Object: event.TaskObj("3"), Qualifier: "subject"}}},
+	}
+	r := Compute(evs, board(), nil)
+	if r.Adopted != 2 {
+		t.Fatalf("Adopted = %d, erwartet 2", r.Adopted)
+	}
+}

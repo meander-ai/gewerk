@@ -82,6 +82,10 @@ func statsHuman(val any) string {
 	}
 	b.WriteByte('\n')
 	fmt.Fprintf(&b, "  Am Prozess vorbei %d Abweichungen zwischen Frontmatter und Log\n", r.Drift)
+	if r.Adopted > 0 {
+		fmt.Fprintf(&b, "  Mitgebracht      %d Aufgaben als vorhandene Datei aufgenommen;\n", r.Adopted)
+		fmt.Fprintf(&b, "                   ihre Verweildauer zählt erst ab dem Aufnehmen\n")
+	}
 	fmt.Fprintf(&b, "  Läufe            %d, davon %d gescheitert\n", r.Runs, r.RunsFailed)
 
 	if r.Divergent > 0 || r.Unpriced > 0 {

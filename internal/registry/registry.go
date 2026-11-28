@@ -235,6 +235,22 @@ var commands = []Command{
 		Human: taskEditHuman,
 	},
 	{
+		Name:    "task.adopt",
+		Summary: "nimmt vorhandene Task-Dateien ins Log auf, ohne sie anzufassen",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Desc: "eine einzelne Aufgabe; ohne Angabe alle, die im Log fehlen"},
+			{Name: "write", Type: TypeFlag, Desc: "die Ereignisse wirklich schreiben"},
+		},
+		NeedsProject: true,
+		// Ein Agent, der eine Datei ins Log heben dürfte, könnte sich eine
+		// Aufgabe in jeder Spalte erfinden — mit `state: done` in der Datei
+		// auch hinter jedem Gate. §4.8: Läufe und Karten gehören dem
+		// Menschen.
+		AgentVisible: false,
+		Effect:       doAdopt,
+		Human:        adoptHuman,
+	},
+	{
 		Name:    "task.show",
 		Summary: "zeigt eine Aufgabe mit ihrem projizierten Zustand",
 		Args: []Arg{
@@ -347,6 +363,35 @@ var commands = []Command{
 		AgentVisible: false,
 		Effect:       doPricingLearn,
 		Human:        learnHuman,
+	},
+	{
+		Name:    "migrate",
+		Summary: "führt Task-Dateien und Config auf die aktuelle Schemaversion",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die Dateien wirklich nachführen"},
+		},
+		// Ohne Projekt: `config.Load` lehnt unbekannte Felder ab und würde
+		// eine Config älterer Form abweisen, bevor ein Schritt sie anfassen
+		// könnte — das Kommando wäre genau dann unbenutzbar, wenn es
+		// gebraucht wird. Es sucht die Wurzel selbst.
+		NeedsProject: false,
+		AgentVisible: false,
+		Effect:       doMigrate,
+		Human:        migrateHuman,
+	},
+	{
+		Name:    "reconcile",
+		Summary: "prüft Frontmatter gegen das Log; mit --write saugt es Hand-Änderungen auf",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die Abweichung ins Log schreiben und die Dateien nachziehen"},
+		},
+		NeedsProject: true,
+		// §6 handelt von Hand-Änderungen an Dateien. Ein Agent, der sie
+		// aufsaugen dürfte, bekäme damit einen Weg, seinen eigenen Zug am
+		// Prozess vorbei zu beglaubigen.
+		AgentVisible: false,
+		Effect:       doReconcile,
+		Human:        reconcileHuman,
 	},
 	{
 		Name:         "workflow",
