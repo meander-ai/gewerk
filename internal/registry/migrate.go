@@ -66,15 +66,19 @@ func migrationError(plan *migrate.Plan) *engine.Error {
 	switch {
 	case plan.Pending() > 0:
 		e.Code = engine.CodeMigrationPending
-		e.Message = fmt.Sprintf("%d Dokumente stehen auf einer älteren Schemaversion", plan.Pending())
+		e.Message = fmt.Sprintf("%s auf einer älteren Schemaversion",
+			zahlwort(plan.Pending(), "ein Dokument steht", "%d Dokumente stehen"))
 		e.Hint = fmt.Sprintf("`%s migrate --write` führt sie nach", brand.Name)
 	default:
 		e.Code = engine.CodeSchemaTooNew
-		e.Message = fmt.Sprintf("%d Dokumente lassen sich nicht migrieren", len(plan.Blocked))
+		e.Message = fmt.Sprintf("%s nicht migrieren",
+			zahlwort(len(plan.Blocked), "ein Dokument lässt sich", "%d Dokumente lassen sich"))
 		e.Hint = fmt.Sprintf("dagegen hilft kein Schritt, nur ein neueres `%s`", brand.Name)
 	}
 	if plan.Done() > 0 {
-		e.Message = fmt.Sprintf("%d Dokumente nachgeführt, %d bleiben offen", plan.Done(), plan.Open())
+		e.Message = fmt.Sprintf("%s nachgeführt, %s offen",
+			zahlwort(plan.Done(), "ein Dokument", "%d Dokumente"),
+			zahlwort(plan.Open(), "eines bleibt", "%d bleiben"))
 	}
 	return e
 }
@@ -94,8 +98,9 @@ func migrateHuman(v any) string {
 	var b strings.Builder
 	list := docs(plan)
 	if len(list) == 0 {
-		fmt.Fprintf(&b, "%d Dokumente geprüft, alle auf schema %d / version %d.\n",
-			plan.Checked, plan.TaskTarget, plan.ConfigTarget)
+		fmt.Fprintf(&b, "%s geprüft, alles auf schema %d / version %d.\n",
+			zahlwort(plan.Checked, "ein Dokument", "%d Dokumente"),
+			plan.TaskTarget, plan.ConfigTarget)
 		return b.String()
 	}
 	fmt.Fprintf(&b, "%d von %d Dokumenten nachgeführt:\n", plan.Done(), plan.Checked)

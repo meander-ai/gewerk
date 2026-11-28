@@ -47,8 +47,10 @@ func driftError(rep *engine.ReconcileReport) *engine.Error {
 		reasons = append(reasons, findingLine(f))
 	}
 	e := &engine.Error{
-		Code:    engine.CodeDrift,
-		Message: fmt.Sprintf("%d von %d Aufgaben weichen vom Log ab", rep.Open(), rep.Checked),
+		Code: engine.CodeDrift,
+		Message: fmt.Sprintf("%d von %s %s nicht mit dem Log überein",
+			rep.Open(), zahlwort(rep.Checked, "einer Aufgabe", "%d Aufgaben"),
+			zahlwort(rep.Open(), "stimmt", "stimmen")),
 		Reasons: reasons,
 	}
 	switch {
@@ -60,9 +62,21 @@ func driftError(rep *engine.ReconcileReport) *engine.Error {
 		e.Hint = "diese Befunde löst kein Kommando auf — das Log ist die Wahrheit, die Prosa gehört der Datei"
 	}
 	if rep.Fixed() > 0 {
-		e.Message = fmt.Sprintf("%d Abweichungen aufgesogen, %d Befunde bleiben", rep.Fixed(), rep.Open())
+		e.Message = fmt.Sprintf("%s aufgesogen, %s offen",
+			zahlwort(rep.Fixed(), "eine Abweichung", "%d Abweichungen"),
+			zahlwort(rep.Open(), "ein Befund bleibt", "%d Befunde bleiben"))
 	}
 	return e
+}
+
+// zahlwort setzt die Mehrzahl nur dort, wo es mehr als eines ist. "1 Aufgaben
+// geprüft" liest sich wie ein Fehler im Programm, und ein Bericht, dem man
+// Nachlässigkeit ansieht, wird weniger gelesen.
+func zahlwort(n int, eins, viele string) string {
+	if n == 1 {
+		return eins
+	}
+	return fmt.Sprintf(viele, n)
 }
 
 // findingLine ist ein Befund in einer Zeile.
@@ -92,10 +106,13 @@ func reconcileHuman(v any) string {
 	rep := v.(*engine.ReconcileReport)
 	var b strings.Builder
 	if len(rep.Findings) == 0 {
-		fmt.Fprintf(&b, "%d Aufgaben geprüft, keine Abweichung.\n", rep.Checked)
+		fmt.Fprintf(&b, "%s geprüft, keine Abweichung.\n",
+			zahlwort(rep.Checked, "eine Aufgabe", "%d Aufgaben"))
 		return b.String()
 	}
-	fmt.Fprintf(&b, "%d Aufgaben geprüft, %d Abweichungen aufgesogen:\n", rep.Checked, rep.Fixed())
+	fmt.Fprintf(&b, "%s geprüft, %s aufgesogen:\n",
+		zahlwort(rep.Checked, "eine Aufgabe", "%d Aufgaben"),
+		zahlwort(rep.Fixed(), "eine Abweichung", "%d Abweichungen"))
 	for _, f := range rep.Findings {
 		fmt.Fprintf(&b, "  %s\n", findingLine(f))
 		if f.Event != "" {
