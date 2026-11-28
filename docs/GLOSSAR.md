@@ -169,6 +169,12 @@ Sie **wächst abschnittsweise** über die Lebenszeit der Aufgabe (§4.8):
 `## Beschreibung` beim Anlegen, `## Architektur-Notiz` im Zustand `design`,
 `## Umsetzungsnotiz` in `doing`, und so fort.
 
+Ihr **Name trägt die Kennung** (`104-oauth-refresh.md`, §3): darüber sucht die
+Zustandsmaschine sie. Trägt er sie nicht, ist die Karte für jeden Zug
+unerreichbar, und `gewerk task rename` stellt den Namen her — aber nur für
+Dateien, die unauffindbar sind. Ein Slug, der nicht mehr zum Titel passt, ist
+kein Mangel: auffindbar genügt (ADR 0023).
+
 ### Frontmatter
 Der YAML-Block am Kopf der Task-Datei. §2, Invariante 1: „Der Framework besitzt
 das Schema." Ein unbekanntes Feld auf oberster Ebene wird **abgelehnt**, mit

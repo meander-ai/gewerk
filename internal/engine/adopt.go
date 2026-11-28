@@ -182,8 +182,8 @@ func (p *Project) candidate(t *task.Task) AdoptCandidate {
 	// advance` liefe durch, ohne das Frontmatter nachzuziehen, und jeder
 	// `reconcile` danach fände eine Abweichung, die niemand verursacht hat.
 	if paths := task.Paths(p.TasksDir(), t.ID); len(paths) != 1 || paths[0] != t.Path {
-		c.Refused = fmt.Sprintf("der Dateiname trägt die Kennung %s nicht; so findet die Zustandsmaschine die Datei nicht (erwartet: %s-<slug>.md)",
-			t.ID, t.ID)
+		c.Refused = fmt.Sprintf("der Dateiname trägt die Kennung %s nicht; `%s task rename` macht daraus %s",
+			t.ID, brand.Name, task.FileName(t.ID, t.Title))
 	}
 	return c
 }

@@ -127,11 +127,16 @@ Kommando ist genau das, was man dann aufruft.
   `task advance` danach.
 - Invariante 1 wird nicht aufgeweicht, sondern durchgesetzt: nach dem Umzug
   lehnt `Load` nichts mehr ab, weil nichts mehr daneben steht.
-- Was `import` nicht löst und auch nicht lösen soll: **der Dateiname.**
-  `task adopt` verlangt `<kennung>-<slug>.md`, weil die Zustandsmaschine die
-  Datei über den Namen sucht (ADR 0021). Karten aus einem fremden Board heißen
-  anders, und `adopt` sagt jeweils, wie sie heißen müssten. Das Umbenennen
-  selbst ist ein `git mv` und keine Entscheidung, die ein Kommando treffen
-  muss; ein `--rename` wäre vorgebaut (§10.2).
+- Was `import` nicht löst: **der Dateiname.** `task adopt` verlangt
+  `<kennung>-<slug>.md`, weil die Zustandsmaschine die Datei über den Namen
+  sucht (ADR 0021). Karten aus einem fremden Board heißen anders.
+
+  **Nachtrag vom selben Tag:** hier stand, das Umbenennen sei ein `git mv` und
+  ein Kommando dafür wäre vorgebaut. Das war falsch gewichtet — für ein Board
+  mit 104 Karten sind es 104 Handgriffe nach genau der Regel, die das
+  Framework selbst kennt. Es gibt dafür jetzt `task rename`
+  ([ADR 0023](0023-der-dateiname-traegt-die-kennung.md)), und zwar als eigenes
+  Kommando und nicht als Flag an `import`: eine Datei zu verschieben ist eine
+  andere Art von Änderung, als ein Feld in ihr zu verschieben.
 - Wer Felder *umbenennen* will (`prioritaet` → `meta.priority`), tut das nach
   dem Umzug in seiner eigenen Datei. `import` nimmt die Namen, wie sie sind.

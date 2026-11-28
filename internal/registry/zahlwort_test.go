@@ -86,6 +86,36 @@ func TestMeldungenSindFertigeSaetze(t *testing.T) {
 
 func angenommen(c engine.AdoptCandidate) engine.AdoptCandidate { c.Event = "e-1"; return c }
 
+// TestRenameMeldungenSindFertigeSaetze: dasselbe für `task rename`.
+func TestRenameMeldungenSindFertigeSaetze(t *testing.T) {
+	gut := task.RenameFile{Path: "auth.md", ID: "210", To: "210-oauth-refresh.md"}
+	fertig := gut
+	fertig.Done = true
+	schlecht := task.RenameFile{Path: "a.md", ID: "213", Refused: "die Kennung 213 steht in 2 Dateien"}
+
+	for _, rep := range []*task.RenameReport{
+		{Checked: 1}, {Checked: 5},
+		{Checked: 2, Skipped: []string{"notizen.md"}},
+		{Checked: 2, Files: []task.RenameFile{gut}},
+		{Checked: 3, Files: []task.RenameFile{gut, gut, schlecht}},
+		{Checked: 2, Written: true, Files: []task.RenameFile{fertig}},
+		{Checked: 3, Written: true, Files: []task.RenameFile{fertig, fertig}},
+	} {
+		pruefe(t, renameHuman(rep))
+	}
+	for _, rep := range []*task.RenameReport{
+		{Checked: 2, Written: true, Files: []task.RenameFile{schlecht}},
+		{Checked: 3, Written: true, Files: []task.RenameFile{schlecht, schlecht}},
+		{Checked: 3, Written: true, Files: []task.RenameFile{fertig, schlecht}},
+	} {
+		e := renameError(rep)
+		pruefe(t, e.Message, e.Hint)
+		for _, r := range e.Reasons {
+			pruefe(t, r)
+		}
+	}
+}
+
 // TestImportMeldungenSindFertigeSaetze: dasselbe für `task import`.
 func TestImportMeldungenSindFertigeSaetze(t *testing.T) {
 	gut := task.ImportFile{Path: "104-auth.md", ID: "104", Moved: []string{"prioritaet", "labels"}}
