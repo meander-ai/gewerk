@@ -218,16 +218,12 @@ func (p *Project) Create(id, title string, actor Actor) (*task.Task, error) {
 		return nil, err
 	}
 
-	name := id
-	if s := task.Slug(title); s != "" && s != id {
-		name = id + "-" + s
-	}
 	t := &task.Task{
 		ID:     id,
 		Title:  title,
 		State:  start,
 		Schema: task.SchemaVersion,
-		Path:   filepath.Join(p.TasksDir(), name+".md"),
+		Path:   filepath.Join(p.TasksDir(), task.FileName(id, title)),
 		Body:   defaultBody(),
 	}
 	if err := t.Save(); err != nil {

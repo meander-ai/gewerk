@@ -250,6 +250,18 @@ var commands = []Command{
 		Human:        importHuman,
 	},
 	{
+		Name:    "task.rename",
+		Summary: "benennt Dateien so, dass die Zustandsmaschine sie über ihre Kennung findet",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "die Dateien wirklich umbenennen"},
+		},
+		NeedsProject: false,
+		// Wie die Dateien eines Projekts heißen, entscheidet der Mensch.
+		AgentVisible: false,
+		Effect:       doRename,
+		Human:        renameHuman,
+	},
+	{
 		Name:    "task.adopt",
 		Summary: "nimmt vorhandene Task-Dateien ins Log auf, ohne sie anzufassen",
 		Args: []Arg{

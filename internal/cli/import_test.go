@@ -149,3 +149,93 @@ func TestImportNichtFuerAgenten(t *testing.T) {
 		t.Fatalf("stderr = %s", errOut)
 	}
 }
+
+// TestEinFremdesBoardMitEigenenDateinamen ist der vollständige Weg: Karten aus
+// einem anderen Werkzeug tragen fremde Felder *und* fremde Dateinamen. Fünf
+// Kommandos, jedes beseitigt genau einen Grund (ADR 0023).
+func TestEinFremdesBoardMitEigenenDateinamen(t *testing.T) {
+	root := project(t)
+	tasks := filepath.Join(root, brand.Dir, "tasks")
+	// Eigener Dateiname, eigene Felder, keine Schemaversion.
+	src := "---\nid: \"210\"\ntitle: OAuth Refresh\nstate: review\nprioritaet: hoch\n---\n\n" +
+		"## Beschreibung\n\nDieser Text steht nirgends sonst.\n"
+	if err := os.WriteFile(filepath.Join(tasks, "auth-refresh.md"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// `task adopt` nennt beide Gründe, einen nach dem anderen.
+	c, out, _ := run(t, root, "task", "adopt")
+	if c != 0 {
+		t.Fatalf("exit = %d:\n%s", c, out)
+	}
+	if !strings.Contains(out, "lädt nicht") {
+		t.Fatalf("das Fremdfeld wird nicht genannt:\n%s", out)
+	}
+
+	if c, _, e := run(t, root, "task", "import", "--write"); c != 0 {
+		t.Fatalf("task import: %s", e)
+	}
+	// Jetzt lädt die Karte, und der Dateiname ist der nächste Grund.
+	c, out, _ = run(t, root, "task", "adopt")
+	if c != 0 || !strings.Contains(out, "task rename") {
+		t.Fatalf("adopt nennt den Weg nicht (%d):\n%s", c, out)
+	}
+
+	c, out, _ = run(t, root, "task", "rename")
+	if c != 0 {
+		t.Fatalf("der trockene Lauf endete mit %d:\n%s", c, out)
+	}
+	if !strings.Contains(out, "auth-refresh.md") || !strings.Contains(out, "210-oauth-refresh.md") {
+		t.Fatalf("der Plan nennt den Umzug nicht:\n%s", out)
+	}
+	if c, _, e := run(t, root, "task", "rename", "--write"); c != 0 {
+		t.Fatalf("task rename --write: %s", e)
+	}
+	for _, argv := range [][]string{{"migrate", "--write"}, {"task", "adopt", "--write"}, {"reconcile"}} {
+		if c, _, e := run(t, root, argv...); c != 0 {
+			t.Fatalf("%v: %s", argv, e)
+		}
+	}
+
+	// Die Karte steht in ihrer Spalte, unter ihrem neuen Namen, mit ihrer
+	// Prosa — und ein Zug zieht das Frontmatter jetzt nach.
+	raw, err := os.ReadFile(filepath.Join(tasks, "210-oauth-refresh.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Dieser Text steht nirgends sonst.", "  prioritaet: hoch", "schema: 1"} {
+		if !strings.Contains(string(raw), want) {
+			t.Fatalf("%q fehlt:\n%s", want, raw)
+		}
+	}
+	if c, _, e := run(t, root, "task", "advance", "210"); c != 0 {
+		t.Fatalf("task advance: %s", e)
+	}
+	c, out, _ = run(t, root, "task", "show", "210")
+	if c != 0 || !strings.Contains(out, "done") {
+		t.Fatalf("task show (%d):\n%s", c, out)
+	}
+	if strings.Contains(out, "ABWEICHUNG") {
+		t.Fatalf("nach dem Zug weicht das Frontmatter ab:\n%s", out)
+	}
+}
+
+// TestRenameNichtFuerAgenten: wie die Dateien eines Projekts heißen,
+// entscheidet der Mensch.
+func TestRenameNichtFuerAgenten(t *testing.T) {
+	root := project(t)
+	_, out, _ := run(t, root, "--help")
+	if !strings.Contains(out, "task rename") {
+		t.Fatalf("task rename fehlt in der Hilfe:\n%s", out)
+	}
+	if strings.Contains(out, "* task rename") {
+		t.Fatal("task rename ist für Agenten sichtbar")
+	}
+	c, _, errOut := run(t, root, "--actor", "dev", "task", "rename", "--write")
+	if c == 0 {
+		t.Fatal("eine Rolle durfte umbenennen")
+	}
+	if !strings.Contains(errOut, engine.CodeCommandDenied) {
+		t.Fatalf("stderr = %s", errOut)
+	}
+}

@@ -429,11 +429,15 @@ und hebt sie in vier Schritten ins Log. Jeder beseitigt genau einen Grund:
 
 ```sh
 gewerk task import --write    # fremde Frontmatter-Felder unter `meta:` legen
+gewerk task rename --write    # Dateien so benennen, dass sie auffindbar sind
 gewerk migrate --write        # Dateien auf den Frontmatter-Vertrag heben
 gewerk task adopt             # ansehen, mit welcher Spalte jede Karte ankommt
 gewerk task adopt --write     # aufnehmen; die Dateien bleiben unberührt
 gewerk reconcile              # still
 ```
+
+Jedes der fünf ist trocken, bis `--write` kommt, und `gewerk task adopt` nennt
+jeweils den nächsten fälligen Schritt.
 
 Kommen die Karten aus einem anderen Werkzeug, tragen sie ihre Felder dort, wo
 sie sie gewohnt sind — auf der obersten Ebene. Das lehnt das Schema ab
@@ -454,10 +458,32 @@ Einrückung kommt aus dem vorhandenen `meta:`-Block, nicht aus einer festen
 Zwei — sonst lädt die Datei hinterher nicht
 ([ADR 0022](docs/adr/0022-fremdfelder-ziehen-um-das-schema-bleibt.md)).
 
-Was es **nicht** löst: den Dateinamen. `task adopt` verlangt
-`<kennung>-<slug>.md`, weil die Zustandsmaschine die Datei über den Namen
-sucht, und sagt jeweils, wie sie heißen müsste. Das Umbenennen ist ein
-`git mv`.
+### Dateinamen, unter denen die Datei auffindbar ist
+
+Die Zustandsmaschine sucht die Datei zu einer Aufgabe über den **Dateinamen**
+(`104-oauth-refresh.md`), die Kennung steht im **Frontmatter**. Sagen beide
+Verschiedenes, ist die Karte für jeden Zug unerreichbar: `task advance` läuft
+durch, ohne das Frontmatter nachzuziehen. `task adopt` lehnt solche Dateien
+deshalb ab und nennt den Zielnamen; `task rename` stellt ihn her:
+
+```
+$ gewerk task rename
+  auth-refresh.md              ->  210-oauth-refresh.md
+! a.md                         die Kennung 213 steht in 2 Dateien
+
+Eine Datei findet die Zustandsmaschine nicht; nichts umbenannt. Mit --write umbenennen.
+```
+
+Umbenannt wird **nur, was unauffindbar ist**. Eine Datei, die ihre Kennung
+trägt, bleibt wie sie heißt — auch wenn ihr Slug längst nicht mehr zum Titel
+passt. Sonst wanderten nach jedem `task edit --title` die Dateinamen, und jeder
+Verweis darauf wäre regelmäßig falsch; ein Dateiname ist eine Adresse, und
+Adressen sollen langweilig sein.
+
+Der Zielname kommt aus derselben Quelle wie beim Anlegen (`task.FileName`), und
+umbenannt wird mit `os.Rename`: git erkennt den Umzug am Inhalt, `git mv` wäre
+nur ein Eingriff in den Index
+([ADR 0023](docs/adr/0023-der-dateiname-traegt-die-kennung.md)).
 
 ```
 $ gewerk task adopt
@@ -1056,6 +1082,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0020](docs/adr/0020-migrate-schritte-als-daten-dokumente-statt-strukturen.md) — `migrate`: Schritte als Daten, Dokumente statt Strukturen
 - [0021](docs/adr/0021-eine-vorhandene-datei-wird-aufgenommen-nicht-ueberschrieben.md) — eine vorhandene Datei wird aufgenommen, nicht überschrieben
 - [0022](docs/adr/0022-fremdfelder-ziehen-um-das-schema-bleibt.md) — Fremdfelder ziehen um, das Schema bleibt
+- [0023](docs/adr/0023-der-dateiname-traegt-die-kennung.md) — der Dateiname trägt die Kennung, und ein Kommando stellt das her
 - [0024](docs/adr/0024-judge-ein-lauf-im-gate.md) — judge: ein Lauf im Gate
 
 ## Offen
