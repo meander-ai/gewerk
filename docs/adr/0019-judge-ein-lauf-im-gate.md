@@ -121,18 +121,26 @@ teurer Reviewer nicht unbemerkt das Task-Budget sprengt". Ja:
 
 ## Was offen bleibt
 
-- **Ein hart beendeter ausführender Lauf beendet den Richter nicht.** Jeder
-  Runner läuft in seiner eigenen Prozessgruppe, damit sein Timeout den
-  ganzen Baum trifft. Der Richter startet aus dem Lauf des Ausführenden
-  heraus, also in einer eigenen Gruppe. Wird der äußere Lauf mit SIGKILL
-  beendet, stirbt das `gewerk`, das den Richter überwacht — der Richter läuft
-  bis zu seinem natürlichen Ende weiter, ohne Timeout.
 - **Aus der UI blockiert der Richter den Knopf.** `task advance` im Browser
   wartet, bis der Richter geurteilt hat. Der UI-Server setzt keine
   Zeitgrenze, abgebrochen wird also nichts — es dauert nur.
 - **Ein Richter mit eigener Isolation** bekäme seinen eigenen Worktree statt
   des Stands, über den er urteilt. Richterrollen sollten keine `isolation`
   tragen.
+
+## Nachtrag: der verwaiste Richter
+
+Jeder Runner läuft in seiner eigenen Prozessgruppe, damit sein Timeout den
+ganzen Baum trifft. Ein Richter startet aus dem Lauf des Agenten heraus,
+also in einer weiteren Gruppe — und wurde der äußere Lauf abgebrochen, traf
+der Kill nur dessen Gruppe. Der Richter lief ohne Zeitgrenze weiter.
+
+Jetzt meldet jeder Prozessstart seine Gruppe bei dem Start, unter dem er
+läuft (`GEWERK_PGROUPS`, eine Datei je Gruppe), und nimmt die Meldung
+zurück, wenn er normal endet. Was nach dem Ende des äußeren Prozesses noch
+gemeldet ist, hat keinen Starter mehr und wird beendet. Der Test bricht
+einen äußeren Prozess nach zwei Sekunden ab, in dem ein innerer mit einer
+Stunde Zeitgrenze schläft; ohne das Abräumen lebt der innere weiter.
 
 ## Geprüft
 
