@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/event"
 )
 
 // Klassen, für die sich ein Satz zurückrechnen lässt.

@@ -3,7 +3,7 @@ package pricing
 import (
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/event"
 )
 
 // call baut ein Nutzungsereignis mit Token und gemeldetem Betrag.

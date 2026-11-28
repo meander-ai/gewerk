@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/migrate"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/migrate"
 )
 
 // doMigrate zeigt trocken und schreibt auf Zuruf — dieselbe Form wie

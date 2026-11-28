@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/registry"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/registry"
 )
 
 // run führt einen Aufruf in root aus und liefert Exitcode, stdout, stderr.
@@ -666,7 +666,7 @@ func buildBinary(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	out := filepath.Join(dir, brand.Name)
-	cmd := exec.Command("go", "build", "-o", out, "github.com/easyt1ger/gewerk/cmd/gewerk")
+	cmd := exec.Command("go", "build", "-o", out, "github.com/meander-ai/gewerk/cmd/gewerk")
 	if raw, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("Binary bauen: %v\n%s", err, raw)
 	}

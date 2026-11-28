@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/brand"
 )
 
 // Version ist der aktuelle Config-Vertrag.

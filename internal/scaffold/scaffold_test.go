@@ -11,10 +11,10 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/pricing"
-	"github.com/easyt1ger/gewerk/internal/task"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 func TestInitLegtLayoutAn(t *testing.T) {

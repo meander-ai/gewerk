@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/config"
-	"github.com/easyt1ger/gewerk/internal/scaffold"
-	"github.com/easyt1ger/gewerk/internal/task"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/scaffold"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // projekt legt ein Projekt an, wie `gewerk init` es anlegt.

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/config"
 )
 
 // TestEintragSetzenUndEntfernen über alle vier Abschnitte, die dieselbe Form

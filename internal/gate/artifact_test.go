@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/config"
 )
 
 // artReq baut eine Gate-Eingabe mit Artefaktverzeichnis.

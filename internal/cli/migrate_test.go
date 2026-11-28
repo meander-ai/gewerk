@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/engine"
 )
 
 // ohneSchemaFeld legt eine Task-Datei an, wie sie von Hand entsteht: ohne

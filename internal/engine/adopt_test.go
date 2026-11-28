@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/event"
-	"github.com/easyt1ger/gewerk/internal/task"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // vonHand ist eine Karte, wie ein Projekt sie mitbringt: Prosa, eigener

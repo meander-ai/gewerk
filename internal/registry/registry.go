@@ -18,11 +18,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/engine"
-	"github.com/easyt1ger/gewerk/internal/projection"
-	"github.com/easyt1ger/gewerk/internal/scaffold"
-	"github.com/easyt1ger/gewerk/internal/task"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/scaffold"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // ArgType benennt die Art eines Arguments. Die Typen sind bedeutungstragend:

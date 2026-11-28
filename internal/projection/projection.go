@@ -12,7 +12,7 @@ package projection
 import (
 	"sort"
 
-	"github.com/easyt1ger/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/event"
 )
 
 // Task ist der projizierte Zustand einer Aufgabe.

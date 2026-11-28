@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/easyt1ger/gewerk/internal/brand"
-	"github.com/easyt1ger/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/engine"
 )
 
 // mitgebracht legt eine Karte an, wie ein Projekt sie mitbringt: Prosa,

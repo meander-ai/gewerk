@@ -23,8 +23,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/easyt1ger/gewerk/internal/proc"
-	"github.com/easyt1ger/gewerk/internal/usage"
+	"github.com/meander-ai/gewerk/internal/proc"
+	"github.com/meander-ai/gewerk/internal/usage"
 )
 
 // DefaultTimeout begrenzt einen Lauf. Großzügig, weil ein Agent lange
