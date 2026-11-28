@@ -26,7 +26,6 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-const GEWERK = process.env.GEWERK_BIN || "gewerk";
 const ZEIT_MS = 10_000;
 
 /** Werkzeuge, deren Pfad fehlen darf und dann das Arbeitsverzeichnis ist. */
@@ -89,9 +88,12 @@ export default function (pi: ExtensionAPI) {
 	pi.on("tool_call", async (event, ctx) => {
 		const input = (event.input ?? {}) as Record<string, unknown>;
 		const args = frage(event.toolName, input, ctx.cwd);
+		// Je Aufruf gelesen, nicht beim Laden: so zeigt ein Test, der
+		// GEWERK_BIN verbiegt, dasselbe wie ein Lauf.
+		const gewerk = process.env.GEWERK_BIN || "gewerk";
 		let res;
 		try {
-			res = await pi.exec(GEWERK, args, { timeout: ZEIT_MS, signal: ctx.signal });
+			res = await pi.exec(gewerk, args, { timeout: ZEIT_MS, signal: ctx.signal });
 		} catch (err) {
 			return { block: true, reason: `gewerk permit nicht aufrufbar: ${String(err)}` };
 		}
