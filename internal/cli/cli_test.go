@@ -1718,3 +1718,81 @@ func TestPermitRechnetGegenDenWorkspace(t *testing.T) {
 		t.Error("der Scope gilt im Workspace nicht")
 	}
 }
+
+// TestPermitFolgtSymlinks: der Name trifft den Scope, das Ziel nicht. Ohne
+// Auflösung liest `read src/web/geheim` die Datei, die die Sperrliste
+// verbietet — und ein verlinktes Verzeichnis öffnet einen ganzen Baum.
+func TestPermitFolgtSymlinks(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	web := filepath.Join(root, "src", "web")
+	if err := os.MkdirAll(web, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".env.local"), []byte("X=1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "infra"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, ".env.local"), filepath.Join(web, "geheim")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "infra"), filepath.Join(web, "lib")); err != nil {
+		t.Fatal(err)
+	}
+
+	if c, _, _ := run(t, root, "permit", "--tool", "read", "--path", filepath.Join(web, "geheim")); c == 0 {
+		t.Error("ein Link auf .env.local war lesbar")
+	}
+	// Eine Datei, die es noch nicht gibt, in einem verlinkten Verzeichnis.
+	if c, _, _ := run(t, root, "permit", "--tool", "write", "--path", filepath.Join(web, "lib", "neu.ts")); c == 0 {
+		t.Error("über ein verlinktes Verzeichnis war infra/ beschreibbar")
+	}
+	// Und der gewöhnliche Fall bleibt erlaubt.
+	if c, _, errb := run(t, root, "permit", "--tool", "write", "--path", filepath.Join(web, "neu.ts")); c != 0 {
+		t.Errorf("eine neue Datei in src/web verboten: %s", errb)
+	}
+}
+
+// TestPermitVerzeichnis: Suchwerkzeuge zeigen auf Verzeichnisse. Ein
+// Verzeichnis im Scope ist erlaubt, die ganze Wurzel nicht, solange kein
+// Scope sie ganz abdeckt.
+func TestPermitVerzeichnis(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	if c, _, errb := run(t, root, "permit", "--tool", "grep", "--path", filepath.Join(root, "src", "web")); c != 0 {
+		t.Errorf("grep in src/web verboten: %s", errb)
+	}
+	if c, _, _ := run(t, root, "permit", "--tool", "grep", "--path", root); c == 0 {
+		t.Error("grep über die ganze Wurzel erlaubt, obwohl nur src/web im Scope liegt")
+	}
+}
+
+// TestImLaufHandeltDieRolle: ein freigegebenes `gewerk task advance *`
+// reicht sonst für `--actor human`. Im Lauf ist der Akteur die Rolle des
+// Laufs, was immer er behauptet.
+func TestImLaufHandeltDieRolle(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_RUN", "run-1")
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+
+	c, _, errb := run(t, root, "--actor", "human", "task", "move", "104", "doing")
+	if c == 0 {
+		t.Fatal("im Lauf als Mensch gehandelt")
+	}
+	if !strings.Contains(errb, "COMMAND_DENIED") {
+		t.Errorf("falscher Fehler:\n%s", errb)
+	}
+	// Ohne --actor ist es die Rolle, und die darf `task.move` nicht.
+	if c, _, _ := run(t, root, "task", "move", "104", "doing"); c == 0 {
+		t.Fatal("ohne --actor als Mensch gehandelt")
+	}
+	// Die Erlaubnisfrage geht trotzdem: der Käfig stellt sie aus dem Lauf.
+	if c, _, errb := run(t, root, "permit", "--tool", "read", "--path", "src/web/x.ts"); c != 0 {
+		t.Fatalf("permit im Lauf abgewiesen: %s", errb)
+	}
+}

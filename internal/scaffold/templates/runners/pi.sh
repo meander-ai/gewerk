@@ -13,6 +13,22 @@ set -eu
 MODEL="${GEWERK_PI_MODEL:-anthropic/claude-opus-5}"
 THINKING="${GEWERK_PI_THINKING:-medium}"
 
+# Der Käfig (ADR 0018): pi-permit.ts fragt vor jedem Werkzeugaufruf
+# `gewerk permit`. Fehlt die Datei, startet kein Lauf — ein Agent ohne Käfig,
+# der glaubt, in einem zu sitzen, ist schlimmer als keiner.
+#
+# --no-extensions schaltet die Suche nach weiteren Erweiterungen ab. Pis
+# `tool_call`-Handler sehen und ändern die Eingabe der Reihe nach, und nichts
+# prüft danach erneut. Eine Erweiterung aus dem Worktree, die der Agent selbst
+# schreiben kann, liefe sonst nach dieser und könnte den erlaubten Pfad
+# umbiegen. Wer weitere will, hängt sie hier mit -e an.
+here=$(cd "$(dirname "$0")" && pwd)
+permit_ext="$here/pi-permit.ts"
+if [ ! -f "$permit_ext" ]; then
+  echo "gewerk: $permit_ext fehlt — ohne den Käfig startet kein Lauf" >&2
+  exit 1
+fi
+
 stream=$(mktemp)
 trap 'rm -f "$stream"' EXIT
 
@@ -29,8 +45,8 @@ Wenn du fertig bist:
    Eine Überschrift schreibt man als: ## Name
    Ohne diese Datei lehnt das Gate den Übergang ab, und der nächste Lauf
    startet blind.
-2. Übergib mit: gewerk task move ${GEWERK_TASK} <spalte> --actor ${GEWERK_ROLE}
-   Erlaubte Spalten: ${GEWERK_ALLOWED_NEXT}
+2. Melde dich fertig mit: gewerk task advance ${GEWERK_TASK} --actor ${GEWERK_ROLE}
+   Wohin die Aufgabe danach geht, entscheiden Router und Gates, nicht du.
 
 Ändere nichts unter .gewerk/ von Hand. Zustand wird ausschließlich über die
 CLI geschrieben."
@@ -52,6 +68,7 @@ CLI geschrieben."
 #
 # Alles, was dieses Skript braucht, steht in den GEWERK_*-Variablen.
 if pi --print --mode json \
+      --no-extensions -e "$permit_ext" \
       --model "$MODEL" \
       --thinking "$THINKING" \
       --append-system-prompt "$GEWERK_CONTEXT_FILE" \

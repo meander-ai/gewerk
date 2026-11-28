@@ -269,19 +269,45 @@ func listOr(items []string, leer string) string {
 // überquert Schrägstriche, also trifft `src/web/**` auch
 // `src/web/../../etc/passwd`. Clean macht daraus `../etc/passwd`, und das
 // trifft nichts mehr.
+//
+// Viertens werden Symlinks aufgelöst, bei Pfad und Basis. Sonst zeigt
+// `src/web/x.ts` als Link auf `.env`, der Name trifft den Scope, und das
+// Werkzeug liest, was die Sperrliste verbietet.
 func relOf(root, workspace, path string) string {
 	if !filepath.IsAbs(path) {
 		return filepath.ToSlash(filepath.Clean(path))
 	}
+	path = echt(filepath.Clean(path))
 	for _, basis := range []string{workspace, root} {
 		if basis == "" {
 			continue
 		}
-		if r, err := filepath.Rel(basis, path); err == nil && !strings.HasPrefix(r, "..") {
+		if r, err := filepath.Rel(echt(basis), path); err == nil && r != ".." && !strings.HasPrefix(r, "../") {
 			return filepath.ToSlash(r)
 		}
 	}
 	// Außerhalb von beidem: unverändert lassen, damit kein Muster
 	// versehentlich trifft.
 	return filepath.ToSlash(filepath.Clean(path))
+}
+
+// echt löst Symlinks auf, auch für einen Pfad, den es noch nicht gibt.
+//
+// Eine Datei, die `write` gleich anlegt, existiert noch nicht; ihr Verzeichnis
+// aber schon, und das kann ein Link sein. Aufgelöst wird deshalb der längste
+// existierende Vorfahr, der Rest wird angehängt.
+func echt(path string) string {
+	rest := ""
+	cur := path
+	for {
+		if r, err := filepath.EvalSymlinks(cur); err == nil {
+			return filepath.Join(r, rest)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return path
+		}
+		rest = filepath.Join(filepath.Base(cur), rest)
+		cur = parent
+	}
 }

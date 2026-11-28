@@ -15,6 +15,14 @@
     { "from": "review", "to": "doing" },
     { "from": "review", "to": "done", "requireHuman": true }
   ],
+  "toolsets": {
+    "lesen": { "tools": ["read", "grep", "find", "ls"] },
+    "schreiben": { "tools": ["edit", "write"] },
+    "uebergabe": {
+      "tools": ["bash"],
+      "bash": ["gewerk task advance *", "gewerk task show *", "gewerk next *"]
+    }
+  },
   "roles": {
     "dev": {
       "layers": [
@@ -25,7 +33,8 @@
           "sections": ["Beschreibung", "Akzeptanzkriterien"]
         }
       ],
-      "commands": ["next", "task.advance", "task.show"]
+      "commands": ["next", "task.advance", "task.show"],
+      "tools": ["lesen", "schreiben", "uebergabe"]
     }
   }
 }

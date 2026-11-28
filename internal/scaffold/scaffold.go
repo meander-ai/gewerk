@@ -29,6 +29,12 @@ var defaultPricing []byte
 //go:embed templates/runners/pi.sh
 var piRunner []byte
 
+// piPermit ist der Käfig für Pi: die Erweiterung, die vor jedem
+// Werkzeugaufruf `gewerk permit` fragt (ADR 0018).
+//
+//go:embed templates/runners/pi-permit.ts
+var piPermit []byte
+
 // Result berichtet, was init getan hat.
 type Result struct {
 	Root    string   `json:"root"`
@@ -90,14 +96,23 @@ func Init(root string) (*Result, error) {
 	if err := os.MkdirAll(filepath.Join(base, "runners"), 0o755); err != nil {
 		return nil, err
 	}
-	piPath := filepath.Join(base, "runners", "pi.sh")
-	if _, err := os.Stat(piPath); err == nil {
-		res.Skipped = append(res.Skipped, rel(root, piPath))
-	} else {
-		if err := os.WriteFile(piPath, piRunner, 0o755); err != nil {
+	for _, f := range []struct {
+		name string
+		data []byte
+		mode os.FileMode
+	}{
+		{"pi.sh", piRunner, 0o755},
+		{"pi-permit.ts", piPermit, 0o644},
+	} {
+		path := filepath.Join(base, "runners", f.name)
+		if _, err := os.Stat(path); err == nil {
+			res.Skipped = append(res.Skipped, rel(root, path))
+			continue
+		}
+		if err := os.WriteFile(path, f.data, f.mode); err != nil {
 			return nil, err
 		}
-		res.Created = append(res.Created, rel(root, piPath))
+		res.Created = append(res.Created, rel(root, path))
 	}
 
 	// Nutzer-eigene Dateien: niemals überschreiben. Die Preistabelle gehört

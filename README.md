@@ -735,6 +735,39 @@ identisches Präfix über viele Läufe lässt den Prompt-Cache greifen, und das
 ist laut §4.7 der größte einzelne Kostenhebel im System. `--explain` weist
 deshalb aus, wie groß das Präfix tatsächlich ist.
 
+## Der Käfig: was ein Agent tun darf
+
+`deny` kürzt nicht nur den Prompt, es verhindert auch. Vor jedem
+Werkzeugaufruf fragt die Pi-Erweiterung `.gewerk/runners/pi-permit.ts`:
+
+```sh
+$ GEWERK_ROLE=dev GEWERK_STATE=doing gewerk permit --tool read --path .env.local
+TOOL_DENIED: "dev" darf `read` auf .env.local hier nicht benutzen
+  .env.local ist gesperrt: deny **/.env* (projekt)
+```
+
+Welche Werkzeuge eine Rolle hat, steht in `toolsets` — wieder gewährt nur die
+Rolle, alle anderen Ebenen verengen:
+
+```json
+"toolsets": {
+  "lesen":     { "tools": ["read", "grep", "find", "ls"] },
+  "schreiben": { "tools": ["edit", "write"] },
+  "uebergabe": { "tools": ["bash"], "bash": ["gewerk task advance *"] }
+},
+"roles":  { "dev": { "tools": ["lesen", "schreiben", "uebergabe"] } },
+"states": { "review": { "tools": ["lesen"] } }
+```
+
+Eine Rolle ohne `tools` hat keine Werkzeuge. Eine Kommandozeile mit Pipe,
+Verkettung, Substitution oder Quotes wird abgelehnt. Wer in einem Lauf
+`--actor human` behauptet, wird abgewiesen. Alles, was unklar ist, ist eine
+Ablehnung, und jede Ablehnung landet als `tool_denied` im Log.
+
+Was der Käfig *nicht* hält — eine gewährte Shell, Suchen in erlaubten
+Verzeichnissen, ein Pi ohne die Erweiterung — steht in
+[ADR 0018](docs/adr/0018-der-kaefig.md).
+
 ## Der Punkt, an dem alles hängt
 
 Der `state` im Frontmatter ist ein **Cache**, nicht die Wahrheit. Wer ihn von
@@ -810,6 +843,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0015](docs/adr/0015-spalten-aendern-ohne-die-config-zu-verlieren.md) — Eigenschaften wandern mit dem Ziel
 - [0016](docs/adr/0016-advance-das-gate-entscheidet-wohin.md) — `advance`: das Gate entscheidet, wohin
 - [0017](docs/adr/0017-die-kaskade.md) — die Kaskade: nur die Rolle gewährt, alle anderen verengen
+- [0018](docs/adr/0018-der-kaefig.md) — der Käfig: gewerk entscheidet, der Harness setzt durch
 
 ## Offen
 
@@ -818,6 +852,10 @@ billigere Alternative zu Worktrees genannt wird. Begründet in
 [ADR 0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md).
 
 **Aus §4.3 nicht gebaut:** die Gate-Typen `schema` und `judge`.
+
+**Der Käfig hat nur einen Harness:** Pi. Ein Hook für Claude Code wäre eine
+weitere dünne Datei, die dieselbe Frage stellt. Die Board-UI zeigt `tools`
+und `toolsets` noch nicht; sie stehen nur in der Config.
 
 **Aus §6 nicht gebaut:** `gewerk reconcile`. Die Abweichung wird erkannt und
 als Ereignis festgehalten, aufgesogen wird sie noch nicht.

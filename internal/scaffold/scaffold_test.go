@@ -63,7 +63,7 @@ func TestInitIstWiederholbar(t *testing.T) {
 		t.Fatalf("eigene Config wurde überschrieben:\n%s", got)
 	}
 	// Beide nutzer-eigenen Dateien bleiben unangetastet.
-	if strings.Join(res.Skipped, ",") != ".gewerk/runners/pi.sh,.gewerk/config.json,.gewerk/pricing.json" {
+	if strings.Join(res.Skipped, ",") != ".gewerk/runners/pi.sh,.gewerk/runners/pi-permit.ts,.gewerk/config.json,.gewerk/pricing.json" {
 		t.Fatalf("skipped = %v", res.Skipped)
 	}
 }
