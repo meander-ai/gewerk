@@ -33,6 +33,8 @@ func permitAsk(c *Ctx, a Args) (engine.Ask, error) {
 		// Ohne GEWERK_WORKSPACE ist die Basis die Wurzel — das ist der Fall
 		// ohne Isolation, und dort sind beide dasselbe.
 		Workspace: os.Getenv("GEWERK_WORKSPACE"),
+		// Der Runner setzt den Pfad absolut (runner.firstArtifact).
+		Artifact: os.Getenv("GEWERK_ARTIFACT"),
 	}
 	if ask.Task == "" {
 		return ask, nil

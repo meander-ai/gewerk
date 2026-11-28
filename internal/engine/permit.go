@@ -54,6 +54,11 @@ type Ask struct {
 	// bekannt ist.
 	TaskTools []string
 	TaskGrant []string
+	// Artifact ist die Ergebnisdatei dieses Laufs (GEWERK_ARTIFACT). §4.8
+	// schreibt sie vor, und sie liegt unter .gewerk/tasks/ — in keinem
+	// Scope einer Rolle. Ohne Ausnahme sperrte der Käfig genau den einen
+	// Write, ohne den das Gate den Übergang ablehnt.
+	Artifact string
 }
 
 // Permit beantwortet, ob eine Rolle in einer Spalte ein Werkzeug benutzen darf.
@@ -189,6 +194,14 @@ func (p *Project) pathReasons(access scope.Access, subject config.Subject, a Ask
 		out = append(out, fmt.Sprintf("%s ist gesperrt: deny %s (%s)", rel, pat.Glob, pat.Source))
 		// Eine Sperre überstimmt alles; weitere Gründe wären Beiwerk.
 		return out
+	}
+	// Die eigene Ergebnisdatei, und nur sie: Invariante 6 sagt, kein anderer
+	// Lauf fasst sie an — also darf dieser es. Ein breiter Scope über
+	// .gewerk/tasks/** ließe ihn die Dateien anderer Läufe überschreiben.
+	// Die Sperrliste oben hat trotzdem schon gesprochen.
+	if a.Artifact != "" && filepath.IsAbs(a.Path) &&
+		echt(filepath.Clean(a.Path)) == echt(filepath.Clean(a.Artifact)) {
+		return nil
 	}
 	if !access.Read.Contains(rel) {
 		if p.Config.RoleRead(subject.Role).Contains(rel) {

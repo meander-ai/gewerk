@@ -650,8 +650,13 @@ func TestM3(t *testing.T) {
 		if env.Data.Task == "" {
 			t.Fatalf("Durchlauf %d: next nennt keine Aufgabe:\n%s", i, out)
 		}
-		if c, _, e := run(t, root, "run", "--task", env.Data.Task, "--role", "dev"); c != 0 {
+		c, ausgabe, e := run(t, root, "run", "--task", env.Data.Task, "--role", "dev")
+		if c != 0 {
 			t.Fatalf("Lauf %d gescheitert: %s", i, e)
+		}
+		// Die Meldung nennt die Spalte nach dem Lauf, nicht die vom Start.
+		if want := "steht in " + state() + ";"; !strings.Contains(ausgabe, want) {
+			t.Errorf("Lauf %d: %q fehlt in\n%s", i, want, ausgabe)
 		}
 	}
 	if got := state(); got != "review" {
@@ -1794,5 +1799,35 @@ func TestImLaufHandeltDieRolle(t *testing.T) {
 	// Die Erlaubnisfrage geht trotzdem: der Käfig stellt sie aus dem Lauf.
 	if c, _, errb := run(t, root, "permit", "--tool", "read", "--path", "src/web/x.ts"); c != 0 {
 		t.Fatalf("permit im Lauf abgewiesen: %s", errb)
+	}
+}
+
+// TestPermitEigeneErgebnisdatei: §4.8 schreibt sie vor, und sie liegt in
+// keinem Scope. Genau sie ist erlaubt — keine andere Datei daneben, und auch
+// sie nicht in einer readonly-Spalte vorbei an deny.
+func TestPermitEigeneErgebnisdatei(t *testing.T) {
+	root := kaefigProject(t)
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	eigene := filepath.Join(root, brand.Dir, "tasks", "104", "doing.md")
+	t.Setenv("GEWERK_ARTIFACT", eigene)
+
+	if c, _, errb := run(t, root, "permit", "--tool", "write", "--path", eigene); c != 0 {
+		t.Fatalf("die eigene Ergebnisdatei war gesperrt: %s", errb)
+	}
+	fremde := filepath.Join(root, brand.Dir, "tasks", "104", "review.security.md")
+	if c, _, _ := run(t, root, "permit", "--tool", "write", "--path", fremde); c == 0 {
+		t.Error("die Ergebnisdatei eines anderen Laufs war beschreibbar")
+	}
+	// Ohne GEWERK_ARTIFACT keine Ausnahme.
+	t.Setenv("GEWERK_ARTIFACT", "")
+	if c, _, _ := run(t, root, "permit", "--tool", "write", "--path", eigene); c == 0 {
+		t.Error("ohne GEWERK_ARTIFACT erlaubt")
+	}
+	// deny gewinnt auch hier.
+	gesperrt := filepath.Join(root, ".env.ergebnis")
+	t.Setenv("GEWERK_ARTIFACT", gesperrt)
+	if c, _, _ := run(t, root, "permit", "--tool", "write", "--path", gesperrt); c == 0 {
+		t.Error("eine Ergebnisdatei unter deny war beschreibbar")
 	}
 }

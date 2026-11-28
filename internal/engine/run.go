@@ -146,6 +146,14 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	if runErr != nil {
 		return nil, &Error{Code: CodeRunFailed, Message: runErr.Error(), Hint: hint}
 	}
+	// Die Spalte *nach* dem Lauf. Der Agent hat in der Zwischenzeit womöglich
+	// übergeben; die Spalte vom Start zu melden hieße, dem Menschen zu sagen,
+	// es sei nichts passiert, während das Log einen Übergang zeigt.
+	if b, err := p.Board(); err == nil {
+		if tk, ok := b.Task(req.Task); ok {
+			out.State = tk.State
+		}
+	}
 	return out, nil
 }
 

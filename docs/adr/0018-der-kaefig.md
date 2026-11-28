@@ -88,7 +88,23 @@ Suchwerkzeuge ohne Pfad zeigen auf das Arbeitsverzeichnis. Liegt die ganze
 Wurzel in keinem Scope, wird eine Suche über alles **abgelehnt**; der Agent
 muss ein Verzeichnis nennen, das im Scope liegt. Das ist gewollt.
 
-### 5. Im Lauf handelt die Rolle
+### 5. Die eigene Ergebnisdatei ist erlaubt — genau sie
+
+§4.8 schreibt jedem Lauf eine Ergebnisdatei vor, und sie liegt unter
+`.gewerk/tasks/<id>/` — in keinem Scope einer Rolle. Ohne Ausnahme sperrte der
+Käfig genau den einen Write, ohne den das Gate den Übergang ablehnt; der Kreis
+käme nie in `review` an.
+
+`permit` erlaubt deshalb Lesen und Schreiben des einen Pfads in
+`GEWERK_ARTIFACT` (vom Runner absolut gesetzt), auch in einer
+`readonly`-Spalte — dort schreiben Reviewer ihren Befund. `deny` hat vorher
+schon gesprochen und gewinnt auch hier.
+
+Nicht gewählt: ein Scope über `.gewerk/tasks/**`. Er ließe einen Lauf die
+Dateien anderer Läufe überschreiben, und Invariante 6 sagt, dass kein anderer
+Lauf eine Ergebnisdatei anfasst.
+
+### 6. Im Lauf handelt die Rolle
 
 Die CLI nimmt innerhalb eines Laufs (`GEWERK_RUN` gesetzt) die Rolle aus
 `GEWERK_ROLE` als Akteur und weist ein abweichendes `--actor` ab. Ohne das
@@ -100,7 +116,7 @@ und `requireHuman` mit einem Wort.
 Frage aus dem Prozess des Laufs, also mit der Rolle als Akteur, und keine
 Rolle führt `permit` in `commands`. Die Frage verrät nur ja oder nein.
 
-### 6. Nur Ablehnungen kommen ins Log
+### 7. Nur Ablehnungen kommen ins Log
 
 Jede Ablehnung wird ein `tool_denied`-Ereignis mit Relation zu Aufgabe,
 Rolle und Lauf. Erlaubnisse nicht: `Append` ist billig, aber `All()` liest
@@ -138,3 +154,9 @@ Ehrlich aufgeschrieben, damit niemand mehr glaubt, als da ist:
 - Von Hand ein echter Pi-Lauf mit `ollama/qwen3:14b`: `read .env.local` wurde
   blockiert, als `tool_denied` protokolliert, der Inhalt erschien nirgends im
   Strom; `read src/web/x.ts` ging durch.
+- Der volle Kreis über `gewerk run` → `pi.sh` → Pi mit Käfig, ebenfalls
+  `qwen3:14b`: der Agent reparierte `src/rechnen.py`, schrieb
+  `.gewerk/tasks/1/umsetzung.md`, rief `gewerk task advance` auf, das
+  Artefakt-Gate ließ durch, `doing → review` als `actor: dev`, drei
+  Nutzungsereignisse, kein `tool_denied`. Die Lücke aus Punkt 5 fand eine
+  `permit`-Probe vor diesem Lauf; er lief mit der Korrektur.

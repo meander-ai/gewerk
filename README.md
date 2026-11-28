@@ -759,7 +759,8 @@ Rolle, alle anderen Ebenen verengen:
 "states": { "review": { "tools": ["lesen"] } }
 ```
 
-Eine Rolle ohne `tools` hat keine Werkzeuge. Eine Kommandozeile mit Pipe,
+Eine Rolle ohne `tools` hat keine Werkzeuge. Ihre eigene Ergebnisdatei
+(`GEWERK_ARTIFACT`) darf sie immer schreiben, keine andere daneben. Eine Kommandozeile mit Pipe,
 Verkettung, Substitution oder Quotes wird abgelehnt. Wer in einem Lauf
 `--actor human` behauptet, wird abgewiesen. Alles, was unklar ist, ist eine
 Ablehnung, und jede Ablehnung landet als `tool_denied` im Log.
