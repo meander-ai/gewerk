@@ -14,7 +14,12 @@ import (
 )
 
 func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
-	id, roleName := a.Str("task"), a.Str("role")
+	return runOne(c, a.Str("task"), a.Str("role"), "")
+}
+
+// runOne führt einen Lauf aus. sprintName ist leer, wenn ein Mensch den Lauf
+// von Hand startet; die Sprint-Schleife nennt ihren Sprint (ADR 0028).
+func runOne(c *Ctx, id, roleName, sprintName string) (*engine.RunResult, error) {
 	cfg := c.Project.Config
 
 	role, ok := cfg.Roles[roleName]
@@ -57,6 +62,7 @@ func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
 			Artifacts:   requiredArtifacts(c, id, b.State, roleName, allowed),
 			Commands:    role.Commands,
 			Model:       mc.Model,
+			Sprint:      sprintName,
 		},
 		c.Actor,
 	)

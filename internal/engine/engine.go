@@ -86,6 +86,8 @@ const (
 	CodeSprintExists  = "SPRINT_EXISTS"
 	CodeSprintInvalid = "SPRINT_INVALID"
 	CodeTaskInSprint  = "TASK_IN_SPRINT"
+	// CodeSprintRunning: für diesen Sprint läuft schon eine Schleife.
+	CodeSprintRunning = "SPRINT_RUNNING"
 )
 
 // Error ist ein Fehler mit Handlungsanweisung (§5.2).

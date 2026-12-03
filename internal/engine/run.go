@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/pricing"
@@ -48,6 +49,13 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 		req.Run = mintRunID(req.Task, req.Role, p.now())
 	}
 	req.Root = p.Root
+	// Ein Richterlauf entsteht im `task advance` des Agenten, nicht in der
+	// Schleife. Er erbt den Sprint aus der Umgebung, die die Schleife dem
+	// Agenten gesetzt hat, und gibt ihn an seinen eigenen Runner weiter
+	// (ADR 0028, R-F).
+	if req.Sprint == "" {
+		req.Sprint = os.Getenv(brand.EnvSprint)
+	}
 	// Ebenso den Arbeitsbereich: ein Richter beurteilt den Stand, in dem
 	// gearbeitet wurde — unter Isolation der Worktree, nicht die Wurzel.
 	if req.Workspace == "" {
@@ -134,6 +142,10 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	if req.Gate != "" {
 		// Das Budget eines judge-Gates rechnet über genau diese Läufe.
 		startAttrs["gate"] = req.Gate
+	}
+	if req.Sprint != "" {
+		// Daran hängt die Kostenzuordnung des Sprints.
+		startAttrs["sprint"] = req.Sprint
 	}
 	if _, err := p.Events.Append(event.TypeRunStarted, startAttrs, runRel); err != nil {
 		return nil, err

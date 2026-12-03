@@ -1,0 +1,620 @@
+package registry
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/sprint"
+	"github.com/meander-ai/gewerk/internal/stats"
+	"github.com/meander-ai/gewerk/internal/task"
+)
+
+// Die Schleife eines Sprints (ADR 0028).
+//
+// Sie ist kein Orchestrator: Sie wählt nur, *wer* als Nächstes läuft und
+// *wann* Schluss ist. Wohin eine Aufgabe geht, entscheiden weiter die Gates
+// und Router beim `task advance`, das der Agent in seinem Lauf selbst aufruft.
+// Die Schleife bewegt keine Aufgabe.
+//
+// Alles, was sie entscheidet, rechnet sie aus dem Log nach: Versuche in Folge,
+// Zurückstellungen, wartende Aufgaben und die Kosten. Eine Schleife, die
+// abstürzt, macht beim nächsten Start dort weiter, wo das Log steht.
+
+// Ausgänge eines Versuchs (R-B).
+const (
+	outcomeProgress   = "fortschritt"
+	outcomeWaiting    = "wartet"
+	outcomeFailed     = "gescheitert"
+	outcomeNoProgress = "kein_fortschritt"
+)
+
+// Gründe, aus denen eine Schleife endet; so stehen sie in sprint_finished.
+const (
+	reasonDone          = "fertig"
+	reasonIdle          = "nichts_lauffaehig"
+	reasonStopped       = "angehalten"
+	reasonBudget        = "kostenlimit"
+	reasonBudgetUnknown = "budget_nicht_pruefbar"
+)
+
+// LoopResult ist die Antwort von sprint.run.
+type LoopResult struct {
+	Sprint    string        `json:"sprint"`
+	Reason    string        `json:"reason"` // wie sprint_finished
+	Attempts  []LoopAttempt `json:"attempts"`
+	Deferred  []string      `json:"deferred"` // in diesem Durchgang zurückgestellt
+	Cost      float64       `json:"cost"`
+	CostKnown bool          `json:"cost_known"`
+	Currency  string        `json:"currency,omitempty"` // aus der Preistabelle
+}
+
+// LoopAttempt ist ein Versuch dieses Durchgangs.
+type LoopAttempt struct {
+	Task    string `json:"task"`
+	Role    string `json:"role"`
+	Run     string `json:"run,omitempty"`
+	Outcome string `json:"outcome"`
+	From    string `json:"from"`
+	To      string `json:"to"`
+}
+
+// Testnaht: die Schleife ruft Läufe über diese Funktion auf (Standard: runOne).
+var sprintRunOne = runOne
+
+// inSprint sagt, ob ein Ereignis zu diesem Sprint gehört. Zurückstellungen
+// tragen den Sprint als Attribut, Versuche als Relation.
+func inSprint(e event.Event, name string) bool {
+	if attrStr(e, "sprint") == name {
+		return true
+	}
+	for _, r := range e.Rel {
+		if r.Object == event.SprintObj(name) {
+			return true
+		}
+	}
+	return false
+}
+
+// humanMove sagt, ob ein Ereignis ein Zug ist, den ein Mensch ausgelöst hat.
+func humanMove(e event.Event) bool {
+	if e.Type != event.TypeTaskMoved {
+		return false
+	}
+	a := attrStr(e, "actor")
+	return engine.Actor{Name: a}.IsHuman()
+}
+
+// attemptsInRow zählt die Versuche in Folge, die gescheitert sind oder keinen
+// Fortschritt brachten (R-B). Der Zähler beginnt bei 0 nach einem Fortschritt,
+// nach einem menschlichen Zug und wenn eine Zurückstellung endet.
+func attemptsInRow(evs []event.Event, name, id string) int {
+	n := 0
+	for _, e := range evs {
+		if taskOf(e) != id {
+			continue
+		}
+		switch {
+		case humanMove(e):
+			n = 0
+		case e.Type == event.TypeTaskUndeferred && inSprint(e, name):
+			n = 0
+		case e.Type == event.TypeSprintAttempt && inSprint(e, name):
+			switch attrStr(e, "outcome") {
+			case outcomeProgress:
+				n = 0
+			case outcomeFailed, outcomeNoProgress:
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// deferred sagt, ob die Aufgabe in diesem Sprint zurückgestellt ist (R-C).
+// Ein menschlicher Zug beendet die Zurückstellung, auch ohne task_undeferred.
+func deferred(evs []event.Event, name, id string) bool {
+	d := false
+	for _, e := range evs {
+		if taskOf(e) != id {
+			continue
+		}
+		switch {
+		case e.Type == event.TypeTaskDeferred && inSprint(e, name):
+			d = true
+		case e.Type == event.TypeTaskUndeferred && inSprint(e, name):
+			d = false
+		case humanMove(e):
+			d = false
+		}
+	}
+	return d
+}
+
+// waiting sagt, ob der letzte Versuch an der Aufgabe `wartet` ergab und sie
+// sich seitdem nicht bewegt hat. Bis dahin hat niemand in der Schleife etwas
+// an ihr zu tun.
+func waiting(evs []event.Event, name, id string) bool {
+	w := false
+	for _, e := range evs {
+		if taskOf(e) != id {
+			continue
+		}
+		switch {
+		case e.Type == event.TypeSprintAttempt && inSprint(e, name):
+			w = attrStr(e, "outcome") == outcomeWaiting
+		case e.Type == event.TypeTaskMoved:
+			w = false
+		}
+	}
+	return w
+}
+
+// sprintSpent summiert die Kosten der Läufe, deren run_started den Sprint
+// trägt (R-F), über alle Durchgänge. known ist false, wenn ein Preissatz oder
+// die ganze Tabelle fehlt: unbekannt ist nicht null.
+func sprintSpent(evs []event.Event, name string, table *pricing.Table) (spent float64, known bool) {
+	runs := map[string]bool{}
+	for _, e := range evs {
+		if e.Type == event.TypeRunStarted && attrStr(e, "sprint") == name {
+			if id := runOf(e); id != "" {
+				runs[event.RunObj(id)] = true
+			}
+		}
+	}
+	if table == nil {
+		return 0, false
+	}
+	known = true
+	for _, e := range evs {
+		if e.Type != event.TypeLLMRequest {
+			continue
+		}
+		counts := false
+		for _, r := range e.Rel {
+			if r.Qualifier == "emitted_by" && runs[r.Object] {
+				counts = true
+			}
+		}
+		if !counts {
+			continue
+		}
+		amount, missing := stats.EventCost(e, table)
+		if len(missing) > 0 {
+			known = false
+			continue
+		}
+		spent += amount
+	}
+	return spent, known
+}
+
+// workingRole nennt die erste Rolle (in RoleNames-Reihenfolge), die in der
+// Spalte handelt und dort für diese Aufgabe noch Arbeit hat. Eine Perspektive
+// im Fanout, die geliefert hat, hat keine mehr.
+func workingRole(c *Ctx, id, state string) (string, bool) {
+	cfg := c.Project.Config
+	for _, r := range cfg.RoleNames() {
+		if cfg.RoleActsIn(state, r) && !delivered(c, id, state, r) {
+			return r, true
+		}
+	}
+	return "", false
+}
+
+func stateRank(cfg *config.Config) map[string]int {
+	rank := map[string]int{}
+	for i, st := range cfg.Board.States {
+		rank[st] = i
+	}
+	return rank
+}
+
+// onlyHumanAhead sagt, ob jede vorwärts gerichtete Kante aus der Spalte
+// requireHuman trägt. Ohne Vorwärtskante gilt das nicht: dann wartet die
+// Aufgabe nicht auf einen Menschen, sie steckt fest.
+func onlyHumanAhead(cfg *config.Config, state string) bool {
+	rank := stateRank(cfg)
+	forward := 0
+	for _, t := range cfg.Transitions {
+		if t.From != state || rank[t.To] < rank[state] {
+			continue
+		}
+		forward++
+		if !t.RequireHuman {
+			return false
+		}
+	}
+	return forward > 0
+}
+
+// attemptOutcome bestimmt den Ausgang eines Versuchs nach R-B. Steht die
+// Aufgabe danach weiter vorn, ist das Fortschritt, auch wenn der Lauf selbst
+// danach scheiterte: der Zug ist geschehen, und die Gates haben ihn geprüft.
+func attemptOutcome(c *Ctx, id, from, to string, runErr error) string {
+	cfg := c.Project.Config
+	rank := stateRank(cfg)
+	if to != from && (to == cfg.Board.End || rank[to] > rank[from]) {
+		return outcomeProgress
+	}
+	if runErr != nil {
+		return outcomeFailed
+	}
+	if to == from {
+		if onlyHumanAhead(cfg, from) {
+			return outcomeWaiting
+		}
+		if _, ok := workingRole(c, id, from); !ok {
+			return outcomeWaiting
+		}
+	}
+	return outcomeNoProgress
+}
+
+// loopJob ist ein Lauf, den die Schleife vergeben hat.
+type loopJob struct{ id, role, from string }
+
+type loopDone struct {
+	loopJob
+	res *engine.RunResult
+	err error
+}
+
+// sprintRun ist sprint.run: die Schleife im Vordergrund, bis sie endet.
+func sprintRun(c *Ctx, a Args) (any, error) {
+	name := a.Str("name")
+	s, err := loadSprint(c, name)
+	if err != nil {
+		return nil, err
+	}
+	if s.Closed {
+		return nil, &engine.Error{Code: engine.CodeSprintInvalid,
+			Message: fmt.Sprintf("Sprint %q ist geschlossen", name),
+			Hint:    "für weitere Arbeit einen neuen Sprint anlegen"}
+	}
+	unlock, err := lockSprint(c.Root, name)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+
+	// Eine Haltedatei vom letzten Mal gilt nicht für diesen Durchgang.
+	stop, err := sprint.StopPath(c.Root, name)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Remove(stop); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+
+	cfg := c.Project.Config
+	retries, _ := cfg.RetriesFor(s.Retries, "", nil)
+	parallel := cfg.ParallelFor(s.Parallel)
+	budget, budgetSet := cfg.BudgetFor(s.Budget)
+	started := map[string]any{"retries": retries, "parallel": parallel}
+	if budgetSet {
+		started["budget"] = budget
+	}
+	sprintRel := []event.Rel{{Object: event.SprintObj(name), Qualifier: "subject"}}
+	if _, err := c.Project.Events.Append(event.TypeSprintStarted, started, sprintRel); err != nil {
+		return nil, err
+	}
+
+	l := &loop{c: c, name: name, res: &LoopResult{Sprint: name, Attempts: []LoopAttempt{}, Deferred: []string{}}}
+	reason, err := l.run(stop, parallel, budget, budgetSet)
+	if err != nil {
+		return nil, err
+	}
+	l.res.Reason = reason
+	if _, err := c.Project.Events.Append(event.TypeSprintFinished,
+		map[string]any{"reason": reason}, sprintRel); err != nil {
+		return nil, err
+	}
+	evs, err := c.Project.Events.All()
+	if err != nil {
+		return nil, err
+	}
+	table, err := pricing.Load(c.Root)
+	if err != nil {
+		return nil, err
+	}
+	l.res.Cost, l.res.CostKnown = sprintSpent(evs, name, table)
+	if table != nil {
+		l.res.Currency = table.Currency
+	}
+	return l.res, nil
+}
+
+// lockSprint nimmt die Sperre der Schleife. flock gibt sie mit dem Prozess
+// frei, auch wenn er abstürzt; die Datei bleibt liegen. Sie zu löschen hieße,
+// dass die nächste Schleife eine andere Datei sperrt als die laufende.
+func lockSprint(root, name string) (func(), error) {
+	p, err := sprint.LockPath(root, name)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(sprint.Dir(root), 0o755); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(p, os.O_RDWR|os.O_CREATE, 0o644)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		f.Close()
+		if !errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, fmt.Errorf("sperre %s: %w", p, err)
+		}
+		msg := fmt.Sprintf("für Sprint %q läuft schon eine Schleife", name)
+		if raw, rerr := os.ReadFile(p); rerr == nil && strings.TrimSpace(string(raw)) != "" {
+			msg += fmt.Sprintf(" (PID %s)", strings.TrimSpace(string(raw)))
+		}
+		return nil, &engine.Error{Code: engine.CodeSprintRunning, Message: msg,
+			Hint: fmt.Sprintf("`%s sprint stop %s` hält sie vor dem nächsten Lauf an", brand.Name, name)}
+	}
+	if err := f.Truncate(0); err == nil {
+		_, _ = f.WriteAt([]byte(strconv.Itoa(os.Getpid())+"\n"), 0)
+	}
+	return func() { f.Close() }, nil
+}
+
+// loop hält den Zustand eines Durchgangs. Nur die Goroutine von run liest und
+// schreibt ihn; die Worker reichen ihr Ergebnis über einen Kanal zurück.
+type loop struct {
+	c    *Ctx
+	name string
+	res  *LoopResult
+}
+
+// run vergibt Läufe, bis ein Grund zum Aufhören da ist. Läuft dann noch
+// etwas, wartet sie es ab und schreibt dessen Versuch; abgebrochen wird kein
+// Lauf (R-E).
+func (l *loop) run(stop string, parallel int, budget float64, budgetSet bool) (string, error) {
+	results := make(chan loopDone, parallel)
+	inflight := map[string]bool{}
+	var reason string
+	var fatal error
+	for {
+		if reason == "" && fatal == nil {
+			reason, fatal = l.halt(stop, budget, budgetSet)
+		}
+		if reason == "" && fatal == nil && len(inflight) < parallel {
+			job, allEnd, err := l.next(inflight)
+			switch {
+			case err != nil:
+				fatal = err
+			case job != nil:
+				inflight[job.id] = true
+				go l.work(*job, results)
+				continue
+			case len(inflight) == 0 && allEnd:
+				reason = reasonDone
+			case len(inflight) == 0:
+				reason = reasonIdle
+			}
+		}
+		if len(inflight) == 0 {
+			return reason, fatal
+		}
+		d := <-results
+		delete(inflight, d.id)
+		if err := l.record(d); err != nil && fatal == nil {
+			fatal = err
+		}
+	}
+}
+
+// work führt einen Lauf mit eigener Projektinstanz aus.
+func (l *loop) work(j loopJob, out chan<- loopDone) {
+	d := loopDone{loopJob: j}
+	p, err := engine.Open(l.c.Project.Root, l.c.Now)
+	if err != nil {
+		d.err = err
+	} else {
+		wc := &Ctx{Root: l.c.Root, Project: p, Actor: l.c.Actor, Now: l.c.Now}
+		d.res, d.err = sprintRunOne(wc, j.id, j.role, l.name)
+	}
+	out <- d
+}
+
+// halt prüft vor jedem neuen Lauf die Haltedatei und das Budget.
+func (l *loop) halt(stop string, budget float64, budgetSet bool) (string, error) {
+	if _, err := os.Stat(stop); err == nil {
+		return reasonStopped, nil
+	}
+	if !budgetSet {
+		return "", nil
+	}
+	evs, err := l.c.Project.Events.All()
+	if err != nil {
+		return "", err
+	}
+	table, err := pricing.Load(l.c.Root)
+	if err != nil {
+		return "", err
+	}
+	spent, known := sprintSpent(evs, l.name, table)
+	switch {
+	case !known:
+		return reasonBudgetUnknown, nil
+	case spent >= budget:
+		return reasonBudget, nil
+	}
+	return "", nil
+}
+
+// next sucht den nächsten Lauf: die erste Aufgabe des Sprints in
+// Dateireihenfolge, die nicht fertig, nicht zurückgestellt, nicht wartend und
+// nicht schon in Arbeit ist und für die eine Rolle Arbeit hat. allEnd sagt,
+// ob alle Aufgaben im Endzustand stehen.
+func (l *loop) next(inflight map[string]bool) (job *loopJob, allEnd bool, err error) {
+	// Die Datei wird jedes Mal neu gelesen: Wer während des Laufs eine
+	// Aufgabe hinzufügt oder umstellt, soll das wirken sehen.
+	s, err := loadSprint(l.c, l.name)
+	if err != nil {
+		return nil, false, err
+	}
+	evs, err := l.c.Project.Events.All()
+	if err != nil {
+		return nil, false, err
+	}
+	board, err := l.c.Project.Board()
+	if err != nil {
+		return nil, false, err
+	}
+	end := l.c.Project.Config.Board.End
+	allEnd = true
+	for _, id := range s.Tasks {
+		t, ok := board.Task(id)
+		if !ok {
+			allEnd = false
+			continue
+		}
+		if t.State == end {
+			continue
+		}
+		allEnd = false
+		if job != nil || inflight[id] || deferred(evs, l.name, id) || waiting(evs, l.name, id) {
+			continue
+		}
+		if role, ok := workingRole(l.c, id, t.State); ok {
+			job = &loopJob{id: id, role: role, from: t.State}
+		}
+	}
+	return job, allEnd, nil
+}
+
+// record schreibt den Versuch und stellt die Aufgabe zurück, wenn ihr die
+// Versuche ausgegangen sind.
+func (l *loop) record(d loopDone) error {
+	p := l.c.Project
+	board, err := p.Board()
+	if err != nil {
+		return err
+	}
+	to := d.from
+	if t, ok := board.Task(d.id); ok {
+		to = t.State
+	}
+	run := ""
+	if d.res != nil {
+		run = d.res.Run
+	}
+	if run == "" {
+		// Ein gescheiterter Lauf liefert kein Ergebnis; seine Kennung steht
+		// im Log.
+		evs, err := p.Events.All()
+		if err != nil {
+			return err
+		}
+		run = lastRun(evs, l.name, d.id)
+	}
+	outcome := attemptOutcome(l.c, d.id, d.from, to, d.err)
+	attrs := map[string]any{"task": d.id, "role": d.role, "run": run, "outcome": outcome,
+		"from": d.from, "to": to}
+	if d.err != nil {
+		attrs["error"] = d.err.Error()
+	}
+	rel := []event.Rel{
+		{Object: event.TaskObj(d.id), Qualifier: "subject"},
+		{Object: event.SprintObj(l.name), Qualifier: "sprint"},
+	}
+	if run != "" {
+		rel = append(rel, event.Rel{Object: event.RunObj(run), Qualifier: "run"})
+	}
+	if _, err := p.Events.Append(event.TypeSprintAttempt, attrs, rel); err != nil {
+		return err
+	}
+	l.res.Attempts = append(l.res.Attempts, LoopAttempt{Task: d.id, Role: d.role, Run: run,
+		Outcome: outcome, From: d.from, To: to})
+	if outcome != outcomeFailed && outcome != outcomeNoProgress {
+		return nil
+	}
+
+	evs, err := p.Events.All()
+	if err != nil {
+		return err
+	}
+	n := attemptsInRow(evs, l.name, d.id)
+	var taskRetries *int
+	if tk, err := task.Find(p.TasksDir(), d.id); err == nil {
+		taskRetries = tk.Retries
+	}
+	s, err := loadSprint(l.c, l.name)
+	if err != nil {
+		return err
+	}
+	limit, _ := p.Config.RetriesFor(s.Retries, d.from, taskRetries)
+	if n < limit {
+		return nil
+	}
+	if _, err := p.Events.Append(event.TypeTaskDeferred,
+		map[string]any{"sprint": l.name, "attempts": n},
+		[]event.Rel{{Object: event.TaskObj(d.id), Qualifier: "subject"},
+			{Object: event.SprintObj(l.name), Qualifier: "sprint"}}); err != nil {
+		return err
+	}
+	l.res.Deferred = append(l.res.Deferred, d.id)
+	return nil
+}
+
+// lastRun ist der letzte gewöhnliche Lauf des Sprints an der Aufgabe.
+// Richterläufe tragen den Sprint ebenfalls, zählen hier aber nicht.
+func lastRun(evs []event.Event, name, id string) string {
+	run := ""
+	for _, e := range evs {
+		if e.Type == event.TypeRunStarted && attrStr(e, "sprint") == name &&
+			attrStr(e, "kind") == "" && taskOf(e) == id {
+			run = runOf(e)
+		}
+	}
+	return run
+}
+
+var loopReasons = map[string]string{
+	reasonDone:          "alle Aufgaben stehen im Endzustand",
+	reasonIdle:          "keine Aufgabe ist mehr lauffähig",
+	reasonStopped:       "angehalten",
+	reasonBudget:        "das Kostenlimit ist erreicht",
+	reasonBudgetUnknown: "das Budget ist nicht prüfbar, ein Preissatz fehlt",
+}
+
+func loopHuman(v any) string {
+	r := v.(*LoopResult)
+	var b strings.Builder
+	fmt.Fprintf(&b, "Sprint %s endet: %s.\n", r.Sprint, loopReasons[r.Reason])
+	for _, a := range r.Attempts {
+		fmt.Fprintf(&b, "  %-8s %-10s %s -> %s  %s\n", a.Task, a.Role, a.From, a.To, a.Outcome)
+	}
+	fmt.Fprintf(&b, "%s", zahlwort(len(r.Attempts), "Ein Versuch", "%d Versuche"))
+	if len(r.Deferred) > 0 {
+		fmt.Fprintf(&b, ", zurückgestellt: %s", strings.Join(r.Deferred, ", "))
+	}
+	if r.CostKnown {
+		fmt.Fprintf(&b, ", Kosten des Sprints %.4f %s", r.Cost, r.Currency)
+	}
+	b.WriteString(".\n")
+	return b.String()
+}
+
+func init() {
+	commands = append(commands, Command{
+		Name:    "sprint.run",
+		Summary: "arbeitet einen Sprint im Vordergrund ab, bis nichts mehr läuft",
+		Args:    []Arg{{Name: "name", Type: TypeStr, Required: true, Desc: "Name des Sprints"}},
+		// Läufe startet ein Mensch (§4.8). Ein Agent, der die Schleife
+		// starten dürfte, wäre ein Orchestrator.
+		AgentVisible: false,
+		NeedsProject: true,
+		Effect:       sprintRun,
+		Human:        loopHuman,
+	})
+}
