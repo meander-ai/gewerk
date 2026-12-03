@@ -50,8 +50,14 @@ schreibt hinein (`transcript.jsonl`).
 
 ### 5. Das Verlaufsformat
 
-Was in `transcript.jsonl` steht, legt Task 2 des Plans fest; diese
-Entscheidung betrifft nur den Ort und den Namen der Datei.
+Was in `transcript.jsonl` steht, legt das Paket `internal/transcript` fest;
+diese Entscheidung betrifft nur den Ort und den Namen der Datei.
+
+Abgelehnte Werkzeugaufrufe (Käfig) stehen bewusst nicht als `tool_denied`-
+Eintrag im Verlauf, sondern kommen aus dem Event-Log. Das Log ist die Wahrheit
+(Invariante 2); der Runner schreibt den Verlauf selbst und könnte eine
+Ablehnung weglassen oder erfinden. Die Laufansicht zeigt deshalb die
+Ablehnungen aus dem Log, nicht aus dem Verlauf.
 
 ## Folgen
 
