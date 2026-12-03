@@ -1025,3 +1025,20 @@ func TestFremdeLaufkennungInDerUrl(t *testing.T) {
 		t.Error("kein Fehler auf der Seite")
 	}
 }
+
+// Ein Lauf einer anderen Aufgabe wird nicht unter dieser gezeigt: sonst ließe
+// sich über jede Aufgabenseite jeder Lauf, samt Kontext, aufrufen.
+func TestLaufAusFremderAufgabeWirdNichtGezeigt(t *testing.T) {
+	s, _, run := verlaufProjekt(t)
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "2", "title": "Zweite"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	html := seite(t, s, "/aufgabe/2?lauf="+run)
+	if !strings.Contains(html, "gehört zu Aufgabe") {
+		t.Errorf("keine Fehlermeldung:\n%s", html)
+	}
+	if strings.Contains(html, "bitte bauen") || strings.Contains(html, "m-benutzt") {
+		t.Error("der fremde Lauf wird angezeigt")
+	}
+}

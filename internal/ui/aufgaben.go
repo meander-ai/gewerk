@@ -2,6 +2,7 @@ package ui
 
 import (
 	_ "embed"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -186,6 +187,10 @@ func (s *Server) verlauf(ctx *registry.Ctx, d *aufgabenData, lauf string) {
 	rv, ok := data.(*registry.RunView)
 	if !ok {
 		d.Err = "unerwartete Antwort von run.show"
+		return
+	}
+	if rv.Task != d.ID {
+		d.Err = fmt.Sprintf("Lauf %s gehört zu Aufgabe %s, nicht zu %s", lauf, rv.Task, d.ID)
 		return
 	}
 	d.Lauf = rv
