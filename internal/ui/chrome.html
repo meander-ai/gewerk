@@ -78,7 +78,7 @@
 {{block "stil" .}}{{end}}
 </style>
 
-<body hx-ext="sse" sse-connect="/events">
+<body hx-ext="sse" sse-connect="/events?seit={{.Stamp}}">
 <nav class="leiste">
   <a class="projekt" href="/board" title="{{.Root}}">{{.Brand}}</a>
   <a class="punkt-nav{{if eq .Nav "board"}} on{{end}}" href="/board" title="Board" aria-label="Board">▦</a>

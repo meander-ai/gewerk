@@ -71,10 +71,17 @@ type chrome struct {
 	Pfad string
 	// Live sagt, ob die Seite sich selbst aktualisiert.
 	Live bool
+	// Stamp ist der Stand des Logs beim Rendern; der Strom meldet, was seither
+	// geschrieben wurde (ADR 0027).
+	Stamp int64
 }
 
 func (s *Server) chrome(nav string) chrome {
-	return chrome{Brand: brand.Name, Root: s.Root, Nav: nav}
+	c := chrome{Brand: brand.Name, Root: s.Root, Nav: nav}
+	if store, err := s.eventStore(); err == nil {
+		c.Stamp, _ = store.Stamp()
+	}
+	return c
 }
 
 // run führt ein Kommando der Registry aus und gibt seine Antwort zurück.

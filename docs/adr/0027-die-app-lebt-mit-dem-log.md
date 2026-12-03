@@ -36,6 +36,15 @@ und meldet jede Änderung.
 - Eine verpasste Abfrage kostet nichts, weil der Vergleich mit dem letzten
   Stand gilt, nicht mit einem Zähler der Meldungen.
 
+**Nichts geht zwischen Rendern und Verbinden verloren.** Jede Seite trägt den
+Stand des Logs beim Rendern in die Adresse des Stroms
+(`/events?seit=<stamp>`). Jede Meldung `event: log` führt dieselbe Zahl als
+`id:`; der Browser schickt sie beim Wiederverbinden (Neustart des Servers,
+Aufwachen des Rechners) als `Last-Event-ID`. Der Ausgangsstand des Handlers ist
+`Last-Event-ID`, sonst `?seit=`, sonst der aktuelle Stand. Weicht er beim
+Verbinden vom aktuellen Stand ab, geht sofort eine Meldung hinaus. Die
+Begrüßung `: verbunden` folgt erst, nachdem der Stand gelesen ist.
+
 Ein Lesefehler bricht den Strom nicht ab. Er erscheint als Kommentar
 (`: fehler …`), die Verbindung bleibt, die nächste Abfrage versucht es neu.
 Alle 15 s folgt ein Kommentar `: ping`, damit Zwischenstellen die Verbindung
