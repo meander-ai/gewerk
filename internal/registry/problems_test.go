@@ -11,6 +11,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/pricing"
 )
 
 func problemsOf(t *testing.T, c *Ctx) []Problem {
@@ -274,5 +275,36 @@ func TestProblemReihenfolge(t *testing.T) {
 	}
 	if ps[1].Task != "2" || ps[2].Task != "1" {
 		t.Fatalf("jüngstes zuerst: %+v", ps)
+	}
+}
+
+// kaputtePreise legt einen gescheiterten Lauf an und verdirbt danach die
+// Preistabelle. Erst der Lauf: er liest die Tabelle womöglich selbst.
+func kaputtePreise(t *testing.T) *Ctx {
+	t.Helper()
+	c := histOpen(t)
+	if err := histRun(t, c, "1", "f1", "", "echo kaputt >&2\nexit 3\n"); err == nil {
+		t.Fatal("Lauf hätte scheitern müssen")
+	}
+	if err := os.WriteFile(pricing.Path(c.Root), []byte("{kaputt"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// Probleme brauchen keine Preise: eine kaputte pricing.json darf die Liste
+// nicht verhindern.
+func TestProblemeTrotzKaputterPreistabelle(t *testing.T) {
+	ps := problemsOf(t, kaputtePreise(t))
+	if len(ps) != 1 || ps[0].Kind != ProblemRunFailed || ps[0].Run != "f1" {
+		t.Fatalf("%+v", ps)
+	}
+}
+
+// Die Laufliste braucht von callFrom nur Modell und Anbieter.
+func TestRunListTrotzKaputterPreistabelle(t *testing.T) {
+	rs := listOf(t, kaputtePreise(t), Args{})
+	if len(rs) != 1 || rs[0].Run != "f1" || rs[0].Status != "gescheitert" {
+		t.Fatalf("%+v", rs)
 	}
 }

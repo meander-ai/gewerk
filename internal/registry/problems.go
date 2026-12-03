@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/meander-ai/gewerk/internal/event"
-	"github.com/meander-ai/gewerk/internal/pricing"
 )
 
 // Arten von Problemen. Die Zahl dahinter ist die Schwere: je kleiner, desto
@@ -68,10 +67,6 @@ func problems(c *Ctx) (*ProblemsView, error) {
 	if err != nil {
 		return nil, err
 	}
-	table, err := pricing.Load(c.Project.Root)
-	if err != nil {
-		return nil, err
-	}
 	board, err := c.Project.Board()
 	if err != nil {
 		return nil, err
@@ -118,7 +113,9 @@ func problems(c *Ctx) (*ProblemsView, error) {
 				planned: attrStr(e, "model_planned")}
 		case event.TypeLLMRequest:
 			if r := runs[runOf(e)]; r != nil {
-				r.calls = append(r.calls, callFrom(e, table))
+				// Ohne Preistabelle: hier zählen nur Modell und Anbieter, und eine
+				// kaputte pricing.json soll die Probleme nicht verdecken.
+				r.calls = append(r.calls, callFrom(e, nil))
 				r.last, r.lastIdx = e, i
 			}
 		case event.TypeRunFinished:

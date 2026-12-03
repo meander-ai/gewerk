@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/meander-ai/gewerk/internal/event"
-	"github.com/meander-ai/gewerk/internal/pricing"
 )
 
 // RunSummary ist eine Zeile der Laufliste.
@@ -32,12 +31,6 @@ type RunListView struct {
 // keine Laufdateien — die Liste soll auch bei vielen Läufen billig bleiben.
 func runList(c *Ctx, a Args) (*RunListView, error) {
 	evs, err := c.Project.Events.All()
-	if err != nil {
-		return nil, err
-	}
-	// Eine fehlende Preistabelle ist kein Fehler (Load liefert nil); die
-	// Liste braucht von callFrom nur Modell und Anbieter, nicht die Kosten.
-	table, err := pricing.Load(c.Project.Root)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +61,9 @@ func runList(c *Ctx, a Args) (*RunListView, error) {
 				}
 			}
 		case event.TypeLLMRequest:
-			calls[run] = append(calls[run], callFrom(e, table))
+			// Ohne Preistabelle: die Liste braucht von callFrom nur Modell
+			// und Anbieter. Eine kaputte pricing.json bricht sie so nicht.
+			calls[run] = append(calls[run], callFrom(e, nil))
 		}
 	}
 
