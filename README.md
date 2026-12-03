@@ -623,10 +623,27 @@ Für den zweiten Fall gibt es `task adopt` — siehe unten.
 gewerk ui                    # http://127.0.0.1:7777
 ```
 
-**Inhalt und Einstellungen sind getrennt.** Links in der Navigation steht, woran
-man arbeitet — **Board** und **Aufgaben** —, rechts, wie es eingerichtet ist:
-**Einstellungen**. Auf dem Board stand vorher, wie man Spalten anlegt; das ist
+**Die Seite hat drei Teile.** Links eine schmale Leiste: **Board**,
+**Aufgaben**, **Läufe**, **Probleme** und ganz unten die **Einstellungen**.
+In der Mitte steht der Inhalt, rechts immer die Spalte **Probleme** — was ein
+Mensch ansehen sollte (dasselbe, was `gewerk problems` auf der Kommandozeile
+ausgibt). Wo rechts kein Platz ist, rutscht sie unter den Inhalt, und die Zahl
+sitzt an der Leiste. Auf dem Board stand vorher, wie man Spalten anlegt; das ist
 eine Einstellung, und wer eine Aufgabe bewegen will, hat damit nichts zu tun.
+
+**Läufe** (`/lauf/`) ist die Liste aller Läufe, jüngste zuerst, Richterläufe
+erkennbar; `/lauf/<id>` zeigt einen davon. Auf der Kommandozeile ist das
+`gewerk run list`. **Probleme** (`/probleme`) ist dieselbe Liste als eigene
+Seite.
+
+**Live.** Board, Aufgaben, Läufe und Probleme folgen dem Log: schreibt
+irgendwer — ein zweites Terminal, ein Agent, ein Router —, holt die Seite sich
+neu, ohne dass man lädt (htmx mit SSE, `/events`, ADR 0027). Sie holt genau die
+Adresse, die offen ist, mit Query (`?lauf=…&tab=text`). Zwei Ausnahmen: die
+**Einstellungen** bleiben stehen, weil man dort tippt, und solange der Cursor
+in einem Formular des Inhalts steht, wird nichts ausgetauscht — ein
+halbfertiger Text geht nicht verloren. Die Spalte Probleme rechts aktualisiert
+sich davon unabhängig.
 
 **Aufgaben** ist links eine Liste nach Spalten, rechts die gewählte Aufgabe mit
 drei Reitern. **Verlauf** ist der Standard: links die Zeitleiste der Aufgabe

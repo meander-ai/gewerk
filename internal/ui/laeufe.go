@@ -48,7 +48,7 @@ func dauerVon(rv *registry.RunView) string {
 // Die Kennung aus der URL geht ungeprüft an run.show; ob sie ein
 // Laufverzeichnis meint, entscheidet engine.RunDir.
 func (s *Server) laeufe(w http.ResponseWriter, r *http.Request) {
-	d := laeufeData{chrome: s.chrome("laeufe"),
+	d := laeufeData{chrome: s.chrome(r, "laeufe", true),
 		ID: strings.Trim(strings.TrimPrefix(r.URL.Path, "/lauf"), "/")}
 	if d.ID != "" {
 		d.Einzeln = true

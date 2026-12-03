@@ -60,7 +60,7 @@ type aufgabenData struct {
 // aufgaben bedient die Liste und die einzelne Aufgabe.
 func (s *Server) aufgaben(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/aufgabe"), "/")
-	d := aufgabenData{chrome: s.chrome("aufgaben"), ID: id, Tab: "verlauf"}
+	d := aufgabenData{chrome: s.chrome(r, "aufgaben", true), ID: id, Tab: "verlauf"}
 	switch r.URL.Query().Get("tab") {
 	case "kontext":
 		d.Tab = "kontext"

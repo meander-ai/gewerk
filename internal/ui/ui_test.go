@@ -1283,3 +1283,42 @@ func TestHinweisAufRunnersUpdate(t *testing.T) {
 		}
 	}
 }
+
+// mainTag gibt das öffnende <main ...> einer Seite zurück.
+func mainTag(t *testing.T, html string) string {
+	t.Helper()
+	i := strings.Index(html, "<main")
+	if i < 0 {
+		t.Fatal("kein <main>")
+	}
+	j := strings.Index(html[i:], ">")
+	return html[i : i+j+1]
+}
+
+func TestLiveSeitenTragenDenAusloeser(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("task.create"), map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	for _, pfad := range []string{"/board", "/", "/aufgabe/1", "/aufgabe/1?lauf=abc&tab=text", "/lauf/", "/probleme"} {
+		m := mainTag(t, seite(t, s, pfad))
+		if !strings.Contains(m, `hx-trigger="sse:log[`) || !strings.Contains(m, "closest('#inhalt form')") {
+			t.Errorf("%s: Auslöser fehlt: %s", pfad, m)
+		}
+		want := `hx-get="` + strings.ReplaceAll(pfad, "&", "&amp;") + `"`
+		if !strings.Contains(m, want) {
+			t.Errorf("%s: %s fehlt in %s", pfad, want, m)
+		}
+		if !strings.Contains(m, `hx-select="#inhalt"`) || !strings.Contains(m, `hx-swap="outerHTML"`) {
+			t.Errorf("%s: select/swap fehlt: %s", pfad, m)
+		}
+	}
+}
+
+func TestEinstellungenSindNichtLive(t *testing.T) {
+	s, _ := server(t)
+	m := mainTag(t, seite(t, s, "/einstellungen/projekt"))
+	if strings.Contains(m, "hx-") {
+		t.Errorf("Einstellungen dürfen nicht live sein: %s", m)
+	}
+}

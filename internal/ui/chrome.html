@@ -99,7 +99,9 @@
   <span class="trenner"></span>
   <a class="punkt-nav{{if eq .Nav "einstellungen"}} on{{end}}" href="/einstellungen" title="Einrichten" aria-label="Einrichten">⚙</a>
 </nav>
-<main id="inhalt">
+<main id="inhalt"{{if .Live}}
+      hx-get="{{.Pfad}}" hx-select="#inhalt" hx-target="this" hx-swap="outerHTML"
+      hx-trigger="sse:log[!document.activeElement || !document.activeElement.closest('#inhalt form')]"{{end}}>
 {{if .Err}}<div class="err">{{.Err}}</div>{{end}}
 {{end}}
 

@@ -77,8 +77,13 @@ type chrome struct {
 	Stamp int64
 }
 
-func (s *Server) chrome(nav string) chrome {
-	c := chrome{Brand: brand.Name, Root: s.Root, Nav: nav}
+// chrome baut Kopf und Navigation; live schaltet die Selbstaktualisierung
+// der Seite ein, sie holt dann r's Pfad samt Query neu.
+func (s *Server) chrome(r *http.Request, nav string, live bool) chrome {
+	c := chrome{Brand: brand.Name, Root: s.Root, Nav: nav, Live: live}
+	if live {
+		c.Pfad = r.URL.RequestURI()
+	}
 	if store, err := s.eventStore(); err == nil {
 		c.Stamp, _ = store.Stamp()
 	}

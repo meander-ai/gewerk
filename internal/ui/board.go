@@ -47,7 +47,7 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	d := boardData{chrome: s.chrome("board"), Moves: map[string][]string{}}
+	d := boardData{chrome: s.chrome(r, "board", true), Moves: map[string][]string{}}
 
 	cmd, ok := registry.Lookup("board.show")
 	if !ok {

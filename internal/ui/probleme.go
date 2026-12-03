@@ -81,7 +81,7 @@ func (s *Server) problemeLaden(d *problemeData) {
 
 // problemeTeil ist das Fragment der rechten Spalte, ohne Kopf und Fuß.
 func (s *Server) problemeTeil(w http.ResponseWriter, r *http.Request) {
-	d := problemeData{chrome: s.chrome("probleme")}
+	d := problemeData{chrome: s.chrome(r, "probleme", false)}
 	s.problemeLaden(&d)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := problemeSeite.ExecuteTemplate(w, "teil", d); err != nil {
@@ -91,7 +91,7 @@ func (s *Server) problemeTeil(w http.ResponseWriter, r *http.Request) {
 
 // problemeVoll ist die Seite mit allen Problemen.
 func (s *Server) problemeVoll(w http.ResponseWriter, r *http.Request) {
-	d := problemeData{chrome: s.chrome("probleme")}
+	d := problemeData{chrome: s.chrome(r, "probleme", true)}
 	s.problemeLaden(&d)
 	renderPage(w, problemeSeite, d)
 }
