@@ -38,6 +38,8 @@ type Envelope struct {
 type Server struct {
 	Root string
 	Now  func() time.Time
+	// Poll ist der Abstand, in dem der Live-Strom das Log abfragt; 0 heißt 1 s.
+	Poll time.Duration
 }
 
 // Route ist der Pfad, unter dem ein Kommando erreichbar ist.
@@ -66,6 +68,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/einstellungen/", s.einstellungen)
 	mux.HandleFunc("/aufgabe", s.aufgaben)
 	mux.HandleFunc("/aufgabe/", s.aufgaben)
+	mux.HandleFunc("/events", s.live)
 	mux.Handle("/static/", staticHandler())
 	mux.HandleFunc("/board", s.board)
 	mux.HandleFunc("/", s.board)
