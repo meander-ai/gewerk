@@ -84,7 +84,7 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	if err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("laufverzeichnis anlegen: %w", err)
 	}
 	req.RunDir = dir
@@ -93,7 +93,7 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	var contextSum string
 	if req.Context != "" {
 		req.ContextFile = filepath.Join(dir, ContextFileName)
-		if err := os.WriteFile(req.ContextFile, []byte(req.Context), 0o644); err != nil {
+		if err := os.WriteFile(req.ContextFile, []byte(req.Context), 0o600); err != nil {
 			return nil, fmt.Errorf("kontextdatei schreiben: %w", err)
 		}
 		sum := sha256.Sum256([]byte(req.Context))

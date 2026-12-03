@@ -122,7 +122,7 @@ func usageFrom(in io.Reader, errw io.Writer, a Args) (any, error) {
 }
 
 func writeTranscript(path string, entries []transcript.Entry) (err error) {
-	f, err := os.Create(path)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		return fmt.Errorf("verlauf schreiben: %w", err)
 	}

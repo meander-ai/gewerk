@@ -336,3 +336,31 @@ func TestMismatchKenntBeideSchreibweisen(t *testing.T) {
 		})
 	}
 }
+
+// TestLaufdateienSindNurFuerDenNutzer: Verlauf und Kontext können Befunde und
+// Pfade enthalten, die nicht jeder im System lesen soll.
+func TestLaufdateienSindNurFuerDenNutzer(t *testing.T) {
+	c, run := histProject(t)
+	dir := filepath.Join(c.Root, ".gewerk", "runs", run)
+	st, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Mode().Perm() != 0o700 {
+		t.Errorf("Laufverzeichnis = %o, erwartet 700", st.Mode().Perm())
+	}
+	st, err = os.Stat(filepath.Join(dir, engine.ContextFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Mode().Perm() != 0o600 {
+		t.Errorf("prompt.md = %o, erwartet 600", st.Mode().Perm())
+	}
+	tp := filepath.Join(t.TempDir(), "t.jsonl")
+	if err := writeTranscript(tp, nil); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(tp); st.Mode().Perm() != 0o600 {
+		t.Errorf("Verlauf = %o, erwartet 600", st.Mode().Perm())
+	}
+}
