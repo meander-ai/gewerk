@@ -7,12 +7,15 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/pricing"
 	"github.com/meander-ai/gewerk/internal/registry"
 	"github.com/meander-ai/gewerk/internal/runner"
@@ -1084,5 +1087,114 @@ func TestLeisteAufJederSeite(t *testing.T) {
 				t.Errorf("%s: fehlt %s", p, want)
 			}
 		}
+	}
+}
+
+// problemeProjekt legt Aufgabe 1 an.
+func problemeProjekt(t *testing.T) (*httptest.Server, string, *engine.Project) {
+	t.Helper()
+	s, root := server(t)
+	if code, env := post(t, s, Route("task.create"), map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, root, p
+}
+
+// gateAbgelehnt schreibt eine Gate-Ablehnung für Aufgabe 1 ins Log.
+func gateAbgelehnt(t *testing.T, p *engine.Project, gate, grund string) {
+	t.Helper()
+	time.Sleep(2 * time.Millisecond)
+	_, err := p.Events.Append(event.TypeGateEvaluated, map[string]any{
+		"gate": gate, "pass": false, "reason": grund, "from": "backlog", "to": "ready", "actor": "human",
+	}, []event.Rel{
+		{Object: event.TaskObj("1"), Qualifier: "subject"},
+		{Object: event.GateObj(gate), Qualifier: "evaluated_by"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestProblemeFragmentLeer(t *testing.T) {
+	s, _ := server(t)
+	html := seite(t, s, "/teil/probleme")
+	if !strings.Contains(html, "Keine Probleme.") || strings.Contains(html, "<html") {
+		t.Errorf("Fragment: %s", html)
+	}
+}
+
+func TestProblemeFragmentVerlinktDenLauf(t *testing.T) {
+	s, _, p := problemeProjekt(t)
+	script := filepath.Join(t.TempDir(), "r.sh")
+	if err := os.WriteFile(script, []byte("echo kaputt >&2\nexit 3\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := p.ExecuteRun(runner.Spec{Name: "probe", Command: "sh " + script, Timeout: 10 * time.Second},
+		runner.Request{Run: "f1", Task: "1", Role: "dev", State: p.Config.Board.Start,
+			Context: "# Rolle: dev\n"}, engine.Human())
+	if err == nil {
+		t.Fatal("Lauf hätte scheitern müssen")
+	}
+	html := seite(t, s, "/teil/probleme")
+	if !strings.Contains(html, `href="/aufgabe/1?lauf=f1"`) || !strings.Contains(html, "Probleme · 1") {
+		t.Errorf("Fragment: %s", html)
+	}
+}
+
+func TestProblemeSindMaskiert(t *testing.T) {
+	s, _, p := problemeProjekt(t)
+	gateAbgelehnt(t, p, "tests", "<script>alert(1)</script>")
+	for _, pfad := range []string{"/teil/probleme", "/probleme"} {
+		html := seite(t, s, pfad)
+		if !strings.Contains(html, "&lt;script&gt;") || strings.Contains(html, "<script>alert") {
+			t.Errorf("%s nicht maskiert: %s", pfad, html)
+		}
+	}
+}
+
+func TestProblemeSeiteZeigtAlle(t *testing.T) {
+	s, _, p := problemeProjekt(t)
+	for i := 0; i < 10; i++ {
+		gateAbgelehnt(t, p, "g"+strconv.Itoa(i), "nein")
+	}
+	frag := seite(t, s, "/teil/probleme")
+	if n := strings.Count(frag, `class="karte`); n != 8 || !strings.Contains(frag, "alle 10 ansehen") {
+		t.Errorf("Fragment: %d Karten: %s", n, frag)
+	}
+	if n := strings.Count(seite(t, s, "/probleme"), `<tr class="problem`); n != 10 {
+		t.Errorf("Seite: %d Zeilen", n)
+	}
+}
+
+func TestProblemeSpalteLaedtLive(t *testing.T) {
+	s, _ := server(t)
+	for _, pfad := range []string{"/board", "/probleme", "/einstellungen", "/aufgabe/"} {
+		html := seite(t, s, pfad)
+		if !strings.Contains(html, `id="probleme"`) || !strings.Contains(html, `hx-get="/teil/probleme"`) ||
+			!regexp.MustCompile(`hx-trigger="[^"]*sse:log`).MatchString(html) {
+			t.Errorf("%s: Spalte lädt nicht live", pfad)
+		}
+	}
+}
+
+func TestModellKonfliktVerweistAufDenAgenten(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "review", "done"]},
+	  "transitions": [{"from": "backlog", "to": "review"}, {"from": "review", "to": "done"}],
+	  "gewerke": {
+	    "a": {"roles": ["setzer"], "states": ["review"], "model": "m-a"},
+	    "b": {"roles": ["setzer"], "states": ["review"], "model": "m-b"}},
+	  "roles": {"setzer": {"commands": ["next"]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if html := seite(t, s, "/teil/probleme"); !strings.Contains(html, `href="/einstellungen/agent/setzer"`) {
+		t.Errorf("Fragment: %s", html)
 	}
 }

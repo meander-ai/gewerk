@@ -28,7 +28,8 @@ func page(name, body string) *template.Template {
 }
 
 // funcs sind die Helfer, die jede Vorlage kennt.
-var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit}
+var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit,
+	"problemLink": problemLink, "problemSymbol": problemSymbol}
 
 // roh macht eine eingebettete JSON-Eingabe lesbar; html/template maskiert.
 func roh(m json.RawMessage) string { return string(m) }
