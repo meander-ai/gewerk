@@ -1605,6 +1605,36 @@ func TestPermitSperrlisteWirkt(t *testing.T) {
 	}
 }
 
+// TestPermitLaufaufzeichnungIstGesperrt: Transcript und prompt.md enthalten,
+// was andere Rollen nicht sehen dürfen (Befunde der Nachbarn, Pfade hinter
+// ihrer Sperre). Auch ein Scope über `**` lässt sie nicht herein.
+func TestPermitLaufaufzeichnungIstGesperrt(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	cfg := strings.ReplaceAll(kaefigCfg, `"src/web/**"`, `"**"`)
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GEWERK_ROLE", "fe")
+	t.Setenv("GEWERK_STATE", "doing")
+	for _, tool := range []string{"read", "write"} {
+		c, _, errb := run(t, root, "permit", "--tool", tool, "--path", ".gewerk/runs/abc/transcript.jsonl")
+		if c == 0 {
+			t.Fatalf("%s auf die Laufaufzeichnung war erlaubt", tool)
+		}
+		if !strings.Contains(errb, "laufaufzeichnung") {
+			t.Errorf("%s: die Regel wird nicht benannt:\n%s", tool, errb)
+		}
+	}
+	// Gegenprobe: gewöhnliche Dateien bleiben erreichbar.
+	if c, _, errb := run(t, root, "permit", "--tool", "read", "--path", "src/x.go"); c != 0 {
+		t.Fatalf("gewöhnlicher Pfad abgelehnt: %s", errb)
+	}
+}
+
 // TestPermitAbsoluterPfad: ein Werkzeug meldet meist einen absoluten Pfad,
 // die Muster sind relativ. Ohne Umrechnung träfe kein einziges.
 func TestPermitAbsoluterPfad(t *testing.T) {

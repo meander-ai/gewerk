@@ -317,6 +317,32 @@ var commands = []Command{
 		},
 	},
 	{
+		Name:    "task.history",
+		Summary: "zeigt die Zeitleiste einer Aufgabe: Anlage, Züge, Läufe, Gates, Ablehnungen",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return taskHistory(c, a.Str("task"))
+		},
+		Human: historyHuman,
+	},
+	{
+		Name:    "run.show",
+		Summary: "zeigt einen Lauf: Modell, Kosten, Kontext, Verlauf und Ablehnungen",
+		Args: []Arg{
+			{Name: "run", Type: TypeStr, Required: true, Desc: "Kennung des Laufs"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return runShow(c, a.Str("run"))
+		},
+		Human: runShowHuman,
+	},
+	{
 		Name:    "context",
 		Summary: "rendert den Kontext einer Aufgabe für eine Rolle",
 		Args: []Arg{
@@ -371,6 +397,7 @@ var commands = []Command{
 		Args: []Arg{
 			{Name: "from", Type: TypeStr, Required: true, Desc: "Format des Stroms, etwa `pi`"},
 			{Name: "task", Type: TypeTaskRef, Desc: "Aufgabe, der die Aufrufe zugerechnet werden"},
+			{Name: "transcript", Type: TypeStr, Desc: "schreibt den Verlauf dorthin"},
 		},
 		NeedsProject: false,
 		NeedsStdin:   true,

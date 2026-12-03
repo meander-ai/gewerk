@@ -32,6 +32,13 @@ func judgeRun(p *engine.Project, call engine.JudgeCall) (*engine.RunResult, erro
 		}
 	}
 
+	// Das Modell kommt aus derselben Kaskade wie bei `gewerk run` (ADR 0026).
+	mc, err := cfg.ModelFor(call.Role, call.State)
+	if err != nil {
+		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error(),
+			Hint: "`model` an Gewerk, Spalte oder Rolle eindeutig setzen (ADR 0026)"}
+	}
+
 	// Gerendert wie jeder andere Lauf: für die Rolle des Richters, in der
 	// Spalte, aus der übergeben werden soll. Was er von der Arbeit sieht,
 	// bestimmen seine Layer — die Ergebnisdatei bringt `taskArtifacts`.
@@ -50,6 +57,7 @@ func judgeRun(p *engine.Project, call engine.JudgeCall) (*engine.RunResult, erro
 			Run: call.Run, Task: call.Task, Title: b.Task.Title,
 			Role: call.Role, State: call.State,
 			Workspace: call.Workspace,
+			Model:     mc.Model,
 			Context:   b.Markdown,
 			// Ein Richter übergibt nicht. Keine Ziele, und der Adapter
 			// erfährt über Kind, dass er nur urteilt.

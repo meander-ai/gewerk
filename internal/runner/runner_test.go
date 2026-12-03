@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -325,5 +326,90 @@ echo '{}'`)
 	r.Artifacts = nil
 	if _, err := Run(spec, r); err != nil {
 		t.Fatalf("leere Angaben nicht leer: %v", err)
+	}
+}
+
+func TestRunnerKenntLaufverzeichnis(t *testing.T) {
+	spec, dir := script(t, `printf '%s|%s' "$GEWERK_RUN_DIR" "$GEWERK_TRANSCRIPT" > "$GEWERK_RUN_DIR/env"`)
+	r := req(dir)
+	r.RunDir = dir
+	r.Transcript = filepath.Join(dir, "transcript.jsonl")
+	if _, err := Run(spec, r); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "env"))
+	if string(raw) != dir+"|"+r.Transcript {
+		t.Fatalf("env %q", raw)
+	}
+}
+
+// piChatStream: ein kurzer Lauf mit Werkzeugaufruf, der scheitert.
+const piChatStream = `{"type":"message_end","message":{"role":"user","content":"Lege Redis an","timestamp":1788000000000}}
+{"type":"message_end","message":{"role":"assistant","api":"anthropic-messages","provider":"anthropic","model":"claude-sonnet-5-5","content":[{"type":"text","text":"Ich schreibe die Datei."},{"type":"toolCall","id":"c1","name":"write","arguments":{"path":"infra/redis.tf"}}],"usage":{"input":10,"output":5},"stopReason":"tool_use","timestamp":1788000001000}}
+{"type":"message_end","message":{"role":"toolResult","toolCallId":"c1","toolName":"write","content":[{"type":"text","text":"blockiert: deny role.backend"}],"isError":true,"timestamp":1788000002000}}
+{"type":"message_end","message":{"role":"assistant","api":"anthropic-messages","provider":"anthropic","model":"claude-sonnet-5-5","content":[{"type":"text","text":"Das ging nicht."}],"usage":{"input":20,"output":6},"stopReason":"end_turn","timestamp":1788000003000}}
+`
+
+func TestPiVerlauf(t *testing.T) {
+	rep, es, err := ParsePiAll(strings.NewReader(piChatStream), "108")
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := []string{}
+	for _, e := range es {
+		kinds = append(kinds, e.Kind)
+	}
+	want := []string{"message", "message", "tool_call", "tool_result", "message"}
+	if !reflect.DeepEqual(kinds, want) {
+		t.Fatalf("%v", kinds)
+	}
+	if es[2].Tool != "write" || es[2].CallID != "c1" || es[2].API != "anthropic-messages" || es[2].Model != "claude-sonnet-5-5" {
+		t.Fatalf("%+v", es[2])
+	}
+	if string(es[2].Input) != `{"path":"infra/redis.tf"}` {
+		t.Fatalf("Input = %s", es[2].Input)
+	}
+	if !es[3].Error || !strings.Contains(es[3].Text, "deny role.backend") || es[3].CallID != "c1" {
+		t.Fatalf("%+v", es[3])
+	}
+	if es[0].Role != "user" || es[0].Text != "Lege Redis an" || es[0].At == "" {
+		t.Fatalf("%+v", es[0])
+	}
+	if len(rep.Usage) != 2 || rep.Usage[0].API != "anthropic-messages" {
+		t.Fatalf("%+v", rep.Usage)
+	}
+}
+
+func TestPiVerlaufDenkenUndTeile(t *testing.T) {
+	in := `{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"a"},{"type":"image"},{"type":"text","text":"b"}]}}
+{"type":"message_end","message":{"role":"assistant","content":[{"type":"thinking","thinking":"hm"},{"type":"text","text":"ok"}],"usage":{}}}
+`
+	_, es, err := ParsePiAll(strings.NewReader(in), "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(es) != 3 || es[0].Text != "a\nb" || es[1].Kind != "thinking" || es[1].Text != "hm" || es[2].Text != "ok" {
+		t.Fatalf("%+v", es)
+	}
+}
+
+func TestPiVerlaufFehlerNachricht(t *testing.T) {
+	in := `{"type":"message_end","message":{"role":"assistant","api":"anthropic-messages","provider":"anthropic","model":"m","content":[],"usage":{},"stopReason":"error","errorMessage":"429 Drosselung"}}
+{"type":"message_end","message":{"role":"assistant","model":"m","content":[],"usage":{},"stopReason":"error"}}
+`
+	_, es, err := ParsePiAll(strings.NewReader(in), "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(es) != 2 {
+		t.Fatalf("%+v", es)
+	}
+	e := es[0]
+	if e.Kind != "message" || e.Role != "assistant" || !e.Error || e.Text != "429 Drosselung" ||
+		e.Model != "m" || e.Provider != "anthropic" || e.API != "anthropic-messages" {
+		t.Fatalf("%+v", e)
+	}
+	if es[1].Text != "Modellaufruf gescheitert, ohne Angabe" || !es[1].Error {
+		t.Fatalf("%+v", es[1])
 	}
 }

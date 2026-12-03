@@ -27,6 +27,8 @@ import "math"
 type Record struct {
 	Model    string `json:"model"`
 	Provider string `json:"provider,omitempty"`
+	// API ist die Schnittstellenfamilie des Aufrufs (etwa "anthropic-messages").
+	API string `json:"api,omitempty"`
 
 	Input      int `json:"input"`
 	Output     int `json:"output"`

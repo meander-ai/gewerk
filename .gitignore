@@ -2,3 +2,4 @@
 *.out
 /ocel.json
 /ocel.sqlite
+.superpowers/

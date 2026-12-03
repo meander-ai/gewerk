@@ -228,3 +228,35 @@ func TestJudgeLehntAbUnterAdvance(t *testing.T) {
 		t.Errorf("Zustand = %q", got)
 	}
 }
+
+// TestJudgeFolgtDerModellKaskade: ein Richter-Lauf bekommt sein Modell aus
+// derselben Kaskade wie jeder andere Lauf (ADR 0026) und loggt es.
+func TestJudgeFolgtDerModellKaskade(t *testing.T) {
+	root := judgeProject(t, "")
+	cfgPath := filepath.Join(root, brand.Dir, "config.json")
+	raw, _ := os.ReadFile(cfgPath)
+	cfg := strings.Replace(string(raw), `"richter":{"runner":"probe",`, `"richter":{"runner":"probe","model":"m-richter",`, 1)
+	if cfg == string(raw) {
+		t.Fatal("Rolle nicht gefunden")
+	}
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("JUDGE_MODE", "ja")
+	if c, _, errb := run(t, root, "task", "advance", "1"); c != 0 {
+		t.Fatalf("advance: %s", errb)
+	}
+	files, _ := filepath.Glob(filepath.Join(root, brand.Dir, "events", "*.jsonl"))
+	for _, f := range files {
+		b, _ := os.ReadFile(f)
+		for _, l := range strings.Split(string(b), "\n") {
+			if strings.Contains(l, `"run_started"`) && strings.Contains(l, `"kind":"judge"`) {
+				if !strings.Contains(l, `"model_planned":"m-richter"`) {
+					t.Fatalf("run_started ohne model_planned:\n%s", l)
+				}
+				return
+			}
+		}
+	}
+	t.Fatal("kein run_started mit kind judge")
+}

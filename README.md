@@ -629,9 +629,14 @@ man arbeitet — **Board** und **Aufgaben** —, rechts, wie es eingerichtet ist
 eine Einstellung, und wer eine Aufgabe bewegen will, hat damit nichts zu tun.
 
 **Aufgaben** ist links eine Liste nach Spalten, rechts die gewählte Aufgabe mit
-zwei Reitern: **Beschreibung** (die Abschnitte, mit dem Vermerk, in wessen
-Prompt jeder landet) und **Kontext** (der gerenderte Prompt oder der
-`--explain`-Bericht, je Rolle). Den Kontext gibt es nicht mehr als eigenen
+drei Reitern. **Verlauf** ist der Standard: links die Zeitleiste der Aufgabe
+(angelegt, Züge, Läufe mit ✓/✗, Gates, Ablehnungen), rechts der gewählte Lauf
+(`?lauf=<id>`, ohne Angabe der jüngste) mit Rolle, Runner, Dauer, Kosten, dem
+benutzten Modell samt Provider und API gegen das laut Config vorgesehene, dem
+Kontext, den der Agent bekam, und dem Gespräch. **Beschreibung** (`?tab=text`)
+zeigt die Abschnitte, mit dem Vermerk, in wessen Prompt jeder landet, und
+**Kontext** (`?tab=kontext`) den gerenderten Prompt oder den
+`--explain`-Bericht, je Rolle. Den Kontext gibt es nicht mehr als eigenen
 Reiter der Navigation — er ist eine Sicht *auf eine Aufgabe*, und ohne Aufgabe
 gibt es ihn nicht.
 
@@ -872,6 +877,17 @@ Ein Runner ist ein Prozess, wie ein Gate:
   }
 }
 ```
+
+Jeder Lauf bekommt ein Verzeichnis `.gewerk/runs/<id>/` (darin steht eine
+`.gitignore` mit `*`; Verläufe gehören standardmäßig nicht in Git). Der Runner
+erfährt es über die Umgebung: `GEWERK_RUN_DIR` ist das Verzeichnis,
+`GEWERK_TRANSCRIPT` die Datei, in die er den Verlauf schreibt (eine JSON-Zeile
+je Eintrag), und `GEWERK_MODEL` das vorgesehene Modell. Ein Runner ohne Verlauf
+bleibt gültig; die Seite sagt dann, dass keiner aufgezeichnet ist.
+`model` darf `modell` oder `anbieter/modell` heißen (so erwartet es `pi.sh`);
+beim Vergleich mit dem Benutzten gelten beide Schreibweisen.
+Der Agent selbst kann `.gewerk/runs/**` nie lesen oder schreiben: das ist eine
+eingebaute Sperre (`laufaufzeichnung`), die kein Scope öffnet.
 
 `commands` ist die Werkzeugoberfläche der Rolle. Sie wird an einer Stelle
 geprüft, vor jedem Kommando — ein neu hinzugefügtes Kommando ist damit

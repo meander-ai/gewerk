@@ -12,7 +12,10 @@ import (
 	"time"
 
 	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/pricing"
 	"github.com/meander-ai/gewerk/internal/registry"
+	"github.com/meander-ai/gewerk/internal/runner"
 	"github.com/meander-ai/gewerk/internal/scaffold"
 )
 
@@ -425,7 +428,7 @@ func TestAufgabenseiteZeigtAuchWasFehlt(t *testing.T) {
 	}
 
 	seite := func() string {
-		resp, err := http.Get(s.URL + "/aufgabe/1")
+		resp, err := http.Get(s.URL + "/aufgabe/1?tab=text")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -878,5 +881,164 @@ func TestGateEditorKenntJudge(t *testing.T) {
 		if !strings.Contains(string(raw), braucht) {
 			t.Errorf("%s fehlt nach dem Speichern:\n%s", braucht, raw)
 		}
+	}
+}
+
+// verlaufProjekt legt Aufgabe 1 an und lässt einen Lauf darüber laufen, der
+// ein anderes Modell benutzt als vorgesehen und einen Verlauf schreibt.
+func verlaufProjekt(t *testing.T) (*httptest.Server, string, string) {
+	t.Helper()
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
+	  "roles": {"dev": {"commands": ["task.advance"], "layers": [{"type": "workflow"}]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(t.TempDir(), "r.sh")
+	body := "cat > \"$GEWERK_TRANSCRIPT\" <<'EOF'\n" +
+		`{"kind":"message","role":"user","text":"bitte bauen"}` + "\n" +
+		`{"kind":"thinking","text":"ich überlege <b>kurz</b>"}` + "\n" +
+		`{"kind":"tool_call","tool":"write","call_id":"c1","input":{"path":"infra/redis.tf"}}` + "\n" +
+		`{"kind":"tool_result","tool":"write","call_id":"c1","text":"verboten","error":true}` + "\n" +
+		`{"kind":"message","role":"assistant","text":"fertig"}` + "\n" +
+		"EOF\n" +
+		`printf '%s' '{"usage":[{"model":"m-benutzt","provider":"p1","api":"api-x","input":1,"output":1}]}'` + "\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.ExecuteRun(runner.Spec{Name: "probe", Command: "sh " + script, Timeout: 10 * time.Second},
+		runner.Request{Run: "c0ffee", Task: "1", Role: "dev", State: "backlog", Context: "# Rolle: dev\n",
+			Model: "m-vorgesehen"}, engine.Human()); err != nil {
+		t.Fatal(err)
+	}
+	return s, root, "c0ffee"
+}
+
+func TestVerlaufIstDerStandardReiter(t *testing.T) {
+	s, _, _ := verlaufProjekt(t)
+	html := seite(t, s, "/aufgabe/1")
+	for _, want := range []string{`class="on">Verlauf`, "angelegt", "m-benutzt"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("fehlt %q", want)
+		}
+	}
+}
+
+func TestLaufansichtZeigtModellApiUndChat(t *testing.T) {
+	s, _, run := verlaufProjekt(t)
+	html := seite(t, s, "/aufgabe/1?lauf="+run)
+	for _, want := range []string{"m-benutzt", "api-x", "laut Config", "m-vorgesehen", "infra/redis.tf",
+		"bitte bauen", "fertig", "Kosten unbekannt: Preissatz fehlt"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("fehlt %q", want)
+		}
+	}
+	if strings.Contains(html, `class="modell mismatch"`) == false || !strings.Contains(html, `<span class="rot">`) {
+		t.Error("die Abweichung vom vorgesehenen Modell ist nicht rot")
+	}
+	if strings.Contains(html, "<b>kurz</b>") {
+		t.Error("Verlaufstext ist nicht maskiert")
+	}
+}
+
+func TestLaufansichtOhneAufzeichnung(t *testing.T) {
+	s, root, run := verlaufProjekt(t)
+	if err := os.RemoveAll(filepath.Join(root, ".gewerk", "runs", run)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(seite(t, s, "/aufgabe/1?lauf="+run), "kein Verlauf aufgezeichnet") {
+		t.Fatal("der Hinweis fehlt")
+	}
+}
+
+func TestLaufansichtZeigtKostenMitPreissatz(t *testing.T) {
+	s, root, run := verlaufProjekt(t)
+	tbl := `{"version":"t","currency":"EUR","per":1000000,"models":{"m-benutzt":{"input":1000000,"output":1000000}}}`
+	if err := os.WriteFile(pricing.Path(root), []byte(tbl), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	html := seite(t, s, "/aufgabe/1?lauf="+run)
+	if !strings.Contains(html, "Kosten 2.0000 EUR") || strings.Contains(html, "Kosten unbekannt") {
+		t.Errorf("Kosten fehlen:\n%s", html)
+	}
+}
+
+func TestLaufansichtUnvollstaendigerVerlauf(t *testing.T) {
+	s, root, run := verlaufProjekt(t)
+	f, err := os.OpenFile(filepath.Join(root, ".gewerk", "runs", run, engine.TranscriptFileName), os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString("{kaputt\n")
+	f.Close()
+	if !strings.Contains(seite(t, s, "/aufgabe/1?lauf="+run), "Der Verlauf ist unvollständig") {
+		t.Fatal("der Hinweis fehlt")
+	}
+}
+
+func TestLaufansichtVeraenderterKontextIstRot(t *testing.T) {
+	s, root, run := verlaufProjekt(t)
+	if err := os.WriteFile(filepath.Join(root, ".gewerk", "runs", run, engine.ContextFileName), []byte("anders"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	html := seite(t, s, "/aufgabe/1?lauf="+run)
+	if !strings.Contains(html, `<summary class="rot">Kontext (verändert)`) {
+		t.Fatal("verändert ist nicht hervorgehoben")
+	}
+	if strings.Contains(seite(t, s, "/aufgabe/1"), `<summary class="rot">`) == false {
+		t.Fatal("auch der Standardlauf zeigt es")
+	}
+}
+
+func TestAufgabeOhneLaeufe(t *testing.T) {
+	s, _, _ := verlaufProjekt(t)
+	if code, env := post(t, s, Route("task.create"), map[string]any{"task": "2", "title": "Zweite"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	html := seite(t, s, "/aufgabe/2")
+	if !strings.Contains(html, "Noch kein Lauf für diese Aufgabe.") || !strings.Contains(html, "0 Läufe") {
+		t.Error("Hinweis oder Zähler fehlt")
+	}
+	if !strings.Contains(seite(t, s, "/aufgabe/1"), "1 Lauf ") {
+		t.Error("Zähler der Aufgabe 1 fehlt")
+	}
+}
+
+func TestFremdeLaufkennungInDerUrl(t *testing.T) {
+	s, _, _ := verlaufProjekt(t)
+	html := seite(t, s, "/aufgabe/1?lauf=..%2F..%2Fconfig")
+	if strings.Contains(html, `"board"`) {
+		t.Fatal("Config-Inhalt ausgeliefert")
+	}
+	if !strings.Contains(html, "ungültige Lauf-Kennung") {
+		t.Error("kein Fehler auf der Seite")
+	}
+}
+
+// Ein Lauf einer anderen Aufgabe wird nicht unter dieser gezeigt: sonst ließe
+// sich über jede Aufgabenseite jeder Lauf, samt Kontext, aufrufen.
+func TestLaufAusFremderAufgabeWirdNichtGezeigt(t *testing.T) {
+	s, _, run := verlaufProjekt(t)
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "2", "title": "Zweite"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	html := seite(t, s, "/aufgabe/2?lauf="+run)
+	if !strings.Contains(html, "gehört zu Aufgabe") {
+		t.Errorf("keine Fehlermeldung:\n%s", html)
+	}
+	if strings.Contains(html, "bitte bauen") || strings.Contains(html, "m-benutzt") {
+		t.Error("der fremde Lauf wird angezeigt")
 	}
 }

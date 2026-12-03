@@ -3,12 +3,14 @@ package registry
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
 
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/runner"
+	"github.com/meander-ai/gewerk/internal/transcript"
 )
 
 func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
@@ -40,6 +42,11 @@ func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
 		return nil, err
 	}
 	allowed := cfg.AllowedNext(b.State)
+	mc, err := cfg.ModelFor(roleName, b.State)
+	if err != nil {
+		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error(),
+			Hint: "`model` an Gewerk, Spalte oder Rolle eindeutig setzen (ADR 0026)"}
+	}
 
 	return c.Project.ExecuteRun(
 		runner.Spec{Name: name, Command: spec.Run, Timeout: timeout},
@@ -49,6 +56,7 @@ func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
 			AllowedNext: allowed,
 			Artifacts:   requiredArtifacts(c, id, b.State, roleName, allowed),
 			Commands:    role.Commands,
+			Model:       mc.Model,
 		},
 		c.Actor,
 	)
@@ -91,11 +99,42 @@ func doUsage(c *Ctx, a Args) (any, error) {
 			Hint:    "bekannt: pi",
 		}
 	}
-	rep, err := runner.ParsePi(os.Stdin, a.Str("task"))
+	return usageFrom(os.Stdin, os.Stderr, a)
+}
+
+// usageFrom ist doUsage ohne die festverdrahteten Ströme, damit sich der Weg
+// prüfen lässt.
+func usageFrom(in io.Reader, errw io.Writer, a Args) (any, error) {
+	rep, entries, err := runner.ParsePiAll(in, a.Str("task"))
 	if err != nil {
 		return nil, err
 	}
+	if path := a.Str("transcript"); path != "" {
+		// Token sind Tatsachen (§4.5), der Verlauf ist nachrangig. Scheitert
+		// das Schreiben, wird gewarnt und der Bericht trotzdem geliefert:
+		// pi.sh läuft unter `set -eu`, ein Fehler hier risse Bericht und
+		// Exitcode des Laufs mit.
+		if err := writeTranscript(path, entries); err != nil {
+			fmt.Fprintf(errw, "warnung: verlauf nicht geschrieben: %v\n", err)
+		}
+	}
 	return rep, nil
+}
+
+func writeTranscript(path string, entries []transcript.Entry) (err error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return fmt.Errorf("verlauf schreiben: %w", err)
+	}
+	defer func() {
+		if cerr := f.Close(); err == nil && cerr != nil {
+			err = fmt.Errorf("verlauf schreiben: %w", cerr)
+		}
+	}()
+	if err := transcript.Write(f, entries); err != nil {
+		return fmt.Errorf("verlauf schreiben: %w", err)
+	}
+	return nil
 }
 
 func usageHuman(val any) string {

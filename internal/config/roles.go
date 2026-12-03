@@ -39,6 +39,8 @@ type StateScope struct {
 	// Brief ist der Beitrag dieser Spalte zum Prompt — was hier gilt,
 	// unabhängig davon, wer gerade darin arbeitet.
 	Brief string `json:"brief,omitempty"`
+	// Model ist das vorgesehene Modell in dieser Spalte (ADR 0026).
+	Model string `json:"model,omitempty"`
 }
 
 // LayerSpec ist ein Baustein des gerenderten Kontexts (§4.7).
@@ -72,6 +74,10 @@ type Role struct {
 	// §4.6 — deny ist "nur zentral änderbar" und "überstimmt alles".
 	Deny   []string    `json:"deny,omitempty"`
 	Layers []LayerSpec `json:"layers,omitempty"`
+
+	// Model ist das vorgesehene Modell dieser Rolle — die speziellste Ebene
+	// und damit die, die gewinnt (ADR 0026).
+	Model string `json:"model,omitempty"`
 
 	// Runner nennt den Adapter, mit dem `gewerk run` diese Rolle ausführt.
 	Runner string `json:"runner,omitempty"`
@@ -292,6 +298,22 @@ func (c *Config) siblingDeny(state, roleName string) scope.Deny {
 		})
 	}
 	return scope.NewDeny(ps...)
+}
+
+// runsDeny sperrt die Laufaufzeichnung für jeden Agenten.
+//
+// Transcript und prompt.md eines Laufs enthalten, was andere Rollen nicht
+// sehen dürfen: die Befunde der Nachbarperspektiven eines Fanouts und Pfade,
+// die deren `deny` sperrt. Wer sie lesen könnte, umginge beides. Wie
+// siblingDeny ist das nicht verhandelbar — es gibt keinen Schalter, und
+// weitere Scopes öffnen es nicht. Die CLI (`gewerk usage --transcript`, die
+// Kontextdatei des Runners) liest sie ohne Erlaubnisfrage und bleibt davon
+// unberührt.
+func runsDeny() scope.Deny {
+	return scope.NewDeny(scope.Pattern{
+		Glob:   brand.Dir + "/runs/**",
+		Source: "laufaufzeichnung",
+	})
 }
 
 func (c *Config) denySet() scope.Deny { return denyOf(c.Deny, "projekt") }

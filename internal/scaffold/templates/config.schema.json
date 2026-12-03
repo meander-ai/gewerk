@@ -28,6 +28,7 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "model": {"type": "string", "description": "vorgesehenes Modell; die speziellere Ebene gewinnt (ADR 0026)"},
         "states": {
           "type": "array",
           "description": "Spalten in ihrer Reihenfolge. Die Reihenfolge bestimmt, wie erlaubte Ziele sortiert ausgegeben werden.",
@@ -322,6 +323,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "model": {"type": "string", "description": "vorgesehenes Modell; die speziellere Ebene gewinnt (ADR 0026)"},
           "readonly": {
             "type": "boolean",
             "default": false,
@@ -354,6 +356,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "model": {"type": "string", "description": "vorgesehenes Modell; die speziellere Ebene gewinnt (ADR 0026)"},
           "grant": {
             "type": "array",
             "description": "Scopes oder Bundles. Untereinander vereinigt — die Rolle bekommt alle. Verengt wird erst zwischen den Achsen (Rolle gegen Zustand).",
@@ -514,6 +517,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "model": {"type": "string", "description": "vorgesehenes Modell; die speziellere Ebene gewinnt (ADR 0026)"},
           "roles": {
             "type": "array",
             "description": "Die Agenten dieses Gewerks.",

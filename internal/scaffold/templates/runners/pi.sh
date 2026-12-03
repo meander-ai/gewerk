@@ -10,7 +10,9 @@
 # Projektentscheidungen — hier stehen nur Vorgaben.
 set -eu
 
-MODEL="${GEWERK_PI_MODEL:-anthropic/claude-opus-5-5}"
+# Config vor Umgebung vor Vorgabe: was die Kaskade vorsieht (GEWERK_MODEL),
+# gewinnt gegen GEWERK_PI_MODEL, und das gegen den Standard.
+MODEL="${GEWERK_MODEL:-${GEWERK_PI_MODEL:-anthropic/claude-opus-5-5}}"
 THINKING="${GEWERK_PI_THINKING:-medium}"
 
 # Der Käfig (ADR 0018): pi-permit.ts fragt vor jedem Werkzeugaufruf
@@ -99,5 +101,9 @@ fi
 # Nutzungsdaten zur Laufzeit aus dem Strom dieses Laufs, nicht nachträglich
 # aus gespeicherten Sessions rekonstruiert (§7) — sonst fehlte die Zuordnung
 # zur Aufgabe. Auch bei einem Fehlschlag: was verbraucht wurde, ist verbraucht.
-gewerk usage --from pi --task "$GEWERK_TASK" < "$stream"
+#
+# Der Verlauf wird übersetzt statt gelöscht (ADR 0025): `--transcript` lässt
+# gewerk aus demselben Strom den anbieterneutralen Verlauf schreiben, den die
+# Oberfläche anzeigt. Ohne GEWERK_TRANSCRIPT entfällt er.
+gewerk usage --from pi --task "$GEWERK_TASK" ${GEWERK_TRANSCRIPT:+--transcript "$GEWERK_TRANSCRIPT"} < "$stream"
 exit "$rc"
