@@ -120,7 +120,7 @@ func (c *Config) Access(subject Subject) (scope.Access, error) {
 	for _, g := range gewerke {
 		denies = append(denies, denyOf(c.Gewerke[g].Deny, "gewerk."+g))
 	}
-	denies = append(denies, c.siblingDeny(subject.State, subject.Role))
+	denies = append(denies, c.siblingDeny(subject.State, subject.Role), runsDeny())
 
 	return scope.Access{
 		Read:  scope.Intersect(reads...),

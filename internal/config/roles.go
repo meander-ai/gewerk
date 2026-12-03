@@ -300,6 +300,22 @@ func (c *Config) siblingDeny(state, roleName string) scope.Deny {
 	return scope.NewDeny(ps...)
 }
 
+// runsDeny sperrt die Laufaufzeichnung für jeden Agenten.
+//
+// Transcript und prompt.md eines Laufs enthalten, was andere Rollen nicht
+// sehen dürfen: die Befunde der Nachbarperspektiven eines Fanouts und Pfade,
+// die deren `deny` sperrt. Wer sie lesen könnte, umginge beides. Wie
+// siblingDeny ist das nicht verhandelbar — es gibt keinen Schalter, und
+// weitere Scopes öffnen es nicht. Die CLI (`gewerk usage --transcript`, die
+// Kontextdatei des Runners) liest sie ohne Erlaubnisfrage und bleibt davon
+// unberührt.
+func runsDeny() scope.Deny {
+	return scope.NewDeny(scope.Pattern{
+		Glob:   brand.Dir + "/runs/**",
+		Source: "laufaufzeichnung",
+	})
+}
+
 func (c *Config) denySet() scope.Deny { return denyOf(c.Deny, "projekt") }
 
 func denyOf(globs []string, source string) scope.Deny {
