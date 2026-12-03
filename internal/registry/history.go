@@ -24,6 +24,8 @@ type HistoryEntry struct {
 	Summary string `json:"summary"`          // eine Zeile für Menschen
 	Run     string `json:"run,omitempty"`    // bei kind=run und bei denied mit Lauf
 	Failed  bool   `json:"failed,omitempty"` // run nicht ok, gate nicht bestanden, denied
+	Judge   bool   `json:"judge,omitempty"`  // bei kind=run: Richterlauf
+	Gate    string `json:"gate,omitempty"`   // bei Richterläufen: das Gate
 }
 
 // HistoryView ist die Antwort von task.history.
@@ -180,9 +182,7 @@ func taskHistory(c *Ctx, id string) (*HistoryView, error) {
 			if e.Type == event.TypeRunStarted {
 				en.At = e.Time
 				en.Summary = fmt.Sprintf("Lauf %s in %s (%s)", attrStr(e, "role"), attrStr(e, "state"), attrStr(e, "runner"))
-				if attrStr(e, "kind") == "judge" {
-					en.Summary = fmt.Sprintf("Richter · %s: %s", attrStr(e, "gate"), en.Summary)
-				}
+				en.Judge, en.Gate = attrStr(e, "kind") == "judge", attrStr(e, "gate")
 			} else {
 				finished[run] = true
 				if ok, _ := e.Attrs["ok"].(bool); !ok {
@@ -340,7 +340,11 @@ func historyHuman(v any) string {
 		if e.Failed {
 			mark = "!"
 		}
-		fmt.Fprintf(&b, "%s %s  %-8s %s\n", mark, e.At, e.Kind, e.Summary)
+		sum := e.Summary
+		if e.Judge {
+			sum = "Richter · " + e.Gate + ": " + sum
+		}
+		fmt.Fprintf(&b, "%s %s  %-8s %s\n", mark, e.At, e.Kind, sum)
 	}
 	return b.String()
 }

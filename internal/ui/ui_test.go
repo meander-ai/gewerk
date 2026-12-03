@@ -1226,7 +1226,7 @@ func TestLaufSeiteListe(t *testing.T) {
 	if !strings.Contains(html, `class="punkt-nav on" href="/lauf/"`) {
 		t.Error("Leiste markiert Läufe nicht")
 	}
-	if strings.Contains(seite(t, s, "/lauf/?task=2"), run) {
+	if leer := seite(t, s, "/lauf/?task=2"); strings.Contains(leer, run) || !strings.Contains(leer, "Keine Läufe.") {
 		t.Error("Filter task wirkt nicht")
 	}
 	if strings.Contains(seite(t, s, "/lauf/?failed=1"), "m-benutzt") {
@@ -1237,6 +1237,9 @@ func TestLaufSeiteListe(t *testing.T) {
 func TestLaufSeiteEinzeln(t *testing.T) {
 	s, _, run := verlaufProjekt(t)
 	html := seite(t, s, "/lauf/"+run)
+	if !strings.Contains(html, ".rot {") {
+		t.Error("die Regel .rot fehlt auf der Laufseite")
+	}
 	for _, want := range []string{"m-benutzt", "api-x", "zur Aufgabe", `href="/aufgabe/1?lauf=` + run + `"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("fehlt %q", want)

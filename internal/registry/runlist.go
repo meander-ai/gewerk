@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/pricing"
 )
 
 // RunSummary ist eine Zeile der Laufliste.
@@ -34,10 +35,15 @@ func runList(c *Ctx, a Args) (*RunListView, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Eine fehlende Preistabelle ist kein Fehler (Load liefert nil); die
+	// Liste braucht von callFrom nur Modell und Anbieter, nicht die Kosten.
+	table, err := pricing.Load(c.Project.Root)
+	if err != nil {
+		return nil, err
+	}
 	var rows []*RunSummary
 	idx := map[string]*RunSummary{}
 	calls := map[string][]RunCall{}
-	finished := map[string]bool{}
 	for _, e := range evs {
 		run := runOf(e)
 		if run == "" {
@@ -55,7 +61,6 @@ func runList(c *Ctx, a Args) (*RunListView, error) {
 			rows = append(rows, r)
 		case event.TypeRunFinished:
 			if r := idx[run]; r != nil {
-				finished[run] = true
 				if ok, _ := e.Attrs["ok"].(bool); ok {
 					r.Status = "ok"
 				} else {
@@ -63,7 +68,7 @@ func runList(c *Ctx, a Args) (*RunListView, error) {
 				}
 			}
 		case event.TypeLLMRequest:
-			calls[run] = append(calls[run], RunCall{Model: attrStr(e, "model"), Provider: attrStr(e, "provider")})
+			calls[run] = append(calls[run], callFrom(e, table))
 		}
 	}
 

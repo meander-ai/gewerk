@@ -2,6 +2,7 @@ package registry
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -156,5 +157,21 @@ func TestRunListAbweichung(t *testing.T) {
 	}
 	if r := by["b3"]; r.Mismatch || r.Planned != "" {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestHistoryRichterlaufTraegtFelder(t *testing.T) {
+	c := histOpen(t)
+	listOffen(t, c, "1", "j1", "lektor", map[string]any{"kind": "judge", "gate": "review"})
+	h, err := taskHistory(c, "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := h.Entries[len(h.Entries)-1]
+	if e.Kind != "run" || !e.Judge || e.Gate != "review" || strings.Contains(e.Summary, "Richter") {
+		t.Fatalf("%+v", e)
+	}
+	if !strings.Contains(historyHuman(h), "Richter · review") {
+		t.Fatal(historyHuman(h))
 	}
 }

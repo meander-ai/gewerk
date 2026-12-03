@@ -9,7 +9,8 @@
   .zeitleiste .eintrag.on { background: #8883; font-weight: 600; }
   .zeitleiste .eintrag .at { display: block; font-size: .72rem; color: #888; font-family: ui-monospace, monospace; }
   .zeitleiste .eintrag .mark { font-weight: 600; margin-right: .3rem; }
-  .zeitleiste .eintrag.fail .mark, .rot { color: #c33; }
+  .zeitleiste .eintrag.fail .mark { color: #c33; }
+  .richter { font-size: .78rem; font-weight: 600; }
            background: #8881; font-size: .87rem; }
 </style>
 <div class="verlauf">
@@ -17,7 +18,7 @@
     {{range .History.Entries}}
       {{if and (eq .Kind "run") .Run}}
         <a class="eintrag{{if .Failed}} fail{{end}}{{if eq .Run $.LaufID}} on{{end}}" href="/aufgabe/{{$.ID}}?lauf={{.Run}}">
-          <span class="at">{{zeit .At}}</span><span class="mark">{{if .Failed}}✗{{else}}✓{{end}}</span>{{.Summary}}</a>
+          <span class="at">{{zeit .At}}</span><span class="mark">{{if .Failed}}✗{{else}}✓{{end}}</span>{{if .Judge}}<span class="richter">Richter · {{.Gate}}</span> {{end}}{{.Summary}}</a>
       {{else}}
         <div class="eintrag{{if .Failed}} fail{{end}}">
           <span class="at">{{zeit .At}}</span>{{if .Failed}}<span class="mark">✗</span>{{end}}{{.Summary}}</div>
@@ -39,6 +40,7 @@
 
 {{define "laufansicht"}}
 <style>
+  .rot { color: #c33; }
   .lauf { flex: 1 1 auto; min-width: 0; }
   .lauf .kopf { font-size: .9rem; margin-bottom: .3rem; }
   .lauf .modell { font-size: .85rem; margin-bottom: .6rem; }
