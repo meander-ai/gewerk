@@ -364,3 +364,19 @@ func TestLaufdateienSindNurFuerDenNutzer(t *testing.T) {
 		t.Errorf("Verlauf = %o, erwartet 600", st.Mode().Perm())
 	}
 }
+
+// TestRunShowNenntDieWaehrung: ein Betrag ohne Währung ist keine Auskunft.
+func TestRunShowNenntDieWaehrung(t *testing.T) {
+	c, run := histProject(t)
+	tbl := `{"version":"t","currency":"EUR","per":1000000,"models":{"m-benutzt":{"input":1,"output":1}}}`
+	if err := os.WriteFile(pricing.Path(c.Root), []byte(tbl), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	v := runShowOf(t, c, run)
+	if v.Currency != "EUR" {
+		t.Fatalf("Currency = %q", v.Currency)
+	}
+	if h := runShowHuman(v); !strings.Contains(h, "EUR") {
+		t.Fatalf("Ausgabe ohne Währung:\n%s", h)
+	}
+}

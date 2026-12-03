@@ -969,7 +969,7 @@ func TestLaufansichtZeigtKostenMitPreissatz(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := seite(t, s, "/aufgabe/1?lauf="+run)
-	if !strings.Contains(html, "Kosten 2.0000") || strings.Contains(html, "Kosten unbekannt") {
+	if !strings.Contains(html, "Kosten 2.0000 EUR") || strings.Contains(html, "Kosten unbekannt") {
 		t.Errorf("Kosten fehlen:\n%s", html)
 	}
 }

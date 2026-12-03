@@ -74,6 +74,8 @@ type RunView struct {
 	Cost    float64            `json:"cost"`
 	// CostKnown ist false, sobald ein Aufruf ohne Preissatz dabei ist.
 	CostKnown bool `json:"cost_known"`
+	// Currency ist die Währung der Preistabelle; leer ohne Tabelle.
+	Currency string `json:"currency,omitempty"`
 	// Mismatch nennt benutzte Modelle, die nicht model_planned sind; leer,
 	// wenn nichts vorgesehen war.
 	Mismatch        []string           `json:"mismatch"`
@@ -222,6 +224,9 @@ func runShow(c *Ctx, run string) (*RunView, error) {
 	}
 	v := &RunView{Run: run, Calls: []RunCall{}, Mismatch: []string{}, Denied: []RunDenial{},
 		Transcript: []transcript.Entry{}, CostKnown: true}
+	if table != nil {
+		v.Currency = table.Currency
+	}
 	var started bool
 	var wantSum string
 	obj := event.RunObj(run)
@@ -353,6 +358,9 @@ func runShowHuman(v any) string {
 		fmt.Fprintf(&b, "  abweichung   benutzt: %s\n", strings.Join(r.Mismatch, ", "))
 	}
 	cost := fmt.Sprintf("%.4f", r.Cost)
+	if r.Currency != "" {
+		cost += " " + r.Currency
+	}
 	if !r.CostKnown {
 		cost += " (unvollständig, Preissatz fehlt)"
 	}

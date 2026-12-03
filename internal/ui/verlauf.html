@@ -43,7 +43,7 @@
     {{if .Lauf}}
       {{with .Lauf}}
       <div class="kopf"><strong>{{.Role}}</strong> · {{.Runner}} · {{$.Dauer}} ·
-        {{if .CostKnown}}Kosten {{printf "%.4f" .Cost}}{{else}}<span class="rot">Kosten unbekannt: Preissatz fehlt</span>{{end}}
+        {{if .CostKnown}}Kosten {{printf "%.4f" .Cost}}{{with .Currency}} {{.}}{{end}}{{else}}<span class="rot">Kosten unbekannt: Preissatz fehlt</span>{{end}}
         {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
       </div>
       <div class="modell{{if .Mismatch}} mismatch{{end}}">
