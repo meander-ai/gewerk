@@ -57,6 +57,11 @@ Herkunft (Ebene und Name) steht nicht im Log; `run.show` rechnet sie aus der
 aktuellen Config. Das Benutzte steht in den Nutzungsereignissen — Vorgesehenes
 und Benutztes dürfen auseinanderfallen, und genau das soll sichtbar bleiben.
 
+`model` darf als `modell` oder als `anbieter/modell` geschrieben sein — so
+erwartet es `pi.sh`. Pi meldet Anbieter und Modell getrennt; ein Aufruf passt
+zum Vorgesehenen, wenn es dem Modell oder `anbieter/modell` entspricht. Sonst
+schlüge die Abweichungswarnung bei richtig eingestellten Läufen an.
+
 ## Folgen
 
 - Der Runner erfährt das Modell als `GEWERK_MODEL`. `pi.sh` nimmt es vor

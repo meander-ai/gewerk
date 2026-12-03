@@ -307,3 +307,32 @@ func TestLaufOhneEndeWirdAngezeigt(t *testing.T) {
 		t.Fatalf("%+v", e)
 	}
 }
+
+// histBericht ist ein Runner, der genau einen Aufruf von Anbieter und Modell meldet.
+func histBericht(provider, model string) string {
+	return "printf '%s' '{\"usage\":[{\"model\":\"" + model + "\",\"provider\":\"" + provider + "\",\"api\":\"a\",\"input\":1,\"output\":1}]}'\n"
+}
+
+// TestMismatchKenntBeideSchreibweisen: `model` steht in der Config so, wie pi.sh
+// es erwartet (`anbieter/modell`); Pi meldet Anbieter und Modell getrennt.
+func TestMismatchKenntBeideSchreibweisen(t *testing.T) {
+	for _, tc := range []struct {
+		name, planned, provider, model string
+		mismatch                       []string
+	}{
+		{"anbieter/modell stimmt", "anthropic/m1", "anthropic", "m1", nil},
+		{"nur modell stimmt", "m1", "anthropic", "m1", nil},
+		{"anderes modell", "anthropic/m1", "anthropic", "m2", []string{"m2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := histOpen(t)
+			if err := histRun(t, c, "1", "a1", tc.planned, histBericht(tc.provider, tc.model)); err != nil {
+				t.Fatal(err)
+			}
+			v := runShowOf(t, c, "a1")
+			if len(v.Mismatch) != len(tc.mismatch) || (len(tc.mismatch) > 0 && !reflect.DeepEqual(v.Mismatch, tc.mismatch)) {
+				t.Fatalf("Mismatch = %v, will %v", v.Mismatch, tc.mismatch)
+			}
+		})
+	}
+}

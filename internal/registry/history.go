@@ -271,7 +271,7 @@ func runShow(c *Ctx, run string) (*RunView, error) {
 	if v.Planned.Model != "" {
 		seen := map[string]bool{}
 		for _, call := range v.Calls {
-			if call.Model != v.Planned.Model && !seen[call.Model] {
+			if !call.matchesModel(v.Planned.Model) && !seen[call.Model] {
 				seen[call.Model] = true
 				v.Mismatch = append(v.Mismatch, call.Model)
 			}
@@ -363,4 +363,11 @@ func runShowHuman(v any) string {
 		fmt.Fprintf(&b, "  abgelehnt    %s %s: %s\n", d.Tool, d.Path, d.Reason)
 	}
 	return b.String()
+}
+
+// matchesModel sagt, ob der Aufruf zum vorgesehenen Modell passt. `model` steht
+// in der Config so, wie pi.sh es erwartet — `anbieter/modell` —, Pi meldet
+// Anbieter und Modell aber getrennt. Beide Schreibweisen gelten (ADR 0026).
+func (c RunCall) matchesModel(planned string) bool {
+	return planned == c.Model || (c.Provider != "" && planned == c.Provider+"/"+c.Model)
 }

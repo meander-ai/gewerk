@@ -884,6 +884,10 @@ erfährt es über die Umgebung: `GEWERK_RUN_DIR` ist das Verzeichnis,
 `GEWERK_TRANSCRIPT` die Datei, in die er den Verlauf schreibt (eine JSON-Zeile
 je Eintrag), und `GEWERK_MODEL` das vorgesehene Modell. Ein Runner ohne Verlauf
 bleibt gültig; die Seite sagt dann, dass keiner aufgezeichnet ist.
+`model` darf `modell` oder `anbieter/modell` heißen (so erwartet es `pi.sh`);
+beim Vergleich mit dem Benutzten gelten beide Schreibweisen.
+Der Agent selbst kann `.gewerk/runs/**` nie lesen oder schreiben: das ist eine
+eingebaute Sperre (`laufaufzeichnung`), die kein Scope öffnet.
 
 `commands` ist die Werkzeugoberfläche der Rolle. Sie wird an einer Stelle
 geprüft, vor jedem Kommando — ein neu hinzugefügtes Kommando ist damit
