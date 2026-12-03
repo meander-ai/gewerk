@@ -79,6 +79,13 @@ const (
 	// Schritt, ein Ergebnis das nicht lädt.
 	CodeMigrationBlocked = "MIGRATION_BLOCKED"
 	CodeInternal         = "INTERNAL"
+
+	// Sprints: eine Sprint-Datei fehlt, gibt es schon oder trägt Werte, die
+	// nicht gelten; eine Aufgabe steht schon in einem anderen offenen Sprint.
+	CodeNoSuchSprint  = "NO_SUCH_SPRINT"
+	CodeSprintExists  = "SPRINT_EXISTS"
+	CodeSprintInvalid = "SPRINT_INVALID"
+	CodeTaskInSprint  = "TASK_IN_SPRINT"
 )
 
 // Error ist ein Fehler mit Handlungsanweisung (§5.2).
