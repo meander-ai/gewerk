@@ -42,16 +42,26 @@ type Entry struct {
 
 // Write schreibt je Eintrag eine JSON-Zeile. Text über MaxText wird gekürzt
 // (an einer Zeichengrenze, damit kein halbes UTF-8-Zeichen entsteht) und
-// mit Truncated markiert. Die Einträge des Aufrufers bleiben unverändert.
+// mit Truncated markiert; ebenso ein Input über MaxText. Die Einträge des Aufrufers bleiben unverändert.
 func Write(w io.Writer, es []Entry) error {
 	enc := json.NewEncoder(w)
+	// `<`, `>` und `&` bleiben lesbar: der Verlauf ist keine HTML-Ausgabe.
+	enc.SetEscapeHTML(false)
 	for _, e := range es {
 		if len(e.Text) > MaxText {
-			cut := MaxText
-			for cut > 0 && !utf8.RuneStart(e.Text[cut]) {
-				cut--
+			e.Text = e.Text[:cutAt(e.Text, MaxText)]
+			e.Truncated = true
+		}
+		// Ein riesiger Input (etwa ein ganzer Dateiinhalt als Werkzeug-
+		// argument) wird wie Text gekürzt. Abgeschnittenes JSON wäre keins
+		// mehr; deshalb steht danach ein JSON-String mit dem Anfang darin.
+		if len(e.Input) > MaxText {
+			head := string(e.Input[:cutAt(string(e.Input), MaxText)])
+			raw, err := json.Marshal(head)
+			if err != nil {
+				return err
 			}
-			e.Text = e.Text[:cut]
+			e.Input = raw
 			e.Truncated = true
 		}
 		if err := enc.Encode(e); err != nil {
@@ -59,6 +69,16 @@ func Write(w io.Writer, es []Entry) error {
 		}
 	}
 	return nil
+}
+
+// cutAt gibt die größte Schnittstelle bis max zurück, die auf einer
+// Zeichengrenze liegt.
+func cutAt(s string, max int) int {
+	cut := max
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return cut
 }
 
 // Read liest einen Verlauf. Unlesbare Zeilen (etwa eine halb geschriebene

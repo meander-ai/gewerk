@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestHinUndZurueck(t *testing.T) {
@@ -65,5 +66,42 @@ func TestFehlendeDatei(t *testing.T) {
 	_, _, err := ReadFile(filepath.Join(t.TempDir(), "nix.jsonl"))
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
+	}
+}
+
+// TestWriteKuerztGrossenInput: wie Text wird auch ein riesiger Input
+// begrenzt, an einer Zeichengrenze, und HTML-Zeichen bleiben lesbar.
+func TestWriteKuerztGrossenInput(t *testing.T) {
+	big := `{"cmd":"` + strings.Repeat("ä", MaxText) + `"}`
+	in := []Entry{
+		{Kind: KindToolCall, Tool: "bash", Input: json.RawMessage(big)},
+		{Kind: KindToolCall, Tool: "bash", Input: json.RawMessage(`{"a":"<b>&"}`)},
+	}
+	var b bytes.Buffer
+	if err := Write(&b, in); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(b.String(), `\u003c`) || !strings.Contains(b.String(), `<b>&`) {
+		t.Errorf("HTML-Zeichen maskiert:\n%s", b.String()[b.Len()-80:])
+	}
+	out, skipped, err := Read(&b)
+	if err != nil || skipped != 0 || len(out) != 2 {
+		t.Fatalf("%v %d %d", err, skipped, len(out))
+	}
+	if !out[0].Truncated {
+		t.Error("Truncated fehlt")
+	}
+	var s string
+	if err := json.Unmarshal(out[0].Input, &s); err != nil {
+		t.Fatalf("Input ist kein JSON-String: %v", err)
+	}
+	if len(s) > MaxText || !utf8.ValidString(s) || strings.ContainsRune(s, '�') {
+		t.Errorf("Input: %d Bytes, gültig=%v", len(s), utf8.ValidString(s))
+	}
+	if out[1].Truncated || string(out[1].Input) != `{"a":"<b>&"}` {
+		t.Errorf("kleiner Input verändert: %+v", out[1])
+	}
+	if len(in[0].Input) != len(big) {
+		t.Error("Eintrag des Aufrufers verändert")
 	}
 }
