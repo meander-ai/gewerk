@@ -6,7 +6,7 @@
 // das ("Runner-Adapter halten: Claude Code und andere müssen später ohne
 // Kernumbau anschließbar sein").
 //
-//	stdin:  { run, task, role, state, context, allowed_next, artifact, … }
+//	stdin:  { run, task, role, state, context, allowed_next, artifact, run_dir, transcript, … }
 //	stdout: { usage: [...], compactions: [...], note }
 //	exit:   0 = gelaufen, != 0 = der Runner ist kaputt
 //
@@ -71,6 +71,11 @@ type Request struct {
 	// erwarten statt eines Stroms.
 	ContextFile string `json:"context_file,omitempty"`
 
+	// RunDir ist das Verzeichnis des Laufs, Transcript der Pfad, unter dem
+	// der Runner seinen Verlauf ablegen soll (ADR 0025).
+	RunDir     string `json:"run_dir,omitempty"`
+	Transcript string `json:"transcript,omitempty"`
+
 	AllowedNext []string   `json:"allowed_next"`
 	Artifacts   []Artifact `json:"artifacts,omitempty"`
 	// Commands nennt die Kommandos, die die Rolle aufrufen darf (§4.6).
@@ -134,6 +139,8 @@ func Run(s Spec, req Request) (*Result, error) {
 			"GEWERK_ROLE":              req.Role,
 			"GEWERK_STATE":             req.State,
 			"GEWERK_CONTEXT_FILE":      req.ContextFile,
+			"GEWERK_RUN_DIR":           req.RunDir,
+			"GEWERK_TRANSCRIPT":        req.Transcript,
 			"GEWERK_ALLOWED_NEXT":      strings.Join(req.AllowedNext, ","),
 			"GEWERK_ARTIFACT":          firstArtifact(req.Artifacts, rootOr(req)),
 			"GEWERK_ARTIFACT_SECTIONS": firstSections(req.Artifacts),

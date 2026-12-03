@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"os/exec"
@@ -274,10 +276,9 @@ func TestKaputterRunnerWirdProtokolliert(t *testing.T) {
 	}
 }
 
-// TestKontextdateiVerschwindet: der Kontext liegt außerhalb des Projekts und
-// wird nicht zurückgelassen. Rekonstruierbar ist er ohnehin, weil das Rendern
-// rein ist (Invariante 4).
-func TestKontextdateiVerschwindet(t *testing.T) {
+// TestKontextdateiLiegtImLaufverzeichnis: der Runner bekommt den Pfad der
+// festgehaltenen Kontextdatei, und sie bleibt nach dem Lauf liegen (ADR 0025).
+func TestKontextdateiLiegtImLaufverzeichnis(t *testing.T) {
 	p := setup(t, "")
 	if _, err := p.Create("1", "Probe", Human()); err != nil {
 		t.Fatal(err)
@@ -286,11 +287,15 @@ func TestKontextdateiVerschwindet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Note == "" {
-		t.Fatal("kein Pfad gemeldet")
+	dir, err := RunDir(p.Root, res.Run)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := os.Stat(res.Note); err == nil {
-		t.Fatalf("Kontextdatei %s liegt noch herum", res.Note)
+	if res.Note != filepath.Join(dir, ContextFileName) {
+		t.Fatalf("Pfad = %q", res.Note)
+	}
+	if _, err := os.Stat(res.Note); err != nil {
+		t.Fatalf("Kontextdatei fehlt nach dem Lauf: %v", err)
 	}
 }
 
@@ -500,5 +505,72 @@ func TestOhneIsolationBleibtAllesAnDerWurzel(t *testing.T) {
 	}
 	if res.Note != p.Root {
 		t.Fatalf("Arbeitsverzeichnis = %q, erwartet die Wurzel", res.Note)
+	}
+}
+
+func TestLaufHaeltKontextFest(t *testing.T) {
+	p := setup(t, "")
+	res, err := execRun(t, p, reportScript)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := RunDir(p.Root, res.Run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, ContextFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != "# Rolle: dev\n" {
+		t.Fatalf("kontext %q", raw)
+	}
+	st := events(t, p, event.TypeRunStarted)[0]
+	sum := sha256.Sum256(raw)
+	if st.Attrs["context_sha256"] != hex.EncodeToString(sum[:]) {
+		t.Fatalf("hash %v", st.Attrs)
+	}
+	if st.Attrs["run_dir"] != ".gewerk/runs/"+res.Run {
+		t.Fatalf("run_dir %v", st.Attrs["run_dir"])
+	}
+}
+
+func TestLaufverzeichnisIstNichtInGit(t *testing.T) {
+	p := setup(t, "")
+	if _, err := execRun(t, p, reportScript); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(p.Root, ".gewerk", "runs", ".gitignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != "*\n" {
+		t.Fatalf(".gitignore %q", raw)
+	}
+}
+
+func TestEntfernteGitignoreBleibtEntfernt(t *testing.T) {
+	// Wer Verläufe in Git will, löscht die Datei; der nächste Lauf legt sie nicht neu an.
+	p := setup(t, "")
+	if _, err := execRun(t, p, reportScript); err != nil {
+		t.Fatal(err)
+	}
+	gi := filepath.Join(p.Root, ".gewerk", "runs", ".gitignore")
+	if err := os.Remove(gi); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := execRun(t, p, reportScript); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(gi); !os.IsNotExist(err) {
+		t.Fatal(".gitignore wurde neu angelegt")
+	}
+}
+
+func TestRunDirWeistFremdeKennungenAb(t *testing.T) {
+	for _, bad := range []string{"", "../x", "a/b", "ABC", strings.Repeat("a", 65)} {
+		if _, err := RunDir("/p", bad); err == nil {
+			t.Errorf("%q angenommen", bad)
+		}
 	}
 }

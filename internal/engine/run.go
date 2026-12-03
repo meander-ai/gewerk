@@ -73,22 +73,31 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 		req.Workspace = wt.Path
 	}
 
-	// Der Kontext zusätzlich als Datei: manche Runner erwarten einen Pfad
-	// statt eines Stroms. Er liegt außerhalb des Projekts, damit er weder in
-	// Git noch in die Sperrlisten hineinragt — rekonstruierbar ist er
-	// ohnehin jederzeit, weil das Rendern rein ist (§2, Invariante 4).
+	// Der Lauf hinterlässt sein Verzeichnis: darin der Kontext, wie er
+	// gerendert wurde, und der Pfad für den Verlauf. Rendern ist zwar rein,
+	// aber Config und Aufgabe ändern sich danach — nachrechnen ließe sich
+	// später nur etwas anderes. Siehe ADR 0025.
+	if err := ensureRunsDir(p.Root); err != nil {
+		return nil, fmt.Errorf("laufverzeichnis anlegen: %w", err)
+	}
+	dir, err := RunDir(p.Root, req.Run)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, fmt.Errorf("laufverzeichnis anlegen: %w", err)
+	}
+	req.RunDir = dir
+	req.Transcript = filepath.Join(dir, TranscriptFileName)
+	// Manche Runner erwarten einen Pfad statt eines Stroms.
+	var contextSum string
 	if req.Context != "" {
-		f, err := os.CreateTemp("", "gewerk-context-*.md")
-		if err != nil {
-			return nil, fmt.Errorf("kontextdatei anlegen: %w", err)
-		}
-		defer os.Remove(f.Name())
-		if _, err := f.WriteString(req.Context); err != nil {
-			f.Close()
+		req.ContextFile = filepath.Join(dir, ContextFileName)
+		if err := os.WriteFile(req.ContextFile, []byte(req.Context), 0o644); err != nil {
 			return nil, fmt.Errorf("kontextdatei schreiben: %w", err)
 		}
-		f.Close()
-		req.ContextFile = f.Name()
+		sum := sha256.Sum256([]byte(req.Context))
+		contextSum = hex.EncodeToString(sum[:])
 	}
 
 	table, err := pricing.Load(p.Root)
@@ -104,6 +113,11 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	}
 	startAttrs := map[string]any{
 		"role": req.Role, "state": req.State, "runner": spec.Name, "actor": actor.Name,
+	}
+	startAttrs["run_dir"] = relTo(p.Root, dir)
+	if contextSum != "" {
+		// Der Hash belegt, dass prompt.md der Kontext dieses Laufs ist.
+		startAttrs["context_sha256"] = contextSum
 	}
 	if wt != nil {
 		startAttrs["worktree"] = relTo(p.Root, wt.Path)

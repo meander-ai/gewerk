@@ -327,3 +327,17 @@ echo '{}'`)
 		t.Fatalf("leere Angaben nicht leer: %v", err)
 	}
 }
+
+func TestRunnerKenntLaufverzeichnis(t *testing.T) {
+	spec, dir := script(t, `printf '%s|%s' "$GEWERK_RUN_DIR" "$GEWERK_TRANSCRIPT" > "$GEWERK_RUN_DIR/env"`)
+	r := req(dir)
+	r.RunDir = dir
+	r.Transcript = filepath.Join(dir, "transcript.jsonl")
+	if _, err := Run(spec, r); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "env"))
+	if string(raw) != dir+"|"+r.Transcript {
+		t.Fatalf("env %q", raw)
+	}
+}
