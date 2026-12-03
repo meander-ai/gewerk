@@ -678,7 +678,7 @@ func TestJedeSeiteTraegtDieNavigation(t *testing.T) {
 	s, _ := server(t)
 	for _, pfad := range []string{"/", "/aufgabe", "/einstellungen/projekt", "/einstellungen/spalte/doing"} {
 		p := seite(t, s, pfad)
-		for _, want := range []string{`href="/"`, `href="/aufgabe/"`, `href="/einstellungen"`} {
+		for _, want := range []string{`href="/board"`, `href="/aufgabe/"`, `href="/lauf/"`, `href="/probleme"`, `href="/einstellungen"`} {
 			if !strings.Contains(p, want) {
 				t.Errorf("%s: die Navigation kennt %s nicht", pfad, want)
 			}
@@ -1040,5 +1040,49 @@ func TestLaufAusFremderAufgabeWirdNichtGezeigt(t *testing.T) {
 	}
 	if strings.Contains(html, "bitte bauen") || strings.Contains(html, "m-benutzt") {
 		t.Error("der fremde Lauf wird angezeigt")
+	}
+}
+
+func TestStatischeDateienSindEingebettet(t *testing.T) {
+	s, _ := server(t)
+	for _, p := range []string{"/static/htmx.min.js", "/static/sse.js"} {
+		resp, err := http.Get(s.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/javascript") {
+			t.Fatalf("%s: %d %s", p, resp.StatusCode, resp.Header.Get("Content-Type"))
+		}
+		if resp.Header.Get("Cache-Control") != "max-age=86400" {
+			t.Errorf("%s: Cache-Control = %q", p, resp.Header.Get("Cache-Control"))
+		}
+	}
+}
+
+// TestKeinCDN: kein Skript und kein Stylesheet kommt von außen. Links im Text
+// sind erlaubt, nur geladen wird nichts.
+func TestKeinCDN(t *testing.T) {
+	s, _ := server(t)
+	html := seite(t, s, "/board")
+	for _, nein := range []string{`src="http`, `href="http`, "unpkg"} {
+		if strings.Contains(html, nein) {
+			t.Fatalf("externe Quelle im Markup: %s", nein)
+		}
+	}
+	if !strings.Contains(html, `src="/static/htmx.min.js"`) {
+		t.Fatal("htmx fehlt")
+	}
+}
+
+func TestLeisteAufJederSeite(t *testing.T) {
+	s, _ := server(t)
+	for _, p := range []string{"/", "/board", "/aufgabe/", "/einstellungen/projekt"} {
+		html := seite(t, s, p)
+		for _, want := range []string{`href="/board"`, `href="/aufgabe/"`, `href="/lauf/"`, `href="/probleme"`, `href="/einstellungen"`, `id="probleme"`, `id="inhalt"`} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s: fehlt %s", p, want)
+			}
+		}
 	}
 }

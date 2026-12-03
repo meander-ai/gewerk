@@ -43,7 +43,7 @@ type boardData struct {
 // überhaupt nicht: jeder Knopf ruft eine der erzeugten Routen auf. Die Seite
 // kennt kein Kommando beim Namen außer dem, das sie anzeigt.
 func (s *Server) board(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
+	if r.URL.Path != "/" && r.URL.Path != "/board" {
 		http.NotFound(w, r)
 		return
 	}

@@ -66,6 +66,11 @@ type chrome struct {
 	Root  string
 	Nav   string
 	Err   string
+	// Pfad ist der angefragte Pfad samt Query; die Live-Aktualisierung holt
+	// genau diese Seite neu.
+	Pfad string
+	// Live sagt, ob die Seite sich selbst aktualisiert.
+	Live bool
 }
 
 func (s *Server) chrome(nav string) chrome {

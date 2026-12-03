@@ -3,17 +3,34 @@
 <title>{{.Brand}}</title>
 <style>
   :root { color-scheme: light dark; }
-  body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem; max-width: 1100px; }
+  /* Gliederung C: schmale Leiste links, Inhalt in der Mitte, Probleme rechts.
+     Die Breite trägt main, nicht body. */
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; min-height: 100vh;
+         display: grid; grid-template-columns: 3rem minmax(0, 1fr) 16rem; }
+  nav.leiste { grid-column: 1; grid-row: 1; position: sticky; top: 0; align-self: start;
+               height: 100vh; box-sizing: border-box; padding: .6rem 0; display: flex;
+               flex-direction: column; align-items: center; gap: .2rem;
+               border-right: 1px solid #8883; }
+  nav.leiste .projekt { font-size: .6rem; color: #777; max-width: 2.8rem; overflow: hidden;
+                        text-overflow: ellipsis; white-space: nowrap; text-decoration: none;
+                        margin-bottom: .5rem; }
+  nav.leiste a.punkt-nav { width: 2.2rem; height: 2.2rem; display: flex; align-items: center;
+                           justify-content: center; border-radius: 6px; font-size: 1.1rem;
+                           text-decoration: none; color: #777; }
+  nav.leiste a.punkt-nav:hover { background: #8882; color: inherit; }
+  nav.leiste a.punkt-nav.on { background: #8883; color: inherit; }
+  nav.leiste .trenner { flex: 1; }
+  main#inhalt { grid-column: 2; grid-row: 1; padding: 2rem; max-width: 1100px;
+                box-sizing: border-box; min-width: 0; }
+  aside#probleme { grid-column: 3; grid-row: 1; border-left: 1px solid #8883; padding: 1rem;
+                   box-sizing: border-box; font-size: .85rem; }
+  @media (max-width: 900px) {
+    body { grid-template-columns: 3rem minmax(0, 1fr); }
+    aside#probleme { grid-column: 2; grid-row: 2; border-left: 0; border-top: 1px solid #8883; }
+  }
   h1 { font-size: 1.3rem; margin: 0 0 .2rem; }
   h1 a { color: inherit; text-decoration: none; }
   .root { color: #777; font-size: .85rem; }
-  nav.oben { margin: .8rem 0 1.5rem; display: flex; gap: .1rem; }
-  nav.oben a { font-size: .85rem; padding: .2rem .7rem; border-radius: 4px;
-          text-decoration: none; color: #777; }
-  nav.oben a:hover { background: #8882; color: inherit; }
-  nav.oben a.on { background: #8883; color: inherit; font-weight: 600; }
-  /* Inhalt links, Einstellungen rechts — die Trennung, um die es geht. */
-  nav.oben .trenner { flex: 1; }
   h3 { font-size: .95rem; margin: 1.4rem 0 .2rem; }
   .feld textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace;
                    font-size: .8rem; line-height: 1.5; padding: .6rem .8rem; border-radius: 6px;
@@ -61,19 +78,26 @@
 {{block "stil" .}}{{end}}
 </style>
 
-<h1><a href="/">{{.Brand}}</a></h1>
-<div class="root">{{.Root}}</div>
-<nav class="oben">
-  <a href="/"{{if eq .Nav "board"}} class="on"{{end}}>Board</a>
-  <a href="/aufgabe/"{{if eq .Nav "aufgaben"}} class="on"{{end}}>Aufgaben</a>
+<body hx-ext="sse" sse-connect="/events">
+<nav class="leiste">
+  <a class="projekt" href="/board" title="{{.Root}}">{{.Brand}}</a>
+  <a class="punkt-nav{{if eq .Nav "board"}} on{{end}}" href="/board" title="Board" aria-label="Board">▦</a>
+  <a class="punkt-nav{{if eq .Nav "aufgaben"}} on{{end}}" href="/aufgabe/" title="Aufgaben" aria-label="Aufgaben">☰</a>
+  <a class="punkt-nav{{if eq .Nav "laeufe"}} on{{end}}" href="/lauf/" title="Läufe" aria-label="Läufe">⟳</a>
+  <a class="punkt-nav{{if eq .Nav "probleme"}} on{{end}}" href="/probleme" title="Probleme" aria-label="Probleme">!</a>
   <span class="trenner"></span>
-  <a href="/einstellungen"{{if eq .Nav "einstellungen"}} class="on"{{end}}>Einstellungen</a>
+  <a class="punkt-nav{{if eq .Nav "einstellungen"}} on{{end}}" href="/einstellungen" title="Einrichten" aria-label="Einrichten">⚙</a>
 </nav>
+<main id="inhalt">
 {{if .Err}}<div class="err">{{.Err}}</div>{{end}}
 {{end}}
 
 {{define "fuss"}}
 <div id="out"></div>
+</main>
+<aside id="probleme" aria-label="Probleme"><!-- Inhalt kommt mit Task 4 --></aside>
+<script src="/static/htmx.min.js"></script>
+<script src="/static/sse.js"></script>
 <script>
 // Jeder Knopf ruft eine Route auf, die aus der Registry entstanden ist.
 // Die Seite kennt keinen Schreibpfad an der Registry vorbei.
