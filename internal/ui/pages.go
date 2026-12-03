@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/config"
@@ -27,7 +28,18 @@ func page(name, body string) *template.Template {
 }
 
 // funcs sind die Helfer, die jede Vorlage kennt.
-var funcs = template.FuncMap{"farbe": farbe}
+var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit}
+
+// roh macht eine eingebettete JSON-Eingabe lesbar; html/template maskiert.
+func roh(m json.RawMessage) string { return string(m) }
+
+// zeit kürzt einen RFC-3339-Zeitstempel auf Datum und Uhrzeit.
+func zeit(s string) string {
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t.Format("2006-01-02 15:04:05")
+	}
+	return s
+}
 
 // farbe gibt jedem Namen eine eigene, stabile Farbe.
 //

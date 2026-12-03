@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/registry"
+	"github.com/meander-ai/gewerk/internal/runner"
 	"github.com/meander-ai/gewerk/internal/scaffold"
 )
 
@@ -425,7 +427,7 @@ func TestAufgabenseiteZeigtAuchWasFehlt(t *testing.T) {
 	}
 
 	seite := func() string {
-		resp, err := http.Get(s.URL + "/aufgabe/1")
+		resp, err := http.Get(s.URL + "/aufgabe/1?tab=text")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -878,5 +880,91 @@ func TestGateEditorKenntJudge(t *testing.T) {
 		if !strings.Contains(string(raw), braucht) {
 			t.Errorf("%s fehlt nach dem Speichern:\n%s", braucht, raw)
 		}
+	}
+}
+
+// verlaufProjekt legt Aufgabe 1 an und lässt einen Lauf darüber laufen, der
+// ein anderes Modell benutzt als vorgesehen und einen Verlauf schreibt.
+func verlaufProjekt(t *testing.T) (*httptest.Server, string, string) {
+	t.Helper()
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
+	  "roles": {"dev": {"commands": ["task.advance"], "layers": [{"type": "workflow"}]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(t.TempDir(), "r.sh")
+	body := "cat > \"$GEWERK_TRANSCRIPT\" <<'EOF'\n" +
+		`{"kind":"message","role":"user","text":"bitte bauen"}` + "\n" +
+		`{"kind":"thinking","text":"ich überlege <b>kurz</b>"}` + "\n" +
+		`{"kind":"tool_call","tool":"write","call_id":"c1","input":{"path":"infra/redis.tf"}}` + "\n" +
+		`{"kind":"tool_result","tool":"write","call_id":"c1","text":"verboten","error":true}` + "\n" +
+		`{"kind":"message","role":"assistant","text":"fertig"}` + "\n" +
+		"EOF\n" +
+		`printf '%s' '{"usage":[{"model":"m-benutzt","provider":"p1","api":"a1","input":1,"output":1}]}'` + "\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.ExecuteRun(runner.Spec{Name: "probe", Command: "sh " + script, Timeout: 10 * time.Second},
+		runner.Request{Run: "a1", Task: "1", Role: "dev", State: "backlog", Context: "# Rolle: dev\n",
+			Model: "m-vorgesehen"}, engine.Human()); err != nil {
+		t.Fatal(err)
+	}
+	return s, root, "a1"
+}
+
+func TestVerlaufIstDerStandardReiter(t *testing.T) {
+	s, _, _ := verlaufProjekt(t)
+	html := seite(t, s, "/aufgabe/1")
+	for _, want := range []string{`class="on">Verlauf`, "angelegt", "m-benutzt"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("fehlt %q", want)
+		}
+	}
+}
+
+func TestLaufansichtZeigtModellApiUndChat(t *testing.T) {
+	s, _, run := verlaufProjekt(t)
+	html := seite(t, s, "/aufgabe/1?lauf="+run)
+	for _, want := range []string{"m-benutzt", "a1", "laut Config", "m-vorgesehen", "infra/redis.tf",
+		"bitte bauen", "fertig", "Kosten unbekannt: Preissatz fehlt"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("fehlt %q", want)
+		}
+	}
+	if strings.Contains(html, "<b>kurz</b>") {
+		t.Error("Verlaufstext ist nicht maskiert")
+	}
+}
+
+func TestLaufansichtOhneAufzeichnung(t *testing.T) {
+	s, root, run := verlaufProjekt(t)
+	if err := os.RemoveAll(filepath.Join(root, ".gewerk", "runs", run)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(seite(t, s, "/aufgabe/1?lauf="+run), "kein Verlauf aufgezeichnet") {
+		t.Fatal("der Hinweis fehlt")
+	}
+}
+
+func TestFremdeLaufkennungInDerUrl(t *testing.T) {
+	s, _, _ := verlaufProjekt(t)
+	html := seite(t, s, "/aufgabe/1?lauf=..%2F..%2Fconfig")
+	if strings.Contains(html, `"board"`) {
+		t.Fatal("Config-Inhalt ausgeliefert")
+	}
+	if !strings.Contains(html, "ungültige Lauf-Kennung") {
+		t.Error("kein Fehler auf der Seite")
 	}
 }

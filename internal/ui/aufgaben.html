@@ -65,11 +65,14 @@
       {{if .Drift}}<div class="err">{{.Drift}}</div>{{end}}
 
       <div class="reiter">
-        <a href="/aufgabe/{{.ID}}"{{if eq .Tab "text"}} class="on"{{end}}>Beschreibung</a>
+        <a href="/aufgabe/{{.ID}}"{{if eq .Tab "verlauf"}} class="on"{{end}}>Verlauf</a>
+        <a href="/aufgabe/{{.ID}}?tab=text"{{if eq .Tab "text"}} class="on"{{end}}>Beschreibung</a>
         <a href="/aufgabe/{{.ID}}?tab=kontext"{{if eq .Tab "kontext"}} class="on"{{end}}>Kontext</a>
       </div>
 
-      {{if eq .Tab "text"}}
+      {{if eq .Tab "verlauf"}}
+        {{template "verlauf" .}}
+      {{else if eq .Tab "text"}}
         {{range .Sections}}
         <div class="feld abschnitt{{if not .Present}} fehlt{{end}}">
           <h3>{{.Name}}<span class="wer">

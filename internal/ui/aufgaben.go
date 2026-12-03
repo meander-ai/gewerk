@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/registry"
@@ -13,7 +14,10 @@ import (
 //go:embed aufgaben.html
 var aufgabenHTML string
 
-var aufgabenTmpl = page("aufgaben", aufgabenHTML)
+//go:embed verlauf.html
+var verlaufHTML string
+
+var aufgabenTmpl = page("aufgaben", aufgabenHTML+verlaufHTML)
 
 // aufgabenData ist die Aufgabenansicht: links die Liste, rechts eine Aufgabe.
 //
@@ -39,6 +43,12 @@ type aufgabenData struct {
 	Tab      string
 	Sections []abschnitt
 
+	// Verlauf: links die Zeitleiste, rechts der gewählte Lauf.
+	History *registry.HistoryView
+	Lauf    *registry.RunView
+	LaufID  string
+	Dauer   string
+
 	Roles   []string
 	Role    string
 	Explain bool
@@ -49,9 +59,12 @@ type aufgabenData struct {
 // aufgaben bedient die Liste und die einzelne Aufgabe.
 func (s *Server) aufgaben(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/aufgabe"), "/")
-	d := aufgabenData{chrome: s.chrome("aufgaben"), ID: id, Tab: "text"}
-	if r.URL.Query().Get("tab") == "kontext" {
+	d := aufgabenData{chrome: s.chrome("aufgaben"), ID: id, Tab: "verlauf"}
+	switch r.URL.Query().Get("tab") {
+	case "kontext":
 		d.Tab = "kontext"
+	case "text":
+		d.Tab = "text"
 	}
 
 	board, ctx, err := s.run("board.show", registry.Args{})
@@ -92,6 +105,12 @@ func (s *Server) aufgaben(w http.ResponseWriter, r *http.Request) {
 		d.Drift = "Das Frontmatter steht auf " + tv.CachedState + ", das Log auf " + tv.State + " — das Log gilt."
 	}
 
+	if d.Tab == "verlauf" {
+		s.verlauf(ctx, &d, r.URL.Query().Get("lauf"))
+		renderPage(w, aufgabenTmpl, d)
+		return
+	}
+
 	if d.Tab == "text" {
 		t, err := task.Find(ctx.Project.TasksDir(), id)
 		if err != nil {
@@ -123,6 +142,55 @@ func (s *Server) aufgaben(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	renderPage(w, aufgabenTmpl, d)
+}
+
+// verlauf lädt die Zeitleiste und den gewählten Lauf.
+//
+// Ohne ?lauf= gilt der jüngste Lauf der Aufgabe. Die Kennung aus der URL geht
+// ungeprüft an run.show; ob sie ein Laufverzeichnis meint, entscheidet
+// engine.RunDir — die Seite liest keine Datei selbst.
+func (s *Server) verlauf(ctx *registry.Ctx, d *aufgabenData, lauf string) {
+	data, err := s.runWith(ctx, "task.history", registry.Args{"task": d.ID})
+	if err != nil {
+		d.Err = err.Error()
+		return
+	}
+	hv, ok := data.(*registry.HistoryView)
+	if !ok {
+		d.Err = "unerwartete Antwort von task.history"
+		return
+	}
+	d.History = hv
+	if lauf == "" {
+		for _, e := range hv.Entries {
+			if e.Kind == "run" && e.Run != "" {
+				lauf = e.Run
+			}
+		}
+	}
+	if lauf == "" {
+		return
+	}
+	d.LaufID = lauf
+	data, err = s.runWith(ctx, "run.show", registry.Args{"run": lauf})
+	if err != nil {
+		d.Err = err.Error()
+		return
+	}
+	rv, ok := data.(*registry.RunView)
+	if !ok {
+		d.Err = "unerwartete Antwort von run.show"
+		return
+	}
+	d.Lauf = rv
+	if a, e1 := time.Parse(time.RFC3339, rv.Started); e1 == nil {
+		if b, e2 := time.Parse(time.RFC3339, rv.Finished); e2 == nil {
+			d.Dauer = b.Sub(a).Round(time.Second).String()
+		}
+	}
+	if rv.Finished == "" {
+		d.Dauer = "läuft noch oder wurde unterbrochen"
+	}
 }
 
 // runWith führt ein Kommando in einem schon geöffneten Projekt aus.
