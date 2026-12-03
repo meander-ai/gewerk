@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/registry"
@@ -194,14 +193,7 @@ func (s *Server) verlauf(ctx *registry.Ctx, d *aufgabenData, lauf string) {
 		return
 	}
 	d.Lauf = rv
-	if a, e1 := time.Parse(time.RFC3339, rv.Started); e1 == nil {
-		if b, e2 := time.Parse(time.RFC3339, rv.Finished); e2 == nil {
-			d.Dauer = b.Sub(a).Round(time.Second).String()
-		}
-	}
-	if rv.Finished == "" {
-		d.Dauer = "läuft noch oder wurde unterbrochen"
-	}
+	d.Dauer = dauerVon(rv)
 }
 
 // runWith führt ein Kommando in einem schon geöffneten Projekt aus.

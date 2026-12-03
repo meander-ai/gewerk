@@ -180,6 +180,9 @@ func taskHistory(c *Ctx, id string) (*HistoryView, error) {
 			if e.Type == event.TypeRunStarted {
 				en.At = e.Time
 				en.Summary = fmt.Sprintf("Lauf %s in %s (%s)", attrStr(e, "role"), attrStr(e, "state"), attrStr(e, "runner"))
+				if attrStr(e, "kind") == "judge" {
+					en.Summary = fmt.Sprintf("Richter · %s: %s", attrStr(e, "gate"), en.Summary)
+				}
 			} else {
 				finished[run] = true
 				if ok, _ := e.Attrs["ok"].(bool); !ok {

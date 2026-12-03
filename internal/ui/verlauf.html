@@ -10,19 +10,7 @@
   .zeitleiste .eintrag .at { display: block; font-size: .72rem; color: #888; font-family: ui-monospace, monospace; }
   .zeitleiste .eintrag .mark { font-weight: 600; margin-right: .3rem; }
   .zeitleiste .eintrag.fail .mark, .rot { color: #c33; }
-  .lauf { flex: 1 1 auto; min-width: 0; }
-  .lauf .kopf { font-size: .9rem; margin-bottom: .3rem; }
-  .lauf .modell { font-size: .85rem; margin-bottom: .6rem; }
-  .lauf .modell.mismatch { background: #f003; padding: .3rem .6rem; border-radius: 4px; }
-  .chat { margin-top: .8rem; display: flex; flex-direction: column; gap: .5rem; }
-  .blase { max-width: 85%; padding: .5rem .8rem; border-radius: 10px; white-space: pre-wrap;
            background: #8881; font-size: .87rem; }
-  .blase.user { align-self: flex-end; background: #48c2; }
-  .blase .wer { display: block; font-size: .7rem; color: #888; margin-bottom: .15rem; }
-  .chat details { font-size: .82rem; }
-  .chat details pre { margin: .3rem 0; }
-  .chat details.fehler { background: #f003; border-radius: 4px; padding: .1rem .5rem; }
-  .abgelehnt { background: #f003; padding: .4rem .7rem; border-radius: 4px; font-size: .85rem; margin: .3rem 0; }
 </style>
 <div class="verlauf">
   <div class="zeitleiste">
@@ -40,9 +28,33 @@
   </div>
 
   <div class="lauf">
-    {{if .Lauf}}
+    {{if .Lauf}}{{template "laufansicht" .}}
+    {{else if not .Err}}
+      <p class="hint">Noch kein Lauf für diese Aufgabe.</p>
+    {{end}}
+  </div>
+</div>
+{{end}}
+{{end}}
+
+{{define "laufansicht"}}
+<style>
+  .lauf { flex: 1 1 auto; min-width: 0; }
+  .lauf .kopf { font-size: .9rem; margin-bottom: .3rem; }
+  .lauf .modell { font-size: .85rem; margin-bottom: .6rem; }
+  .lauf .modell.mismatch { background: #f003; padding: .3rem .6rem; border-radius: 4px; }
+  .chat { margin-top: .8rem; display: flex; flex-direction: column; gap: .5rem; }
+  .blase { max-width: 85%; padding: .5rem .8rem; border-radius: 10px; white-space: pre-wrap;
+           background: #8881; font-size: .87rem; }
+  .blase.user { align-self: flex-end; background: #48c2; }
+  .blase .wer { display: block; font-size: .7rem; color: #888; margin-bottom: .15rem; }
+  .chat details { font-size: .82rem; }
+  .chat details pre { margin: .3rem 0; }
+  .chat details.fehler { background: #f003; border-radius: 4px; padding: .1rem .5rem; }
+  .abgelehnt { background: #f003; padding: .4rem .7rem; border-radius: 4px; font-size: .85rem; margin: .3rem 0; }
+</style>
       {{with .Lauf}}
-      <div class="kopf"><strong>{{.Role}}</strong> · {{.Runner}} · {{$.Dauer}} ·
+      <div class="kopf">{{if eq .Kind "judge"}}<strong>Richter · {{.Gate}}</strong> · {{end}}<strong>{{.Role}}</strong> · {{.Runner}} · {{$.Dauer}} ·
         {{if .CostKnown}}Kosten {{printf "%.4f" .Cost}}{{with .Currency}} {{.}}{{end}}{{else}}<span class="rot">Kosten unbekannt: Preissatz fehlt</span>{{end}}
         {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
       </div>
@@ -62,7 +74,7 @@
       {{end}}
 
       {{if eq .TranscriptState "fehlt"}}
-        <p class="hint">Für diesen Lauf ist kein Verlauf aufgezeichnet (älterer Lauf oder Runner ohne Verlauf).</p>
+        <p class="hint">Für diesen Lauf ist kein Verlauf aufgezeichnet (älterer Lauf oder Runner ohne Verlauf). Ist der Runner aktuell? <code>gewerk runners update</code> zeigt, ob eine neuere Fassung bereitliegt.</p>
       {{else}}
         {{if eq .TranscriptState "unvollständig"}}
           <div class="warnung">Der Verlauf ist unvollständig: der Lauf endete, bevor der Runner ihn zu Ende schreiben konnte.</div>
@@ -85,10 +97,4 @@
         </div>
       {{end}}
       {{end}}
-    {{else if not .Err}}
-      <p class="hint">Noch kein Lauf für diese Aufgabe.</p>
-    {{end}}
-  </div>
-</div>
-{{end}}
 {{end}}

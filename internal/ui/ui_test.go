@@ -1198,3 +1198,85 @@ func TestModellKonfliktVerweistAufDenAgenten(t *testing.T) {
 		t.Errorf("Fragment: %s", html)
 	}
 }
+
+// richterLauf schreibt einen offenen Richterlauf für Aufgabe 1 ins Log.
+func richterLauf(t *testing.T, root, run string) {
+	t.Helper()
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "runner": "probe", "actor": "human",
+			"kind": "judge", "gate": "review"},
+		[]event.Rel{{Object: event.RunObj(run), Qualifier: "subject"},
+			{Object: event.TaskObj("1"), Qualifier: "works_on"},
+			{Object: event.RoleObj("dev"), Qualifier: "acting_as"}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLaufSeiteListe(t *testing.T) {
+	s, _, run := verlaufProjekt(t)
+	html := seite(t, s, "/lauf/")
+	if !strings.Contains(html, run) || !strings.Contains(html, `href="/aufgabe/1?lauf=`+run+`"`) ||
+		!strings.Contains(html, "m-benutzt") {
+		t.Errorf("Liste:\n%s", html)
+	}
+	if !strings.Contains(html, `class="punkt-nav on" href="/lauf/"`) {
+		t.Error("Leiste markiert Läufe nicht")
+	}
+	if strings.Contains(seite(t, s, "/lauf/?task=2"), run) {
+		t.Error("Filter task wirkt nicht")
+	}
+	if strings.Contains(seite(t, s, "/lauf/?failed=1"), "m-benutzt") {
+		t.Error("Filter failed wirkt nicht")
+	}
+}
+
+func TestLaufSeiteEinzeln(t *testing.T) {
+	s, _, run := verlaufProjekt(t)
+	html := seite(t, s, "/lauf/"+run)
+	for _, want := range []string{"m-benutzt", "api-x", "zur Aufgabe", `href="/aufgabe/1?lauf=` + run + `"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("fehlt %q", want)
+		}
+	}
+}
+
+func TestLaufSeiteFremdeKennung(t *testing.T) {
+	s, _, _ := verlaufProjekt(t)
+	html := seite(t, s, "/lauf/..%2Fconfig")
+	if strings.Contains(html, `"board"`) {
+		t.Fatal("Config-Inhalt ausgeliefert")
+	}
+	if !strings.Contains(html, "Lauf-Kennung") {
+		t.Errorf("kein Fehler auf der Seite:\n%s", html)
+	}
+}
+
+func TestRichterlaufIstGekennzeichnet(t *testing.T) {
+	s, root, _ := verlaufProjekt(t)
+	richterLauf(t, root, "j00001")
+	if html := seite(t, s, "/aufgabe/1"); !strings.Contains(html, "Richter · review") {
+		t.Error("Zeitleiste kennzeichnet den Richterlauf nicht")
+	}
+	if html := seite(t, s, "/aufgabe/1?lauf=j00001"); !strings.Contains(html, "Richter · review") {
+		t.Error("Laufansicht kennzeichnet den Richterlauf nicht")
+	}
+	if html := seite(t, s, "/lauf/"); !strings.Contains(html, "Richter · review") {
+		t.Error("Laufliste kennzeichnet den Richterlauf nicht")
+	}
+}
+
+func TestHinweisAufRunnersUpdate(t *testing.T) {
+	s, root, run := verlaufProjekt(t)
+	if err := os.RemoveAll(filepath.Join(root, ".gewerk", "runs", run)); err != nil {
+		t.Fatal(err)
+	}
+	for _, pfad := range []string{"/aufgabe/1?lauf=" + run, "/lauf/" + run} {
+		if !strings.Contains(seite(t, s, pfad), "runners update") {
+			t.Errorf("%s: Hinweis fehlt", pfad)
+		}
+	}
+}

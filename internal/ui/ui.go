@@ -68,6 +68,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/einstellungen/", s.einstellungen)
 	mux.HandleFunc("/aufgabe", s.aufgaben)
 	mux.HandleFunc("/aufgabe/", s.aufgaben)
+	mux.HandleFunc("/lauf/", s.laeufe)
 	mux.HandleFunc("/events", s.live)
 	mux.HandleFunc("/teil/probleme", s.problemeTeil)
 	mux.HandleFunc("/probleme", s.problemeVoll)
