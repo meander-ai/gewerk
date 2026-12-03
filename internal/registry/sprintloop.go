@@ -566,13 +566,20 @@ func (l *loop) record(d loopDone) error {
 	return nil
 }
 
-// lastRun ist der letzte gewöhnliche Lauf des Sprints an der Aufgabe.
+// lastRun ist der gewöhnliche Lauf des Sprints an der Aufgabe, der nach dem
+// letzten Versuch begann. Scheiterte ein Lauf, bevor er run_started schrieb,
+// ist das leer; ein älterer Lauf gehört zu einem früheren Versuch.
 // Richterläufe tragen den Sprint ebenfalls, zählen hier aber nicht.
 func lastRun(evs []event.Event, name, id string) string {
 	run := ""
 	for _, e := range evs {
-		if e.Type == event.TypeRunStarted && attrStr(e, "sprint") == name &&
-			attrStr(e, "kind") == "" && taskOf(e) == id {
+		if taskOf(e) != id {
+			continue
+		}
+		switch {
+		case e.Type == event.TypeSprintAttempt && inSprint(e, name):
+			run = ""
+		case e.Type == event.TypeRunStarted && attrStr(e, "sprint") == name && attrStr(e, "kind") == "":
 			run = runOf(e)
 		}
 	}

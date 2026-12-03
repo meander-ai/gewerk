@@ -672,3 +672,35 @@ func TestZurueckgestelltEndetMitMenschlichemZug(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+// TestGescheitertOhneLaufNenntKeinenAltenLauf: scheitert ein Lauf, bevor er
+// run_started schreibt, hängt am Versuch kein Lauf eines früheren Versuchs.
+func TestGescheitertOhneLaufNenntKeinenAltenLauf(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	n := 0
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		n++
+		switch n {
+		case 1:
+			return stillstand(c, id, role, s)
+		case 2:
+			return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: "kein Runner"}
+		}
+		stopNow(t, c)
+		return fakeRun(c, id, role, s, false, nil)
+	})
+	r := loopRun(t, c)
+	if len(r.Attempts) != 3 {
+		t.Fatalf("%+v", r.Attempts)
+	}
+	if r.Attempts[0].Run == "" || r.Attempts[1].Run != "" || r.Attempts[2].Run == "" ||
+		r.Attempts[2].Run == r.Attempts[0].Run {
+		t.Fatalf("Läufe %+v", r.Attempts)
+	}
+	if got := strings.Join(outcomes(r, "1"), ","); got != "kein_fortschritt,gescheitert,gescheitert" {
+		t.Fatalf("%s", got)
+	}
+	if len(r.Deferred) != 1 {
+		t.Fatalf("nach drei Versuchen nicht zurückgestellt: %+v", r)
+	}
+}
