@@ -61,7 +61,7 @@ func quals(e event.Event) map[string]string {
 	return m
 }
 
-const report = `{"usage":[{"model":"claude-opus-5","provider":"anthropic",
+const report = `{"usage":[{"model":"claude-opus-5","provider":"anthropic","api":"anthropic-messages",
   "input":4210,"output":880,"cache_read":18400,"cache_write":2100,
   "cache_write_1h":600,"reasoning":310,"latency_ms":7300}],
  "compactions":[{"tokens_before":120000,"tokens_after":31000}],
@@ -104,6 +104,10 @@ func TestLaufSchreibtNutzungsereignisse(t *testing.T) {
 		if got := num(a[k]); got != want {
 			t.Errorf("attrs[%q] = %v, erwartet %d", k, a[k], want)
 		}
+	}
+	// Die API-Familie steht im Log, damit sich Läufe nach ihr unterscheiden lassen.
+	if a["api"] != "anthropic-messages" {
+		t.Errorf("attrs[api] = %v", a["api"])
 	}
 	// §4.4: die Relationen aus dem Beispiel.
 	q := quals(llm[0])

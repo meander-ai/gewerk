@@ -371,6 +371,7 @@ var commands = []Command{
 		Args: []Arg{
 			{Name: "from", Type: TypeStr, Required: true, Desc: "Format des Stroms, etwa `pi`"},
 			{Name: "task", Type: TypeTaskRef, Desc: "Aufgabe, der die Aufrufe zugerechnet werden"},
+			{Name: "transcript", Type: TypeStr, Desc: "schreibt den Verlauf dorthin"},
 		},
 		NeedsProject: false,
 		NeedsStdin:   true,

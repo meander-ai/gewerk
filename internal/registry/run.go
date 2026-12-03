@@ -9,6 +9,7 @@ import (
 
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/runner"
+	"github.com/meander-ai/gewerk/internal/transcript"
 )
 
 func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
@@ -91,11 +92,34 @@ func doUsage(c *Ctx, a Args) (any, error) {
 			Hint:    "bekannt: pi",
 		}
 	}
-	rep, err := runner.ParsePi(os.Stdin, a.Str("task"))
+	rep, entries, err := runner.ParsePiAll(os.Stdin, a.Str("task"))
 	if err != nil {
 		return nil, err
 	}
+	if path := a.Str("transcript"); path != "" {
+		// Ein Schreibfehler ist ein Fehler des Kommandos; der Adapter hält den
+		// Exitcode des Laufs davon getrennt fest.
+		if err := writeTranscript(path, entries); err != nil {
+			return nil, err
+		}
+	}
 	return rep, nil
+}
+
+func writeTranscript(path string, entries []transcript.Entry) (err error) {
+	f, err := os.Create(path)
+	if err != nil {
+		return fmt.Errorf("verlauf schreiben: %w", err)
+	}
+	defer func() {
+		if cerr := f.Close(); err == nil && cerr != nil {
+			err = fmt.Errorf("verlauf schreiben: %w", cerr)
+		}
+	}()
+	if err := transcript.Write(f, entries); err != nil {
+		return fmt.Errorf("verlauf schreiben: %w", err)
+	}
+	return nil
 }
 
 func usageHuman(val any) string {

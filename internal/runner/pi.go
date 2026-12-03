@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
+	"github.com/meander-ai/gewerk/internal/transcript"
 	"github.com/meander-ai/gewerk/internal/usage"
 )
 
@@ -22,7 +24,18 @@ import (
 // das passiert hier: gelesen wird der Strom des Laufs, den wir selbst gestartet
 // haben, und die Zuordnung kommt vom Aufrufer.
 func ParsePi(r io.Reader, task string) (usage.Report, error) {
+	rep, _, err := ParsePiAll(r, task)
+	return rep, err
+}
+
+// ParsePiAll liest denselben Strom und liefert zusätzlich den Verlauf des
+// Laufs im anbieterneutralen Format (package transcript).
+//
+// Der Verlauf entsteht nur aus `message_end`. Die `tool_execution_*`-Ereignisse
+// sagen dasselbe noch einmal und würden jeden Werkzeugaufruf doppeln.
+func ParsePiAll(r io.Reader, task string) (usage.Report, []transcript.Entry, error) {
 	var rep usage.Report
+	var entries []transcript.Entry
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 
@@ -45,7 +58,11 @@ func ParsePi(r io.Reader, task string) (usage.Report, error) {
 			// `usage` an `message_update` wird bewusst nicht genommen: es
 			// würde sich über die Nachrichten aufaddieren.
 			m := ev.Message
-			if m == nil || m.Role != "assistant" {
+			if m == nil {
+				continue
+			}
+			entries = append(entries, m.entries()...)
+			if m.Role != "assistant" {
 				continue
 			}
 			// Pi endet mit Exitcode 0, auch wenn der Modellaufruf scheitert —
@@ -62,6 +79,7 @@ func ParsePi(r io.Reader, task string) (usage.Report, error) {
 			rep.Usage = append(rep.Usage, usage.Record{
 				Model:    pick(m.ResponseModel, m.Model),
 				Provider: m.Provider,
+				API:      m.API,
 				// Die Klassen einzeln, wie §4.5 verlangt. Pi dokumentiert
 				// reasoning als Teilmenge von output und cacheWrite1h als
 				// Teilmenge von cacheWrite — sie werden deshalb nicht
@@ -92,9 +110,9 @@ func ParsePi(r io.Reader, task string) (usage.Report, error) {
 		}
 	}
 	if err := sc.Err(); err != nil {
-		return rep, fmt.Errorf("pi-strom lesen: %w", err)
+		return rep, entries, fmt.Errorf("pi-strom lesen: %w", err)
 	}
-	return rep, nil
+	return rep, entries, nil
 }
 
 func pick(a, b string) string {
@@ -113,11 +131,95 @@ type piEvent struct {
 type piMessage struct {
 	Role          string  `json:"role"`
 	Provider      string  `json:"provider"`
+	API           string  `json:"api"`
 	Model         string  `json:"model"`
 	ResponseModel string  `json:"responseModel"`
 	Usage         piUsage `json:"usage"`
 	StopReason    string  `json:"stopReason"`
 	ErrorMessage  string  `json:"errorMessage"`
+
+	// Für den Verlauf. `content` ist bei Nutzernachrichten ein String oder
+	// ein Array von Teilen, sonst immer ein Array — daher roh.
+	Content    json.RawMessage `json:"content"`
+	ToolCallID string          `json:"toolCallId"`
+	ToolName   string          `json:"toolName"`
+	IsError    bool            `json:"isError"`
+	Timestamp  int64           `json:"timestamp"` // Millisekunden seit Epoche
+}
+
+// piPart ist ein Teil von `content`: Text, Denken, Bild oder Werkzeugaufruf.
+type piPart struct {
+	Type      string          `json:"type"`
+	Text      string          `json:"text"`
+	Thinking  string          `json:"thinking"`
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Arguments json.RawMessage `json:"arguments"`
+}
+
+// parts liest `content` als String (ein Textteil) oder als Array von Teilen.
+func (m *piMessage) parts() []piPart {
+	if len(m.Content) == 0 {
+		return nil
+	}
+	var s string
+	if json.Unmarshal(m.Content, &s) == nil {
+		return []piPart{{Type: "text", Text: s}}
+	}
+	var ps []piPart
+	if json.Unmarshal(m.Content, &ps) != nil {
+		return nil
+	}
+	return ps
+}
+
+// entries übersetzt eine Pi-Nachricht in Verlaufseinträge.
+func (m *piMessage) entries() []transcript.Entry {
+	var at string
+	if m.Timestamp > 0 {
+		at = time.UnixMilli(m.Timestamp).UTC().Format(time.RFC3339)
+	}
+	ps := m.parts()
+	switch m.Role {
+	case "user":
+		return []transcript.Entry{{Kind: transcript.KindMessage, Role: "user", Text: joinText(ps), At: at}}
+	case "toolResult":
+		return []transcript.Entry{{
+			Kind: transcript.KindToolResult, Tool: m.ToolName, CallID: m.ToolCallID,
+			Text: joinText(ps), Error: m.IsError, At: at,
+		}}
+	case "assistant":
+		var out []transcript.Entry
+		for _, p := range ps {
+			e := transcript.Entry{
+				Model: pick(m.ResponseModel, m.Model), Provider: m.Provider, API: m.API, At: at,
+			}
+			switch p.Type {
+			case "text":
+				e.Kind, e.Role, e.Text = transcript.KindMessage, "assistant", p.Text
+			case "thinking":
+				e.Kind, e.Text = transcript.KindThinking, p.Thinking
+			case "toolCall":
+				e.Kind, e.Tool, e.CallID, e.Input = transcript.KindToolCall, p.Name, p.ID, p.Arguments
+			default:
+				continue
+			}
+			out = append(out, e)
+		}
+		return out
+	}
+	return nil
+}
+
+// joinText verbindet die Textteile; Bilder haben im Verlauf keinen Platz.
+func joinText(ps []piPart) string {
+	var texts []string
+	for _, p := range ps {
+		if p.Type == "text" {
+			texts = append(texts, p.Text)
+		}
+	}
+	return strings.Join(texts, "\n")
 }
 
 // piUsage spiegelt @earendil-works/pi-ai `Usage`.

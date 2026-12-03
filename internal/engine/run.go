@@ -204,6 +204,9 @@ func (p *Project) recordUsage(req runner.Request, rep usage.Report, priceVersion
 		if u.Provider != "" {
 			attrs["provider"] = u.Provider
 		}
+		if u.API != "" {
+			attrs["api"] = u.API
+		}
 		if u.CacheWrite1h > 0 {
 			attrs["cache_write_1h"] = u.CacheWrite1h
 		}
