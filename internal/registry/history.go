@@ -209,6 +209,18 @@ func firstLineOf(s string) string {
 	return line
 }
 
+// callFrom baut den Aufruf aus einem llm_request. Der einzige Weg dahin: was
+// `run.show` und `problems` über einen Lauf sagen, kommt aus derselben Zeile.
+func callFrom(e event.Event, table *pricing.Table) RunCall {
+	amount, missing := stats.EventCost(e, table)
+	return RunCall{
+		Model: attrStr(e, "model"), Provider: attrStr(e, "provider"), API: attrStr(e, "api"),
+		Input: attrInt(e, "input"), Output: attrInt(e, "output"),
+		CacheRead: attrInt(e, "cache_read"), CacheWrite: attrInt(e, "cache_write"),
+		Cost: amount, CostKnown: len(missing) == 0,
+	}
+}
+
 func runShow(c *Ctx, run string) (*RunView, error) {
 	dir, err := engine.RunDir(c.Project.Root, run)
 	if err != nil {
@@ -249,17 +261,11 @@ func runShow(c *Ctx, run string) (*RunView, error) {
 			v.OK, _ = e.Attrs["ok"].(bool)
 			v.Error = attrStr(e, "error")
 		case event.TypeLLMRequest:
-			amount, missing := stats.EventCost(e, table)
-			call := RunCall{
-				Model: attrStr(e, "model"), Provider: attrStr(e, "provider"), API: attrStr(e, "api"),
-				Input: attrInt(e, "input"), Output: attrInt(e, "output"),
-				CacheRead: attrInt(e, "cache_read"), CacheWrite: attrInt(e, "cache_write"),
-				Cost: amount, CostKnown: len(missing) == 0,
-			}
+			call := callFrom(e, table)
 			if !call.CostKnown {
 				v.CostKnown = false
 			}
-			v.Cost += amount
+			v.Cost += call.Cost
 			v.Calls = append(v.Calls, call)
 		case event.TypeToolDenied:
 			v.Denied = append(v.Denied, RunDenial{At: e.Time, Tool: attrStr(e, "tool"),
