@@ -101,6 +101,9 @@ type Gewerk struct {
 	Tools []string `json:"tools,omitempty"`
 	// Brief ist sein Beitrag zum Prompt.
 	Brief string `json:"brief,omitempty"`
+	// Model ist das vorgesehene Modell für seine Rollen in seinen Spalten.
+	// Ein Wert, kein Recht: er überschreibt, siehe ADR 0026.
+	Model string `json:"model,omitempty"`
 }
 
 // Router entscheidet beim Verlassen einer Spalte über das Ziel (§4.2: "Wer
@@ -130,6 +133,9 @@ type Board struct {
 	Grant []string `json:"grant,omitempty"`
 	// Tools verengt projektweit, welche Werkzeuge zur Verfügung stehen.
 	Tools []string `json:"tools,omitempty"`
+	// Model ist das vorgesehene Modell projektweit — der allgemeinste Wert
+	// der Kaskade (ADR 0026).
+	Model string `json:"model,omitempty"`
 }
 
 // Transition ist ein Kantenpaar plus Gates — laut §4.2 ausdrücklich "mehr

@@ -234,3 +234,51 @@ func checkBrief(where, path string) error {
 	}
 	return nil
 }
+
+// ModelChoice ist das vorgesehene Modell und woher es stammt.
+type ModelChoice struct {
+	Model string `json:"model,omitempty"`
+	Level string `json:"level,omitempty"` // LevelBoard | LevelGewerk | LevelState | LevelRole; leer, wenn nirgends gesetzt
+	From  string `json:"from,omitempty"`  // Name des Gewerks/der Spalte/der Rolle
+}
+
+// ModelFor löst das vorgesehene Modell auf.
+//
+// Hier gilt eine andere Regel als bei den Rechten: **die speziellere Ebene
+// gewinnt** — Rolle vor Spalte vor Gewerk vor Board. Ein Modell ist ein Wert,
+// kein Recht; Schnittmengen gäbe es nicht, und „enger" hätte keine Bedeutung.
+// Invariante 5 betrifft nur Berechtigungen. Siehe ADR 0026.
+//
+// Nur Gewerke können sich widersprechen, denn nur dort kann mehr als eine
+// Ebene-Angabe zugleich gelten. Das ist ein Fehler, kein stiller Gewinner —
+// aber nur, wenn keine speziellere Ebene entscheidet.
+func (c *Config) ModelFor(role, state string) (ModelChoice, error) {
+	if r, ok := c.Roles[role]; ok && r.Model != "" {
+		return ModelChoice{Model: r.Model, Level: LevelRole, From: role}, nil
+	}
+	if st, ok := c.States[state]; ok && st.Model != "" {
+		return ModelChoice{Model: st.Model, Level: LevelState, From: state}, nil
+	}
+	var first, firstName string
+	for _, g := range c.GewerkeFor(role, state) {
+		m := c.Gewerke[g].Model
+		if m == "" {
+			continue
+		}
+		if first == "" {
+			first, firstName = m, g
+			continue
+		}
+		if m != first {
+			return ModelChoice{}, fmt.Errorf("mehrdeutig: gewerk %s sagt %s, gewerk %s sagt %s",
+				firstName, first, g, m)
+		}
+	}
+	if first != "" {
+		return ModelChoice{Model: first, Level: LevelGewerk, From: firstName}, nil
+	}
+	if c.Board.Model != "" {
+		return ModelChoice{Model: c.Board.Model, Level: LevelBoard}, nil
+	}
+	return ModelChoice{}, nil
+}

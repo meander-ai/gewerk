@@ -211,3 +211,68 @@ func TestGewerkeWerdenGeprueft(t *testing.T) {
 		})
 	}
 }
+
+// modellConfig setzt `model` auf allen vier Ebenen. backlog gehört zu keinem
+// Gewerk; review gehört `redaktion`, aber nicht der Rolle-Spalte-Kombination
+// mit eigenem Wert.
+const modellConfig = `{
+  "board": {"states": ["backlog", "entwurf", "review", "done"], "model": "m-board"},
+  "transitions": [
+    {"from": "backlog", "to": "entwurf"},
+    {"from": "entwurf", "to": "review"},
+    {"from": "review", "to": "done"}
+  ],
+  "states": {"entwurf": {"model": "m-spalte"}},
+  "gewerke": {
+    "redaktion": {"roles": ["lektor", "setzer"], "states": ["entwurf", "review"], "model": "m-gewerk"}
+  },
+  "roles": {
+    "lektor": {"model": "m-rolle", "commands": ["next"]},
+    "setzer": {"commands": ["next"]}
+  }
+}`
+
+func TestModellSpeziellereEbeneGewinnt(t *testing.T) {
+	c := laden(t, modellConfig)
+	cases := []struct{ name, role, state, want, level, from string }{
+		{"rolle", "lektor", "entwurf", "m-rolle", LevelRole, "lektor"},
+		{"spalte ohne rollenwert", "setzer", "entwurf", "m-spalte", LevelState, "entwurf"},
+		{"gewerk", "setzer", "review", "m-gewerk", LevelGewerk, "redaktion"},
+		{"board", "setzer", "backlog", "m-board", LevelBoard, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			mc, err := c.ModelFor(tc.role, tc.state)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mc.Model != tc.want || mc.Level != tc.level || mc.From != tc.from {
+				t.Fatalf("got %+v", mc)
+			}
+		})
+	}
+}
+
+func TestModellZweiGewerkeWidersprechen(t *testing.T) {
+	c := laden(t, `{
+  "board": {"states": ["backlog", "review", "done"]},
+  "transitions": [{"from": "backlog", "to": "review"}, {"from": "review", "to": "done"}],
+  "gewerke": {
+    "a": {"roles": ["setzer"], "states": ["review"], "model": "m-a"},
+    "b": {"roles": ["setzer"], "states": ["review"], "model": "m-b"}
+  },
+  "roles": {"setzer": {"commands": ["next"]}}
+}`)
+	_, err := c.ModelFor("setzer", "review")
+	if err == nil || !strings.Contains(err.Error(), "mehrdeutig") {
+		t.Fatal(err)
+	}
+}
+
+func TestModellNirgendsGesetzt(t *testing.T) {
+	c := laden(t, kaskade)
+	mc, err := c.ModelFor("lektor", "entwurf")
+	if err != nil || mc.Model != "" || mc.Level != "" {
+		t.Fatal(mc, err)
+	}
+}

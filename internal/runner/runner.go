@@ -76,6 +76,10 @@ type Request struct {
 	RunDir     string `json:"run_dir,omitempty"`
 	Transcript string `json:"transcript,omitempty"`
 
+	// Model ist das vorgesehene Modell aus der Kaskade (ADR 0026). Leer
+	// heißt: die Config sagt nichts, der Runner nimmt seine Vorgabe.
+	Model string `json:"model,omitempty"`
+
 	AllowedNext []string   `json:"allowed_next"`
 	Artifacts   []Artifact `json:"artifacts,omitempty"`
 	// Commands nennt die Kommandos, die die Rolle aufrufen darf (§4.6).
@@ -141,6 +145,7 @@ func Run(s Spec, req Request) (*Result, error) {
 			"GEWERK_CONTEXT_FILE":      req.ContextFile,
 			"GEWERK_RUN_DIR":           req.RunDir,
 			"GEWERK_TRANSCRIPT":        req.Transcript,
+			"GEWERK_MODEL":             req.Model,
 			"GEWERK_ALLOWED_NEXT":      strings.Join(req.AllowedNext, ","),
 			"GEWERK_ARTIFACT":          firstArtifact(req.Artifacts, rootOr(req)),
 			"GEWERK_ARTIFACT_SECTIONS": firstSections(req.Artifacts),

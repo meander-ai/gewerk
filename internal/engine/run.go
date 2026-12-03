@@ -115,6 +115,11 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 		"role": req.Role, "state": req.State, "runner": spec.Name, "actor": actor.Name,
 	}
 	startAttrs["run_dir"] = relTo(p.Root, dir)
+	if req.Model != "" {
+		// Das Vorgesehene, nicht das Benutzte — das steht in den
+		// Nutzungsereignissen. Die Herkunft rechnet `run.show` nach.
+		startAttrs["model_planned"] = req.Model
+	}
 	if contextSum != "" {
 		// Der Hash belegt, dass prompt.md der Kontext dieses Laufs ist.
 		startAttrs["context_sha256"] = contextSum

@@ -578,3 +578,27 @@ func TestRunDirWeistFremdeKennungenAb(t *testing.T) {
 		}
 	}
 }
+
+// TestLaufKenntDasVorgeseheneModell: das Modell kommt aus der Config, gewerk
+// reicht es als GEWERK_MODEL durch und hält es im Log fest.
+func TestLaufKenntDasVorgeseheneModell(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "model")
+	_, err := p.ExecuteRun(runnerScript(t, `printf '%s' "$GEWERK_MODEL" > `+out),
+		runner.Request{Task: "1", Role: "dev", State: "doing", Context: "# Rolle: dev\n", Model: "m-rolle"},
+		Actor{Name: "human"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil || string(got) != "m-rolle" {
+		t.Fatalf("GEWERK_MODEL = %q, %v", got, err)
+	}
+	started := events(t, p, "run_started")
+	if len(started) != 1 || started[0].Attrs["model_planned"] != "m-rolle" {
+		t.Fatalf("run_started: %+v", started)
+	}
+}

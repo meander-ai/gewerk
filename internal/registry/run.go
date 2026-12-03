@@ -42,6 +42,11 @@ func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
 		return nil, err
 	}
 	allowed := cfg.AllowedNext(b.State)
+	mc, err := cfg.ModelFor(roleName, b.State)
+	if err != nil {
+		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error(),
+			Hint: "`model` an Gewerk, Spalte oder Rolle eindeutig setzen (ADR 0026)"}
+	}
 
 	return c.Project.ExecuteRun(
 		runner.Spec{Name: name, Command: spec.Run, Timeout: timeout},
@@ -51,6 +56,7 @@ func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
 			AllowedNext: allowed,
 			Artifacts:   requiredArtifacts(c, id, b.State, roleName, allowed),
 			Commands:    role.Commands,
+			Model:       mc.Model,
 		},
 		c.Actor,
 	)
