@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/projection"
 )
 
 // Arten von Problemen. Die Zahl dahinter ist die Schwere: je kleiner, desto
@@ -67,10 +68,9 @@ func problems(c *Ctx) (*ProblemsView, error) {
 	if err != nil {
 		return nil, err
 	}
-	board, err := c.Project.Board()
-	if err != nil {
-		return nil, err
-	}
+	// Einmal lesen, einmal falten: Board und Drift arbeiten auf demselben
+	// Stand, und das Log wird nicht ein zweites Mal gelesen.
+	board := projection.Project(evs)
 	end := c.Project.Config.Board.End
 
 	lastMove := map[string]int{}
@@ -220,8 +220,8 @@ func problems(c *Ctx) (*ProblemsView, error) {
 		}
 	}
 
-	// Drift: Reconcile(false) schreibt nichts.
-	rep, err := c.Project.Reconcile(false)
+	// Drift: gegen das Board von oben; ReconcileWith schreibt nichts.
+	rep, err := c.Project.ReconcileWith(board)
 	if err != nil {
 		return nil, err
 	}

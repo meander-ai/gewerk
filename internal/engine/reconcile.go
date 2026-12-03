@@ -101,7 +101,26 @@ func (r *ReconcileReport) Fixed() int { return len(r.Findings) - r.Open() }
 // (Invariante 2), die Datei folgt. Aus dem Frontmatter einen Zug zu machen
 // wäre ein Weg, die Gates zu umgehen — siehe ADR 0019.
 func (p *Project) Reconcile(write bool) (*ReconcileReport, error) {
-	return p.reconcile(write, false)
+	board, err := p.Board()
+	if err != nil {
+		return nil, err
+	}
+	return p.reconcile(board, write, false)
+}
+
+// ReconcileWith ist die Prüfung von Reconcile(false) gegen ein Board, das der
+// Aufrufer schon aus dem Log gefaltet hat.
+//
+// `problems` liest das Log ohnehin und braucht das Board selbst; ein zweites
+// Falten nur für die Drift kostete bei langen Logs mehr als alles andere.
+// Mehr als das Board braucht der Vergleich nicht — die Ereignisse selbst
+// liest er nie.
+//
+// Geschrieben wird hier nie: ein hereingereichtes Board kann älter sein als
+// das Log, und eine Datei nach einem veralteten Stand nachzuziehen hieße,
+// gegen die Wahrheit zu schreiben. Wer schreiben will, nimmt Reconcile(true).
+func (p *Project) ReconcileWith(board *projection.Board) (*ReconcileReport, error) {
+	return p.reconcile(board, false, false)
 }
 
 // ReconcileMove ist Reconcile mit `--move` (Nachtrag zu ADR 0019).
@@ -116,14 +135,14 @@ func (p *Project) Reconcile(write bool) (*ReconcileReport, error) {
 // Geht der Zug nicht durch, gilt die Regel des ADR wie ohne `--move`: die
 // Datei folgt dem Log. Schreibt immer — wer `--move` sagt, will ziehen.
 func (p *Project) ReconcileMove() (*ReconcileReport, error) {
-	return p.reconcile(true, true)
-}
-
-func (p *Project) reconcile(write, move bool) (*ReconcileReport, error) {
 	board, err := p.Board()
 	if err != nil {
 		return nil, err
 	}
+	return p.reconcile(board, true, true)
+}
+
+func (p *Project) reconcile(board *projection.Board, write, move bool) (*ReconcileReport, error) {
 	files, broken := p.taskFiles()
 
 	rep := &ReconcileReport{Written: write}
