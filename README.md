@@ -645,11 +645,13 @@ in einem Formular des Inhalts steht, wird nichts ausgetauscht — ein
 halbfertiger Text geht nicht verloren. Die Spalte Probleme rechts aktualisiert
 sich davon unabhängig. Eine Seite mit ungespeicherter Eingabe — in einem Feld
 steht Text, der nicht gespeichert ist, oder der Cursor sitzt darin — aktualisiert sich
-erst wieder, wenn gespeichert oder neu geladen ist.
+erst wieder, wenn gespeichert oder neu geladen ist. Ein Tab im Hintergrund hält
+keine Verbindung offen (Browser erlauben je Host nur sechs); wird er wieder
+sichtbar, holt er in einem Zug nach, was seither geschah.
 
 **Aufgaben** ist links eine Liste nach Spalten, rechts die gewählte Aufgabe mit
 drei Reitern. **Verlauf** ist der Standard: links die Zeitleiste der Aufgabe
-(angelegt, Züge, Läufe mit ✓/✗, Gates, Ablehnungen), rechts der gewählte Lauf
+(angelegt, Züge, Läufe mit ✓/✗ oder ○ offen, Gates, Ablehnungen), rechts der gewählte Lauf
 (`?lauf=<id>`, ohne Angabe der jüngste) mit Rolle, Runner, Dauer, Kosten, dem
 benutzten Modell samt Provider und API gegen das laut Config vorgesehene, dem
 Kontext, den der Agent bekam, und dem Gespräch. **Beschreibung** (`?tab=text`)

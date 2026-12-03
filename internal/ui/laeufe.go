@@ -30,10 +30,11 @@ type laeufeData struct {
 	Failed bool
 }
 
-// dauerVon sagt, wie lange ein Lauf gedauert hat.
+// dauerVon sagt, wie lange ein Lauf gedauert hat. Ohne Ende leer; die
+// Laufansicht sagt dann "offen".
 func dauerVon(rv *registry.RunView) string {
 	if rv.Finished == "" {
-		return "läuft noch oder wurde unterbrochen"
+		return ""
 	}
 	a, e1 := time.Parse(time.RFC3339, rv.Started)
 	b, e2 := time.Parse(time.RFC3339, rv.Finished)

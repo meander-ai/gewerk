@@ -201,11 +201,16 @@ func taskHistory(c *Ctx, id string) (*HistoryView, error) {
 	// kein Fehlschlag, den das Log belegt, also nicht Failed.
 	for run, i := range runIdx {
 		if !finished[run] {
-			v.Entries[i].Summary += " — läuft noch oder wurde unterbrochen"
+			v.Entries[i].Summary += LaufOhneEnde
 		}
 	}
 	return v, nil
 }
+
+// LaufOhneEnde steht hinter der Zusammenfassung eines Laufs ohne
+// run_finished. Die Kommandozeile zeigt es so; die UI erkennt daran den
+// offenen Lauf und sagt dafür ihr eines Wort "offen".
+const LaufOhneEnde = " — läuft noch oder wurde unterbrochen"
 
 func firstLineOf(s string) string {
 	line, _, _ := strings.Cut(s, "\n")

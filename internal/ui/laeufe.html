@@ -5,6 +5,10 @@
   .filter label { display: block; font-size: .78rem; color: #777; }
   .filter input[type=text] { width: 7rem; }
   td.ok { color: #2a7; } td.fail, td.fail a { color: #c33; }
+  /* Die Liste rendert weder Zeitleiste noch Laufansicht; deren Regeln für
+     Richter und Abweichung kommen hier nicht von selbst mit. */
+  .richter { font-size: .78rem; font-weight: 600; }
+  .rot { color: #c33; }
 {{end}}
 
 {{if .Einzeln}}
@@ -29,7 +33,7 @@
   <td>{{.Role}}</td>
   <td>{{if eq .Kind "judge"}}<span class="richter">Richter · {{.Gate}}</span>{{end}}</td>
   <td>{{range $i, $m := .Models}}{{if $i}}, {{end}}{{$m}}{{end}}{{if .Mismatch}} <span class="rot" title="vorgesehen: {{.Planned}}">≠</span>{{end}}</td>
-  {{if eq .Status "ok"}}<td class="ok">✓</td>{{else if eq .Status "gescheitert"}}<td class="fail">✗</td>{{else}}<td>läuft</td>{{end}}
+  {{if eq .Status "ok"}}<td class="ok">✓</td>{{else if eq .Status "gescheitert"}}<td class="fail">✗</td>{{else}}<td title="läuft noch oder wurde unterbrochen">offen</td>{{end}}
 </tr>
 {{end}}</table>
 {{end}}

@@ -1325,3 +1325,170 @@ func TestEinstellungenSindNichtLive(t *testing.T) {
 		t.Errorf("Einstellungen dürfen nicht live sein: %s", m)
 	}
 }
+
+// Die Seiten, die Kopf und Fuß tragen.
+var chromeSeiten = []string{"/board", "/aufgabe/", "/lauf/", "/probleme", "/einstellungen/projekt"}
+
+// TestAusgabeStehtAusserhalbDesInhalts: #out zeigt, warum ein Zug abgelehnt
+// wurde. Die Ablehnung steht im Log, der Weckruf tauscht #inhalt aus — stünde
+// #out darin, wäre die Meldung nach einer Sekunde weg.
+func TestAusgabeStehtAusserhalbDesInhalts(t *testing.T) {
+	s, _ := server(t)
+	for _, pfad := range chromeSeiten {
+		html := seite(t, s, pfad)
+		i := strings.Index(html, `<main id="inhalt"`)
+		j := strings.Index(html, "</main>")
+		k := strings.Index(html, `id="out"`)
+		if i < 0 || j < i || k < 0 {
+			t.Fatalf("%s: main=%d /main=%d out=%d", pfad, i, j, k)
+		}
+		if k > i && k < j {
+			t.Errorf("%s: #out steht in main#inhalt", pfad)
+		}
+		if strings.Count(html, `id="out"`) != 1 {
+			t.Errorf("%s: #out nicht genau einmal", pfad)
+		}
+	}
+}
+
+// TestStromHaengtAmUmschlag: der Strom hängt an einem Element um Inhalt und
+// Spalte, nicht an body, und das Skript schließt ihn bei verborgenem Tab.
+// Ob Browser ihn wirklich schließen und wieder öffnen, prüft kein Go-Test.
+func TestStromHaengtAmUmschlag(t *testing.T) {
+	s, _ := server(t)
+	for _, pfad := range chromeSeiten {
+		html := seite(t, s, pfad)
+		body := html[strings.Index(html, "<body"):]
+		body = body[:strings.Index(body, ">")]
+		if strings.Contains(body, "sse-connect") {
+			t.Errorf("%s: sse-connect steht noch an body: %s", pfad, body)
+		}
+		l := strings.Index(html, `<div id="live"`)
+		m := strings.Index(html, `<main id="inhalt"`)
+		a := strings.Index(html, `<aside id="probleme"`)
+		e := strings.Index(html, "</aside>\n</div>")
+		if l < 0 || !(l < m && m < a && a < e) {
+			t.Errorf("%s: live=%d main=%d aside=%d ende=%d", pfad, l, m, a, e)
+			continue
+		}
+		tag := html[l : l+strings.Index(html[l:], ">")]
+		if !regexp.MustCompile(`sse-connect="/events\?seit=[0-9]+"`).MatchString(tag) {
+			t.Errorf("%s: #live ohne sse-connect: %s", pfad, tag)
+		}
+		for _, want := range []string{"visibilitychange", "'hidden'", "htmx.createEventSource",
+			"htmx:sseMessage", "lastEventId", ".close()", "htmx.process(", "/events?seit="} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s: Skript fehlt %q", pfad, want)
+			}
+		}
+	}
+}
+
+// TestAuswahlVergleichtDenIndex: eine Auswahl gilt als unverändert, solange
+// ihr selectedIndex auf der vorgewählten Option steht (oder auf 0, wenn keine
+// vorgewählt ist) — sonst blockierte ?role=unbekannt die Aktualisierung für
+// immer. Nur die Mehrfachauswahl vergleicht je Option.
+func TestAuswahlVergleichtDenIndex(t *testing.T) {
+	s, _ := server(t)
+	html := seite(t, s, "/board")
+	for _, want := range []string{"selectedIndex", "defaultSelected", "f.multiple"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("darfAktualisieren: fehlt %q", want)
+		}
+	}
+}
+
+// TestStileSindGeschlossen: jede Regel in jedem <style> hat ihre Klammern.
+// Ein verwaistes Bruchstück wie "background: …; }" schließt sonst den Block
+// davor und frisst die Regel dahinter.
+func TestStileSindGeschlossen(t *testing.T) {
+	s, _, run := verlaufProjekt(t)
+	for _, pfad := range []string{"/board", "/aufgabe/1", "/aufgabe/1?lauf=" + run, "/lauf/", "/lauf/" + run, "/probleme"} {
+		html := seite(t, s, pfad)
+		for _, m := range regexp.MustCompile(`(?s)<style>(.*?)</style>`).FindAllStringSubmatch(html, -1) {
+			tiefe := 0
+			for _, r := range m[1] {
+				switch r {
+				case '{':
+					tiefe++
+				case '}':
+					tiefe--
+				}
+				if tiefe < 0 || tiefe > 2 {
+					t.Errorf("%s: Klammern im Stil kaputt", pfad)
+					break
+				}
+			}
+			if tiefe != 0 {
+				t.Errorf("%s: Stil endet mit Tiefe %d", pfad, tiefe)
+			}
+		}
+	}
+}
+
+// TestLaufListeHatIhreStile: die Liste rendert weder Zeitleiste noch
+// Laufansicht, also kommen deren Regeln nicht mit.
+func TestLaufListeHatIhreStile(t *testing.T) {
+	s, _, _ := verlaufProjekt(t)
+	html := seite(t, s, "/lauf/")
+	for _, want := range []string{".richter {", ".rot {"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("/lauf/: Regel %s fehlt", want)
+		}
+	}
+}
+
+// TestProblemeFehlerLeertDieZahl: scheitert `problems`, darf die Zahl an der
+// Leiste nicht auf dem alten Stand stehen bleiben.
+func TestProblemeFehlerLeertDieZahl(t *testing.T) {
+	leer := t.TempDir()
+	t.Setenv(brand.EnvRoot, leer)
+	s := httptest.NewServer((&Server{Root: leer}).Handler())
+	t.Cleanup(s.Close)
+	html := seite(t, s, "/teil/probleme")
+	if !strings.Contains(html, `class="err"`) {
+		t.Fatalf("kein Fehler im Fragment: %s", html)
+	}
+	if !strings.Contains(html, `<span id="probleme-zahl" hx-swap-oob="true"></span>`) {
+		t.Errorf("Fehlerzweig ohne leere Zahl: %s", html)
+	}
+}
+
+// offenerLauf schreibt nur run_started: der Lauf läuft noch oder wurde
+// unterbrochen.
+func offenerLauf(t *testing.T, root, run string) {
+	t.Helper()
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "runner": "probe", "actor": "human"},
+		[]event.Rel{{Object: event.RunObj(run), Qualifier: "subject"},
+			{Object: event.TaskObj("1"), Qualifier: "works_on"},
+			{Object: event.RoleObj("dev"), Qualifier: "acting_as"}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestOffenerLaufHeisstUeberallOffen: ein Wort für einen Lauf ohne Ende — in
+// der Liste, in der Laufansicht und in der Zeitleiste. Die lange Fassung
+// steht im title.
+func TestOffenerLaufHeisstUeberallOffen(t *testing.T) {
+	s, root, _ := verlaufProjekt(t)
+	offenerLauf(t, root, "0ffe11")
+	const lang = "läuft noch oder wurde unterbrochen"
+	const wort = `title="` + lang + `">offen<`
+	for _, pfad := range []string{"/lauf/", "/lauf/0ffe11", "/aufgabe/1?lauf=0ffe11"} {
+		html := seite(t, s, pfad)
+		if !strings.Contains(html, wort) {
+			t.Errorf("%s: %s fehlt", pfad, wort)
+		}
+		if n, m := strings.Count(html, lang), strings.Count(html, `title="`+lang+`"`); n != m {
+			t.Errorf("%s: %q steht %d-mal, davon nur %d-mal als title", pfad, lang, n, m)
+		}
+		if strings.Contains(html, ">läuft<") {
+			t.Errorf("%s: noch \"läuft\" statt \"offen\"", pfad)
+		}
+	}
+}

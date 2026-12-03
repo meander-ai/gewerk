@@ -11,14 +11,13 @@
   .zeitleiste .eintrag .mark { font-weight: 600; margin-right: .3rem; }
   .zeitleiste .eintrag.fail .mark { color: #c33; }
   .richter { font-size: .78rem; font-weight: 600; }
-           background: #8881; font-size: .87rem; }
 </style>
 <div class="verlauf">
   <div class="zeitleiste">
     {{range .History.Entries}}
       {{if and (eq .Kind "run") .Run}}
         <a class="eintrag{{if .Failed}} fail{{end}}{{if eq .Run $.LaufID}} on{{end}}" href="/aufgabe/{{$.ID}}?lauf={{.Run}}">
-          <span class="at">{{zeit .At}}</span><span class="mark">{{if .Failed}}✗{{else}}✓{{end}}</span>{{if .Judge}}<span class="richter">Richter · {{.Gate}}</span> {{end}}{{.Summary}}</a>
+          <span class="at">{{zeit .At}}</span>{{if .Failed}}<span class="mark">✗</span>{{else if offen .Summary}}<span class="mark">○</span>{{else}}<span class="mark">✓</span>{{end}}{{if .Judge}}<span class="richter">Richter · {{.Gate}}</span> {{end}}{{if offen .Summary}}{{ohneEnde .Summary}} · <span title="läuft noch oder wurde unterbrochen">offen</span>{{else}}{{.Summary}}{{end}}</a>
       {{else}}
         <div class="eintrag{{if .Failed}} fail{{end}}">
           <span class="at">{{zeit .At}}</span>{{if .Failed}}<span class="mark">✗</span>{{end}}{{.Summary}}</div>
@@ -56,7 +55,7 @@
   .abgelehnt { background: #f003; padding: .4rem .7rem; border-radius: 4px; font-size: .85rem; margin: .3rem 0; }
 </style>
       {{with .Lauf}}
-      <div class="kopf">{{if eq .Kind "judge"}}<strong>Richter · {{.Gate}}</strong> · {{end}}<strong>{{.Role}}</strong> · {{.Runner}} · {{$.Dauer}} ·
+      <div class="kopf">{{if eq .Kind "judge"}}<strong>Richter · {{.Gate}}</strong> · {{end}}<strong>{{.Role}}</strong> · {{.Runner}} · {{if .Finished}}{{$.Dauer}}{{else}}<span title="läuft noch oder wurde unterbrochen">offen</span>{{end}} ·
         {{if .CostKnown}}Kosten {{printf "%.4f" .Cost}}{{with .Currency}} {{.}}{{end}}{{else}}<span class="rot">Kosten unbekannt: Preissatz fehlt</span>{{end}}
         {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
       </div>

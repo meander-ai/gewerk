@@ -1,4 +1,4 @@
-{{define "teil"}}{{if .Err}}<div class="err">{{.Err}}</div>{{else}}
+{{define "teil"}}{{if .Err}}<span id="probleme-zahl" hx-swap-oob="true"></span><div class="err">{{.Err}}</div>{{else}}
 <h2 class="p-kopf">Probleme · {{len .Probleme}}</h2>
 {{if .Probleme}}<span id="probleme-zahl" hx-swap-oob="true">{{len .Probleme}}</span>
 {{range .Karten}}<a class="karte sev{{.Severity}}" href="{{problemLink .}}">

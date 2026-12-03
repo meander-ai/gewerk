@@ -61,9 +61,40 @@ darf nicht stillstehen, weil ein fremder Server es tut.
 
 - **Einstellungen:** Sie sind Formulare über Konfiguration, nicht über das Log.
   Ein Nachladen würde nichts Neues zeigen und könnte eine Eingabe zerstören.
-- **Fokussierte Formulare:** Wer gerade tippt, verliert durch einen Austausch
-  des umgebenden Bereichs Text und Cursor. Ein Bereich mit fokussiertem
-  Eingabefeld wird übersprungen und beim nächsten Weckruf nachgeholt.
+- **Getippter oder ungespeicherter Text:** Die Live-Aktualisierung ersetzt nie
+  ein Feld, in dem der Cursor steht oder dessen Wert vom gerenderten abweicht —
+  innerhalb eines `<form>` wie außerhalb (Titel und Abschnitte der Aufgabe
+  stehen außerhalb). Das prüft `darfAktualisieren()` vor jedem Austausch von
+  `#inhalt` über alle `input`, `textarea` und `select` darin: Text gegen
+  `defaultValue`, Kästchen gegen `defaultChecked`, eine einfache Auswahl über
+  ihren `selectedIndex` gegen die vorgewählte Option (ohne Vorwahl die erste),
+  eine Mehrfachauswahl je Option. Solange ein Feld so steht, bleibt der Inhalt
+  stehen; der nächste Weckruf nach Speichern oder Neuladen holt ihn nach. Die
+  Spalte Probleme rechts aktualisiert sich davon unabhängig.
+- **Meldungen der Aktionen:** `#out`, wo eine abgelehnte Aktion ihren Grund
+  zeigt, steht außerhalb von `#inhalt`. Die Ablehnung steht selbst im Log; der
+  Weckruf, den sie auslöst, nähme die Meldung sonst mit.
+
+### 5. Ein verborgener Tab hält keine Verbindung
+
+Jeder Tab hält eine HTTP/1.1-Verbindung zum Strom, und ein Browser erlaubt je
+Host sechs. Mit mehreren offenen Tabs stünde die App still, weil keine Anfrage
+mehr durchkommt. Deshalb ist der Strom zu, solange der Tab verborgen ist
+(`document.visibilityState === 'hidden'`), und geht beim Zurückkommen wieder
+auf — mit dem Stand des zuletzt gesehenen `log` als `?seit=`. Weicht er ab,
+meldet der Server sofort genau einmal; der Inhalt holt in einem Zug nach, was
+im Hintergrund geschah.
+
+Die Erweiterung (htmx-ext-sse 2.2.2) bleibt unverändert. `sse-connect` steht
+an einem Umschlag `#live` um `main` und `aside` (`display: contents`, das
+Raster von `body` bleibt). Die Seite merkt sich jede Quelle, die die
+Erweiterung über `htmx.createEventSource` anlegt, und schließt sie beim
+Verbergen; eine Quelle, die im Verborgenen entsteht, geht sofort wieder zu.
+Beim Zurückkommen setzt sie die neue Adresse und ein Attribut `data-runde` an
+den Umschlag und an alles, was auf `sse:` hört, und ruft `htmx.process`: htmx
+verarbeitet ein Element nur neu, wenn sich seine Attribute geändert haben, und
+nur so melden sich Inhalt und Spalte an der neuen Quelle an. Die Spalte
+Probleme lädt dabei einmal zusätzlich (ihr Auslöser `load` feuert erneut).
 
 ## Folgen
 
@@ -71,3 +102,5 @@ darf nicht stillstehen, weil ein fremder Server es tut.
   antwortet er mit 500 und einer deutschen Meldung.
 - Ein Weckruf kann einen Bereich ohne sichtbare Änderung neu laden. Das ist
   gewollt: billiger als zu entscheiden, welche Ereignisse wen betreffen.
+- Ein Tab im Hintergrund zeigt nichts Neues, bis man ihn wieder ansieht; dann
+  holt er es in einem Zug nach.

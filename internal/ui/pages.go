@@ -29,7 +29,15 @@ func page(name, body string) *template.Template {
 
 // funcs sind die Helfer, die jede Vorlage kennt.
 var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit,
-	"problemLink": problemLink, "problemSymbol": problemSymbol}
+	"problemLink": problemLink, "problemSymbol": problemSymbol,
+	"offen": offen, "ohneEnde": ohneEnde}
+
+// offen sagt, ob ein Eintrag der Zeitleiste ein Lauf ohne Ende ist.
+func offen(summary string) bool { return strings.HasSuffix(summary, registry.LaufOhneEnde) }
+
+// ohneEnde nimmt der Zusammenfassung den langen Vermerk; die UI sagt
+// stattdessen "offen" und erklärt es im title.
+func ohneEnde(summary string) string { return strings.TrimSuffix(summary, registry.LaufOhneEnde) }
 
 // roh macht eine eingebettete JSON-Eingabe lesbar; html/template maskiert.
 func roh(m json.RawMessage) string { return string(m) }

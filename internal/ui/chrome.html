@@ -84,12 +84,21 @@
   td, th { text-align: left; vertical-align: top; padding: .3rem .6rem .3rem 0; }
   th { color: #777; font-weight: 600; white-space: nowrap; }
   code { font-family: ui-monospace, monospace; font-size: .9em; }
-  #out { margin-top: 1.5rem; white-space: pre-wrap; font-family: ui-monospace, monospace;
-         font-size: .8rem; color: #777; }
+  /* #out steht außerhalb von #inhalt, sonst nähme der Weckruf die Meldung mit.
+     Es liegt unten über dem Inhaltsbereich, solange es etwas zu sagen hat. */
+  #out { position: fixed; left: 3rem; right: 16rem; bottom: 0; z-index: 1; margin: 0;
+         padding: .6rem 2rem; max-height: 40vh; overflow-y: auto; box-sizing: border-box;
+         white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: .8rem;
+         color: #777; background: Canvas; border-top: 1px solid #8883; }
+  #out:empty { display: none; }
+  @media (max-width: 900px) { #out { right: 0; } }
+  /* Der Umschlag des Stroms trägt keine eigene Box: main und aside bleiben
+     Zellen des Rasters von body. */
+  #live { display: contents; }
 {{block "stil" .}}{{end}}
 </style>
 
-<body hx-ext="sse" sse-connect="/events?seit={{.Stamp}}">
+<body hx-ext="sse">
 <nav class="leiste">
   <a class="projekt" href="/board" title="{{.Root}}">{{.Brand}}</a>
   <a class="punkt-nav{{if eq .Nav "board"}} on{{end}}" href="/board" title="Board" aria-label="Board">▦</a>
@@ -99,6 +108,7 @@
   <span class="trenner"></span>
   <a class="punkt-nav{{if eq .Nav "einstellungen"}} on{{end}}" href="/einstellungen" title="Einrichten" aria-label="Einrichten">⚙</a>
 </nav>
+<div id="live" sse-connect="/events?seit={{.Stamp}}">
 <main id="inhalt"{{if .Live}}
       hx-get="{{.Pfad}}" hx-select="#inhalt" hx-target="this" hx-swap="outerHTML"
       hx-trigger="sse:log[darfAktualisieren()]"{{end}}>
@@ -106,9 +116,10 @@
 {{end}}
 
 {{define "fuss"}}
-<div id="out"></div>
 </main>
 <aside id="probleme" aria-label="Probleme" hx-get="/teil/probleme" hx-trigger="load, sse:log" hx-swap="innerHTML"></aside>
+</div>
+<div id="out"></div>
 <script src="/static/htmx.min.js"></script>
 <script src="/static/sse.js"></script>
 <script>
@@ -120,13 +131,59 @@ function darfAktualisieren() {
   for (const f of felder) {
     if (f === document.activeElement) return false;
     if (f.tagName === 'SELECT') {
-      for (const o of f.options) if (o.selected !== o.defaultSelected) return false;
+      if (f.multiple) {
+        for (const o of f.options) if (o.selected !== o.defaultSelected) return false;
+      } else if (f.options.length && f.selectedIndex !== vorgewaehlt(f)) return false;
     } else if (f.type === 'checkbox' || f.type === 'radio') {
       if (f.checked !== f.defaultChecked) return false;
     } else if (f.value !== f.defaultValue) return false;
   }
   return true;
 }
+// vorgewaehlt ist der Index, auf dem eine einfache Auswahl ohne Zutun steht:
+// die Option mit selected im Markup, sonst die erste. Steht keine im Markup
+// (etwa ?role=unbekannt), zeigt der Browser die erste — das ist keine Änderung.
+function vorgewaehlt(sel) {
+  let i = 0;
+  for (const o of sel.options) if (o.defaultSelected) i = o.index;
+  return i;
+}
+// Ein Tab hält eine Verbindung, und ein Browser erlaubt je Host nur sechs.
+// Deshalb ist der Strom zu, solange der Tab verborgen ist, und geht beim
+// Zurückkommen mit dem zuletzt gesehenen Stand wieder auf: der Server meldet
+// dann genau einmal, was seither geschah (ADR 0027).
+//
+// Die Erweiterung legt jede Quelle über htmx.createEventSource an; darüber
+// merken wir uns die aktuelle, um sie schließen zu können. Wird eine Quelle
+// angelegt, während der Tab verborgen ist (Tab im Hintergrund geöffnet,
+// Wiederverbindung nach Fehler), geht sie gleich wieder zu.
+let quelle = null, zuletzt = '{{.Stamp}}', runde = 0;
+const neueQuelle = htmx.createEventSource;
+htmx.createEventSource = function(url) {
+  quelle = neueQuelle(url);
+  if (document.visibilityState === 'hidden') quelle.close();
+  return quelle;
+};
+// Der Stand ist die id des jüngsten log-Ereignisses.
+document.addEventListener('htmx:sseMessage', function(e) {
+  if (e.detail && e.detail.type === 'log' && e.detail.lastEventId) zuletzt = e.detail.lastEventId;
+});
+document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'hidden') {
+    if (quelle) quelle.close();
+    return;
+  }
+  if (quelle && quelle.readyState !== EventSource.CLOSED) return;
+  // htmx verarbeitet ein Element nur neu, wenn sich seine Attribute ändern.
+  // Die Runde ändert sie am Umschlag (neue Quelle) und an allem, was auf
+  // sse: hört (neue Anmeldung an der neuen Quelle; die alte ist zu).
+  const live = document.getElementById('live');
+  runde++;
+  live.setAttribute('sse-connect', '/events?seit=' + encodeURIComponent(zuletzt));
+  live.setAttribute('data-runde', runde);
+  for (const el of live.querySelectorAll('[hx-trigger*="sse:"]')) el.setAttribute('data-runde', runde);
+  htmx.process(live);
+});
 // Jeder Knopf ruft eine Route auf, die aus der Registry entstanden ist.
 // Die Seite kennt keinen Schreibpfad an der Registry vorbei.
 async function post(route, body) {
