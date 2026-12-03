@@ -17,8 +17,13 @@ entscheiden.
 ### 1. Eine dritte Regel: Werte überschreiben
 
 **Die speziellere Ebene gewinnt.** Für `model` ist die Reihenfolge Board,
-Gewerk, Spalte, Rolle — die Rolle sticht. Die Aufgabe als letzte Ebene folgt
-mit Plan 3, wenn das Task-Schema sie trägt.
+Gewerk, Spalte, Rolle, Aufgabe — die Aufgabe sticht. Sie sagt es mit `model` in
+ihrem Frontmatter; leer heißt, sie sagt nichts, und die Kaskade darüber
+entscheidet wie bisher. `ModelFor(role, state, taskModel)` nimmt den Wert der
+Aufgabe als dritten Parameter, und die Herkunft heißt dann `aufgabe`.
+
+Die Aufgaben-Ebene gilt nur für Werte. Die Rechte-Kaskade (`Access`) bleibt
+unberührt.
 
 ### 2. Invariante 5 bleibt unberührt
 
@@ -35,6 +40,12 @@ die eine Spalte aufweitet, oder ein Modell, das niemand wählen kann.
 | `model`, `ask` | Board → Gewerk → Spalte → Rolle → Aufgabe |
 | `retries` | Projekt → Sprint → Spalte → Aufgabe |
 | `budget`, `parallel` | Projekt → Sprint |
+
+`retries` gilt mit Vorrang Aufgabe vor Spalte vor Sprint vor Projekt vor dem
+Standard 3; `parallel` Sprint vor Projekt vor 1; `budget` Sprint vor Projekt, und
+ohne Angabe gibt es kein Limit. Die Werte des Projekts stehen in `sprint:` der
+Config, die der Spalte in `states.<name>.retries`. Beim Laden gilt: `retries` und
+`parallel` mindestens 1, `budget` größer als 0.
 
 Nicht jeder Wert nimmt jede Ebene. Ein Teil-Limit je Spalte hat bei `budget`
 keine Bedeutung, `parallel` je Aufgabe ebenso wenig. Welche Ebenen ein Wert
@@ -61,6 +72,15 @@ und Benutztes dürfen auseinanderfallen, und genau das soll sichtbar bleiben.
 erwartet es `pi.sh`. Pi meldet Anbieter und Modell getrennt; ein Aufruf passt
 zum Vorgesehenen, wenn es dem Modell oder `anbieter/modell` entspricht. Sonst
 schlüge die Abweichungswarnung bei richtig eingestellten Läufen an.
+
+### 6. Kein Versionssprung für `model` und `retries` an der Aufgabe (R-A)
+
+Die neuen optionalen Frontmatter-Felder `model` und `retries` heben die
+Schema-Version der Aufgabe nicht an (`schema` bleibt 1). Sie sind additiv: alte
+Dateien bleiben gültig, und eine Aufgabe ohne beide Felder lädt wie bisher.
+Ältere Programmversionen lehnen die Felder ab, wie sie jedes neue Systemfeld
+ablehnen — die strenge Prüfung auf unbekannte Felder (Invariante 1) bleibt
+dafür die Regel, kein Versionssprung ist nötig.
 
 ## Folgen
 

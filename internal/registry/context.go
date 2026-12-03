@@ -11,6 +11,16 @@ import (
 	"github.com/meander-ai/gewerk/internal/task"
 )
 
+// taskModelOf liest `model` aus der Task-Datei. Fehlt die Datei oder lässt
+// sie sich nicht lesen, sagt die Aufgabe nichts: "".
+func taskModelOf(c *Ctx, id string) string {
+	tk, err := task.Find(c.Project.TasksDir(), id)
+	if err != nil {
+		return ""
+	}
+	return tk.Model
+}
+
 // ContextView ist die Antwort von `context`.
 type ContextView struct {
 	Task  string `json:"task"`

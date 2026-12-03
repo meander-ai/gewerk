@@ -324,6 +324,7 @@
         "additionalProperties": false,
         "properties": {
           "model": {"type": "string", "description": "vorgesehenes Modell; die speziellere Ebene gewinnt (ADR 0026)"},
+          "retries": {"type": "integer", "minimum": 1, "description": "Versuche je Aufgabe in dieser Spalte; die Aufgabe selbst geht vor (ADR 0026)"},
           "readonly": {
             "type": "boolean",
             "default": false,
@@ -508,6 +509,16 @@
             "items": { "type": "string", "minLength": 1 }
           }
         }
+      }
+    },
+    "sprint": {
+      "type": "object",
+      "description": "Vorgaben für Sprint-Läufe im ganzen Projekt. Eine Sprint-Datei überschreibt sie (ADR 0026).",
+      "additionalProperties": false,
+      "properties": {
+        "retries": {"type": "integer", "minimum": 1, "description": "Versuche je Aufgabe; ohne Angabe 3."},
+        "budget": {"type": "number", "exclusiveMinimum": 0, "description": "Obergrenze der Kosten je Sprint, in der Währung der Preistabelle; ohne Angabe kein Limit."},
+        "parallel": {"type": "integer", "minimum": 1, "description": "Aufgaben, die zugleich laufen; ohne Angabe 1."}
       }
     },
     "gewerke": {

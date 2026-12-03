@@ -238,21 +238,117 @@ func checkBrief(where, path string) error {
 // ModelChoice ist das vorgesehene Modell und woher es stammt.
 type ModelChoice struct {
 	Model string `json:"model,omitempty"`
-	Level string `json:"level,omitempty"` // LevelBoard | LevelGewerk | LevelState | LevelRole; leer, wenn nirgends gesetzt
+	Level string `json:"level,omitempty"` // LevelBoard | LevelGewerk | LevelState | LevelRole | LevelTask; leer, wenn nirgends gesetzt
 	From  string `json:"from,omitempty"`  // Name des Gewerks/der Spalte/der Rolle
+}
+
+// Standardwerte der Sprint-Läufe, wo weder Projekt noch Sprint etwas sagen.
+const DefaultRetries, DefaultParallel = 3, 1
+
+// Ebenen, die nur Sprint-Werte kennen. Die übrigen Namen stehen oben.
+const (
+	LevelSprint  = "sprint"
+	LevelProject = "projekt"
+	LevelDefault = "standard"
+)
+
+// SprintDefaults sind die Werte für Sprint-Läufe auf Projektebene.
+type SprintDefaults struct {
+	Retries  *int     `json:"retries,omitempty"`  // nil → 3
+	Budget   *float64 `json:"budget,omitempty"`   // nil → kein Limit; in der Währung der Preistabelle
+	Parallel *int     `json:"parallel,omitempty"` // nil → 1
+}
+
+// validateSprint prüft die Werte, die beim Laden feststehen: Versuche und
+// Parallelität mindestens 1, ein gesetztes Budget größer als 0.
+func (c *Config) validateSprint() error {
+	if err := CheckSprintValues(c.Sprint.Retries, c.Sprint.Parallel, c.Sprint.Budget); err != nil {
+		return fmt.Errorf("sprint: %w", err)
+	}
+	for _, name := range sortedKeys(c.States) {
+		if r := c.States[name].Retries; r != nil && *r < 1 {
+			return fmt.Errorf("states.%s: retries muss mindestens 1 sein (ist %d)", name, *r)
+		}
+	}
+	return nil
+}
+
+// CheckSprintValues prüft dieselben Grenzen für Config und Sprint-Datei.
+func CheckSprintValues(retries, parallel *int, budget *float64) error {
+	if retries != nil && *retries < 1 {
+		return fmt.Errorf("retries muss mindestens 1 sein (ist %d)", *retries)
+	}
+	if parallel != nil && *parallel < 1 {
+		return fmt.Errorf("parallel muss mindestens 1 sein (ist %d)", *parallel)
+	}
+	if budget != nil && !(*budget > 0) {
+		return fmt.Errorf("budget muss größer als 0 sein (ist %v)", *budget)
+	}
+	return nil
+}
+
+// RetriesFor löst die Zahl der Versuche auf: Aufgabe vor Spalte vor Sprint
+// vor Projekt vor dem Standard. Die zweite Antwort nennt die Ebene.
+func (c *Config) RetriesFor(sprintRetries *int, state string, taskRetries *int) (n int, level string) {
+	if taskRetries != nil {
+		return *taskRetries, LevelTask
+	}
+	if st, ok := c.States[state]; ok && st.Retries != nil {
+		return *st.Retries, LevelState
+	}
+	if sprintRetries != nil {
+		return *sprintRetries, LevelSprint
+	}
+	if c.Sprint.Retries != nil {
+		return *c.Sprint.Retries, LevelProject
+	}
+	return DefaultRetries, LevelDefault
+}
+
+// ParallelFor löst die Parallelität auf: Sprint vor Projekt vor 1, mindestens 1.
+func (c *Config) ParallelFor(sprintParallel *int) int {
+	n := DefaultParallel
+	switch {
+	case sprintParallel != nil:
+		n = *sprintParallel
+	case c.Sprint.Parallel != nil:
+		n = *c.Sprint.Parallel
+	}
+	if n < 1 {
+		n = 1
+	}
+	return n
+}
+
+// BudgetFor löst das Budget auf: Sprint vor Projekt; set ist false ohne Limit.
+func (c *Config) BudgetFor(sprintBudget *float64) (budget float64, set bool) {
+	if sprintBudget != nil {
+		return *sprintBudget, true
+	}
+	if c.Sprint.Budget != nil {
+		return *c.Sprint.Budget, true
+	}
+	return 0, false
 }
 
 // ModelFor löst das vorgesehene Modell auf.
 //
 // Hier gilt eine andere Regel als bei den Rechten: **die speziellere Ebene
-// gewinnt** — Rolle vor Spalte vor Gewerk vor Board. Ein Modell ist ein Wert,
+// gewinnt** — Aufgabe vor Rolle vor Spalte vor Gewerk vor Board. Ein Modell ist ein Wert,
 // kein Recht; Schnittmengen gäbe es nicht, und „enger" hätte keine Bedeutung.
 // Invariante 5 betrifft nur Berechtigungen. Siehe ADR 0026.
 //
 // Nur Gewerke können sich widersprechen, denn nur dort kann mehr als eine
 // Ebene-Angabe zugleich gelten. Das ist ein Fehler, kein stiller Gewinner —
 // aber nur, wenn keine speziellere Ebene entscheidet.
-func (c *Config) ModelFor(role, state string) (ModelChoice, error) {
+//
+// taskModel ist `model` aus dem Frontmatter der Aufgabe; leer heißt, die
+// Aufgabe sagt nichts. Die Aufgabe ist die speziellste Ebene und gewinnt vor
+// allem.
+func (c *Config) ModelFor(role, state, taskModel string) (ModelChoice, error) {
+	if taskModel != "" {
+		return ModelChoice{Model: taskModel, Level: LevelTask}, nil
+	}
 	if r, ok := c.Roles[role]; ok && r.Model != "" {
 		return ModelChoice{Model: r.Model, Level: LevelRole, From: role}, nil
 	}

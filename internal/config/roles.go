@@ -41,6 +41,8 @@ type StateScope struct {
 	Brief string `json:"brief,omitempty"`
 	// Model ist das vorgesehene Modell in dieser Spalte (ADR 0026).
 	Model string `json:"model,omitempty"`
+	// Retries ist die Zahl der Versuche je Aufgabe in dieser Spalte (ADR 0026).
+	Retries *int `json:"retries,omitempty"`
 }
 
 // LayerSpec ist ein Baustein des gerenderten Kontexts (§4.7).

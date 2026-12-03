@@ -42,7 +42,7 @@ func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
 		return nil, err
 	}
 	allowed := cfg.AllowedNext(b.State)
-	mc, err := cfg.ModelFor(roleName, b.State)
+	mc, err := cfg.ModelFor(roleName, b.State, b.Task.Model)
 	if err != nil {
 		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error(),
 			Hint: "`model` an Gewerk, Spalte oder Rolle eindeutig setzen (ADR 0026)"}

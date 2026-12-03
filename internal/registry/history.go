@@ -284,7 +284,7 @@ func runShow(c *Ctx, run string) (*RunView, error) {
 		return nil, &engine.Error{Code: engine.CodeInternal, Message: fmt.Sprintf("lauf %q ist nicht im Log", run)}
 	}
 
-	if mc, err := c.Project.Config.ModelFor(v.Role, v.State); err == nil && v.Planned.Model != "" && mc.Model == v.Planned.Model {
+	if mc, err := c.Project.Config.ModelFor(v.Role, v.State, taskModelOf(c, v.Task)); err == nil && v.Planned.Model != "" && mc.Model == v.Planned.Model {
 		v.Planned = mc
 	}
 	if v.Planned.Model != "" {

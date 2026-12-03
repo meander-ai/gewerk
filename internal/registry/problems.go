@@ -213,7 +213,9 @@ func problems(c *Ctx) (*ProblemsView, error) {
 			if !cfg.RoleActsIn(state, role) {
 				continue
 			}
-			if _, err := cfg.ModelFor(role, state); err != nil {
+			// Je Rolle und Spalte, ohne Aufgabe: das Modell einer Aufgabe
+			// entscheidet über jeden Widerspruch darunter.
+			if _, err := cfg.ModelFor(role, state, ""); err != nil {
 				out = append(out, Problem{Kind: ProblemModelConflict, Severity: severityModelConflict,
 					Role: role, State: state, Count: 1, Summary: err.Error()})
 			}

@@ -33,7 +33,7 @@ func judgeRun(p *engine.Project, call engine.JudgeCall) (*engine.RunResult, erro
 	}
 
 	// Das Modell kommt aus derselben Kaskade wie bei `gewerk run` (ADR 0026).
-	mc, err := cfg.ModelFor(call.Role, call.State)
+	mc, err := cfg.ModelFor(call.Role, call.State, taskModelOf(c, call.Task))
 	if err != nil {
 		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error(),
 			Hint: "`model` an Gewerk, Spalte oder Rolle eindeutig setzen (ADR 0026)"}

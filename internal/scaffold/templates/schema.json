@@ -27,6 +27,15 @@
       "description": "Toolsets, die für diese eine Aufgabe gelten. Verengt nur — die unterste Ebene der Werkzeug-Kaskade (ADR 0018).",
       "items": { "type": "string" }
     },
+    "model": {
+      "type": "string",
+      "description": "Vorgesehenes Modell für diese eine Aufgabe. Die unterste Ebene der Kaskade und die speziellste: sie gewinnt vor Rolle, Spalte, Gewerk und Board (ADR 0026). Additiv, kein Versionssprung."
+    },
+    "retries": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Versuche für diese Aufgabe in einem Sprint-Lauf. Aufgabe vor Spalte vor Sprint vor Projekt (ADR 0026). Additiv, kein Versionssprung."
+    },
     "kb": {
       "type": "array",
       "items": { "type": "string" },

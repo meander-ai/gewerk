@@ -242,7 +242,7 @@ func TestModellSpeziellereEbeneGewinnt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			mc, err := c.ModelFor(tc.role, tc.state)
+			mc, err := c.ModelFor(tc.role, tc.state, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -263,7 +263,7 @@ func TestModellZweiGewerkeWidersprechen(t *testing.T) {
   },
   "roles": {"setzer": {"commands": ["next"]}}
 }`)
-	_, err := c.ModelFor("setzer", "review")
+	_, err := c.ModelFor("setzer", "review", "")
 	if err == nil || !strings.Contains(err.Error(), "mehrdeutig") {
 		t.Fatal(err)
 	}
@@ -271,8 +271,119 @@ func TestModellZweiGewerkeWidersprechen(t *testing.T) {
 
 func TestModellNirgendsGesetzt(t *testing.T) {
 	c := laden(t, kaskade)
-	mc, err := c.ModelFor("lektor", "entwurf")
+	mc, err := c.ModelFor("lektor", "entwurf", "")
 	if err != nil || mc.Model != "" || mc.Level != "" {
 		t.Fatal(mc, err)
+	}
+}
+
+func TestModellAufgabeGewinnt(t *testing.T) {
+	c := laden(t, modellConfig)
+	mc, err := c.ModelFor("lektor", "entwurf", "m-aufgabe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mc.Model != "m-aufgabe" || mc.Level != LevelTask {
+		t.Fatalf("got %+v", mc)
+	}
+}
+
+func TestModellAufgabeLeerAendertNichts(t *testing.T) {
+	c := laden(t, modellConfig)
+	for _, tc := range []struct{ role, state string }{
+		{"lektor", "entwurf"}, {"setzer", "entwurf"}, {"setzer", "review"}, {"setzer", "backlog"},
+	} {
+		a, err := c.ModelFor(tc.role, tc.state, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.Level == LevelTask || a.Model == "" {
+			t.Fatalf("%v: %+v", tc, a)
+		}
+	}
+}
+
+const sprintConfig = `{
+  "board": {"states": ["backlog", "entwurf", "done"]},
+  "transitions": [{"from": "backlog", "to": "entwurf"}, {"from": "entwurf", "to": "done"}],
+  "roles": {"setzer": {"commands": ["next"]}},
+  %s
+}`
+
+func TestRetriesKaskade(t *testing.T) {
+	c := laden(t, strings.Replace(sprintConfig, "%s",
+		`"states": {"entwurf": {"retries": 5}}, "sprint": {"retries": 4, "budget": 12.5, "parallel": 2}`, 1))
+	one, seven := 1, 7
+	cases := []struct {
+		name   string
+		sprint *int
+		state  string
+		task   *int
+		want   int
+		level  string
+	}{
+		{"aufgabe", &one, "entwurf", &seven, 7, LevelTask},
+		{"spalte", &one, "entwurf", nil, 5, LevelState},
+		{"sprint", &one, "backlog", nil, 1, "sprint"},
+		{"projekt", nil, "backlog", nil, 4, "projekt"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			n, level := c.RetriesFor(tc.sprint, tc.state, tc.task)
+			if n != tc.want || level != tc.level {
+				t.Fatalf("got %d %q", n, level)
+			}
+		})
+	}
+	d := laden(t, strings.Replace(sprintConfig, "%s", `"version": 1`, 1))
+	if n, level := d.RetriesFor(nil, "entwurf", nil); n != DefaultRetries || level != "standard" {
+		t.Fatalf("got %d %q", n, level)
+	}
+}
+
+func TestRetriesNullIstUngueltig(t *testing.T) {
+	for _, extra := range []string{`"sprint": {"retries": 0}`, `"states": {"entwurf": {"retries": 0}}`} {
+		_, err := Load(write(t, strings.Replace(sprintConfig, "%s", extra, 1)))
+		if err == nil || !strings.Contains(err.Error(), "retries muss mindestens 1 sein") {
+			t.Fatalf("%s: %v", extra, err)
+		}
+	}
+}
+
+func TestParallelMindestensEins(t *testing.T) {
+	for _, v := range []string{"0", "-2"} {
+		_, err := Load(write(t, strings.Replace(sprintConfig, "%s", `"sprint": {"parallel": `+v+`}`, 1)))
+		if err == nil || !strings.Contains(err.Error(), "parallel muss mindestens 1 sein") {
+			t.Fatalf("%s: %v", v, err)
+		}
+	}
+	d := laden(t, strings.Replace(sprintConfig, "%s", `"version": 1`, 1))
+	if d.ParallelFor(nil) != DefaultParallel {
+		t.Fatal(d.ParallelFor(nil))
+	}
+	three := 3
+	if d.ParallelFor(&three) != 3 {
+		t.Fatal("sprint")
+	}
+}
+
+func TestBudgetKaskade(t *testing.T) {
+	c := laden(t, strings.Replace(sprintConfig, "%s", `"sprint": {"budget": 12.5}`, 1))
+	if b, ok := c.BudgetFor(nil); !ok || b != 12.5 {
+		t.Fatal(b, ok)
+	}
+	s := 3.0
+	if b, ok := c.BudgetFor(&s); !ok || b != 3 {
+		t.Fatal(b, ok)
+	}
+	d := laden(t, strings.Replace(sprintConfig, "%s", `"version": 1`, 1))
+	if _, ok := d.BudgetFor(nil); ok {
+		t.Fatal("kein Limit erwartet")
+	}
+	for _, v := range []string{"0", "-1"} {
+		_, err := Load(write(t, strings.Replace(sprintConfig, "%s", `"sprint": {"budget": `+v+`}`, 1)))
+		if err == nil || !strings.Contains(err.Error(), "budget muss größer als 0 sein") {
+			t.Fatalf("%s: %v", v, err)
+		}
 	}
 }
