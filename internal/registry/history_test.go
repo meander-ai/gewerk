@@ -8,16 +8,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/pricing"
 	"github.com/meander-ai/gewerk/internal/runner"
 	"github.com/meander-ai/gewerk/internal/scaffold"
 )
 
 const histReport = `{"usage":[{"model":"m-benutzt","provider":"p","api":"a1","input":10,"output":5}]}`
 
-// histProject legt eine Aufgabe an, lässt einen Lauf über sie laufen und
-// zieht sie weiter. Der Lauf meldet ein anderes Modell als vorgesehen.
-func histProject(t *testing.T) (*Ctx, string) {
+// histOpen legt ein Projekt mit der Aufgabe 1 an.
+func histOpen(t *testing.T) *Ctx {
 	t.Helper()
 	root := t.TempDir()
 	if _, err := scaffold.Init(root); err != nil {
@@ -30,27 +32,42 @@ func histProject(t *testing.T) (*Ctx, string) {
 	if _, err := p.Create("1", "Probe", engine.Human()); err != nil {
 		t.Fatal(err)
 	}
+	return &Ctx{Root: root, Project: p, Actor: engine.Human(), Now: time.Now}
+}
+
+// histRun lässt ein Shell-Skript als Runner über die Aufgabe laufen.
+func histRun(t *testing.T, c *Ctx, task, id, model, body string) error {
+	t.Helper()
 	script := filepath.Join(t.TempDir(), "r.sh")
-	body := "printf '%s\\n' '{\"kind\":\"message\",\"role\":\"user\",\"text\":\"hallo\"}' > \"$GEWERK_TRANSCRIPT\"\n" +
-		"printf '%s' '" + histReport + "'\n"
 	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	state := p.Config.Board.Start
-	res, err := p.ExecuteRun(runner.Spec{Name: "probe", Command: "sh " + script, Timeout: 10 * time.Second},
-		runner.Request{Task: "1", Role: "dev", State: state, Context: "# Rolle: dev\n", Model: "m-vorgesehen"},
-		engine.Human())
-	if err != nil {
+	_, err := c.Project.ExecuteRun(runner.Spec{Name: "probe", Command: "sh " + script, Timeout: 10 * time.Second},
+		runner.Request{Run: id, Task: task, Role: "dev", State: c.Project.Config.Board.Start,
+			Context: "# Rolle: dev\n", Model: model}, engine.Human())
+	return err
+}
+
+// histOK ist ein Runner, der einen Bericht ausgibt und einen Verlauf schreibt.
+const histOK = "printf '%s\\n' '{\"kind\":\"message\",\"role\":\"user\",\"text\":\"hallo\"}' > \"$GEWERK_TRANSCRIPT\"\n" +
+	"printf '%s' '" + histReport + "'\n"
+
+// histProject legt eine Aufgabe an, lässt einen Lauf über sie laufen und
+// zieht sie weiter. Der Lauf meldet ein anderes Modell als vorgesehen.
+func histProject(t *testing.T) (*Ctx, string) {
+	t.Helper()
+	c := histOpen(t)
+	if err := histRun(t, c, "1", "a1", "m-vorgesehen", histOK); err != nil {
 		t.Fatal(err)
 	}
-	next := p.Config.AllowedNext(state)
+	next := c.Project.Config.AllowedNext(c.Project.Config.Board.Start)
 	if len(next) == 0 {
 		t.Fatal("kein Zug möglich")
 	}
-	if _, err := p.Move("1", next[0], "", engine.Human()); err != nil {
+	if _, err := c.Project.Move("1", next[0], "", engine.Human()); err != nil {
 		t.Fatal(err)
 	}
-	return &Ctx{Root: root, Project: p, Actor: engine.Human(), Now: time.Now}, res.Run
+	return c, "a1"
 }
 
 func runShowOf(t *testing.T, c *Ctx, run string) *RunView {
@@ -146,5 +163,147 @@ func TestRunShowZeigtAblehnungenDesKaefigs(t *testing.T) {
 	last := h.Entries[len(h.Entries)-1]
 	if last.Kind != "denied" || !last.Failed || last.Run != run {
 		t.Fatalf("%+v", last)
+	}
+}
+
+func TestRunShowAbgeschnittenerVerlauf(t *testing.T) {
+	c := histOpen(t)
+	body := "printf '%s\\n' '{\"kind\":\"message\",\"role\":\"user\",\"text\":\"hallo\"}' > \"$GEWERK_TRANSCRIPT\"\n" +
+		"printf '{\"kind\":\"mess' >> \"$GEWERK_TRANSCRIPT\"\n" +
+		"printf '%s' '" + histReport + "'\n"
+	if err := histRun(t, c, "1", "b1", "", body); err != nil {
+		t.Fatal(err)
+	}
+	v := runShowOf(t, c, "b1")
+	if v.TranscriptState != "unvollständig" || len(v.Transcript) != 1 {
+		t.Fatalf("%s %+v", v.TranscriptState, v.Transcript)
+	}
+}
+
+func TestRunShowVerlaufIstEinVerzeichnis(t *testing.T) {
+	c, run := histProject(t)
+	dir, _ := engine.RunDir(c.Root, run)
+	tp := filepath.Join(dir, engine.TranscriptFileName)
+	if err := os.Remove(tp); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(tp, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	v, err := runShow(c, run)
+	if err != nil {
+		t.Fatalf("Lesefehler darf den Lauf nicht kosten: %v", err)
+	}
+	if v.TranscriptState != "unvollständig" {
+		t.Fatal(v.TranscriptState)
+	}
+}
+
+func TestHistoryGescheiterterLauf(t *testing.T) {
+	c := histOpen(t)
+	if err := histRun(t, c, "1", "c1", "", "echo kaputt >&2\nexit 3\n"); err == nil {
+		t.Fatal("Fehler erwartet")
+	}
+	h, _ := taskHistory(c, "1")
+	var runs []HistoryEntry
+	for _, e := range h.Entries {
+		if e.Kind == "run" {
+			runs = append(runs, e)
+		}
+	}
+	v := runShowOf(t, c, "c1")
+	if len(runs) != 1 || !runs[0].Failed || v.Error == "" ||
+		!strings.Contains(runs[0].Summary, firstLineOf(v.Error)) {
+		t.Fatalf("%+v / %q", runs, v.Error)
+	}
+}
+
+func TestHistoryZweiLaeufeUndFremdeAufgabe(t *testing.T) {
+	c := histOpen(t)
+	if _, err := c.Project.Create("2", "Fremd", engine.Human()); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []struct{ task, id string }{{"1", "d1"}, {"2", "d9"}, {"1", "d2"}} {
+		if err := histRun(t, c, r.task, r.id, "", histOK); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h, _ := taskHistory(c, "1")
+	var ids []string
+	for _, e := range h.Entries {
+		if e.Kind == "run" {
+			ids = append(ids, e.Run)
+		}
+	}
+	if !reflect.DeepEqual(ids, []string{"d1", "d2"}) || len(h.Entries) != 3 {
+		t.Fatalf("%v %+v", ids, h.Entries)
+	}
+}
+
+func TestRunShowPlanEbeneAusDerConfig(t *testing.T) {
+	c := histOpen(t)
+	if c.Project.Config.Roles == nil {
+		c.Project.Config.Roles = map[string]config.Role{}
+	}
+	r := c.Project.Config.Roles["dev"]
+	r.Model = "m-rolle"
+	c.Project.Config.Roles["dev"] = r
+	if err := histRun(t, c, "1", "e1", "m-rolle", histOK); err != nil {
+		t.Fatal(err)
+	}
+	if err := histRun(t, c, "1", "e2", "m-alt", histOK); err != nil {
+		t.Fatal(err)
+	}
+	if v := runShowOf(t, c, "e1"); v.Planned.Model != "m-rolle" || v.Planned.Level != config.LevelRole || v.Planned.From != "dev" {
+		t.Fatalf("%+v", v.Planned)
+	}
+	// Die Config hat sich seither geändert: Ebene und Herkunft bleiben leer.
+	if v := runShowOf(t, c, "e2"); v.Planned.Model != "m-alt" || v.Planned.Level != "" || v.Planned.From != "" {
+		t.Fatalf("%+v", v.Planned)
+	}
+}
+
+func TestRunShowKostenUnbekanntOhnePreissatz(t *testing.T) {
+	c, run := histProject(t)
+	// Ohne Preistabelle ist nichts bekannt.
+	if v := runShowOf(t, c, run); v.CostKnown {
+		t.Fatalf("%+v", v)
+	}
+	tbl := `{"version":"t","currency":"EUR","per":1000000,"models":{"m-anders":{"input":1,"output":1}}}`
+	if err := os.WriteFile(pricing.Path(c.Root), []byte(tbl), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v := runShowOf(t, c, run); v.CostKnown {
+		t.Fatalf("Modell ohne Satz: %+v", v)
+	}
+	tbl = `{"version":"t","currency":"EUR","per":1000000,"models":{"m-benutzt":{"input":1,"output":1}}}`
+	if err := os.WriteFile(pricing.Path(c.Root), []byte(tbl), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v := runShowOf(t, c, run); !v.CostKnown || v.Cost <= 0 {
+		t.Fatalf("mit Satz: %+v", v)
+	}
+}
+
+// Ein Lauf ohne run_finished (Absturz, noch aktiv): OK=false, Finished leer;
+// in der Zeitleiste nicht Failed, aber als offen gekennzeichnet.
+func TestLaufOhneEndeWirdAngezeigt(t *testing.T) {
+	c := histOpen(t)
+	_, err := c.Project.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "doing", "runner": "probe", "actor": "human"},
+		[]event.Rel{{Object: event.RunObj("f1"), Qualifier: "subject"},
+			{Object: event.TaskObj("1"), Qualifier: "works_on"},
+			{Object: event.RoleObj("dev"), Qualifier: "acting_as"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := runShowOf(t, c, "f1")
+	if v.OK || v.Finished != "" || v.Started == "" {
+		t.Fatalf("%+v", v)
+	}
+	h, _ := taskHistory(c, "1")
+	e := h.Entries[len(h.Entries)-1]
+	if e.Kind != "run" || e.Failed || !strings.Contains(e.Summary, "unterbrochen") {
+		t.Fatalf("%+v", e)
 	}
 }

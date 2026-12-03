@@ -128,6 +128,7 @@ func taskHistory(c *Ctx, id string) (*HistoryView, error) {
 	}
 	v := &HistoryView{Task: id, Entries: []HistoryEntry{}}
 	runIdx := map[string]int{}
+	finished := map[string]bool{}
 	obj := event.TaskObj(id)
 	for _, e := range evs {
 		if !relatedTo(e, obj) {
@@ -178,6 +179,7 @@ func taskHistory(c *Ctx, id string) (*HistoryView, error) {
 				en.At = e.Time
 				en.Summary = fmt.Sprintf("Lauf %s in %s (%s)", attrStr(e, "role"), attrStr(e, "state"), attrStr(e, "runner"))
 			} else {
+				finished[run] = true
 				if ok, _ := e.Attrs["ok"].(bool); !ok {
 					en.Failed = true
 					if m := attrStr(e, "error"); m != "" {
@@ -188,6 +190,13 @@ func taskHistory(c *Ctx, id string) (*HistoryView, error) {
 					en.Summary = fmt.Sprintf("Lauf %s (%s)", attrStr(e, "role"), attrStr(e, "runner"))
 				}
 			}
+		}
+	}
+	// Ein Lauf ohne run_finished läuft noch oder wurde unterbrochen. Das ist
+	// kein Fehlschlag, den das Log belegt, also nicht Failed.
+	for run, i := range runIdx {
+		if !finished[run] {
+			v.Entries[i].Summary += " — läuft noch oder wurde unterbrochen"
 		}
 	}
 	return v, nil
@@ -326,7 +335,7 @@ func runShowHuman(v any) string {
 	r := v.(*RunView)
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s  task %s, %s in %s (%s)\n", r.Run, r.Task, r.Role, r.State, r.Runner)
-	status := "läuft"
+	status := "läuft noch oder wurde unterbrochen"
 	switch {
 	case r.Finished != "" && r.OK:
 		status = "ok"
