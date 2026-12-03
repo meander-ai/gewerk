@@ -43,7 +43,7 @@
     {{if .Lauf}}
       {{with .Lauf}}
       <div class="kopf"><strong>{{.Role}}</strong> · {{.Runner}} · {{$.Dauer}} ·
-        {{if .CostKnown}}${{printf "%.4f" .Cost}}{{else}}<span class="rot">Kosten unbekannt: Preissatz fehlt</span>{{end}}
+        {{if .CostKnown}}Kosten {{printf "%.4f" .Cost}}{{else}}<span class="rot">Kosten unbekannt: Preissatz fehlt</span>{{end}}
         {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
       </div>
       <div class="modell{{if .Mismatch}} mismatch{{end}}">
@@ -53,7 +53,7 @@
         {{if .Mismatch}}<span class="rot"> — benutzt wurde nicht das Vorgesehene: {{range $i, $m := .Mismatch}}{{if $i}}, {{end}}{{$m}}{{end}}</span>{{end}}
       </div>
       <details>
-        <summary>Kontext ({{.ContextState}})</summary>
+        <summary{{if eq .ContextState "verändert"}} class="rot"{{end}}>Kontext ({{.ContextState}}){{if eq .ContextState "verändert"}} — die Datei weicht vom aufgezeichneten Hash ab{{end}}</summary>
         {{if .Context}}<pre>{{.Context}}</pre>{{end}}
       </details>
 

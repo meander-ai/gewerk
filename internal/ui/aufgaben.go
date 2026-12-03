@@ -48,6 +48,7 @@ type aufgabenData struct {
 	Lauf    *registry.RunView
 	LaufID  string
 	Dauer   string
+	Laeufe  int
 
 	Roles   []string
 	Role    string
@@ -161,6 +162,11 @@ func (s *Server) verlauf(ctx *registry.Ctx, d *aufgabenData, lauf string) {
 		return
 	}
 	d.History = hv
+	for _, e := range hv.Entries {
+		if e.Kind == "run" {
+			d.Laeufe++
+		}
+	}
 	if lauf == "" {
 		for _, e := range hv.Entries {
 			if e.Kind == "run" && e.Run != "" {

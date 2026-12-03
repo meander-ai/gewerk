@@ -56,7 +56,7 @@
         <input id="titel" value="{{.Title}}" data-alt="{{.Title}}" style="width:100%;font-size:1.05rem">
       </div>
       <div class="lage">
-        <code>{{.ID}}</code> · Spalte {{.State}} · <code>{{.Path}}</code>
+        <code>{{.ID}}</code> · Spalte {{.State}}{{if eq .Tab "verlauf"}} · {{.Laeufe}} {{if eq .Laeufe 1}}Lauf{{else}}Läufe{{end}} {{end}} · <code>{{.Path}}</code>
         <span class="zug">
           {{if .CanAdvance}}<button class="adv" onclick="advance()">▸ weiter</button>{{end}}
           {{range .Moves}}<button onclick="move('{{.}}')">{{.}}</button>{{end}}
