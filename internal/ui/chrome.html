@@ -101,7 +101,7 @@
 </nav>
 <main id="inhalt"{{if .Live}}
       hx-get="{{.Pfad}}" hx-select="#inhalt" hx-target="this" hx-swap="outerHTML"
-      hx-trigger="sse:log[!document.activeElement || !document.activeElement.closest('#inhalt form')]"{{end}}>
+      hx-trigger="sse:log[darfAktualisieren()]"{{end}}>
 {{if .Err}}<div class="err">{{.Err}}</div>{{end}}
 {{end}}
 
@@ -112,6 +112,21 @@
 <script src="/static/htmx.min.js"></script>
 <script src="/static/sse.js"></script>
 <script>
+// Eine Live-Aktualisierung darf nie Text ersetzen, der gerade getippt wird oder
+// noch nicht gespeichert ist. Das gilt für jedes Feld im Inhalt, nicht nur für
+// die in einem <form>: Titel und Abschnitte der Aufgabe stehen außerhalb.
+function darfAktualisieren() {
+  const felder = document.querySelectorAll('#inhalt input, #inhalt textarea, #inhalt select');
+  for (const f of felder) {
+    if (f === document.activeElement) return false;
+    if (f.tagName === 'SELECT') {
+      for (const o of f.options) if (o.selected !== o.defaultSelected) return false;
+    } else if (f.type === 'checkbox' || f.type === 'radio') {
+      if (f.checked !== f.defaultChecked) return false;
+    } else if (f.value !== f.defaultValue) return false;
+  }
+  return true;
+}
 // Jeder Knopf ruft eine Route auf, die aus der Registry entstanden ist.
 // Die Seite kennt keinen Schreibpfad an der Registry vorbei.
 async function post(route, body) {

@@ -1302,8 +1302,11 @@ func TestLiveSeitenTragenDenAusloeser(t *testing.T) {
 	}
 	for _, pfad := range []string{"/board", "/", "/aufgabe/1", "/aufgabe/1?lauf=abc&tab=text", "/lauf/", "/probleme"} {
 		m := mainTag(t, seite(t, s, pfad))
-		if !strings.Contains(m, `hx-trigger="sse:log[`) || !strings.Contains(m, "closest('#inhalt form')") {
+		if !strings.Contains(m, `hx-trigger="sse:log[darfAktualisieren()]"`) {
 			t.Errorf("%s: Auslöser fehlt: %s", pfad, m)
+		}
+		if !strings.Contains(seite(t, s, pfad), "function darfAktualisieren") {
+			t.Errorf("%s: Skript definiert darfAktualisieren nicht", pfad)
 		}
 		want := `hx-get="` + strings.ReplaceAll(pfad, "&", "&amp;") + `"`
 		if !strings.Contains(m, want) {

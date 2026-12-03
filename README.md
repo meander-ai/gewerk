@@ -643,7 +643,9 @@ Adresse, die offen ist, mit Query (`?lauf=…&tab=text`). Zwei Ausnahmen: die
 **Einstellungen** bleiben stehen, weil man dort tippt, und solange der Cursor
 in einem Formular des Inhalts steht, wird nichts ausgetauscht — ein
 halbfertiger Text geht nicht verloren. Die Spalte Probleme rechts aktualisiert
-sich davon unabhängig.
+sich davon unabhängig. Eine Seite mit ungespeicherter Eingabe — in einem Feld
+steht Text, der nicht gespeichert ist, oder der Cursor sitzt darin — aktualisiert sich
+erst wieder, wenn gespeichert oder neu geladen ist.
 
 **Aufgaben** ist links eine Liste nach Spalten, rechts die gewählte Aufgabe mit
 drei Reitern. **Verlauf** ist der Standard: links die Zeitleiste der Aufgabe
