@@ -65,6 +65,16 @@ func ParsePiAll(r io.Reader, task string) (usage.Report, []transcript.Entry, err
 			if m.Role != "assistant" {
 				continue
 			}
+			if m.StopReason == "error" {
+				// Der Fehler gehört auch in den Verlauf, sonst fehlt er dort,
+				// wo man den Lauf nachliest.
+				entries = append(entries, transcript.Entry{
+					Kind: transcript.KindMessage, Role: "assistant", Error: true,
+					Text:  pick(strings.TrimSpace(m.ErrorMessage), "Modellaufruf gescheitert, ohne Angabe"),
+					Model: pick(m.ResponseModel, m.Model), Provider: m.Provider, API: m.API,
+					At: m.at(),
+				})
+			}
 			// Pi endet mit Exitcode 0, auch wenn der Modellaufruf scheitert —
 			// aus Pis Sicht lief alles. Der Fehler steht in der Nachricht.
 			// Ihn zu übergehen hieße, einen gescheiterten Lauf als gelungen
@@ -173,12 +183,17 @@ func (m *piMessage) parts() []piPart {
 	return ps
 }
 
+// at liefert den Zeitstempel als RFC 3339, leer wenn Pi keinen nannte.
+func (m *piMessage) at() string {
+	if m.Timestamp <= 0 {
+		return ""
+	}
+	return time.UnixMilli(m.Timestamp).UTC().Format(time.RFC3339)
+}
+
 // entries übersetzt eine Pi-Nachricht in Verlaufseinträge.
 func (m *piMessage) entries() []transcript.Entry {
-	var at string
-	if m.Timestamp > 0 {
-		at = time.UnixMilli(m.Timestamp).UTC().Format(time.RFC3339)
-	}
+	at := m.at()
 	ps := m.parts()
 	switch m.Role {
 	case "user":

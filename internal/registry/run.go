@@ -3,6 +3,7 @@ package registry
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -92,15 +93,23 @@ func doUsage(c *Ctx, a Args) (any, error) {
 			Hint:    "bekannt: pi",
 		}
 	}
-	rep, entries, err := runner.ParsePiAll(os.Stdin, a.Str("task"))
+	return usageFrom(os.Stdin, os.Stderr, a)
+}
+
+// usageFrom ist doUsage ohne die festverdrahteten Ströme, damit sich der Weg
+// prüfen lässt.
+func usageFrom(in io.Reader, errw io.Writer, a Args) (any, error) {
+	rep, entries, err := runner.ParsePiAll(in, a.Str("task"))
 	if err != nil {
 		return nil, err
 	}
 	if path := a.Str("transcript"); path != "" {
-		// Ein Schreibfehler ist ein Fehler des Kommandos; der Adapter hält den
-		// Exitcode des Laufs davon getrennt fest.
+		// Token sind Tatsachen (§4.5), der Verlauf ist nachrangig. Scheitert
+		// das Schreiben, wird gewarnt und der Bericht trotzdem geliefert:
+		// pi.sh läuft unter `set -eu`, ein Fehler hier risse Bericht und
+		// Exitcode des Laufs mit.
 		if err := writeTranscript(path, entries); err != nil {
-			return nil, err
+			fmt.Fprintf(errw, "warnung: verlauf nicht geschrieben: %v\n", err)
 		}
 	}
 	return rep, nil

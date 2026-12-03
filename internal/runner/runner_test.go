@@ -392,3 +392,24 @@ func TestPiVerlaufDenkenUndTeile(t *testing.T) {
 		t.Fatalf("%+v", es)
 	}
 }
+
+func TestPiVerlaufFehlerNachricht(t *testing.T) {
+	in := `{"type":"message_end","message":{"role":"assistant","api":"anthropic-messages","provider":"anthropic","model":"m","content":[],"usage":{},"stopReason":"error","errorMessage":"429 Drosselung"}}
+{"type":"message_end","message":{"role":"assistant","model":"m","content":[],"usage":{},"stopReason":"error"}}
+`
+	_, es, err := ParsePiAll(strings.NewReader(in), "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(es) != 2 {
+		t.Fatalf("%+v", es)
+	}
+	e := es[0]
+	if e.Kind != "message" || e.Role != "assistant" || !e.Error || e.Text != "429 Drosselung" ||
+		e.Model != "m" || e.Provider != "anthropic" || e.API != "anthropic-messages" {
+		t.Fatalf("%+v", e)
+	}
+	if es[1].Text != "Modellaufruf gescheitert, ohne Angabe" || !es[1].Error {
+		t.Fatalf("%+v", es[1])
+	}
+}
