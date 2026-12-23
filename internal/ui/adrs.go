@@ -24,16 +24,19 @@ type adrMetadata struct {
 // Detaildaten von adr.show; die Seite liest keine ADR-Datei selbst.
 type adrData struct {
 	chrome
-	Documents  []*adr.Document
-	Timeline   []adr.TimelineEntry
-	Selected   *adr.Document
-	SelectedID string
-	Body       template.HTML
-	Metadata   []adrMetadata
-	Outgoing   []adr.Link
-	Incoming   []adr.Link
-	History    adr.History
-	CanReplace bool
+	Documents    []*adr.Document
+	Timeline     []adr.TimelineEntry
+	Selected     *adr.Document
+	SelectedID   string
+	Body         template.HTML
+	Metadata     []adrMetadata
+	Outgoing     []adr.Link
+	Incoming     []adr.Link
+	History      adr.History
+	CanReplace   bool
+	Filter       adr.Filter
+	FilterActive bool
+	Graph        adrGraph
 }
 
 // adrs bedient /adr/ und /adr/<kennung>. ADR-Dateien stehen nicht im
@@ -46,7 +49,19 @@ func (s *Server) adrs(w http.ResponseWriter, r *http.Request) {
 	}
 	d := adrData{chrome: s.chrome(r, "adr", false), SelectedID: id,
 		Documents: []*adr.Document{}, Timeline: []adr.TimelineEntry{}}
-	data, _, err := s.run("adr.list", registry.Args{})
+	args := registry.Args{}
+	if id == "" {
+		query := r.URL.Query()
+		d.Filter = adr.Filter{Query: query.Get("q"), Status: query.Get("status"),
+			Topic: query.Get("topic"), From: query.Get("from"), To: query.Get("to")}
+		d.FilterActive = !d.Filter.Empty()
+		for _, key := range []string{"q", "status", "topic", "from", "to"} {
+			if value := query.Get(key); value != "" {
+				args[key] = value
+			}
+		}
+	}
+	data, _, err := s.run("adr.list", args)
 	if err != nil {
 		d.Err = err.Error()
 		renderPage(w, adrsTmpl, d)
@@ -80,6 +95,7 @@ func (s *Server) adrs(w http.ResponseWriter, r *http.Request) {
 	d.SelectedID = view.Document.ID
 	d.CanReplace = !view.Document.IsReplaced()
 	d.Outgoing, d.Incoming, d.History = view.Outgoing, view.Incoming, view.History
+	d.Graph = buildADRGraph(view.Document, view.Outgoing, view.Incoming)
 	d.Body = renderADRMarkdown(view.Document.Body, d.Documents)
 	for _, field := range view.Document.Metadata {
 		d.Metadata = append(d.Metadata, adrMetadata{Key: field.Key, Value: renderADRInline(field.Value, d.Documents)})

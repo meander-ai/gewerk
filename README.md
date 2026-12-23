@@ -682,10 +682,14 @@ ergänzen und ersetzen. Ersetzen legt eine neue ADR an und markiert die alte
 mit Status „ersetzt“ sowie einem beidseitigen Verweis, statt sie zu löschen.
 Dieselben Vorgänge stehen als `gewerk adr create <titel>`,
 `gewerk adr edit <id>` und `gewerk adr replace <id> <titel>` zur Verfügung;
-`adr list` und `adr show` bleiben die Lesekommandos. Schreiben geht über die
-Registry, nicht über einen UI-eigenen Pfad. Die Seite aktualisiert sich nicht
-über den Event-Strom, weil die Markdown-Dateien nicht im Log stehen; Commits
-bleiben wie bei jeder anderen Repository-Änderung beim Nutzer.
+`adr list` und `adr show` bleiben die Lesekommandos. Die Übersicht filtert nach
+Volltext, Status, Thema (`Betrifft`) und inklusivem Datumsbereich; dieselben
+Optionen stehen als `adr list --q`, `--status`, `--topic`, `--from` und `--to`
+zur Verfügung. Die Detailansicht zeigt zusätzlich einen SVG-Beziehungsgraphen
+mit eingehenden und ausgehenden Verweisen. Schreiben geht über die Registry,
+nicht über einen UI-eigenen Pfad. Die Seite aktualisiert sich nicht über den
+Event-Strom, weil die Markdown-Dateien nicht im Log stehen; Commits bleiben wie
+bei jeder anderen Repository-Änderung beim Nutzer.
 
 **Live.** Board, Aufgaben, Läufe, Probleme und die Sprint-Seiten folgen dem
 Log: schreibt irgendwer — ein zweites Terminal, ein Agent, ein Router —, holt

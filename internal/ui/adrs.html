@@ -9,7 +9,7 @@
       {{if .Status}}<span class="adr-status">{{.Status}}</span>{{end}}
     </a>
     {{else}}
-    <p class="hint">Noch keine ADRs.</p>
+    {{if .FilterActive}}<p class="hint">Keine ADRs passen zum Filter.</p>{{else}}<p class="hint">Noch keine ADRs.</p>{{end}}
     {{end}}
   </aside>
 
@@ -90,6 +90,37 @@
       {{end}}
     </section>
 
+    {{$graph := .Graph}}
+    <section class="adr-graph-section">
+      <h3>Beziehungsgraph</h3>
+      {{if $graph.HasLinks}}
+      <p class="hint">Links: verweisende ADRs · Mitte: diese ADR · Rechts: verlinkte ADRs</p>
+      <svg class="adr-graph" viewBox="0 0 {{$graph.Width}} {{$graph.Height}}" role="img" aria-label="Beziehungsgraph für ADR {{.Selected.ID}}">
+        <defs>
+          <marker id="adr-graph-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+            <path d="M0,0 L8,4 L0,8 z" class="adr-graph-arrow"></path>
+          </marker>
+        </defs>
+        {{range $graph.Edges}}
+        <line class="adr-graph-edge {{.Class}}" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}" marker-end="url(#adr-graph-arrow)"></line>
+        <text class="adr-graph-edge-label" x="{{.LabelX}}" y="{{.LabelY}}" text-anchor="middle">{{.Label}}</text>
+        {{end}}
+        {{range $graph.Nodes}}
+        <g class="adr-graph-node{{if .Central}} central{{end}}{{if .Missing}} missing{{end}}" transform="translate({{.X}} {{.Y}})">
+          <title>{{.Title}}</title>
+          {{if .Href}}<a href="{{.Href}}">{{end}}
+          <rect width="{{$graph.NodeWidth}}" height="{{$graph.NodeHeight}}" rx="6"></rect>
+          <text class="adr-graph-node-id" x="8" y="18">{{.Label}}</text>
+          <text class="adr-graph-node-title" x="8" y="35">{{.Title}}</text>
+          {{if .Href}}</a>{{end}}
+        </g>
+        {{end}}
+      </svg>
+      {{else}}
+      <p class="hint">Diese ADR hat keine Verknüpfungen.</p>
+      {{end}}
+    </section>
+
     <article class="adr-body">{{.Body}}</article>
 
     <section class="adr-historie">
@@ -113,6 +144,20 @@
     {{else}}
     <h1>Architekturentscheidungen</h1>
     <p class="hint">Die ADRs liegen als Markdown unter <code>docs/adr</code>. Verweise und Historie werden aus denselben Dateien gelesen.</p>
+
+    <form class="adr-filter" method="get" action="/adr/">
+      <div class="adr-filter-grid">
+        <label>Volltext <input type="search" name="q" value="{{.Filter.Query}}" placeholder="Titel, Text, Metadaten"></label>
+        <label>Status <input name="status" value="{{.Filter.Status}}" placeholder="z. B. akzeptiert"></label>
+        <label>Thema <input name="topic" value="{{.Filter.Topic}}" placeholder="aus dem Feld Betrifft"></label>
+        <label>Datum von <input type="date" name="from" value="{{.Filter.From}}"></label>
+        <label>Datum bis <input type="date" name="to" value="{{.Filter.To}}"></label>
+      </div>
+      <div class="adr-filter-actions">
+        <button type="submit">Filtern</button>
+        {{if .FilterActive}}<a href="/adr/">Filter zurücksetzen</a><span class="hint">{{len .Documents}} Treffer</span>{{end}}
+      </div>
+    </form>
 
     <details class="adr-formular">
       <summary>Neue ADR anlegen</summary>
@@ -150,7 +195,7 @@
         <span>{{if .Date}}{{.Date | zeit}}{{else}}ohne Datum{{end}}{{if .Status}} · {{.Status}}{{end}}</span>
       </a>
       {{else}}
-      <p class="hint">Lege die erste ADR-Datei unter <code>docs/adr</code> an.</p>
+      {{if .FilterActive}}<p class="hint">Keine ADRs passen zum Filter.</p>{{else}}<p class="hint">Lege die erste ADR-Datei unter <code>docs/adr</code> an.</p>{{end}}
       {{end}}
     </div>
     {{end}}
@@ -204,6 +249,21 @@ function replaceADR(event) {
   .adr-verweise h3 { margin-top: 0; }
   .adr-verweise ul { margin: .35rem 0 .8rem; padding-left: 1.2rem; }
   .adr-verweise li { margin: .25rem 0; }
+  .adr-graph-section { margin: 1.2rem 0; }
+  .adr-graph { display: block; width: 100%; height: auto; border: 1px solid #8883; border-radius: 6px; background: #8881; }
+  .adr-graph-edge { stroke: #888; stroke-width: 1.2; }
+  .adr-graph-edge.incoming { stroke: #2563eb; }
+  .adr-graph-edge.outgoing { stroke: #16a34a; }
+  .adr-graph-arrow { fill: #888; }
+  .adr-graph-edge-label { fill: #777; font: 10px system-ui, sans-serif; }
+  .adr-graph-node rect { fill: Canvas; stroke: #888; stroke-width: 1; }
+  .adr-graph-node.central rect { stroke-width: 2; }
+  .adr-graph-node.missing rect { stroke: #c33; stroke-dasharray: 4 3; }
+  .adr-graph-node text { fill: currentColor; font-family: system-ui, sans-serif; pointer-events: none; }
+  .adr-graph-node-id { font-size: 11px; font-weight: 600; }
+  .adr-graph-node .adr-graph-node-title { fill: #777; font-size: 10px; }
+  .adr-graph-node a { text-decoration: none; }
+  .adr-graph-node a:hover rect { fill: #8881; }
   .adr-body { max-width: 75ch; overflow-wrap: anywhere; }
   .adr-body h2 { font-size: 1.05rem; margin: 1.5rem 0 .4rem; }
   .adr-body h3 { font-size: .95rem; }
@@ -225,6 +285,12 @@ function replaceADR(event) {
   .adr-karte { display: flex; flex-direction: column; gap: .25rem; padding: .7rem .8rem; border: 1px solid #8883; border-radius: 6px; color: inherit; text-decoration: none; }
   .adr-karte:hover { background: #8881; }
   .adr-karte > span:last-child { color: #777; font-size: .78rem; }
+  .adr-filter { margin: 1rem 0; padding: .7rem .9rem; border: 1px solid #8883; border-radius: 6px; }
+  .adr-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; }
+  .adr-filter label { display: block; color: #777; font-size: .8rem; }
+  .adr-filter input { display: block; box-sizing: border-box; width: 100%; margin-top: .2rem; padding: .35rem .45rem; border: 1px solid #8884; border-radius: 4px; background: #8881; color: inherit; font: inherit; font-size: .85rem; }
+  .adr-filter-actions { display: flex; gap: .7rem; align-items: center; margin-top: .7rem; }
+  .adr-filter-actions a { font-size: .82rem; }
   .adr-formular { margin: 1rem 0; padding: .7rem .9rem; border: 1px solid #8883; border-radius: 6px; }
   .adr-formular > summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
   .adr-edit-form { margin-top: .8rem; }

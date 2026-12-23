@@ -31,8 +31,15 @@ func init() {
 			Summary:      "listet Architecture Decision Records und ihre Zeitfolge",
 			NeedsProject: false,
 			AgentVisible: false,
+			Args: []Arg{
+				{Name: "q", Type: TypeStr, Desc: "Volltextsuche; mehrere Begriffe werden mit UND verknüpft"},
+				{Name: "status", Type: TypeStr, Desc: "Status; Groß-/Kleinschreibung wird ignoriert"},
+				{Name: "topic", Type: TypeStr, Desc: "Thema aus dem Feld Betrifft"},
+				{Name: "from", Type: TypeStr, Desc: "Datum von YYYY-MM-DD (inklusiv)"},
+				{Name: "to", Type: TypeStr, Desc: "Datum bis YYYY-MM-DD (inklusiv)"},
+			},
 			Effect: func(c *Ctx, a Args) (any, error) {
-				return adrList(c)
+				return adrList(c, a)
 			},
 			Human: adrListHuman,
 		},
@@ -50,12 +57,20 @@ func init() {
 	)
 }
 
-func adrList(c *Ctx) (*ADRListView, error) {
+func adrList(c *Ctx, a Args) (*ADRListView, error) {
 	docs, err := loadADR(c.Root)
 	if err != nil {
 		return nil, err
 	}
-	return &ADRListView{Documents: docs, Timeline: adr.Timeline(docs)}, nil
+	filtered, err := adr.FilterDocuments(docs, adr.Filter{
+		Query: a.Str("q"), Status: a.Str("status"), Topic: a.Str("topic"),
+		From: a.Str("from"), To: a.Str("to"),
+	})
+	if err != nil {
+		return nil, &engine.Error{Code: engine.CodeADRInvalid, Message: err.Error(),
+			Hint: "Datumsfilter verwenden das Format YYYY-MM-DD und von darf nicht nach bis liegen"}
+	}
+	return &ADRListView{Documents: filtered, Timeline: adr.Timeline(filtered)}, nil
 }
 
 func adrShow(c *Ctx, ref string) (*ADRView, error) {
