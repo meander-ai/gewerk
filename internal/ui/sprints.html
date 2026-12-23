@@ -46,6 +46,87 @@ async function anlegen(e) {
 {{if .Planen}}<p><a href="/sprint/">Sprint planen</a></p>{{end}}
 {{if .View}}
 <div id="sprint-seite" data-name="{{.View.Name}}">
+{{if .Pilot}}
+<header class="pilot-header">
+  <div>
+    <p class="pilot-eyebrow">SPRINT / PLANUNG</p>
+    <h1>{{.View.Name}}</h1>
+    <p class="pilot-subtitle">{{if .View.Finished}}Zuletzt beendet: {{.View.Reason}} · {{end}}{{len .Rows}} {{if eq (len .Rows) 1}}Aufgabe{{else}}Aufgaben{{end}} · {{.View.Retries}} Versuche · {{if .View.BudgetSet}}Budget {{.View.Budget}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}kein Budget{{end}}</p>
+  </div>
+  <span class="live-status neutral" role="status">Live bereit</span>
+</header>
+<section class="planning-card" aria-label="Sprint planen">
+  <div class="planning-setup">
+    <div class="field">
+      <label for="sprint-name">Name</label>
+      <input id="sprint-name" value="{{.View.Name}}" readonly aria-readonly="true">
+      <p class="field-help">Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.</p>
+    </div>
+    <form class="value-cards" onsubmit="return werte(event)">
+      <label class="value-card"><span>Versuche</span><input name="retries" type="number" min="1" step="1" value="{{.View.Retries}}" required></label>
+      <label class="value-card"><span>Budget</span><input name="budget" type="number" min="0" step="any" inputmode="decimal" value="{{if .View.BudgetSet}}{{.View.Budget}}{{end}}" placeholder="keins"></label>
+      <label class="value-card"><span>Parallel</span><input name="parallel" type="number" min="1" step="1" value="{{.View.Parallel}}" required></label>
+      <button type="submit" class="button secondary value-save">Werte speichern</button>
+    </form>
+  </div>
+  <p class="planning-cost">{{if .View.CostKnown}}Bisherige Kosten: {{printf "%.4f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}Bisherige Kosten unbekannt{{end}}</p>
+  <div class="planning-actions">
+    <a class="text-link" href="/sprint/">Zur Übersicht</a>
+    <button type="button" class="button secondary" onclick="aktion('close')">Schließen</button>
+    <button type="button" class="button primary" onclick="aktion('start')">Sprint starten</button>
+  </div>
+  <hr class="planning-divider">
+  <div class="planning-list-header">
+    <h2>Aufgaben · {{len .Rows}}</h2>
+    <span>Reihenfolge = Abarbeitung</span>
+  </div>
+  {{if .Rows}}
+  <div class="planning-task-list">
+    {{range .Rows}}
+    <article class="planning-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
+      <span class="status-badge {{.Tone}}"><span class="status-dot" aria-hidden="true"></span>{{.Status}}</span>
+      <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
+      <div class="task-main">
+        <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
+        <div class="task-meta">
+          <span class="task-state">{{.State}}</span>
+          <span class="task-runs">{{.Runs}} {{if eq .Runs 1}}Lauf{{else}}Läufe{{end}}</span>
+          <span class="task-cost">{{if .CostKnown}}{{printf "%.4f" .Cost}}{{if $.View.Currency}} {{$.View.Currency}}{{end}}{{else}}Kosten unbekannt{{end}}</span>
+        </div>
+      </div>
+      <div class="task-actions">
+        {{if eq .Status "zurückgestellt"}}<button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button>{{end}}
+        <button type="button" class="task-remove" onclick="aktion('remove', {task: this.closest('[data-task]').dataset.task})" aria-label="Aufgabe {{.Task}} aus Sprint entfernen">Entfernen</button>
+      </div>
+    </article>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="hint">Keine Aufgaben in diesem Sprint.</p>
+  {{end}}
+  {{if .Free}}
+  <details class="add-tasks">
+    <summary>Aufgaben hinzufügen <span>{{len .Free}} verfügbar</span></summary>
+    <form onsubmit="return hinzufügen(event)">
+      <div class="add-task-options">
+        {{range .Free}}
+        <label class="add-task-option" for="hinzu-{{.ID}}">
+          <input type="checkbox" id="hinzu-{{.ID}}" value="{{.ID}}">
+          <span class="task-id">#{{.ID}}</span>
+          <span class="add-task-title">{{.Title}}</span>
+          <span class="task-state">{{.State}}</span>
+        </label>
+        {{end}}
+      </div>
+      <button type="submit" class="button secondary">Ausgewählte hinzufügen</button>
+    </form>
+  </details>
+  {{else}}
+  <p class="hint add-tasks-empty">Keine freien Aufgaben.</p>
+  {{end}}
+  <p class="planning-footnote">Der Sprint startet erst auf ausdrücklichen Klick.</p>
+</section>
+{{else}}
 <h1>{{.View.Name}}</h1>
 <p>
   {{if .View.Running}}läuft{{if .View.Started}} seit {{.View.Started | zeit}}{{end}}{{else if .View.Finished}}beendet: {{.View.Reason}}{{else if .View.Closed}}geschlossen{{else if .View.Open}}offen{{else}}alle Aufgaben sind fertig{{end}}
@@ -98,6 +179,7 @@ async function anlegen(e) {
     <button type="submit">Speichern</button>
   </p>
 </form>
+{{end}}
 {{end}}
 </div>
 <script>

@@ -62,6 +62,24 @@ type sprintDetailData struct {
 type sprintTaskRow struct {
 	registry.SprintTaskView
 	Symbol string
+	Tone   string
+}
+
+// statusTone ordnet den fachlichen Status einem semantischen Farbton zu.
+// Der Status selbst bleibt zusätzlich als Text in der Zeile stehen.
+func statusTone(status string) string {
+	switch status {
+	case "fertig":
+		return "success"
+	case "läuft":
+		return "info"
+	case "wartet", "wartet auf Mensch":
+		return "warning"
+	case "zurückgestellt":
+		return "danger"
+	default:
+		return "neutral"
+	}
 }
 
 type freeTask struct {
@@ -206,8 +224,12 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 		return
 	}
 	d.View = view
+	// Der zweite Penpot-Screen gilt nur für die direkt geöffnete Planungsansicht.
+	// Startseite, laufende und geschlossene Sprints behalten ihr bisheriges Layout.
+	d.Pilot = r.URL.Path != "/" && view.Open && !view.Running
 	for _, t := range view.Tasks {
-		d.Rows = append(d.Rows, sprintTaskRow{SprintTaskView: t, Symbol: statusSymbole[t.Status]})
+		d.Rows = append(d.Rows, sprintTaskRow{SprintTaskView: t,
+			Symbol: statusSymbole[t.Status], Tone: statusTone(t.Status)})
 	}
 	// Das Planen (Hinzufügen, Entfernen, Werte) steht nur an, wenn der Sprint
 	// offen ist und keine Schleife läuft — ein geschlossener Sprint nimmt

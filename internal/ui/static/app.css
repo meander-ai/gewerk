@@ -376,6 +376,279 @@ body.pilot .footer-hint {
   font-size: var(--font-size-xs);
 }
 
+/* Planungsansicht "02 · Geplant". */
+body.pilot .planning-card {
+  padding: var(--spacing-5);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+body.pilot .planning-setup {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: var(--spacing-5);
+  align-items: start;
+}
+
+body.pilot .planning-card .field label,
+body.pilot .value-card > span {
+  display: block;
+  margin-bottom: var(--spacing-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+body.pilot .planning-card .field input {
+  width: 100%;
+  min-height: 40px;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  font: inherit;
+}
+
+body.pilot .planning-card .field-help {
+  margin: var(--spacing-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .value-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-4);
+  margin: 0;
+}
+
+body.pilot .value-card {
+  display: block;
+  min-width: 0;
+  padding: var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-base);
+}
+
+body.pilot .value-card input {
+  width: 100%;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+body.pilot .value-card input::placeholder { color: var(--color-text-faint); }
+
+body.pilot .value-save {
+  grid-column: 1 / -1;
+  min-width: 0;
+  min-height: 36px;
+  justify-self: end;
+  padding: 6px var(--spacing-3);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .planning-cost {
+  margin: var(--spacing-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .planning-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-5);
+}
+
+body.pilot .planning-actions .text-link { margin: 0 auto 0 0; }
+body.pilot .planning-card .button.secondary { background: var(--color-surface-base); }
+body.pilot .planning-card .button.secondary:hover { background: var(--color-surface-sunken); }
+
+body.pilot .planning-divider {
+  height: var(--border-width-thin);
+  margin: var(--spacing-5) 0;
+  border: 0;
+  background: var(--color-border-default);
+}
+
+body.pilot .planning-list-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-4);
+  margin-bottom: var(--spacing-4);
+}
+
+body.pilot .planning-list-header h2 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  line-height: 28px;
+}
+
+body.pilot .planning-list-header > span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .planning-task-list { display: grid; gap: var(--spacing-3); }
+
+body.pilot .planning-task {
+  display: grid;
+  grid-template-columns: 180px 56px minmax(0, 1fr) auto;
+  gap: var(--spacing-4);
+  align-items: center;
+  padding: var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-base);
+}
+
+body.pilot .status-badge {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--spacing-2);
+  align-self: center;
+  padding: 4px var(--spacing-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: 20px;
+}
+
+body.pilot .status-dot {
+  width: var(--spacing-2);
+  height: var(--spacing-2);
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+body.pilot .status-badge.neutral { background: var(--color-surface-sunken); color: var(--color-text-muted); }
+body.pilot .status-badge.info { background: var(--color-semantic-info-surface); color: var(--color-semantic-info); }
+body.pilot .status-badge.success { background: var(--color-semantic-success-surface); color: var(--color-semantic-success); }
+body.pilot .status-badge.warning { background: var(--color-semantic-warning-surface); color: var(--color-semantic-warning); }
+body.pilot .status-badge.danger { background: var(--color-semantic-danger-surface); color: var(--color-semantic-danger); }
+
+body.pilot .task-id {
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+body.pilot .task-main {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(140px, 1fr) auto;
+  gap: var(--spacing-4);
+  align-items: center;
+}
+
+body.pilot .task-title {
+  color: var(--color-text-default);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+body.pilot .task-title:hover { text-decoration: underline; }
+
+body.pilot .task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-2) var(--spacing-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .task-cost { color: var(--color-text-default); white-space: nowrap; }
+
+body.pilot .task-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-2);
+}
+
+body.pilot .task-actions .button {
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px var(--spacing-2);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .task-remove {
+  padding: var(--spacing-1);
+  border: 0;
+  background: transparent;
+  color: var(--color-semantic-danger);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+body.pilot .task-remove:hover { text-decoration: underline; }
+
+body.pilot .add-tasks {
+  margin-top: var(--spacing-5);
+  padding-top: var(--spacing-4);
+  border-top: var(--border-width-thin) solid var(--color-border-default);
+}
+
+body.pilot .add-tasks summary { font-weight: var(--font-weight-semibold); cursor: pointer; }
+body.pilot .add-tasks summary span {
+  margin-left: var(--spacing-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+}
+
+body.pilot .add-task-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-2);
+  margin: var(--spacing-4) 0;
+}
+
+body.pilot .add-task-option {
+  display: grid;
+  grid-template-columns: auto 48px minmax(0, 1fr) auto;
+  gap: var(--spacing-2);
+  align-items: center;
+  padding: var(--spacing-3);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-base);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+body.pilot .add-task-title { overflow-wrap: anywhere; }
+
+body.pilot .add-tasks-empty,
+body.pilot .planning-footnote {
+  margin: var(--spacing-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .planning-footnote { margin-top: var(--spacing-5); }
+
 /* Mittlere Breiten: die Probleme-Spalte wird schmaler, bevor sie umbricht. */
 @media (max-width: 1200px) {
   body.pilot { grid-template-columns: 72px minmax(0, 1fr) 300px; }
@@ -466,6 +739,46 @@ body.pilot .footer-hint {
   }
 
   body.pilot #out { inset: auto 0 64px; max-height: 50vh; }
+}
+
+@media (max-width: 1200px) {
+  body.pilot .planning-setup { grid-template-columns: 1fr; }
+  body.pilot .planning-task {
+    grid-template-columns: 150px 48px minmax(0, 1fr) auto;
+    gap: var(--spacing-3);
+    padding: var(--spacing-3);
+  }
+  body.pilot .task-main { grid-template-columns: 1fr; gap: var(--spacing-1); }
+  body.pilot .task-meta { justify-content: flex-start; }
+  body.pilot .task-actions { flex-direction: column; align-items: stretch; }
+}
+
+@media (max-width: 900px) {
+  body.pilot .planning-task { grid-template-columns: 140px 48px minmax(0, 1fr); }
+  body.pilot .task-actions { grid-column: 3; flex-direction: row; justify-self: end; }
+  body.pilot .add-task-options { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  body.pilot .planning-card { padding: var(--spacing-5); border-radius: var(--radius-md); }
+  body.pilot .value-cards { grid-template-columns: 1fr; }
+  body.pilot .value-save { justify-self: stretch; }
+  body.pilot .planning-actions { justify-content: space-between; }
+  body.pilot .planning-actions .text-link { flex: 1 0 100%; margin-bottom: var(--spacing-2); }
+  body.pilot .planning-actions .button { flex: 1 1 140px; min-width: 0; }
+  body.pilot .planning-list-header { flex-direction: column; gap: var(--spacing-1); }
+  body.pilot .planning-task {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--spacing-3);
+    padding: var(--spacing-4);
+  }
+  body.pilot .planning-task .status-badge { grid-column: 1; grid-row: 1; justify-self: start; }
+  body.pilot .planning-task .task-id { grid-column: 2; grid-row: 1; text-align: right; }
+  body.pilot .planning-task .task-main { grid-column: 1 / -1; grid-row: 2; }
+  body.pilot .planning-task .task-actions { grid-column: 1 / -1; grid-row: 3; justify-content: flex-end; }
+  body.pilot .task-meta { justify-content: flex-start; }
+  body.pilot .add-task-option { grid-template-columns: auto 40px minmax(0, 1fr); }
+  body.pilot .add-task-option .task-state { grid-column: 2 / -1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1101,6 +1101,9 @@ func TestPilotStylesheetWirdEingebettet(t *testing.T) {
 		"--color-text-default: #f3f4f6",
 		"body.pilot .empty-card",
 		"body.pilot .button.primary",
+		"body.pilot .planning-card",
+		"body.pilot .value-cards",
+		"body.pilot .status-badge.danger",
 		"@media (prefers-color-scheme: dark)",
 		"@media (max-width: 640px)",
 		".pilot-only { display: none; }",
@@ -1633,6 +1636,59 @@ func TestPilotBleibtBeiNieGestartetemSprintAus(t *testing.T) {
 	}
 }
 
+func TestPilotPlanungsansichtUndScope(t *testing.T) {
+	s, root := server(t)
+	for _, call := range []struct {
+		route string
+		body  map[string]any
+	}{
+		{Route("sprint.create"), map[string]any{"name": "s1"}},
+		{Route("task.create"), map[string]any{"task": "1", "title": "Erste"}},
+		{Route("task.create"), map[string]any{"task": "2", "title": "Zweite"}},
+		{Route("task.create"), map[string]any{"task": "3", "title": "Frei"}},
+		{Route("sprint.add"), map[string]any{"name": "s1", "task": "1"}},
+		{Route("sprint.add"), map[string]any{"name": "s1", "task": "2"}},
+	} {
+		if code, env := post(t, s, call.route, call.body); code != http.StatusOK {
+			t.Fatalf("%s: %+v", call.route, env.Error)
+		}
+	}
+	html := seite(t, s, "/sprint/s1")
+	for _, want := range []string{
+		`<body class="pilot"`,
+		`SPRINT / PLANUNG`,
+		`class="planning-card"`,
+		`class="value-cards"`,
+		`name="retries" type="number" min="1"`,
+		`value="s1" readonly`,
+		`status-badge neutral`,
+		`>Erste</a>`,
+		`>Zweite</a>`,
+		`aktion('start')`,
+		`aktion('close')`,
+		`aktion('remove'`,
+		`id="hinzu-3"`,
+		`Zur Übersicht`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("Planungsansicht: fehlt %q", want)
+		}
+	}
+	if n := strings.Count(html, `class="planning-task"`); n != 2 {
+		t.Errorf("Planungsansicht: %d Aufgabenzeilen statt 2", n)
+	}
+
+	// Dieselbe Detailroute verliert den Pilot-Scope, sobald die Schleife läuft.
+	sprintLock(t, root, "s1")
+	html = seite(t, s, "/sprint/s1")
+	if strings.Contains(html, `<body class="pilot"`) {
+		t.Errorf("Laufender Sprint behält fälschlich den Planungs-Scope")
+	}
+	if !strings.Contains(html, "läuft") {
+		t.Errorf("Laufstatus geht in der Bestandsansicht verloren: %s", html)
+	}
+}
+
 func TestStartseiteZeigtLaufendenSprint(t *testing.T) {
 	s, root := server(t)
 	if code, env := post(t, s, Route("sprint.create"), map[string]any{"name": "s1"}); code != http.StatusOK {
@@ -1755,6 +1811,9 @@ func TestSprintAnsichtStatus(t *testing.T) {
 	if !strings.Contains(html, `id="aufgabe-1"`) || !strings.Contains(html, `href="/aufgabe/1"`) {
 		t.Errorf("Aufgabenzeile fehlt: %s", html)
 	}
+	if !strings.Contains(html, `status-badge neutral`) {
+		t.Errorf("Bereite Aufgabe hat keinen neutralen Status-Ton: %s", html)
+	}
 	// zurückgestellt: Symbol und der Knopf Erneut versuchen.
 	p, err := engine.Open(root, time.Now)
 	if err != nil {
@@ -1774,6 +1833,9 @@ func TestSprintAnsichtStatus(t *testing.T) {
 	html = seite(t, s, "/sprint/s1")
 	if !strings.Contains(html, "Erneut versuchen") || !strings.Contains(html, "aktion('retry'") {
 		t.Errorf("Knopf Erneut versuchen fehlt: %s", html)
+	}
+	if !strings.Contains(html, `status-badge danger`) {
+		t.Errorf("Zurückgestellte Aufgabe hat keinen Gefahren-Ton: %s", html)
 	}
 }
 
