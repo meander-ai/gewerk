@@ -20,7 +20,6 @@ import (
 	"github.com/meander-ai/gewerk/internal/projectlock"
 	"github.com/meander-ai/gewerk/internal/sprint"
 	"github.com/meander-ai/gewerk/internal/stats"
-	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // Die Schleife eines Sprints (ADR 0028).
@@ -242,14 +241,7 @@ func waiting(evs []event.Event, name, id string) bool {
 // trägt (R-F), über alle Durchgänge. known ist false, wenn ein Preissatz oder
 // die ganze Tabelle fehlt: unbekannt ist nicht null.
 func sprintSpent(evs []event.Event, name string, table *pricing.Table) (spent float64, known bool) {
-	runs := map[string]bool{}
-	for _, e := range evs {
-		if e.Type == event.TypeRunStarted && attrStr(e, "sprint") == name {
-			if id := runOf(e); id != "" {
-				runs[event.RunObj(id)] = true
-			}
-		}
-	}
+	runs := sprintRunSet(evs, name)
 	if table == nil {
 		return 0, false
 	}
@@ -815,12 +807,7 @@ func (l *loop) next(inflight map[string]bool) (job *loopJob, allEnd bool, err er
 
 // retryLimit löst die Versuchsschwelle für eine Aufgabe in ihrer Spalte auf.
 func (l *loop) retryLimit(s *sprint.Sprint, id, state string) int {
-	var taskRetries *int
-	if tk, err := task.Find(l.c.Project.TasksDir(), id); err == nil {
-		taskRetries = tk.Retries
-	}
-	limit, _ := l.c.Project.Config.RetriesFor(s.Retries, state, taskRetries)
-	return limit
+	return retriesForTask(l.c, s, id, state)
 }
 
 // retryState liefert die Spalte des letzten Versuchs, der zum aktuellen

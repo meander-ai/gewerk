@@ -1,14 +1,20 @@
 package registry
 
 import (
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/projectlock"
 	"github.com/meander-ai/gewerk/internal/sprint"
 )
 
@@ -335,5 +341,333 @@ func TestSprintList(t *testing.T) {
 	}
 	if !strings.Contains(cmd.Human(v), "s1") {
 		t.Fatal(cmd.Human(v))
+	}
+}
+
+// === Task 4: Start, Halt, Wiederaufnahme und der Stand eines Sprints ===
+
+// doValue ruft ein Kommando auf und liefert sein Ergebnis.
+func doValue(t *testing.T, c *Ctx, name string, a Args) any {
+	t.Helper()
+	cmd, _ := Lookup(name)
+	v, err := cmd.Effect(c, a)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return v
+}
+
+// mockSpawnLoop ersetzt spawnLoop durch eine Attrappe, die die Sperre der
+// Schleife hält — wie die echte Schleife es mit flock täte. Die Sperre bleibt
+// bis zum Ende des Tests gehalten.
+func mockSpawnLoop(t *testing.T) {
+	t.Helper()
+	old := spawnLoop
+	spawnLoop = func(root, name string) (int, error) {
+		unlock, err := lockSprint(root, name)
+		if err != nil {
+			return 0, err
+		}
+		t.Cleanup(unlock)
+		return os.Getpid(), nil
+	}
+	t.Cleanup(func() { spawnLoop = old })
+}
+
+// appendAttempt schreibt einen sprint_attempt so, wie die Schleife ihn
+// schreiben würde.
+func appendAttempt(t *testing.T, c *Ctx, sprintName, id, outcome, from, to string) {
+	t.Helper()
+	_, err := c.Project.Events.Append(event.TypeSprintAttempt,
+		map[string]any{"task": id, "role": "dev", "outcome": outcome, "from": from, "to": to},
+		[]event.Rel{{Object: event.TaskObj(id), Qualifier: "subject"},
+			{Object: event.SprintObj(sprintName), Qualifier: "sprint"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStartStartetEineSchleife(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	mockSpawnLoop(t)
+	v := doValue(t, c, "sprint.start", Args{"name": "s1"}).(*SprintView)
+	if !v.Running || v.PID == 0 {
+		t.Fatalf("SprintView nicht laufend: %+v", v)
+	}
+	if !v.Open {
+		t.Fatalf("Sprint nicht offen: %+v", v)
+	}
+}
+
+func TestStartZweimalNurEine(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	mockSpawnLoop(t)
+	doValue(t, c, "sprint.start", Args{"name": "s1"})
+	if e := doErr(t, c, "sprint.start", Args{"name": "s1"}); e.Code != engine.CodeSprintRunning {
+		t.Fatalf("%v", e)
+	}
+}
+
+func TestStartGeschlossenerSprint(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	mustDo(t, c, "sprint.close", Args{"name": "s1"})
+	mockSpawnLoop(t)
+	if e := doErr(t, c, "sprint.start", Args{"name": "s1"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("%v", e)
+	}
+}
+
+func TestStartAlleFertig(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	for _, to := range []string{"doing", "review", "done"} {
+		if _, err := c.Project.Move("1", to, "", engine.Human()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mockSpawnLoop(t)
+	if e := doErr(t, c, "sprint.start", Args{"name": "s1"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("%v", e)
+	}
+}
+
+func TestStartParallelNurEine(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	mockSpawnLoop(t)
+	results := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() {
+			cmd, _ := Lookup("sprint.start")
+			_, err := cmd.Effect(c, Args{"name": "s1"})
+			results <- err
+		}()
+	}
+	success, running := 0, 0
+	for i := 0; i < 2; i++ {
+		err := <-results
+		if err == nil {
+			success++
+		} else if e, ok := err.(*engine.Error); ok && e.Code == engine.CodeSprintRunning {
+			running++
+		} else {
+			t.Fatalf("unerwarteter Fehler: %v", err)
+		}
+	}
+	if success != 1 || running != 1 {
+		t.Fatalf("Erfolge=%d SPRINT_RUNNING=%d, erwartet 1/1", success, running)
+	}
+}
+
+func TestStopLegtHaltedateiAn(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	// Ohne laufende Schleife: Hinweis, kein Fehler; die Datei wird gelegt.
+	v := doValue(t, c, "sprint.stop", Args{"name": "s1"}).(*StopView)
+	if v.Running {
+		t.Fatalf("meldet laufende Schleife: %+v", v)
+	}
+	p, err := sprint.StopPath(c.Root, "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(p); err != nil {
+		t.Fatalf("Haltedatei fehlt: %v", err)
+	}
+	// Mit laufender Schleife wird das gemeldet. Der Mock hält die Sperre,
+	// sobald er aufgerufen wird — so wie die echte Schleife es täte.
+	mockSpawnLoop(t)
+	if _, err := spawnLoop(c.Root, "s1"); err != nil {
+		t.Fatal(err)
+	}
+	v = doValue(t, c, "sprint.stop", Args{"name": "s1"}).(*StopView)
+	if !v.Running {
+		t.Fatalf("laufende Schleife nicht gemeldet: %+v", v)
+	}
+}
+
+func TestRetryHebtZurueckstellungAuf(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		return fakeRun(c, id, role, s, false, nil)
+	})
+	loopRun(t, c)
+	if !deferred(allEvents(t, c), "s1", "1") {
+		t.Fatal("Aufgabe nicht zurückgestellt")
+	}
+	mustDo(t, c, "sprint.retry", Args{"name": "s1", "task": "1"})
+	evs := allEvents(t, c)
+	if deferred(evs, "s1", "1") {
+		t.Fatal("Zurückstellung nicht aufgehoben")
+	}
+	var last event.Event
+	for _, e := range evs {
+		if e.Type == event.TypeTaskUndeferred && inSprint(e, "s1") {
+			last = e
+		}
+	}
+	if attrStr(last, "reason") != "retry" {
+		t.Fatalf("reason %q, erwartet retry", attrStr(last, "reason"))
+	}
+	if n := attemptsInRow(evs, "s1", "1"); n != 0 {
+		t.Fatalf("Versuchszaehler %d, erwartet 0", n)
+	}
+	// Ein erneuter retry ohne Zurückstellung scheitert.
+	if e := doErr(t, c, "sprint.retry", Args{"name": "s1", "task": "1"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("%v", e)
+	}
+}
+
+func TestShowZeigtStatusJeAufgabe(t *testing.T) {
+	c := loopCtx(t, humanCfg, 6, Args{"retries": "2"})
+	// 1: fertig — bis in den Endzustand bewegt.
+	for _, to := range []string{"doing", "done"} {
+		if _, err := c.Project.Move("1", to, "", engine.Human()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 2: zurückgestellt — zwei fehlgeschlagene Versuche und eine Zurückstellung.
+	appendAttempt(t, c, "s1", "2", "gescheitert", "backlog", "backlog")
+	appendAttempt(t, c, "s1", "2", "gescheitert", "backlog", "backlog")
+	if _, err := c.Project.Events.Append(event.TypeTaskDeferred,
+		map[string]any{"sprint": "s1", "attempts": 2},
+		[]event.Rel{{Object: event.TaskObj("2"), Qualifier: "subject"},
+			{Object: event.SprintObj("s1"), Qualifier: "sprint"}}); err != nil {
+		t.Fatal(err)
+	}
+	// 3: wartet auf Mensch — in doing, letzter Versuch wartet.
+	if _, err := c.Project.Move("3", "doing", "", engine.Human()); err != nil {
+		t.Fatal(err)
+	}
+	appendAttempt(t, c, "s1", "3", "wartet", "doing", "doing")
+	// 4: wartet — in backlog, letzter Versuch wartet (dort führt keine
+	// menschenvorbehaltene Vorwärtskante).
+	appendAttempt(t, c, "s1", "4", "wartet", "backlog", "backlog")
+	// 5: läuft — run_started ohne run_finished.
+	rel := []event.Rel{
+		{Object: event.RunObj("lauf5"), Qualifier: "subject"},
+		{Object: event.TaskObj("5"), Qualifier: "works_on"},
+		{Object: event.RoleObj("dev"), Qualifier: "acting_as"},
+	}
+	if _, err := c.Project.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "sprint": "s1", "actor": "human"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	// 6: bereit — unverändert.
+	v := doValue(t, c, "sprint.show", Args{"name": "s1"}).(*SprintView)
+	want := map[string]string{"1": "fertig", "2": "zurückgestellt", "3": "wartet auf Mensch",
+		"4": "wartet", "5": "läuft", "6": "bereit"}
+	if len(v.Tasks) != 6 {
+		t.Fatalf("%d Aufgaben in der View: %+v", len(v.Tasks), v.Tasks)
+	}
+	for _, tv := range v.Tasks {
+		if tv.Status != want[tv.Task] {
+			t.Errorf("Aufgabe %s: Status %q, erwartet %q", tv.Task, tv.Status, want[tv.Task])
+		}
+		if tv.Task == "2" && (tv.Attempts != 2 || tv.Retries != 2) {
+			t.Errorf("Aufgabe 2: Attempts/Retries %d/%d, erwartet 2/2", tv.Attempts, tv.Retries)
+		}
+	}
+}
+
+func TestShowKosten(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"budget": "10.0"})
+	writePricing(t, c)
+	rel := []event.Rel{
+		{Object: event.RunObj("k1"), Qualifier: "subject"},
+		{Object: event.TaskObj("1"), Qualifier: "works_on"},
+		{Object: event.RoleObj("dev"), Qualifier: "acting_as"},
+	}
+	if _, err := c.Project.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "sprint": "s1", "actor": "human"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Project.Events.Append(event.TypeRunFinished,
+		map[string]any{"role": "dev", "ok": true}, rel); err != nil {
+		t.Fatal(err)
+	}
+	llmRequest(t, c, "k1", "1", "m-teuer", 2_000_000) // 2 EUR
+	v := doValue(t, c, "sprint.show", Args{"name": "s1"}).(*SprintView)
+	if !v.CostKnown || v.Cost < 1.99 || v.Cost > 2.01 || v.Currency != "EUR" {
+		t.Fatalf("Kosten: %+v", v)
+	}
+	if len(v.Tasks) != 1 || v.Tasks[0].Cost < 1.99 || v.Tasks[0].Cost > 2.01 {
+		t.Fatalf("Aufgabenkosten: %+v", v.Tasks)
+	}
+	// Ohne Preistabelle: nicht prüfbar, nicht null.
+	if err := os.Remove(pricing.Path(c.Root)); err != nil {
+		t.Fatal(err)
+	}
+	v = doValue(t, c, "sprint.show", Args{"name": "s1"}).(*SprintView)
+	if v.CostKnown || v.Cost != 0 {
+		t.Fatalf("ohne Preistabelle: %+v", v)
+	}
+}
+
+func TestRemoveWaehrendLauf(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	// Die projektweite Schleifen-Sperre wird gehalten: eine Schleife läuft.
+	unlock, err := projectlock.TryLoop(c.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(unlock)
+	if e := doErr(t, c, "sprint.remove", Args{"name": "s1", "task": "1"}); e.Code != engine.CodeSprintRunning {
+		t.Fatalf("%v", e)
+	}
+}
+
+func TestSpawnLoopEcht(t *testing.T) {
+	if testing.Short() {
+		t.Skip("echtes Binary — mit -short übersprungen")
+	}
+	c := loopCtx(t, loopCfg, 0, nil) // Sprint ohne Aufgaben: die Schleife endet "fertig".
+	exe := filepath.Join(t.TempDir(), "gewerk")
+	build := exec.Command("go", "build", "-o", exe, "github.com/meander-ai/gewerk/cmd/gewerk")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+	// Der Start geht durch sprint.start; nur das Binary wird ausgetauscht,
+	// damit der Test nicht das Test-Binary startet.
+	old := spawnLoop
+	spawnLoop = func(root, name string) (int, error) { return spawnLoopExe(exe, root, name) }
+	t.Cleanup(func() { spawnLoop = old })
+	v := doValue(t, c, "sprint.start", Args{"name": "s1"}).(*SprintView)
+	if !v.Running {
+		t.Fatalf("nach sprint.start nicht laufend: %+v", v)
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for time.Now().Before(deadline) {
+		if countType(allEvents(t, c), event.TypeSprintFinished) > 0 {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	evs := allEvents(t, c)
+	if countType(evs, event.TypeSprintStarted) != 1 || countType(evs, event.TypeSprintFinished) != 1 {
+		t.Fatalf("Log unvollständig: started=%d finished=%d",
+			countType(evs, event.TypeSprintStarted), countType(evs, event.TypeSprintFinished))
+	}
+	for _, e := range evs {
+		if e.Type == event.TypeSprintFinished && attrStr(e, "reason") != "fertig" {
+			t.Fatalf("Grund %q, erwartet fertig", attrStr(e, "reason"))
+		}
+	}
+	// Nach dem Ende darf die Probe nicht mehr laufend melden: das Kind ist
+	// reappt, auch wenn der Parent (hier: der Test) weiter lebt — ein
+	// Zombie würde kill(pid, 0) Erfolg liefern.
+	deadline = time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, running := sprintRunning(c.Root, "s1"); !running {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if _, running := sprintRunning(c.Root, "s1"); running {
+		t.Fatal("nach sprint_finished meldet die Probe noch laufend")
+	}
+	lp, err := sprint.LogPath(c.Root, "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(lp); err != nil {
+		t.Fatalf("Schleifen-Log fehlt: %v", err)
 	}
 }

@@ -317,6 +317,8 @@ type SprintRow struct {
 	Done     int      `json:"done"` // Aufgaben im Endzustand
 	Open     bool     `json:"open"`
 	Closed   bool     `json:"closed"`
+	Running  bool     `json:"running,omitempty"`
+	PID      int      `json:"pid,omitempty"`
 	Retries  *int     `json:"retries,omitempty"`
 	Budget   *float64 `json:"budget,omitempty"`
 	Parallel *int     `json:"parallel,omitempty"`
@@ -348,6 +350,7 @@ func sprintList(c *Ctx, a Args) (any, error) {
 		r := SprintRow{Name: s.Name, Tasks: len(s.Tasks), Open: sprintOpen(b, c.Project.Config, s),
 			Closed: s.Closed, Retries: s.Retries, Budget: s.Budget, Parallel: s.Parallel,
 			Start: s.Start, End: s.End, Note: s.Note}
+		r.PID, r.Running = sprintRunning(c.Root, s.Name)
 		for _, id := range s.Tasks {
 			if t, ok := b.Task(id); ok && t.State == c.Project.Config.Board.End {
 				r.Done++
@@ -369,6 +372,8 @@ func sprintListHuman(v any) string {
 		switch {
 		case r.Closed:
 			status = "geschlossen"
+		case r.Running:
+			status = "läuft"
 		case !r.Open:
 			status = "fertig"
 		}
