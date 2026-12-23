@@ -19,15 +19,8 @@ import (
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/registry"
 	"github.com/meander-ai/gewerk/internal/ui"
+	"github.com/meander-ai/gewerk/internal/version"
 )
-
-// Version des Programms.
-//
-// Sie wird bei jeder Änderung an der Kommandofläche angehoben, nicht nur zu
-// Meilensteinen. Ein Binary, das `board add` noch nicht kennt, sich aber
-// genauso meldet wie eines, das es kennt, kostet den Nutzer die Zeit, die er
-// mit der Suche nach dem Fehler an der falschen Stelle verbringt.
-const Version = "0.25.0"
 
 // Exitcodes.
 const (
@@ -92,7 +85,7 @@ func Run(argv []string, stdout, stderr io.Writer, now func() time.Time) int {
 		return exitUsage
 	}
 	if opts.version {
-		fmt.Fprintf(stdout, "%s %s\n", brand.Name, Version)
+		fmt.Fprintf(stdout, "%s %s\n", brand.Name, version.Number)
 		return exitOK
 	}
 
@@ -406,7 +399,7 @@ func bind(cmd registry.Command, tokens []string) (registry.Args, error) {
 }
 
 func printHelp(w io.Writer) {
-	fmt.Fprintf(w, "%s %s — Board, Workflow und Kontext als Dateien im Repo\n\n", brand.Name, Version)
+	fmt.Fprintf(w, "%s %s — Board, Workflow und Kontext als Dateien im Repo\n\n", brand.Name, version.Number)
 	fmt.Fprintf(w, "Aufruf:\n  %s <kommando> [argumente] [--json]\n\nKommandos:\n", brand.Name)
 	for _, c := range registry.All() {
 		mark := " "
