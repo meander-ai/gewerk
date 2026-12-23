@@ -50,6 +50,8 @@ func TestInitIgnoriertFluechtigeSprintLaufdateien(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, entry := range []string{
+		".gewerk/events/.state.lock",
+		".gewerk/sprints/.loop.lock",
 		".gewerk/sprints/*.lock",
 		".gewerk/sprints/*.stop",
 		".gewerk/sprints/*.log",

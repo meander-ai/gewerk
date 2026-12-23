@@ -91,6 +91,8 @@ func Init(root string) (*Result, error) {
 	// Die Sprint-JSON selbst bleibt dagegen versioniert.
 	for _, entry := range []string{
 		".worktrees/",
+		".gewerk/events/.state.lock",
+		".gewerk/sprints/.loop.lock",
 		".gewerk/sprints/*.lock",
 		".gewerk/sprints/*.stop",
 		".gewerk/sprints/*.log",

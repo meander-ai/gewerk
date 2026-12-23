@@ -23,6 +23,8 @@
 - **Neue Kommandos** sind Registry-Einträge mit `AgentVisible: false`; `TestJedesKommandoHatEineRoute` bleibt grün.
 - **Kein Geldbetrag ins Log (§4.5).** Kosten entstehen beim Lesen über `stats.EventCost`.
 - **Standardwerte** (Spec §5.2): `retries` **3**, `budget` keins, `parallel` **1**.
+- **`parallel > 1`** nur mit eindeutigem `worktree`-Pfad und Branch mit `${id}`
+  für jede arbeitende Rolle; reine Judge-Rollen ohne eigene Spalte sind ausgenommen.
 - **Ebenen je Wert, die speziellere gewinnt** (ADR 0026):
   - `retries`: Projekt → Sprint → Spalte → Aufgabe
   - `budget`, `parallel`: Projekt → Sprint
@@ -45,6 +47,7 @@
 - **R-E: `sprint stop`** legt eine Haltedatei an. Die Schleife prüft sie vor jedem neuen Lauf. Laufende Läufe werden nicht abgebrochen, genau wie beim Kostenlimit.
 - **R-F: Zugeordnete Kosten.** Ein Lauf gehört zum Sprint, wenn sein `run_started` das Attribut `sprint` trägt. Die Schleife setzt `GEWERK_SPRINT` in der Umgebung des Runners. Ein Richterlauf, den der Agent über `task advance` auslöst, erbt die Variable und schreibt sie ebenfalls ins Log. Ist ein `budget` gesetzt und fehlt für einen Lauf des Sprints ein Preissatz, hält die Schleife mit dem Grund `budget_nicht_pruefbar` an; das ist dieselbe Strenge wie beim Richter-Budget.
 - **R-G: `/` wird zur Sprint-Startseite.** Läuft ein Sprint, zeigt sie diesen. Sonst zeigt sie den zuletzt gestarteten mit Ergebnis und darüber „Sprint planen“. Gibt es keinen Sprint, steht dort ein kurzer Hinweis mit Verweis auf `/sprint/`. Das Board bleibt unter `/board`.
+- **R-H: Offene Läufe werden nicht automatisch als abgestürzt behandelt.** Fehlt `run_finished`, lehnt ein Neustart mit `SPRINT_RUNNING` ab, bis Runner und Prozessgruppe manuell geklärt sind. Beendete Läufe ohne `sprint_attempt` werden dagegen rekonstruiert.
 
 ## Review Focus
 
@@ -153,7 +156,7 @@ func List(root string) ([]*Sprint, error)             // nach Name sortiert
 
 ```go
 // event
-TypeSprintStarted  = "sprint_started"   // attrs: retries, parallel, budget?; rel sprint-<name> subject
+TypeSprintStarted  = "sprint_started"   // attrs: retries, parallel; rel sprint-<name> subject
 TypeSprintFinished = "sprint_finished"  // attrs: reason (fertig|nichts_lauffaehig|angehalten|kostenlimit|budget_nicht_pruefbar); rel sprint
 TypeSprintAttempt  = "sprint_attempt"   // attrs: task, role, run, outcome (fortschritt|wartet|gescheitert|kein_fortschritt), from, to; rels sprint, task subject, run
 TypeTaskDeferred   = "task_deferred"    // attrs: sprint, attempts; rels task subject, sprint
@@ -256,7 +259,7 @@ Schleife:
 sprint_finished(reason) schreiben, Sperre freigeben
 ```
 
-Bei `parallel > 1` laufen Worker als Goroutinen, jede mit eigenem `engine.Open` (eigene Projektinstanz). Eine Aufgabe ist nie in zwei Workern zugleich. Ins Log geschrieben wird nur über `Events.Append`, das bereits mit `flock` gesperrt ist.
+Bei `parallel > 1` laufen Worker als Goroutinen, jede mit eigenem `engine.Open` (eigene Projektinstanz), nur mit eindeutiger Worktree-Isolation für arbeitende Rollen. Eine Aufgabe ist nie in zwei Workern zugleich. Ins Log geschrieben wird nur über `Events.Append`, das bereits mit `flock` gesperrt ist.
 
 - [ ] **Step 1: Failing tests.** Sie setzen `sprintRunOne` auf eine Attrappe, die Ereignisse und Züge so schreibt, wie es ein Agent täte (über `engine`-Funktionen: `ExecuteRun` mit Shell-Runner, oder direkt `p.Events.Append` + `p.Move`).
 

@@ -274,3 +274,42 @@ func TestZugAusSpaltenaenderungTraegtEigeneQuelle(t *testing.T) {
 		t.Fatalf("attrs = %v", last.Attrs)
 	}
 }
+
+// TestRelocateVerwirftVeraltetenResident sichert den Read-Check-Write in
+// relocate: der Resident-Stand kam aus RemoveState vor der Sperre; ein
+// paralleler Zug darf die Aufgabe bereits aus der Spalte heraus bewegt haben.
+// relocate muss dann scheitern, statt ein veraltetes task_moved zu schreiben.
+func TestRelocateVerwirftVeraltetenResident(t *testing.T) {
+	p := setup(t, `{
+      "version": 1,
+      "board": {"states": ["backlog", "doing", "done"]},
+      "transitions": [
+        {"from": "backlog", "to": "doing"},
+        {"from": "doing", "to": "done"}
+      ]}`)
+	if _, err := p.Create("1", "Race", Human()); err != nil {
+		t.Fatal(err)
+	}
+	board, err := p.Board()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t1, ok := board.Task("1")
+	if !ok {
+		t.Fatal("task 1 fehlt")
+	}
+	// Ein paralleler Zug bewegt die Aufgabe zwischen Resident-Suche und
+	// relocate.
+	if _, err := p.Move("1", "doing", "", Human()); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.relocate(t1, "backlog", "done", Human()); err == nil {
+		t.Fatal("relocate mit veraltetem Zustand wurde zugelassen")
+	} else if c := code(t, err); c != CodeStateChanged {
+		t.Fatalf("Code = %s, erwartet %s", c, CodeStateChanged)
+	}
+	// Das Log darf nur den einen echten Zug tragen.
+	if n := len(events(t, p, event.TypeTaskMoved)); n != 1 {
+		t.Fatalf("%d task_moved-Events, erwartet 1", n)
+	}
+}

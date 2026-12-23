@@ -12,6 +12,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/projectlock"
 	"github.com/meander-ai/gewerk/internal/sprint"
 )
 
@@ -38,6 +39,19 @@ func loadSprint(c *Ctx, name string) (*sprint.Sprint, error) {
 	s, err := sprint.Load(c.Root, name)
 	switch {
 	case err == nil:
+		// Das Log ist für den geschlossenen Zustand maßgeblich. So wird
+		// auch ein Datei-/Log-Widerspruch nach einem Absturz nicht als
+		// offener Sprint weiterverwendet.
+		evs, readerr := c.Project.Events.All()
+		if readerr != nil {
+			return nil, readerr
+		}
+		for _, e := range evs {
+			if e.Type == event.TypeSprintClosed && inSprint(e, s.Name) {
+				s.Closed = true
+				break
+			}
+		}
 		return s, nil
 	case errors.Is(err, sprint.ErrName):
 		return nil, &engine.Error{Code: engine.CodeSprintInvalid, Message: err.Error()}
@@ -104,6 +118,11 @@ func parseOptInt(name, v string) (*int, error) {
 }
 
 func sprintCreate(c *Ctx, a Args) (any, error) {
+	unlock, err := projectlock.LockState(c.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	name := a.Str("name")
 	p, err := sprint.Path(c.Root, name)
 	if err != nil {
@@ -122,6 +141,11 @@ func sprintCreate(c *Ctx, a Args) (any, error) {
 }
 
 func sprintAdd(c *Ctx, a Args) (any, error) {
+	unlock, err := projectlock.LockState(c.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	s, err := loadSprint(c, a.Str("name"))
 	if err != nil {
 		return nil, err
@@ -155,6 +179,11 @@ func sprintAdd(c *Ctx, a Args) (any, error) {
 		return nil, err
 	}
 	for _, o := range others {
+		resolved, resolveErr := loadSprint(c, o.Name)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+		o = resolved
 		if o.Name != s.Name && slices.Contains(o.Tasks, id) && sprintOpen(b, c.Project.Config, o) {
 			return nil, &engine.Error{Code: engine.CodeTaskInSprint,
 				Message: fmt.Sprintf("Aufgabe %s steht schon im offenen Sprint %q", id, o.Name),
@@ -165,8 +194,25 @@ func sprintAdd(c *Ctx, a Args) (any, error) {
 	return s, s.Save(c.Root)
 }
 
-// Ob eine Schleife läuft, prüft Task 4 hier, bevor etwas herausgenommen wird.
+// sprintRemove ist während einer laufenden Schleife verboten. Die
+// projektweite Sperre wird dabei bis zum Speichern gehalten, damit kein neuer
+// Dispatch dazwischenkommen kann.
 func sprintRemove(c *Ctx, a Args) (any, error) {
+	unlockLoop, err := projectlock.TryLoop(c.Root)
+	if errors.Is(err, projectlock.ErrBusy) {
+		return nil, &engine.Error{Code: engine.CodeSprintRunning,
+			Message: "eine Sprint-Schleife läuft",
+			Hint:    "zuerst `gewerk sprint stop` und das Ende abwarten"}
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer unlockLoop()
+	unlock, err := projectlock.LockState(c.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	s, err := loadSprint(c, a.Str("name"))
 	if err != nil {
 		return nil, err
@@ -180,6 +226,11 @@ func sprintRemove(c *Ctx, a Args) (any, error) {
 }
 
 func sprintSet(c *Ctx, a Args) (any, error) {
+	unlock, err := projectlock.LockState(c.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	s, err := loadSprint(c, a.Str("name"))
 	if err != nil {
 		return nil, err
@@ -190,29 +241,38 @@ func sprintSet(c *Ctx, a Args) (any, error) {
 	return s, s.Save(c.Root)
 }
 
-// sprintClose schließt den Sprint. Zurückstellungen, die dann noch offen sind,
-// enden mit dem Grund `geschlossen`: ohne Sprint gibt es nichts, wofür eine
-// Aufgabe zurückgestellt bleiben könnte.
+// sprintClose schließt den Sprint und ist idempotent: Ein Absturz zwischen
+// Datei und Events wird durch einen erneuten Aufruf vollendet, ohne Events zu
+// duplizieren. Zurückstellungen, die dann noch offen sind, enden mit dem Grund
+// `geschlossen`.
 func sprintClose(c *Ctx, a Args) (any, error) {
-	s, err := loadSprint(c, a.Str("name"))
+	unlock, err := projectlock.LockState(c.Root)
 	if err != nil {
 		return nil, err
 	}
-	if s.Closed {
-		return nil, sprintInvalid("Sprint %q ist schon geschlossen", s.Name)
+	defer unlock()
+	s, err := loadSprint(c, a.Str("name"))
+	if err != nil {
+		return nil, err
 	}
 	evs, err := c.Project.Events.All()
 	if err != nil {
 		return nil, err
 	}
 	// Die Reihenfolge der ersten Zurückstellung ist für die Ausgabe stabil.
-	// Ob sie noch offen ist, wird später aus dem gesamten Log bestimmt:
-	// auch ein menschlicher Zug ohne eigenes task_undeferred-Ereignis beendet
-	// sie (R-C).
+	// Ob sie noch offen ist, wird aus dem gesamten Log bestimmt: auch ein
+	// menschlicher Zug ohne eigenes task_undeferred-Ereignis beendet sie.
 	var order []string
 	seen := map[string]bool{}
+	closedLogged := false
 	for _, e := range evs {
-		if e.Type != event.TypeTaskDeferred || !inSprint(e, s.Name) {
+		if !inSprint(e, s.Name) {
+			continue
+		}
+		if e.Type == event.TypeSprintClosed {
+			closedLogged = true
+		}
+		if e.Type != event.TypeTaskDeferred {
 			continue
 		}
 		id := taskOf(e)
@@ -222,6 +282,8 @@ func sprintClose(c *Ctx, a Args) (any, error) {
 		seen[id] = true
 		order = append(order, id)
 	}
+	// Auch bei bereits im Log geschlossenem Sprint wird die Datei
+	// vollständig geschrieben; das repariert einen Datei-/Log-Widerspruch.
 	s.Closed = true
 	if err := s.Save(c.Root); err != nil {
 		return nil, err
@@ -230,16 +292,20 @@ func sprintClose(c *Ctx, a Args) (any, error) {
 		if !deferred(evs, s.Name, id) {
 			continue
 		}
-		if _, err := c.Project.Events.Append(event.TypeTaskUndeferred,
+		ev, err := c.Project.Events.Append(event.TypeTaskUndeferred,
 			map[string]any{"sprint": s.Name, "reason": "geschlossen"},
 			[]event.Rel{{Object: event.TaskObj(id), Qualifier: "subject"},
-				{Object: event.SprintObj(s.Name), Qualifier: "sprint"}}); err != nil {
+				{Object: event.SprintObj(s.Name), Qualifier: "sprint"}})
+		if err != nil {
 			return nil, err
 		}
+		evs = append(evs, ev)
 	}
-	if _, err := c.Project.Events.Append(event.TypeSprintClosed, nil,
-		[]event.Rel{{Object: event.SprintObj(s.Name), Qualifier: "subject"}}); err != nil {
-		return nil, err
+	if !closedLogged {
+		if _, err := c.Project.Events.Append(event.TypeSprintClosed, nil,
+			[]event.Rel{{Object: event.SprintObj(s.Name), Qualifier: "subject"}}); err != nil {
+			return nil, err
+		}
 	}
 	return s, nil
 }
@@ -274,7 +340,11 @@ func sprintList(c *Ctx, a Args) (any, error) {
 		return nil, err
 	}
 	v := &SprintListView{Sprints: []SprintRow{}}
-	for _, s := range all {
+	for _, raw := range all {
+		s, resolveErr := loadSprint(c, raw.Name)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
 		r := SprintRow{Name: s.Name, Tasks: len(s.Tasks), Open: sprintOpen(b, c.Project.Config, s),
 			Closed: s.Closed, Retries: s.Retries, Budget: s.Budget, Parallel: s.Parallel,
 			Start: s.Start, End: s.End, Note: s.Note}

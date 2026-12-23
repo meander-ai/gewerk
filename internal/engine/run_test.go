@@ -602,3 +602,118 @@ func TestLaufKenntDasVorgeseheneModell(t *testing.T) {
 		t.Fatalf("run_started: %+v", started)
 	}
 }
+
+// TestSchleifenlaufVerwirftVeraltetenStart sichert die atomare Start-Prüfung
+// in ExecuteRun: ein Schleifenlauf (Sprint gesetzt, kein Richter) wird unter
+// der Zustands-Sperre nur gestartet, wenn die Aufgabe noch in req.State steht
+// und die Rolle dort arbeitet. Andernfalls CODE_STATE_CHANGED ohne run_started.
+func TestSchleifenlaufVerwirftVeraltetenStart(t *testing.T) {
+	p := setup(t, `{
+      "version": 1,
+      "board": {"states": ["backlog", "doing", "review", "done"]},
+      "transitions": [
+        {"from": "backlog", "to": "doing", "assign": "dev"},
+        {"from": "doing", "to": "review", "assign": "dev"},
+        {"from": "review", "to": "done", "assign": "rev"}
+      ],
+      "runners": {"probe": {"run": "true"}},
+      "roles": {
+        "dev": {"runner": "probe", "commands": ["task.advance"]},
+        "rev": {"runner": "probe", "commands": ["task.advance"]}
+      }}`)
+	if _, err := p.Create("1", "Race", Human()); err != nil {
+		t.Fatal(err)
+	}
+	// Die Aufgabe steht in backlog, der Lauf erwartet doing.
+	_, err := p.ExecuteRun(runnerScript(t, "true"), runner.Request{
+		Task: "1", Role: "dev", State: "doing", Sprint: "s1",
+	}, Human())
+	if c := code(t, err); c != CodeStateChanged {
+		t.Fatalf("Code = %s, erwartet %s (err=%v)", c, CodeStateChanged, err)
+	}
+	if n := len(events(t, p, event.TypeRunStarted)); n != 0 {
+		t.Fatalf("%d run_started-Events, erwartet 0", n)
+	}
+	// Die Rolle arbeitet nicht in der Spalte: rev in backlog.
+	_, err = p.ExecuteRun(runnerScript(t, "true"), runner.Request{
+		Task: "1", Role: "rev", State: "backlog", Sprint: "s1",
+	}, Human())
+	if c := code(t, err); c != CodeStateChanged {
+		t.Fatalf("Rollenprüfung: Code = %s, erwartet %s (err=%v)", c, CodeStateChanged, err)
+	}
+	if n := len(events(t, p, event.TypeRunStarted)); n != 0 {
+		t.Fatalf("%d run_started-Events, erwartet 0", n)
+	}
+	// Ein gültiger Schleifenlauf startet weiterhin.
+	res, err := p.ExecuteRun(runnerScript(t, reportScript), runner.Request{
+		Task: "1", Role: "dev", State: "backlog", Sprint: "s1",
+	}, Human())
+	if err != nil {
+		t.Fatalf("gültiger Schleifenlauf scheiterte: %v", err)
+	}
+	if res.Run == "" {
+		t.Fatal("gültiger Schleifenlauf ohne Run-Kennung")
+	}
+	if n := len(events(t, p, event.TypeRunStarted)); n != 1 {
+		t.Fatalf("%d run_started-Events, erwartet 1", n)
+	}
+}
+
+// TestSchleifenlaufVerwirftBereitsGelieferteRolle sichert den Fanout-Stand in
+// der atomaren Start-Prüfung: hat eine Perspektive schon geliefert (ihr
+// Artefakt liegt vor), ist sie nicht mehr die arbeitetende Rolle — ein
+// Schleifenlauf für sie wird ohne run_started verworfen.
+func TestSchleifenlaufVerwirftBereitsGelieferteRolle(t *testing.T) {
+	p := setup(t, `{
+      "version": 1,
+      "board": {"states": ["backlog", "review", "done"]},
+      "transitions": [
+        {"from": "backlog", "to": "review", "assign": "dev"},
+        {"from": "review", "to": "done", "fanout": ["sec", "a11y"],
+         "gates": [{"name": "quorum", "type": "quorum", "artifact": "review.${role}.md",
+                    "require": "all", "blockOn": "any_reject", "reject": "ABGELEHNT"}]}
+      ],
+      "runners": {"probe": {"run": "true"}},
+      "roles": {
+        "dev": {"runner": "probe", "commands": ["task.advance"]},
+        "sec": {"runner": "probe", "commands": ["task.advance"]},
+        "a11y": {"runner": "probe", "commands": ["task.advance"]}
+      }}`)
+	if _, err := p.Create("1", "Fanout", Human()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Move("1", "review", "", Human()); err != nil {
+		t.Fatal(err)
+	}
+	dir := ArtifactDir(p.TasksDir(), "1")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// a11y hat geliefert. Damit ist sec die arbeitetende Rolle.
+	if err := os.WriteFile(filepath.Join(dir, "review.a11y.md"), []byte("fertig\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := p.ExecuteRun(runnerScript(t, reportScript), runner.Request{
+		Task: "1", Role: "sec", State: "review", Sprint: "s1",
+	}, Human())
+	if err != nil {
+		t.Fatalf("gültiger Fanout-Lauf scheiterte: %v", err)
+	}
+	if res.Run == "" {
+		t.Fatal("gültiger Fanout-Lauf ohne Run-Kennung")
+	}
+	// sec liefert ebenfalls. Nun hat keine Perspektive offene Arbeit mehr;
+	// ein weiterer Lauf für sec muss verworfen werden.
+	if err := os.WriteFile(filepath.Join(dir, "review.sec.md"), []byte("fertig\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = p.ExecuteRun(runnerScript(t, "true"), runner.Request{
+		Task: "1", Role: "sec", State: "review", Sprint: "s1",
+	}, Human())
+	if c := code(t, err); c != CodeStateChanged {
+		t.Fatalf("Code = %s, erwartet %s (err=%v)", c, CodeStateChanged, err)
+	}
+	if n := len(events(t, p, event.TypeRunStarted)); n != 1 {
+		t.Fatalf("%d run_started-Events, erwartet 1", n)
+	}
+}

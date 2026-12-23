@@ -2,7 +2,6 @@ package registry
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -59,24 +58,6 @@ type FanoutView struct {
 // Ereignisstapel in dieselbe Spalte gekommen sein und tragen dann denselben
 // Zeitstempel; ohne zweites Kriterium hinge die Antwort daran, in welcher
 // Reihenfolge die Projektion sie gerade liefert.
-// delivered sagt, ob eine Perspektive für diese Aufgabe schon geliefert hat.
-//
-// §4.9: "Datei-Existenz ist der Koordinationsmechanismus, keine Sperren
-// nötig." Genau darauf beruht das hier — es wird nachgesehen, nicht gesperrt.
-func delivered(c *Ctx, id, state, role string) bool {
-	tr, ok := c.Project.Config.FanoutRole(state, role)
-	if !ok {
-		return false
-	}
-	g, ok := tr.QuorumGate()
-	if !ok {
-		return false
-	}
-	dir := engine.ArtifactDir(c.Project.TasksDir(), id)
-	raw, err := os.ReadFile(filepath.Join(dir, g.ArtifactFor(role)))
-	return err == nil && strings.TrimSpace(string(raw)) != ""
-}
-
 func pickNext(board *projection.Board, cfg *config.Config, role string) *projection.Task {
 	// Board.Tasks() ist bereits nach Kennung sortiert. Eine *stabile*
 	// Sortierung nach Wartezeit lässt diese Ordnung als Gleichstandsregel
@@ -112,7 +93,7 @@ func showNext(c *Ctx, a Args) (*NextView, error) {
 	pick := pickNext(board, cfg, roleName)
 	// Eine Perspektive, die schon geliefert hat, ist mit dieser Aufgabe
 	// fertig — auch wenn die Spalte noch auf die anderen wartet.
-	for pick != nil && delivered(c, pick.ID, pick.State, roleName) {
+	for pick != nil && engine.Delivered(c.Project, pick.ID, pick.State, roleName) {
 		board.Drop(pick.ID)
 		pick = pickNext(board, cfg, roleName)
 	}

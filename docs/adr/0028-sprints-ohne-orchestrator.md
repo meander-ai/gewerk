@@ -31,7 +31,10 @@ nicht wartet und für die eine Rolle Arbeit hat. Die Rolle ist die erste in
 alphabetischer Reihenfolge, die in der Spalte handelt (`RoleActsIn`). Eine
 Fanout-Perspektive, die schon geliefert hat, scheidet aus. Bei `parallel > 1`
 läuft jede Aufgabe in höchstens einem Worker zugleich. Jeder Worker öffnet
-eine eigene Projektinstanz.
+eine eigene Projektinstanz. Parallele Läufe brauchen für jede arbeitende
+Rolle einen `worktree`-Pfad und Branch mit `${id}`; gemeinsame oder fehlende
+Isolation wird mit `SPRINT_INVALID` abgelehnt. Reine Judge-Rollen ohne eigene
+Spalte brauchen keine Isolation.
 
 `sprint run` ist nicht `AgentVisible` und `CLIOnly`. Ein Agent, der die Schleife
 starten dürfte, wäre der Orchestrator, den §1 verbietet. Die generierte
@@ -73,7 +76,8 @@ endet.
 Zurückgestellt gilt nur im jeweiligen Sprint. Die Zurückstellung endet durch
 einen menschlichen Zug an der Aufgabe (`task_moved` mit `actor` = Mensch),
 durch `sprint retry` oder dadurch, dass der Sprint geschlossen wird. Der Zug
-eines Agenten beendet sie nicht.
+eines Agenten beendet sie nicht. Prosa-Bearbeitungen ohne `task_moved` sind
+nicht Teil dieses Log-Vertrags.
 
 ### 4. Offen bis geschlossen (R-D)
 
@@ -81,16 +85,25 @@ Ein Sprint ist offen, bis er geschlossen wird oder alle seine Aufgaben im
 Endzustand stehen. Endet ein Durchgang der Schleife, bleibt der Sprint offen.
 Er lässt sich erneut starten, etwa nachdem ein Mensch eine wartende Aufgabe
 weitergeschoben hat. Einen geschlossenen Sprint lehnt `sprint run` ab.
+`sprint close` ist idempotent und vollendet einen unterbrochenen Close, ohne
+Ereignisse zu duplizieren. `sprint_closed` im Log hat auch bei `closed:false`
+in der JSON Vorrang; ein erneuter Close repariert die Datei.
 
 ### 5. Sperre und Haltedatei (R-E)
 
-Pro Sprint läuft höchstens eine Schleife. Sie nimmt `flock(LOCK_EX|LOCK_NB)`
-auf `.gewerk/sprints/<name>.lock`, hält die Datei für die ganze Dauer offen und
-schreibt ihre PID hinein. Ist die Sperre besetzt, meldet `sprint run`
-`SPRINT_RUNNING`. Der Kernel gibt die Sperre mit dem Prozess frei, auch nach
-einem Absturz; ein toter Prozess blockiert also nichts. Die Datei bleibt
-liegen. Würde sie gelöscht, könnte die nächste Schleife eine neue Datei
-sperren, während die alte noch läuft.
+Pro Sprint und pro Projekt läuft höchstens eine Schleife. Neben
+`.gewerk/sprints/<name>.lock` nimmt sie `.gewerk/sprints/.loop.lock` mit
+`flock(LOCK_EX|LOCK_NB)`; ist eine der Sperren besetzt, meldet `sprint run`
+`SPRINT_RUNNING`. Der Kernel gibt die Sperren mit dem Prozess frei, auch nach
+einem Absturz. Die Dateien bleiben liegen; würde man sie löschen, könnte eine
+neue Schleife eine andere Datei sperren, während die alte noch läuft.
+
+Eine kurze, blockierende `.gewerk/events/.state.lock` serialisiert Moves,
+Membership-Änderungen, Defer und Close. Sie wird nicht für die ganze Schleife
+gehalten, damit ein Agent seinen eigenen Move während des Laufs schreiben kann.
+Der Dispatch-Zeitpunkt ist die Auswahl unter dieser Sperre; `sprint remove`
+ist während einer laufenden Schleife mit `SPRINT_RUNNING` verboten. Close kann
+nur künftige Dispatches stoppen, bereits ausgewählte Läufe laufen zu Ende.
 
 `sprint stop` legt `.gewerk/sprints/<name>.stop` an. Die Schleife prüft die
 Datei vor jedem neuen Lauf. Laufende Läufe bricht sie nicht ab, sondern
@@ -114,8 +127,10 @@ weiter. Zwei erfolglose Versuche vor dem Absturz plus einer danach ergeben
 bei `retries` 3 eine Zurückstellung. Fehlt nach einem Absturz gerade das
 `task_deferred`-Ereignis, rekonstruiert die nächste Schleife die Schwelle aus
 dem Log und schreibt die Zurückstellung nach, bevor sie weitermacht. Ein
-beendeter Lauf ohne `sprint_attempt` wird ebenso rekonstruiert; ein offener
-Lauf bleibt unangetastet, weil er noch laufen kann. Für die fachliche Reihenfolge
+beendeter Lauf ohne `sprint_attempt` wird ebenso rekonstruiert. Ein offener
+Lauf wird nicht automatisch als abgestürzt behandelt: Der Neustart wird mit
+`SPRINT_RUNNING` abgelehnt, bis Runner und Prozessgruppe manuell geklärt sind.
+Für die fachliche Reihenfolge
 wird ein `sprint_attempt` an seinem `run_finished` einsortiert, nicht an seiner
 später angehängten Logposition.
 
@@ -136,7 +151,8 @@ sie nicht: Eine in der Shell gesetzte Variable macht einen manuellen Lauf nicht
 zum Sprint-Lauf.
 
 Die Kosten eines Sprints sind die `llm_request`-Ereignisse dieser Läufe, nach
-der Preistabelle zum Zeitpunkt der Prüfung, über alle Durchgänge. Ist ein
+der Preistabelle zum Zeitpunkt der Prüfung, über alle Durchgänge. Das Budget
+steht nur in der Sprint-Datei, nicht als Geldbetrag im Log. Ist ein
 `budget` gesetzt, prüft die Schleife es vor jedem neuen Lauf. Fehlt die
 Preistabelle oder ein Preissatz für einen Lauf des Sprints, hält sie mit
 `budget_nicht_pruefbar` an; eine unlesbare Preistabelle gilt dabei genauso.

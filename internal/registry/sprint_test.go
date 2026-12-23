@@ -2,7 +2,9 @@ package registry
 
 import (
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/meander-ai/gewerk/internal/engine"
@@ -90,6 +92,52 @@ func TestAufgabeNurInEinemOffenenSprint(t *testing.T) {
 	}
 	mustDo(t, c, "sprint.close", Args{"name": "s1"})
 	mustDo(t, c, "sprint.add", Args{"name": "s2", "task": "1"})
+}
+
+func TestGleichzeitigesAddErlaubtNurEinenOffenenSprint(t *testing.T) {
+	c := sprintCtx(t)
+	mustDo(t, c, "sprint.create", Args{"name": "s1"})
+	mustDo(t, c, "sprint.create", Args{"name": "s2"})
+	cmd, _ := Lookup("sprint.add")
+	var wg sync.WaitGroup
+	errs := make(chan error, 2)
+	for _, name := range []string{"s1", "s2"} {
+		wg.Add(1)
+		go func(name string) {
+			defer wg.Done()
+			_, err := cmd.Effect(c, Args{"name": name, "task": "1"})
+			errs <- err
+		}(name)
+	}
+	wg.Wait()
+	close(errs)
+	succeeded, failed := 0, 0
+	for err := range errs {
+		if err == nil {
+			succeeded++
+		} else {
+			failed++
+			if e, ok := err.(*engine.Error); !ok || e.Code != engine.CodeTaskInSprint {
+				t.Fatalf("unerwarteter Fehler: %v", err)
+			}
+		}
+	}
+	if succeeded != 1 || failed != 1 {
+		t.Fatalf("Erfolge=%d Fehler=%d", succeeded, failed)
+	}
+	memberships := 0
+	for _, name := range []string{"s1", "s2"} {
+		s, err := sprint.Load(c.Root, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(s.Tasks, "1") {
+			memberships++
+		}
+	}
+	if memberships != 1 {
+		t.Fatalf("Aufgabe in %d offenen Sprints", memberships)
+	}
 }
 
 func TestSprintIstFertigWennAllesDone(t *testing.T) {
@@ -184,8 +232,64 @@ func TestSprintCloseBeendetZurueckstellungen(t *testing.T) {
 	if s, _ := sprint.Load(c.Root, "s1"); !s.Closed {
 		t.Fatal("nicht geschlossen")
 	}
-	if e := doErr(t, c, "sprint.close", Args{"name": "s1"}); e.Code != engine.CodeSprintInvalid {
-		t.Fatalf("%v", e)
+	// Ein erneuter Aufruf vollendet nichts doppelt.
+	mustDo(t, c, "sprint.close", Args{"name": "s1"})
+	evs, _ = c.Project.Events.All()
+	if countType(evs, event.TypeSprintClosed) != 1 || countType(evs, event.TypeTaskUndeferred) != 2 {
+		t.Fatalf("idempotenter Close dupliziert Events: %+v", evs)
+	}
+}
+
+func TestSprintCloseRecoverNachDateispeicherung(t *testing.T) {
+	c := sprintCtx(t)
+	mustDo(t, c, "sprint.create", Args{"name": "s1"})
+	mustDo(t, c, "sprint.add", Args{"name": "s1", "task": "1"})
+	rel := []event.Rel{
+		{Object: event.TaskObj("1"), Qualifier: "subject"},
+		{Object: event.SprintObj("s1"), Qualifier: "sprint"},
+	}
+	if _, err := c.Project.Events.Append(event.TypeTaskDeferred,
+		map[string]any{"sprint": "s1", "attempts": 3}, rel); err != nil {
+		t.Fatal(err)
+	}
+	// Simuliert den Absturz nach Closed=true, aber vor den Log-Ereignissen.
+	s, err := sprint.Load(c.Root, "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Closed = true
+	if err := s.Save(c.Root); err != nil {
+		t.Fatal(err)
+	}
+	mustDo(t, c, "sprint.close", Args{"name": "s1"})
+	evs := allEvents(t, c)
+	if countType(evs, event.TypeTaskUndeferred) != 1 || countType(evs, event.TypeSprintClosed) != 1 {
+		t.Fatalf("Close nicht vollendet: %+v", evs)
+	}
+}
+
+func TestLogClosedSchliesstBeiOffenerDatei(t *testing.T) {
+	c := sprintCtx(t)
+	mustDo(t, c, "sprint.create", Args{"name": "s1"})
+	mustDo(t, c, "sprint.create", Args{"name": "s2"})
+	mustDo(t, c, "sprint.add", Args{"name": "s1", "task": "1"})
+	if _, err := c.Project.Events.Append(event.TypeSprintClosed, nil,
+		[]event.Rel{{Object: event.SprintObj("s1"), Qualifier: "subject"}}); err != nil {
+		t.Fatal(err)
+	}
+	// Das Log gewinnt: die Aufgabe darf in den anderen Sprint, der alte
+	// Sprint ist für Runs geschlossen.
+	mustDo(t, c, "sprint.add", Args{"name": "s2", "task": "1"})
+	if e := doErr(t, c, "sprint.run", Args{"name": "s1"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("Log-geschlossener Sprint läuft: %v", e)
+	}
+	mustDo(t, c, "sprint.close", Args{"name": "s1"})
+	raw, err := sprint.Load(c.Root, "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !raw.Closed {
+		t.Fatal("Close hat die offene Datei nicht repariert")
 	}
 }
 

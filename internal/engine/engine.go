@@ -20,6 +20,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/gate"
 	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/projectlock"
 	"github.com/meander-ai/gewerk/internal/task"
 )
 
@@ -39,6 +40,11 @@ const (
 	CodeCommandDenied    = "COMMAND_DENIED"
 	CodeNothingToDo      = "NOTHING_TO_DO"
 	CodeNoSuchTransition = "NO_SUCH_TRANSITION"
+	// CodeStateChanged meldet, dass sich der Zustand einer Aufgabe zwischen
+	// der Vorbereitung und dem Schreiben geändert hat: ein paralleler Zug
+	// hat die Ausgangs-spalte bereits verlassen. Der Schreibpfad prüft unter
+	// der Zustands-Sperre nach, bevor er schreibt.
+	CodeStateChanged = "STATE_CHANGED"
 	// CodeNoRoute meldet, dass `advance` keine offene Kante gefunden hat.
 	// Anders als NO_SUCH_TRANSITION ist das kein Irrtum des Aufrufers: er hat
 	// gar kein Ziel genannt.
@@ -462,7 +468,39 @@ func (p *Project) commit(s *step, tr *config.Transition, note string, actor Acto
 	if tr.Assign != "" {
 		rel = append(rel, event.Rel{Object: event.RoleObj(tr.Assign), Qualifier: "assigned_to"})
 	}
-	ev, err := p.Events.Append(event.TypeTaskMoved, attrs, rel)
+	run, runRel := currentRunMove()
+	if run != "" {
+		attrs["run"] = run
+		rel = append(rel, runRel...)
+	}
+	var ev event.Event
+	err := func() error {
+		unlock, lockErr := projectlock.LockState(p.Root)
+		if lockErr != nil {
+			return lockErr
+		}
+		defer unlock()
+		// Read-Check-Write unter der Sperre: `prepare` las den Zustand vor
+		// den Gates. Ein paralleler Zug kann ihn zwischenzeitlich verändert
+		// haben; ohne diese Prüfung stünde im Log zwei task_moved von
+		// derselben Ausgangs-spalte.
+		board, boardErr := p.Board()
+		if boardErr != nil {
+			return boardErr
+		}
+		cur, ok := board.Task(s.id)
+		if !ok || cur.State != tr.From {
+			return &Error{
+				Code:        CodeStateChanged,
+				Message:     fmt.Sprintf("task %s steht nicht mehr in %q", s.id, tr.From),
+				AllowedNext: p.Config.AllowedNext(tr.From),
+				Hint:        "der Zustand hat sich seit der Vorbereitung geändert; den Zug erneut anstoßen",
+			}
+		}
+		var appendErr error
+		ev, appendErr = p.Events.Append(event.TypeTaskMoved, attrs, rel)
+		return appendErr
+	}()
 	if err != nil {
 		return nil, err
 	}
@@ -519,6 +557,17 @@ func allowedExcept(c *config.Config, state, except string) []string {
 // (§3: `tasks/104/`). §2, Invariante 6: ein Lauf schreibt genau eine Datei
 // darin, die kein anderer Lauf anfasst.
 func ArtifactDir(tasksDir, id string) string { return filepath.Join(tasksDir, id) }
+
+// currentRunMove liefert die Run-Zuordnung für einen Move, der im
+// Umgebungskontext eines Agenten erfolgt. Menschliche CLI-Züge haben keine
+// GEWERK_RUN-Umgebung und bleiben deshalb außerhalb des Laufes.
+func currentRunMove() (string, []event.Rel) {
+	run := strings.TrimPrefix(os.Getenv("GEWERK_RUN"), "run-")
+	if run == "" {
+		return "", nil
+	}
+	return run, []event.Rel{{Object: event.RunObj(run), Qualifier: "run"}}
+}
 
 // relFor baut die Relationen, die jedes task-bezogene Event trägt.
 //

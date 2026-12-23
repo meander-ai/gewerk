@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/config"
@@ -15,6 +17,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/pricing"
 	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/projectlock"
 	"github.com/meander-ai/gewerk/internal/sprint"
 	"github.com/meander-ai/gewerk/internal/stats"
 	"github.com/meander-ai/gewerk/internal/task"
@@ -40,6 +43,7 @@ const (
 )
 
 var errSprintClosed = errors.New("sprint geschlossen")
+var errRunOpen = errors.New("offener Sprint-Lauf")
 
 // Gründe, aus denen eine Schleife endet; so stehen sie in sprint_finished.
 const (
@@ -113,7 +117,10 @@ func causalEvents(evs []event.Event, name, id string) []event.Event {
 	finished := map[runTask]int{}
 	for i, e := range evs {
 		if e.Type == event.TypeRunFinished {
-			finished[runTask{run: runOf(e), task: taskOf(e)}] = i
+			key := runTask{run: runOf(e), task: taskOf(e)}
+			if _, exists := finished[key]; !exists {
+				finished[key] = i
+			}
 		}
 	}
 	items := []item{}
@@ -270,19 +277,6 @@ func sprintSpent(evs []event.Event, name string, table *pricing.Table) (spent fl
 	return spent, known
 }
 
-// workingRole nennt die erste Rolle (in RoleNames-Reihenfolge), die in der
-// Spalte handelt und dort für diese Aufgabe noch Arbeit hat. Eine Perspektive
-// im Fanout, die geliefert hat, hat keine mehr.
-func workingRole(c *Ctx, id, state string) (string, bool) {
-	cfg := c.Project.Config
-	for _, r := range cfg.RoleNames() {
-		if cfg.RoleActsIn(state, r) && !delivered(c, id, state, r) {
-			return r, true
-		}
-	}
-	return "", false
-}
-
 func stateRank(cfg *config.Config) map[string]int {
 	rank := map[string]int{}
 	for i, st := range cfg.Board.States {
@@ -325,7 +319,7 @@ func attemptOutcome(c *Ctx, id, from, to string, runErr error) string {
 		if onlyHumanAhead(cfg, from) {
 			return outcomeWaiting
 		}
-		if _, ok := workingRole(c, id, from); !ok {
+		if _, ok := engine.WorkingRole(c.Project, id, from); !ok {
 			return outcomeWaiting
 		}
 	}
@@ -341,6 +335,54 @@ type loopDone struct {
 	err        error
 	run        string
 	setupError bool
+	// skipped heißt: die Auswahl war beim Worker-Start nicht mehr gültig;
+	// es wurde kein Lauf gestartet und kein Versuch zu schreiben.
+	skipped bool
+}
+
+// checkParallelIsolation ist die konservative §4.9-Regel für parallele
+// Sprint-Läufe. Arbeitsrollen brauchen einen eigenen, pro Aufgabe expandierten
+// Worktree-Pfad und Branch; reine Judge-Rollen arbeiten nicht in einer Spalte
+// und brauchen deshalb keine Isolation.
+func checkParallelIsolation(cfg *config.Config, parallel int) error {
+	if parallel <= 1 {
+		return nil
+	}
+	for _, name := range cfg.RoleNames() {
+		works := false
+		for _, state := range cfg.Board.States {
+			if cfg.RoleActsIn(state, name) {
+				works = true
+				break
+			}
+		}
+		if !works {
+			continue
+		}
+		iso := cfg.Roles[name].Isolation
+		if !validWorktreeIsolation(iso) {
+			return &engine.Error{Code: engine.CodeSprintInvalid,
+				Message: fmt.Sprintf("parallel > 1 braucht für Rolle %q einen eigenen Worktree-Pfad und Branch mit ${id}", name),
+				Hint:    "parallel auf 1 setzen oder Isolation pro Aufgabe konfigurieren"}
+		}
+	}
+	return nil
+}
+
+func validWorktreeIsolation(iso *config.Isolation) bool {
+	if iso == nil || iso.Type != config.IsolationWorktree {
+		return false
+	}
+	resolved := iso.Resolved()
+	if !strings.Contains(resolved.Path, "${id}") || !strings.Contains(resolved.Branch, "${id}") {
+		return false
+	}
+	for _, part := range strings.Split(filepath.ToSlash(resolved.Path), "/") {
+		if part == ".." {
+			return false
+		}
+	}
+	return true
 }
 
 // sprintRun ist sprint.run: die Schleife im Vordergrund, bis sie endet.
@@ -360,6 +402,11 @@ func sprintRun(c *Ctx, a Args) (any, error) {
 		return nil, err
 	}
 	defer unlock()
+	unlockProject, err := lockProjectLoop(c.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer unlockProject()
 
 	// Eine Haltedatei vom letzten Mal gilt nicht für diesen Durchgang.
 	stop, err := sprint.StopPath(c.Root, name)
@@ -370,27 +417,54 @@ func sprintRun(c *Ctx, a Args) (any, error) {
 		return nil, err
 	}
 
-	cfg := c.Project.Config
-	retries, _ := cfg.RetriesFor(s.Retries, "", nil)
-	parallel := cfg.ParallelFor(s.Parallel)
-	budget, budgetSet := cfg.BudgetFor(s.Budget)
 	l := &loop{c: c, name: name, res: &LoopResult{Sprint: name, Attempts: []LoopAttempt{}, Deferred: []string{}}}
 	// Beendete Läufe ohne eigenen Attempt aus einem früheren Absturz
 	// rekonstruieren, bevor der neue Durchgang sein Startereignis schreibt.
-	previous, err := c.Project.Events.All()
-	if err != nil {
+	if _, err := l.recoverAttempts(); err != nil {
+		if errors.Is(err, errRunOpen) {
+			return nil, &engine.Error{Code: engine.CodeSprintRunning,
+				Message: err.Error(),
+				Hint:    "offenen Runner und Prozessgruppe prüfen, bevor der Sprint neu startet"}
+		}
+		if errors.Is(err, errSprintClosed) {
+			return nil, &engine.Error{Code: engine.CodeSprintInvalid,
+				Message: fmt.Sprintf("Sprint %q ist geschlossen", name)}
+		}
 		return nil, err
 	}
-	if _, err := l.recoverAttempts(previous); err != nil {
-		return nil, err
-	}
-
-	started := map[string]any{"retries": retries, "parallel": parallel}
-	if budgetSet {
-		started["budget"] = budget
-	}
+	var parallel int
+	var budget float64
+	var budgetSet bool
 	sprintRel := []event.Rel{{Object: event.SprintObj(name), Qualifier: "subject"}}
-	if _, err := c.Project.Events.Append(event.TypeSprintStarted, started, sprintRel); err != nil {
+	err = func() error {
+		unlock, lockErr := projectlock.LockState(c.Root)
+		if lockErr != nil {
+			return lockErr
+		}
+		defer unlock()
+		current, loadErr := loadSprint(c, name)
+		if loadErr != nil {
+			return loadErr
+		}
+		if current.Closed {
+			return errSprintClosed
+		}
+		cfg := c.Project.Config
+		retries, _ := cfg.RetriesFor(current.Retries, "", nil)
+		parallel = cfg.ParallelFor(current.Parallel)
+		if err := checkParallelIsolation(cfg, parallel); err != nil {
+			return err
+		}
+		budget, budgetSet = cfg.BudgetFor(current.Budget)
+		started := map[string]any{"retries": retries, "parallel": parallel}
+		_, appendErr := c.Project.Events.Append(event.TypeSprintStarted, started, sprintRel)
+		return appendErr
+	}()
+	if err != nil {
+		if errors.Is(err, errSprintClosed) {
+			return nil, &engine.Error{Code: engine.CodeSprintInvalid,
+				Message: fmt.Sprintf("Sprint %q ist geschlossen", name)}
+		}
 		return nil, err
 	}
 
@@ -457,6 +531,18 @@ func lockSprint(root, name string) (func(), error) {
 	return func() { f.Close() }, nil
 }
 
+// lockProjectLoop serialisiert Schleifen über alle Sprints eines Projekts.
+// Die einzelne Sprint-Sperre bleibt zusätzlich für dieselbe Schleife zuständig.
+func lockProjectLoop(root string) (func(), error) {
+	unlock, err := projectlock.TryLoop(root)
+	if errors.Is(err, projectlock.ErrBusy) {
+		return nil, &engine.Error{Code: engine.CodeSprintRunning,
+			Message: "in diesem Projekt läuft schon eine Sprint-Schleife",
+			Hint:    "zuerst die laufende Schleife anhalten oder abwarten"}
+	}
+	return unlock, err
+}
+
 // loop hält den Zustand eines Durchgangs. Nur die Goroutine von run liest und
 // schreibt ihn; die Worker reichen ihr Ergebnis über einen Kanal zurück.
 type loop struct {
@@ -485,8 +571,7 @@ func (l *loop) run(stop string, parallel int, budget float64, budgetSet bool) (s
 			case err != nil:
 				fatal = err
 			case job != nil:
-				inflight[job.id] = true
-				go l.work(*job, results)
+				go l.work(*job, l.c.Root, l.c.Actor, l.c.Now, results)
 				continue
 			case len(inflight) == 0 && allEnd:
 				reason = reasonDone
@@ -502,6 +587,11 @@ func (l *loop) run(stop string, parallel int, budget float64, budgetSet bool) (s
 		}
 		d := <-results
 		delete(inflight, d.id)
+		if d.skipped {
+			// Kein Lauf gestartet; die Aufgabe wird im nächsten Durchgang
+			// neu ausgewählt, mit ihrem dann aktuellen Zustand.
+			continue
+		}
 		if err := l.record(d); err != nil && fatal == nil {
 			fatal = err
 		}
@@ -526,24 +616,52 @@ func runStartedSince(evs []event.Event, before int, id, role, sprintName string)
 	return run
 }
 
-// work führt einen Lauf mit eigener Projektinstanz aus.
-func (l *loop) work(j loopJob, out chan<- loopDone) {
+// work führt einen Lauf mit eigener Projektinstanz aus. Die
+// Worker-Goroutine liest bewusst nicht l.c: die Schleifen-Goroutine erneuert
+// l.c.Project in jeder Runde von next, und ein gemeinsamer Zugriff wäre ein
+// Datenrace.
+func (l *loop) work(j loopJob, root string, actor engine.Actor, now func() time.Time, out chan<- loopDone) {
 	d := loopDone{loopJob: j}
-	previous, err := l.c.Project.Events.All()
+	p, err := engine.Open(root, now)
 	if err != nil {
 		d.err, d.setupError = err, true
 		out <- d
 		return
 	}
-	p, err := engine.Open(l.c.Project.Root, l.c.Now)
+	wc := &Ctx{Root: root, Project: p, Actor: actor, Now: now}
+	// Revalidierung beim Worker-Start mit frischer Instanz: zwischen der
+	// Auswahl in `next` und dem Start kann ein Zug die Aufgabe in eine andere
+	// Spalte gebracht oder die Config geändert haben. Unter der
+	// Zustands-Sperre nachprüfen, ob Sprint, Spalte und Rolle noch stimmen;
+	// andernfalls den Lauf auslassen, statt mit veralteter Auswahl zu starten.
+	skipped, err := l.revalidateJob(wc, j)
 	if err != nil {
 		d.err, d.setupError = err, true
 		out <- d
 		return
 	}
-	wc := &Ctx{Root: l.c.Root, Project: p, Actor: l.c.Actor, Now: l.c.Now}
+	if skipped {
+		d.skipped = true
+		out <- d
+		return
+	}
+	previous, err := p.Events.All()
+	if err != nil {
+		d.err, d.setupError = err, true
+		out <- d
+		return
+	}
 	d.res, d.err = sprintRunOne(wc, j.id, j.role, l.name)
 	if d.err != nil && d.res == nil {
+		var e *engine.Error
+		if errors.As(d.err, &e) && e.Code == engine.CodeStateChanged {
+			// Der Startpfad hat die veraltete Auswahl unter der
+			// Zustands-Sperre verworfen; es wurde kein Lauf gestartet und
+			// kein Versuch zu schreiben.
+			d.skipped = true
+			out <- d
+			return
+		}
 		evs, err := p.Events.All()
 		if err != nil {
 			d.err, d.setupError = err, true
@@ -554,6 +672,42 @@ func (l *loop) work(j loopJob, out chan<- loopDone) {
 		d.setupError = d.run == ""
 	}
 	out <- d
+}
+
+// revalidateJob prüft unter der Zustands-Sperre, ob ein ausgewählter Job beim
+// Worker-Start noch gültig ist. skipped=true heißt: der Lauf soll nicht
+// starten, weil Sprint, Spalte oder Rolle sich seit der Auswahl geändert
+// haben. fc ist die frische Projektinstanz des Workers.
+func (l *loop) revalidateJob(fc *Ctx, j loopJob) (skipped bool, err error) {
+	unlock, err := projectlock.LockState(fc.Root)
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	s, err := loadSprint(fc, l.name)
+	if err != nil {
+		return false, err
+	}
+	if s.Closed {
+		return true, nil
+	}
+	evs, err := fc.Project.Events.All()
+	if err != nil {
+		return false, err
+	}
+	board := projection.Project(evs)
+	t, ok := board.Task(j.id)
+	if !ok || t.State != j.from {
+		return true, nil
+	}
+	if deferred(evs, l.name, j.id) || waiting(evs, l.name, j.id) {
+		return true, nil
+	}
+	role, ok := engine.WorkingRole(fc.Project, j.id, j.from)
+	if !ok || role != j.role {
+		return true, nil
+	}
+	return false, nil
 }
 
 // halt prüft vor jedem neuen Lauf die Haltedatei und das Budget.
@@ -590,6 +744,20 @@ func (l *loop) halt(stop string, budget float64, budgetSet bool) (string, error)
 // nicht schon in Arbeit ist und für die eine Rolle Arbeit hat. allEnd sagt,
 // ob alle Aufgaben im Endzustand stehen.
 func (l *loop) next(inflight map[string]bool) (job *loopJob, allEnd bool, err error) {
+	unlock, err := projectlock.LockState(l.c.Root)
+	if err != nil {
+		return nil, false, err
+	}
+	defer unlock()
+	// Frische Projektinstanz für diese Runde: Config-Änderungen während des
+	// Laufs sollen die Auswahl treffen, wie Sprint-Datei und Log, die jede
+	// Runde neu gelesen werden. Nur die Schleifen-Goroutine schreibt
+	// l.c.Project; die Worker-Goroutinen lesen es nicht mehr.
+	fresh, err := engine.Open(l.c.Root, l.c.Now)
+	if err != nil {
+		return nil, false, err
+	}
+	l.c.Project = fresh
 	// Die Datei wird jedes Mal neu gelesen: Wer während des Laufs eine
 	// Aufgabe hinzufügt oder umstellt, soll das wirken sehen. Board und
 	// Retry-Stand kommen aus demselben Log-Snapshot.
@@ -623,7 +791,7 @@ func (l *loop) next(inflight map[string]bool) (job *loopJob, allEnd bool, err er
 		// Auch ein Absturz zwischen sprint_attempt und task_deferred darf
 		// keinen weiteren Lauf auslösen. Die Schwelle wird daher schon bei
 		// der Kandidatenauswahl aus dem Log rekonstruiert.
-		if ev, recovered, err := l.deferIfExhausted(evs, s, id, t.State); err != nil {
+		if ev, recovered, err := l.deferIfExhaustedLocked(evs, s, id, t.State); err != nil {
 			return nil, false, err
 		} else if recovered {
 			evs = append(evs, ev)
@@ -632,9 +800,15 @@ func (l *loop) next(inflight map[string]bool) (job *loopJob, allEnd bool, err er
 		if waiting(evs, l.name, id) {
 			continue
 		}
-		if role, ok := workingRole(l.c, id, t.State); ok {
+		if role, ok := engine.WorkingRole(l.c.Project, id, t.State); ok {
 			job = &loopJob{id: id, role: role, from: t.State}
 		}
+	}
+	if job != nil {
+		// Die Auswahl ist der Dispatch-Zeitpunkt. Close oder ein späteres
+		// Entfernen betrifft nur künftige Läufe, nicht diesen bereits
+		// reservierten Worker.
+		inflight[job.id] = true
 	}
 	return job, allEnd, nil
 }
@@ -668,10 +842,28 @@ func retryState(evs []event.Event, name, id, fallback string) string {
 	return state
 }
 
-// deferIfExhausted schreibt eine fehlende Zurückstellung nach, wenn die
-// Versuche in Folge die Schwelle schon erreicht haben. Der zurückgegebene
-// Event darf vom Aufrufer an seinen Log-Snapshot angehängt werden.
-func (l *loop) deferIfExhausted(evs []event.Event, s *sprint.Sprint, id, state string) (event.Event, bool, error) {
+// deferIfExhausted prüft und schreibt eine fehlende Zurückstellung unter
+// der Zustands-Sperre. So kann ein menschlicher Zug zwischen Snapshot und
+// Append nicht übersehen werden.
+func (l *loop) deferIfExhausted(id, state string) (event.Event, bool, error) {
+	unlock, err := projectlock.LockState(l.c.Root)
+	if err != nil {
+		return event.Event{}, false, err
+	}
+	defer unlock()
+	evs, err := l.c.Project.Events.All()
+	if err != nil {
+		return event.Event{}, false, err
+	}
+	s, err := loadSprint(l.c, l.name)
+	if err != nil {
+		return event.Event{}, false, err
+	}
+	return l.deferIfExhaustedLocked(evs, s, id, state)
+}
+
+// deferIfExhaustedLocked ist die Version für bereits gehaltene Zustands-Sperre.
+func (l *loop) deferIfExhaustedLocked(evs []event.Event, s *sprint.Sprint, id, state string) (event.Event, bool, error) {
 	if s.Closed || deferred(evs, l.name, id) {
 		return event.Event{}, false, nil
 	}
@@ -693,8 +885,25 @@ func (l *loop) deferIfExhausted(evs []event.Event, s *sprint.Sprint, id, state s
 
 // recoverAttempts rekonstruiert beendete Läufe, deren sprint_attempt nach
 // einem Absturz nie geschrieben wurde. Offene Läufe bleiben unangetastet:
-// sie können noch laufen und dürfen nicht nachträglich doppelt gezählt werden.
-func (l *loop) recoverAttempts(evs []event.Event) ([]event.Event, error) {
+// ohne Liveness-Nachweis darf kein Neustart einen lebenden Runner als
+// abgestürzt behandeln.
+func (l *loop) recoverAttempts() ([]event.Event, error) {
+	unlock, err := projectlock.LockState(l.c.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	evs, err := l.c.Project.Events.All()
+	if err != nil {
+		return nil, err
+	}
+	current, err := loadSprint(l.c, l.name)
+	if err != nil {
+		return nil, err
+	}
+	if current.Closed {
+		return nil, errSprintClosed
+	}
 	for _, start := range evs {
 		if start.Type != event.TypeRunStarted || attrStr(start, "sprint") != l.name || attrStr(start, "kind") != "" {
 			continue
@@ -703,6 +912,20 @@ func (l *loop) recoverAttempts(evs []event.Event) ([]event.Event, error) {
 		from, role := attrStr(start, "state"), attrStr(start, "role")
 		if id == "" || run == "" || from == "" || role == "" {
 			continue
+		}
+		// Zuerst die Offenheit prüfen: ein Lauf ohne run_finished ist offen,
+		// auch wenn bereits ein sprint_attempt dafür steht — etwa wenn das
+		// Schreiben von run_finished nach einem Absturz fehlschlug. Erst wenn
+		// der Lauf beendet ist, zählt der Attempt-Shortcut.
+		var finished event.Event
+		found := false
+		for _, e := range evs {
+			if e.Type == event.TypeRunFinished && runOf(e) == run && taskOf(e) == id && !found {
+				finished, found = e, true
+			}
+		}
+		if !found {
+			return nil, fmt.Errorf("%w: %s an Aufgabe %s", errRunOpen, run, id)
 		}
 		exists := false
 		for _, e := range evs {
@@ -715,20 +938,6 @@ func (l *loop) recoverAttempts(evs []event.Event) ([]event.Event, error) {
 		if exists {
 			continue
 		}
-		var finished event.Event
-		found := false
-		for _, e := range evs {
-			if e.Type == event.TypeRunFinished && runOf(e) == run && taskOf(e) == id {
-				finished, found = e, true
-			}
-		}
-		if !found {
-			continue
-		}
-		_, to := runState(evs, id, run, from)
-		if to == "" {
-			to = from
-		}
 		var runErr error
 		if ok, _ := finished.Attrs["ok"].(bool); !ok {
 			message := attrStr(finished, "error")
@@ -736,6 +945,10 @@ func (l *loop) recoverAttempts(evs []event.Event) ([]event.Event, error) {
 				message = "Lauf ohne erfolgreiche Abschaltung"
 			}
 			runErr = errors.New(message)
+		}
+		_, to := runState(evs, id, run, from)
+		if to == "" {
+			to = from
 		}
 		outcome := attemptOutcome(l.c, id, from, to, runErr)
 		attrs := map[string]any{"task": id, "role": role, "run": run, "outcome": outcome,
@@ -775,6 +988,12 @@ func runState(evs []event.Event, id, run, fallback string) (from, to string) {
 			continue
 		}
 		if e.Type == event.TypeTaskMoved && taskOf(e) == id {
+			// Menschliche Züge gehören nie zum Agentenlauf. Bei neuen
+			// Events unterscheidet die Run-Relation auch fremde Agenten-
+			// Läufe; ohne Relation gilt der Fallback für ältere Events.
+			if humanMove(e) || (runOf(e) != "" && runOf(e) != run) {
+				continue
+			}
 			if state := attrStr(e, "to"); state != "" {
 				to = state
 			}
@@ -839,15 +1058,7 @@ func (l *loop) record(d loopDone) error {
 		return nil
 	}
 
-	evs, err = p.Events.All()
-	if err != nil {
-		return err
-	}
-	s, err := loadSprint(l.c, l.name)
-	if err != nil {
-		return err
-	}
-	_, _, err = l.deferIfExhausted(evs, s, d.id, from)
+	_, _, err = l.deferIfExhausted(d.id, from)
 	return err
 }
 

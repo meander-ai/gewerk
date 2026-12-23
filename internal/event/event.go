@@ -75,7 +75,8 @@ const (
 	TypeToolDenied = "tool_denied"
 
 	// Sprints. Die Datei hält den Plan, das Log hält, was geschah.
-	// attrs: retries, parallel, budget?; Relation sprint-<name> als subject.
+	// attrs: retries, parallel; Relation sprint-<name> als subject.
+	// Das Budget bleibt in der Sprint-Datei; keine Geldbeträge ins Log.
 	TypeSprintStarted = "sprint_started"
 	// attrs: reason (fertig|nichts_lauffaehig|angehalten|kostenlimit|budget_nicht_pruefbar|fehler).
 	TypeSprintFinished = "sprint_finished"

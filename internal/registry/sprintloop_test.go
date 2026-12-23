@@ -11,9 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/projectlock"
 	"github.com/meander-ai/gewerk/internal/runner"
 	"github.com/meander-ai/gewerk/internal/scaffold"
 	"github.com/meander-ai/gewerk/internal/sprint"
@@ -380,6 +382,37 @@ func TestMenschlicherZugNachLaufendeWirdNichtDemLaufzugerechnet(t *testing.T) {
 	}
 }
 
+func TestMenschlicherZugWaehrendLaufsWirdNichtDemLaufzugerechnet(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	const run = "lauf-mit-mensch"
+	rel := []event.Rel{
+		{Object: event.RunObj(run), Qualifier: "subject"},
+		{Object: event.TaskObj("1"), Qualifier: "works_on"},
+		{Object: event.RoleObj("dev"), Qualifier: "acting_as"},
+	}
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		if _, err := c.Project.Events.Append(event.TypeRunStarted,
+			map[string]any{"role": role, "state": "backlog", "sprint": s}, rel); err != nil {
+			return nil, err
+		}
+		if _, err := c.Project.Events.Append(event.TypeTaskMoved,
+			map[string]any{"from": "backlog", "to": "doing", "actor": "human"},
+			[]event.Rel{{Object: event.TaskObj(id), Qualifier: "subject"}}); err != nil {
+			return nil, err
+		}
+		if _, err := c.Project.Events.Append(event.TypeRunFinished,
+			map[string]any{"role": role, "ok": true}, rel); err != nil {
+			return nil, err
+		}
+		stopNow(t, c)
+		return &engine.RunResult{Run: run, Task: id, Role: role, State: "backlog"}, nil
+	})
+	r := loopRun(t, c)
+	if len(r.Attempts) != 1 || r.Attempts[0].To != "backlog" || r.Attempts[0].Outcome != "kein_fortschritt" {
+		t.Fatalf("menschlicher Zug während des Laufs vermischt: %+v", r.Attempts)
+	}
+}
+
 func TestMenschlicherZugNachFehlversuchSetztZaehlerZurueck(t *testing.T) {
 	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
 	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
@@ -406,6 +439,47 @@ func TestMenschlicherZugNachFehlversuchSetztZaehlerZurueck(t *testing.T) {
 	if deferred(evs, "s1", "1") || attemptsInRow(evs, "s1", "1") != 0 {
 		t.Fatalf("menschlicher Zug nach run_finished zählt nicht: deferred=%v, n=%d",
 			deferred(evs, "s1", "1"), attemptsInRow(evs, "s1", "1"))
+	}
+}
+
+func TestDeferUndMenschlicherZugSindAtomar(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
+	rel := []event.Rel{
+		{Object: event.TaskObj("1"), Qualifier: "subject"},
+		{Object: event.SprintObj("s1"), Qualifier: "sprint"},
+	}
+	if _, err := c.Project.Events.Append(event.TypeSprintAttempt,
+		map[string]any{"task": "1", "role": "dev", "outcome": "kein_fortschritt",
+			"from": "backlog", "to": "backlog"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	l := &loop{c: c, name: "s1", res: &LoopResult{Attempts: []LoopAttempt{}, Deferred: []string{}}}
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		<-start
+		_, _, err := l.deferIfExhausted("1", "backlog")
+		errs <- err
+	}()
+	go func() {
+		defer wg.Done()
+		<-start
+		_, err := c.Project.Move("1", "doing", "", engine.Human())
+		errs <- err
+	}()
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if deferred(allEvents(t, c), "s1", "1") {
+		t.Fatal("Defer überleben den gleichzeitigen menschlichen Zug")
 	}
 }
 
@@ -503,8 +577,15 @@ func TestKostenlimitHaeltAn(t *testing.T) {
 	if !r.CostKnown || r.Cost < 1.99 || r.Cost > 2.01 {
 		t.Fatalf("Kosten %v %v", r.Cost, r.CostKnown)
 	}
-	// Ein Lauf ohne Sprint zählt nicht.
+	// Ein Lauf ohne Sprint zählt nicht; das Budget selbst steht nicht im Log.
 	evs := allEvents(t, c)
+	for _, e := range evs {
+		if e.Type == event.TypeSprintStarted {
+			if _, present := e.Attrs["budget"]; present {
+				t.Fatalf("Geldbetrag im Sprint-Log: %+v", e)
+			}
+		}
+	}
 	tbl, _ := pricing.Load(c.Root)
 	if spent, known := sprintSpent(evs, "s2", tbl); spent != 0 || !known {
 		t.Fatalf("fremder Sprint: %v %v", spent, known)
@@ -627,6 +708,33 @@ func TestNeustartRekonstruiertBeendetenLaufOhneAttempt(t *testing.T) {
 	}
 }
 
+func TestNeustartLaesstOffenenLaufUnberuehrt(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
+	const run = "offen1"
+	rel := []event.Rel{
+		{Object: event.RunObj(run), Qualifier: "subject"},
+		{Object: event.TaskObj("1"), Qualifier: "works_on"},
+		{Object: event.RoleObj("dev"), Qualifier: "acting_as"},
+	}
+	if _, err := c.Project.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "sprint": "s1", "actor": "human"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	runs := 0
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		runs++
+		return stillstand(c, id, role, s)
+	})
+	e := doErr(t, c, "sprint.run", Args{"name": "s1"})
+	if e.Code != engine.CodeSprintRunning || runs != 0 {
+		t.Fatalf("offener Lauf nicht sicher abgelehnt: %v, runs=%d", e, runs)
+	}
+	evs := allEvents(t, c)
+	if countType(evs, event.TypeRunFinished) != 0 || countType(evs, event.TypeSprintAttempt) != 0 {
+		t.Fatalf("offener Lauf wurde verändert: %+v", evs)
+	}
+}
+
 func TestNeustartStelltAttemptOhneDeferredZurueck(t *testing.T) {
 	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
 	rel := []event.Rel{
@@ -685,6 +793,19 @@ func TestNeustartNutztVersuchsspalteFuerRetries(t *testing.T) {
 	}
 	if !deferred(allEvents(t, c), "s1", "1") {
 		t.Fatal("die Schwelle von review wurde nicht angewendet")
+	}
+}
+
+func TestZweiteProjektSchleifeWirdAbgewiesen(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	unlock, err := projectlock.TryLoop(c.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	e := doErr(t, c, "sprint.run", Args{"name": "s1"})
+	if e.Code != engine.CodeSprintRunning {
+		t.Fatalf("fehlercode %q", e.Code)
 	}
 }
 
@@ -878,7 +999,9 @@ func TestRichterlaufErbtDenSprint(t *testing.T) {
 }
 
 func TestParallelZwei(t *testing.T) {
-	c := loopCtx(t, loopCfg, 3, Args{"parallel": "2"})
+	cfg := strings.Replace(loopCfg, "\"dev\":{\"runner\"", "\"dev\":{\"isolation\":{\"type\":\"worktree\"},\"runner\"", 1)
+	cfg = strings.Replace(cfg, "\"rev\":{\"runner\"", "\"rev\":{\"isolation\":{\"type\":\"worktree\"},\"runner\"", 1)
+	c := loopCtx(t, cfg, 3, Args{"parallel": "2"})
 	var mu sync.Mutex
 	busy := map[string]bool{}
 	most := 0
@@ -913,6 +1036,48 @@ func TestParallelZwei(t *testing.T) {
 	}
 	if most != 2 {
 		t.Fatalf("höchstens %d gleichzeitig", most)
+	}
+}
+
+func TestParallelOhneIsolationWirdAbgelehnt(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"parallel": "2"})
+	e := doErr(t, c, "sprint.run", Args{"name": "s1"})
+	if e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("fehlercode %q", e.Code)
+	}
+	if countType(allEvents(t, c), event.TypeSprintStarted) != 0 {
+		t.Fatal("nicht isolierte Parallelität hat Sprint gestartet")
+	}
+}
+
+func TestParallelMitGemeinsamemWorktreeWirdAbgelehnt(t *testing.T) {
+	cfg := &config.Config{
+		Board:       config.Board{States: []string{"backlog", "done"}},
+		Transitions: []config.Transition{{From: "backlog", To: "done", Assign: "dev"}},
+		Roles: map[string]config.Role{
+			"dev": {Isolation: &config.Isolation{Type: config.IsolationWorktree,
+				Path: ".worktrees/shared", Branch: "task/shared"}},
+		},
+	}
+	if err := checkParallelIsolation(cfg, 2); err == nil {
+		t.Fatal("gemeinsamer Worktree-Pfad wurde für Parallelität akzeptiert")
+	}
+}
+
+func TestParallelErlaubtReineJudgeRolleOhneIsolation(t *testing.T) {
+	cfg := &config.Config{
+		Board: config.Board{States: []string{"backlog", "done"}},
+		Transitions: []config.Transition{{
+			From: "backlog", To: "done", Assign: "dev",
+			Gates: []config.Gate{{Type: config.GateTypeJudge, Role: "richter"}},
+		}},
+		Roles: map[string]config.Role{
+			"dev":     {Isolation: &config.Isolation{Type: config.IsolationWorktree}},
+			"richter": {},
+		},
+	}
+	if err := checkParallelIsolation(cfg, 2); err != nil {
+		t.Fatalf("reine Judge-Rolle blockiert Parallelität: %v", err)
 	}
 }
 
@@ -999,5 +1164,88 @@ func TestLastRunNachAttemptErbtKeinenAltenLauf(t *testing.T) {
 	}
 	if got := lastRun(allEvents(t, c), "s1", "1"); got != "neu" {
 		t.Fatalf("neuer Lauf nicht gefunden: %q", got)
+	}
+}
+
+// TestRevalidateJobVerwirftVeralteteAuswahl sichert die Revalidierung beim
+// Worker-Start: zwischen der Auswahl in next und dem Start kann ein Zug die
+// Aufgabe in eine andere Spalte gebracht haben. Der Job muss dann
+// übersprungen werden, statt mit veralteter Spalte und Rolle zu starten.
+func TestRevalidateJobVerwirftVeralteteAuswahl(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	l := &loop{c: c, name: "s1", res: &LoopResult{Sprint: "s1", Attempts: []LoopAttempt{}, Deferred: []string{}}}
+	job := loopJob{id: "1", role: "dev", from: "backlog"}
+	skipped, err := l.revalidateJob(c, job)
+	if err != nil || skipped {
+		t.Fatalf("gültiger Job übersprungen: skipped=%v err=%v", skipped, err)
+	}
+	// Ein Zug verändert die Spalte zwischen Auswahl und Worker-Start.
+	if _, err := c.Project.Move("1", "doing", "", engine.Human()); err != nil {
+		t.Fatal(err)
+	}
+	skipped, err = l.revalidateJob(c, job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !skipped {
+		t.Fatal("veraltete Auswahl (andere Spalte) wurde nicht übersprungen")
+	}
+}
+
+// TestNeustartOffenerLaufMitAttemptWirdAbgelehnt sichert die Reihenfolge in
+// recoverAttempts: ein Lauf ohne run_finished ist offen, auch wenn bereits ein
+// sprint_attempt dafür steht (etwa wenn das Schreiben von run_finished nach
+// einem Absturz fehlschlug). Der Attempt-Shortcut darf die Offenheit nicht
+// überdecken.
+func TestNeustartOffenerLaufMitAttemptWirdAbgelehnt(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
+	const run = "offen2"
+	rel := []event.Rel{
+		{Object: event.RunObj(run), Qualifier: "subject"},
+		{Object: event.TaskObj("1"), Qualifier: "works_on"},
+		{Object: event.RoleObj("dev"), Qualifier: "acting_as"},
+	}
+	// run_started ohne run_finished.
+	if _, err := c.Project.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "sprint": "s1", "actor": "human"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	// Ein sprint_attempt steht schon dafür — das darf die Offenheit nicht
+	// überdecken.
+	attemptRel := []event.Rel{
+		{Object: event.TaskObj("1"), Qualifier: "subject"},
+		{Object: event.SprintObj("s1"), Qualifier: "sprint"},
+		{Object: event.RunObj(run), Qualifier: "run"},
+	}
+	if _, err := c.Project.Events.Append(event.TypeSprintAttempt,
+		map[string]any{"task": "1", "role": "dev", "run": run, "outcome": "gescheitert",
+			"from": "backlog", "to": "backlog"}, attemptRel); err != nil {
+		t.Fatal(err)
+	}
+	runs := 0
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		runs++
+		return stillstand(c, id, role, s)
+	})
+	e := doErr(t, c, "sprint.run", Args{"name": "s1"})
+	if e.Code != engine.CodeSprintRunning || runs != 0 {
+		t.Fatalf("offener Lauf mit Attempt nicht abgelehnt: %v, runs=%d", e, runs)
+	}
+}
+
+// TestWorkMarkiertVeraltetenStartAlsUebersprungen sichert, dass ein
+// CODE_STATE_CHANGED vom Startpfad (ExecuteRun) als übersprungener Job
+// behandelt wird: kein Lauf, kein Versuch, kein fataler Fehler.
+func TestWorkMarkiertVeraltetenStartAlsUebersprungen(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	l := &loop{c: c, name: "s1", res: &LoopResult{Sprint: "s1", Attempts: []LoopAttempt{}, Deferred: []string{}}}
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		return nil, &engine.Error{Code: engine.CodeStateChanged, Message: "veraltet"}
+	})
+	out := make(chan loopDone, 1)
+	l.work(loopJob{id: "1", role: "dev", from: "backlog"}, c.Root, c.Actor, c.Now, out)
+	d := <-out
+	if !d.skipped {
+		t.Fatalf("StateChanged wurde nicht als übersprungen markiert: %+v", d)
 	}
 }
