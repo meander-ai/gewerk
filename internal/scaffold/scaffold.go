@@ -86,10 +86,18 @@ func Init(root string) (*Result, error) {
 		res.Created = append(res.Created, rel(root, path))
 	}
 
-	// Worktrees gehören nicht ins Repo: sie sind Arbeitsverzeichnisse, keine
-	// Quelle. §4.9 nennt ihren Plattenplatz ausdrücklich als Kosten.
-	if err := appendGitignore(root, ".worktrees/"); err != nil {
-		return nil, err
+	// Worktrees und flüchtige Sprint-Laufdateien gehören nicht ins Repo:
+	// sie sind Arbeitsverzeichnisse beziehungsweise Protokolle, keine Quelle.
+	// Die Sprint-JSON selbst bleibt dagegen versioniert.
+	for _, entry := range []string{
+		".worktrees/",
+		".gewerk/sprints/*.lock",
+		".gewerk/sprints/*.stop",
+		".gewerk/sprints/*.log",
+	} {
+		if err := appendGitignore(root, entry); err != nil {
+			return nil, err
+		}
 	}
 
 	// Der Adapter gehört dem Nutzer: er entscheidet Modell und Werkzeuge.

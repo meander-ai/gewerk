@@ -52,8 +52,9 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	// Ein Richterlauf entsteht im `task advance` des Agenten, nicht in der
 	// Schleife. Er erbt den Sprint aus der Umgebung, die die Schleife dem
 	// Agenten gesetzt hat, und gibt ihn an seinen eigenen Runner weiter
-	// (ADR 0028, R-F).
-	if req.Sprint == "" {
+	// (ADR 0028, R-F). Nur Richter erben sie: Ein manueller Lauf in einer
+	// Shell mit gesetzter Variable darf nicht versehentlich zum Sprint zählen.
+	if req.Sprint == "" && req.Kind == runner.KindJudge {
 		req.Sprint = os.Getenv(brand.EnvSprint)
 	}
 	// Ebenso den Arbeitsbereich: ein Richter beurteilt den Stand, in dem

@@ -77,7 +77,7 @@ const (
 	// Sprints. Die Datei hält den Plan, das Log hält, was geschah.
 	// attrs: retries, parallel, budget?; Relation sprint-<name> als subject.
 	TypeSprintStarted = "sprint_started"
-	// attrs: reason (fertig|nichts_lauffaehig|angehalten|kostenlimit|budget_nicht_pruefbar).
+	// attrs: reason (fertig|nichts_lauffaehig|angehalten|kostenlimit|budget_nicht_pruefbar|fehler).
 	TypeSprintFinished = "sprint_finished"
 	// attrs: task, role, run, outcome (fortschritt|wartet|gescheitert|kein_fortschritt),
 	// from, to; Relationen sprint, task als subject, run.

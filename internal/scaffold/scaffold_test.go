@@ -40,6 +40,26 @@ func TestInitLegtLayoutAn(t *testing.T) {
 	}
 }
 
+func TestInitIgnoriertFluechtigeSprintLaufdateien(t *testing.T) {
+	root := t.TempDir()
+	if _, err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(root, ".gitignore"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range []string{
+		".gewerk/sprints/*.lock",
+		".gewerk/sprints/*.stop",
+		".gewerk/sprints/*.log",
+	} {
+		if !strings.Contains(string(raw), entry+"\n") {
+			t.Errorf(".gitignore enthält %q nicht:\n%s", entry, raw)
+		}
+	}
+}
+
 // TestInitIstWiederholbar: init darf eine bestehende Config nicht überschreiben.
 func TestInitIstWiederholbar(t *testing.T) {
 	root := t.TempDir()

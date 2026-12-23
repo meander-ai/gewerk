@@ -205,29 +205,29 @@ func sprintClose(c *Ctx, a Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	deferred := map[string]bool{}
+	// Die Reihenfolge der ersten Zurückstellung ist für die Ausgabe stabil.
+	// Ob sie noch offen ist, wird später aus dem gesamten Log bestimmt:
+	// auch ein menschlicher Zug ohne eigenes task_undeferred-Ereignis beendet
+	// sie (R-C).
 	var order []string
+	seen := map[string]bool{}
 	for _, e := range evs {
-		if attrStr(e, "sprint") != s.Name {
+		if e.Type != event.TypeTaskDeferred || !inSprint(e, s.Name) {
 			continue
 		}
 		id := taskOf(e)
-		switch e.Type {
-		case event.TypeTaskDeferred:
-			if !deferred[id] {
-				order = append(order, id)
-			}
-			deferred[id] = true
-		case event.TypeTaskUndeferred:
-			deferred[id] = false
+		if id == "" || seen[id] {
+			continue
 		}
+		seen[id] = true
+		order = append(order, id)
 	}
 	s.Closed = true
 	if err := s.Save(c.Root); err != nil {
 		return nil, err
 	}
 	for _, id := range order {
-		if !deferred[id] {
+		if !deferred(evs, s.Name, id) {
 			continue
 		}
 		if _, err := c.Project.Events.Append(event.TypeTaskUndeferred,
@@ -236,7 +236,6 @@ func sprintClose(c *Ctx, a Args) (any, error) {
 				{Object: event.SprintObj(s.Name), Qualifier: "sprint"}}); err != nil {
 			return nil, err
 		}
-		deferred[id] = false
 	}
 	if _, err := c.Project.Events.Append(event.TypeSprintClosed, nil,
 		[]event.Rel{{Object: event.SprintObj(s.Name), Qualifier: "subject"}}); err != nil {

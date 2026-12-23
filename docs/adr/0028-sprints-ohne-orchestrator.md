@@ -33,8 +33,10 @@ Fanout-Perspektive, die schon geliefert hat, scheidet aus. Bei `parallel > 1`
 läuft jede Aufgabe in höchstens einem Worker zugleich. Jeder Worker öffnet
 eine eigene Projektinstanz.
 
-`sprint run` ist nicht `AgentVisible`. Ein Agent, der die Schleife starten
-dürfte, wäre der Orchestrator, den §1 verbietet.
+`sprint run` ist nicht `AgentVisible` und `CLIOnly`. Ein Agent, der die Schleife
+starten dürfte, wäre der Orchestrator, den §1 verbietet. Die generierte
+HTTP-Route bleibt zur Registry-Parität bestehen, weist den Aufruf aber ab,
+bevor der Vordergrundlauf starten kann.
 
 ### 2. Ausgang eines Versuchs (R-B)
 
@@ -54,6 +56,10 @@ Ausgängen:
 - **`gescheitert`:** Der Lauf ist fehlgeschlagen.
 - **`kein_fortschritt`:** alles andere, also dieselbe Spalte oder ein
   niedrigerer Rang (Nacharbeit).
+
+Ein Fehler vor `run_started` — etwa ein fehlender Runner, ein Modellkonflikt
+oder ein Projekt-/Logfehler — ist kein Versuch und verbraucht keine retries.
+Die Schleife endet stattdessen mit `fehler`.
 
 ### 3. Zurückstellen (R-C)
 
@@ -89,10 +95,14 @@ sperren, während die alte noch läuft.
 `sprint stop` legt `.gewerk/sprints/<name>.stop` an. Die Schleife prüft die
 Datei vor jedem neuen Lauf. Laufende Läufe bricht sie nicht ab, sondern
 wartet sie ab und schreibt ihre Versuche. Eine Haltedatei vom letzten Mal
-löscht die Schleife beim Start.
+löscht die Schleife beim Start. Wird der Sprint während eines Durchgangs
+geschlossen, startet die Schleife nach dem aktuellen Lauf keine neuen Läufe
+mehr und endet mit `angehalten`.
 
 Ein Durchgang endet mit `sprint_finished` und einem dieser Gründe: `fertig`,
-`nichts_lauffaehig`, `angehalten`, `kostenlimit` oder `budget_nicht_pruefbar`.
+`nichts_lauffaehig`, `angehalten`, `kostenlimit`, `budget_nicht_pruefbar` oder
+`fehler`. Letzterer bezeichnet einen fatalen internen Fehler; der Kommando-
+Aufruf bleibt dabei ein Fehler, das Abschlussereignis fehlt nicht.
 
 ### 6. Alles wird aus dem Log gezählt
 
@@ -101,7 +111,13 @@ Zurückstellungen, wartende Aufgaben und die ausgegebenen Kosten rechnet sie vor
 jeder Entscheidung aus dem Log nach. Eine Schleife, die mitten im Sprint
 beendet wird (Kill, Absturz, Rechner aus), macht beim nächsten Start dort
 weiter. Zwei erfolglose Versuche vor dem Absturz plus einer danach ergeben
-bei `retries` 3 eine Zurückstellung.
+bei `retries` 3 eine Zurückstellung. Fehlt nach einem Absturz gerade das
+`task_deferred`-Ereignis, rekonstruiert die nächste Schleife die Schwelle aus
+dem Log und schreibt die Zurückstellung nach, bevor sie weitermacht. Ein
+beendeter Lauf ohne `sprint_attempt` wird ebenso rekonstruiert; ein offener
+Lauf bleibt unangetastet, weil er noch laufen kann. Für die fachliche Reihenfolge
+wird ein `sprint_attempt` an seinem `run_finished` einsortiert, nicht an seiner
+später angehängten Logposition.
 
 Dasselbe gilt für Menschen und andere Werkzeuge: Was die Schleife weiß, steht
 im Log und lässt sich dort nachlesen. Die Sprint-Datei hält den Plan, das Log
@@ -113,27 +129,32 @@ Ein Lauf gehört zum Sprint, wenn sein `run_started` das Attribut `sprint`
 trägt. Die Schleife übergibt den Namen als `runner.Request.Sprint`. Der Runner
 bekommt ihn als Umgebungsvariable `GEWERK_SPRINT`. Ein Richterlauf entsteht
 nicht in der Schleife, sondern im `task advance` des Agenten. Dieser Prozess
-erbt die Variable, und `ExecuteRun` übernimmt sie, wenn der Request keinen
-Sprint nennt. So schreibt auch der Richter `sprint` ins Log und gibt die
-Variable an seinen eigenen Runner weiter.
+erbt die Variable, und `ExecuteRun` übernimmt sie für einen Richterlauf, wenn
+der Request keinen Sprint nennt. So schreibt auch der Richter `sprint` ins Log
+und gibt die Variable an seinen eigenen Runner weiter. Gewöhnliche Läufe erben
+sie nicht: Eine in der Shell gesetzte Variable macht einen manuellen Lauf nicht
+zum Sprint-Lauf.
 
 Die Kosten eines Sprints sind die `llm_request`-Ereignisse dieser Läufe, nach
 der Preistabelle zum Zeitpunkt der Prüfung, über alle Durchgänge. Ist ein
 `budget` gesetzt, prüft die Schleife es vor jedem neuen Lauf. Fehlt die
 Preistabelle oder ein Preissatz für einen Lauf des Sprints, hält sie mit
-`budget_nicht_pruefbar` an. Das ist dieselbe Strenge wie beim Budget eines
-Richters (ADR 0024): Ein Budget, das bei unbekanntem Preis aufgeht, ist keines.
-Ein Lauf, der das Limit überschreitet, läuft zu Ende; danach startet kein
-weiterer.
+`budget_nicht_pruefbar` an; eine unlesbare Preistabelle gilt dabei genauso.
+Das ist dieselbe Strenge wie beim Budget eines Richters (ADR 0024): Ein Budget,
+das bei unbekanntem Preis aufgeht, ist keines. Ein Lauf, der das Limit
+überschreitet, läuft zu Ende; danach startet kein weiterer. Bei `parallel > 1`
+ist das Limit eine Prüffrist vor neuen Läufen, keine harte Obergrenze für
+bereits gestartete parallele Läufe. Die Prüfung ist Best Effort: Auch zwischen
+Prüfung und Start kann ein anderer Prozess das Limit überschreiten.
 
 ## Folgen
 
 - Ein Sprint läuft ohne Menschen, solange die Gates Fortschritt zulassen. Wo
   ein Mensch gebraucht wird, wartet die Aufgabe, statt Versuche zu verbrauchen.
 - Eine Aufgabe, die zwischen zwei Spalten hin- und hergeht (Prüfung schickt
-  zurück, Umsetzung reicht wieder ein), wird nie zurückgestellt, weil jeder
-  Schritt nach vorn den Zähler zurücksetzt. Begrenzt wird so etwas nur durch
-  das Budget, durch Router-Regeln oder durch einen Menschen.
+  zurück, Umsetzung reicht wieder ein), setzt den Zähler bei jedem Schritt nach
+  vorn zurück. Ein längerer Abschnitt ohne solchen Schritt kann sie dennoch
+  zurückstellen; Budget, Router-Regeln oder ein Mensch begrenzen weitere Zyklen.
 - Hat eine Fanout-Spalte mehr Perspektiven als `retries`, zählen die
   Lieferungen vor der letzten als `kein_fortschritt`. Die Aufgabe kann
   zurückgestellt werden, bevor alle Perspektiven geliefert haben. Dann

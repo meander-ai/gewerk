@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"syscall"
@@ -13,6 +14,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/projection"
 	"github.com/meander-ai/gewerk/internal/sprint"
 	"github.com/meander-ai/gewerk/internal/stats"
 	"github.com/meander-ai/gewerk/internal/task"
@@ -37,6 +39,8 @@ const (
 	outcomeNoProgress = "kein_fortschritt"
 )
 
+var errSprintClosed = errors.New("sprint geschlossen")
+
 // Gründe, aus denen eine Schleife endet; so stehen sie in sprint_finished.
 const (
 	reasonDone          = "fertig"
@@ -44,6 +48,7 @@ const (
 	reasonStopped       = "angehalten"
 	reasonBudget        = "kostenlimit"
 	reasonBudgetUnknown = "budget_nicht_pruefbar"
+	reasonError         = "fehler"
 )
 
 // LoopResult ist die Antwort von sprint.run.
@@ -93,12 +98,72 @@ func humanMove(e event.Event) bool {
 	return engine.Actor{Name: a}.IsHuman()
 }
 
+// causalEvents bringt die für eine Aufgabe relevanten Ereignisse in ihre
+// fachliche Reihenfolge. Ein sprint_attempt wird zwar erst vom Coordinator
+// angehängt, gehört aber an das run_finished seines Laufs. Dadurch liegt ein
+// menschlicher Zug nach run_finished auch dann nach dem Versuch, wenn er vor
+// dem Anhängen des Versuchs im Log steht.
+func causalEvents(evs []event.Event, name, id string) []event.Event {
+	type item struct {
+		ev    event.Event
+		order int
+		index int
+	}
+	type runTask struct{ run, task string }
+	finished := map[runTask]int{}
+	for i, e := range evs {
+		if e.Type == event.TypeRunFinished {
+			finished[runTask{run: runOf(e), task: taskOf(e)}] = i
+		}
+	}
+	items := []item{}
+	for i, e := range evs {
+		relevant := false
+		if e.Type == event.TypeSprintClosed {
+			relevant = inSprint(e, name)
+		} else if taskOf(e) == id {
+			switch e.Type {
+			case event.TypeSprintAttempt, event.TypeTaskDeferred, event.TypeTaskUndeferred:
+				relevant = inSprint(e, name)
+			case event.TypeTaskMoved, event.TypeRunStarted, event.TypeRunFinished:
+				relevant = true
+			}
+		}
+		if !relevant {
+			continue
+		}
+		order := 2 * i
+		if e.Type == event.TypeSprintAttempt {
+			key := runTask{run: runOf(e), task: id}
+			if j, ok := finished[key]; ok && key.run != "" && j < i {
+				order = 2*j + 1
+			}
+		}
+		items = append(items, item{ev: e, order: order, index: i})
+	}
+	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].order == items[j].order {
+			return items[i].index < items[j].index
+		}
+		return items[i].order < items[j].order
+	})
+	out := make([]event.Event, 0, len(items))
+	for _, it := range items {
+		out = append(out, it.ev)
+	}
+	return out
+}
+
 // attemptsInRow zählt die Versuche in Folge, die gescheitert sind oder keinen
 // Fortschritt brachten (R-B). Der Zähler beginnt bei 0 nach einem Fortschritt,
 // nach einem menschlichen Zug und wenn eine Zurückstellung endet.
 func attemptsInRow(evs []event.Event, name, id string) int {
 	n := 0
-	for _, e := range evs {
+	for _, e := range causalEvents(evs, name, id) {
+		if e.Type == event.TypeSprintClosed && inSprint(e, name) {
+			n = 0
+			continue
+		}
 		if taskOf(e) != id {
 			continue
 		}
@@ -123,7 +188,11 @@ func attemptsInRow(evs []event.Event, name, id string) int {
 // Ein menschlicher Zug beendet die Zurückstellung, auch ohne task_undeferred.
 func deferred(evs []event.Event, name, id string) bool {
 	d := false
-	for _, e := range evs {
+	for _, e := range causalEvents(evs, name, id) {
+		if e.Type == event.TypeSprintClosed && inSprint(e, name) {
+			d = false
+			continue
+		}
 		if taskOf(e) != id {
 			continue
 		}
@@ -144,7 +213,11 @@ func deferred(evs []event.Event, name, id string) bool {
 // an ihr zu tun.
 func waiting(evs []event.Event, name, id string) bool {
 	w := false
-	for _, e := range evs {
+	for _, e := range causalEvents(evs, name, id) {
+		if e.Type == event.TypeSprintClosed && inSprint(e, name) {
+			w = false
+			continue
+		}
 		if taskOf(e) != id {
 			continue
 		}
@@ -264,8 +337,10 @@ type loopJob struct{ id, role, from string }
 
 type loopDone struct {
 	loopJob
-	res *engine.RunResult
-	err error
+	res        *engine.RunResult
+	err        error
+	run        string
+	setupError bool
 }
 
 // sprintRun ist sprint.run: die Schleife im Vordergrund, bis sie endet.
@@ -299,6 +374,17 @@ func sprintRun(c *Ctx, a Args) (any, error) {
 	retries, _ := cfg.RetriesFor(s.Retries, "", nil)
 	parallel := cfg.ParallelFor(s.Parallel)
 	budget, budgetSet := cfg.BudgetFor(s.Budget)
+	l := &loop{c: c, name: name, res: &LoopResult{Sprint: name, Attempts: []LoopAttempt{}, Deferred: []string{}}}
+	// Beendete Läufe ohne eigenen Attempt aus einem früheren Absturz
+	// rekonstruieren, bevor der neue Durchgang sein Startereignis schreibt.
+	previous, err := c.Project.Events.All()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := l.recoverAttempts(previous); err != nil {
+		return nil, err
+	}
+
 	started := map[string]any{"retries": retries, "parallel": parallel}
 	if budgetSet {
 		started["budget"] = budget
@@ -308,15 +394,14 @@ func sprintRun(c *Ctx, a Args) (any, error) {
 		return nil, err
 	}
 
-	l := &loop{c: c, name: name, res: &LoopResult{Sprint: name, Attempts: []LoopAttempt{}, Deferred: []string{}}}
-	reason, err := l.run(stop, parallel, budget, budgetSet)
-	if err != nil {
-		return nil, err
-	}
+	reason, runErr := l.run(stop, parallel, budget, budgetSet)
 	l.res.Reason = reason
 	if _, err := c.Project.Events.Append(event.TypeSprintFinished,
 		map[string]any{"reason": reason}, sprintRel); err != nil {
 		return nil, err
+	}
+	if runErr != nil {
+		return nil, runErr
 	}
 	evs, err := c.Project.Events.All()
 	if err != nil {
@@ -324,6 +409,12 @@ func sprintRun(c *Ctx, a Args) (any, error) {
 	}
 	table, err := pricing.Load(c.Root)
 	if err != nil {
+		if budgetSet {
+			// Mit gesetztem Limit ist eine unlesbare Tabelle dasselbe wie
+			// ein fehlender Preissatz: nicht prüfbar, nicht null.
+			l.res.CostKnown = false
+			return l.res, nil
+		}
 		return nil, err
 	}
 	l.res.Cost, l.res.CostKnown = sprintSpent(evs, name, table)
@@ -389,6 +480,8 @@ func (l *loop) run(stop string, parallel int, budget float64, budgetSet bool) (s
 		if reason == "" && fatal == nil && len(inflight) < parallel {
 			job, allEnd, err := l.next(inflight)
 			switch {
+			case errors.Is(err, errSprintClosed):
+				reason = reasonStopped
 			case err != nil:
 				fatal = err
 			case job != nil:
@@ -402,6 +495,9 @@ func (l *loop) run(stop string, parallel int, budget float64, budgetSet bool) (s
 			}
 		}
 		if len(inflight) == 0 {
+			if fatal != nil && reason == "" {
+				reason = reasonError
+			}
 			return reason, fatal
 		}
 		d := <-results
@@ -412,15 +508,50 @@ func (l *loop) run(stop string, parallel int, budget float64, budgetSet bool) (s
 	}
 }
 
+// runStartedSince findet den gewöhnlichen Lauf, der während eines
+// sprintRunOne-Aufrufs begonnen hat. Ältere Läufe derselben Aufgabe werden
+// durch die Ausgangsposition ausgeschlossen.
+func runStartedSince(evs []event.Event, before int, id, role, sprintName string) string {
+	if before < 0 || before > len(evs) {
+		before = 0
+	}
+	run := ""
+	for _, e := range evs[before:] {
+		if e.Type == event.TypeRunStarted && taskOf(e) == id &&
+			attrStr(e, "role") == role && attrStr(e, "sprint") == sprintName &&
+			attrStr(e, "kind") == "" {
+			run = runOf(e)
+		}
+	}
+	return run
+}
+
 // work führt einen Lauf mit eigener Projektinstanz aus.
 func (l *loop) work(j loopJob, out chan<- loopDone) {
 	d := loopDone{loopJob: j}
+	previous, err := l.c.Project.Events.All()
+	if err != nil {
+		d.err, d.setupError = err, true
+		out <- d
+		return
+	}
 	p, err := engine.Open(l.c.Project.Root, l.c.Now)
 	if err != nil {
-		d.err = err
-	} else {
-		wc := &Ctx{Root: l.c.Root, Project: p, Actor: l.c.Actor, Now: l.c.Now}
-		d.res, d.err = sprintRunOne(wc, j.id, j.role, l.name)
+		d.err, d.setupError = err, true
+		out <- d
+		return
+	}
+	wc := &Ctx{Root: l.c.Root, Project: p, Actor: l.c.Actor, Now: l.c.Now}
+	d.res, d.err = sprintRunOne(wc, j.id, j.role, l.name)
+	if d.err != nil && d.res == nil {
+		evs, err := p.Events.All()
+		if err != nil {
+			d.err, d.setupError = err, true
+			out <- d
+			return
+		}
+		d.run = runStartedSince(evs, len(previous), j.id, j.role, l.name)
+		d.setupError = d.run == ""
 	}
 	out <- d
 }
@@ -439,6 +570,9 @@ func (l *loop) halt(stop string, budget float64, budgetSet bool) (string, error)
 	}
 	table, err := pricing.Load(l.c.Root)
 	if err != nil {
+		if budgetSet {
+			return reasonBudgetUnknown, nil
+		}
 		return "", err
 	}
 	spent, known := sprintSpent(evs, l.name, table)
@@ -457,19 +591,20 @@ func (l *loop) halt(stop string, budget float64, budgetSet bool) (string, error)
 // ob alle Aufgaben im Endzustand stehen.
 func (l *loop) next(inflight map[string]bool) (job *loopJob, allEnd bool, err error) {
 	// Die Datei wird jedes Mal neu gelesen: Wer während des Laufs eine
-	// Aufgabe hinzufügt oder umstellt, soll das wirken sehen.
+	// Aufgabe hinzufügt oder umstellt, soll das wirken sehen. Board und
+	// Retry-Stand kommen aus demselben Log-Snapshot.
 	s, err := loadSprint(l.c, l.name)
 	if err != nil {
 		return nil, false, err
+	}
+	if s.Closed {
+		return nil, false, errSprintClosed
 	}
 	evs, err := l.c.Project.Events.All()
 	if err != nil {
 		return nil, false, err
 	}
-	board, err := l.c.Project.Board()
-	if err != nil {
-		return nil, false, err
-	}
+	board := projection.Project(evs)
 	end := l.c.Project.Config.Board.End
 	allEnd = true
 	for _, id := range s.Tasks {
@@ -482,7 +617,19 @@ func (l *loop) next(inflight map[string]bool) (job *loopJob, allEnd bool, err er
 			continue
 		}
 		allEnd = false
-		if job != nil || inflight[id] || deferred(evs, l.name, id) || waiting(evs, l.name, id) {
+		if job != nil || inflight[id] || deferred(evs, l.name, id) {
+			continue
+		}
+		// Auch ein Absturz zwischen sprint_attempt und task_deferred darf
+		// keinen weiteren Lauf auslösen. Die Schwelle wird daher schon bei
+		// der Kandidatenauswahl aus dem Log rekonstruiert.
+		if ev, recovered, err := l.deferIfExhausted(evs, s, id, t.State); err != nil {
+			return nil, false, err
+		} else if recovered {
+			evs = append(evs, ev)
+			continue
+		}
+		if waiting(evs, l.name, id) {
 			continue
 		}
 		if role, ok := workingRole(l.c, id, t.State); ok {
@@ -492,34 +639,187 @@ func (l *loop) next(inflight map[string]bool) (job *loopJob, allEnd bool, err er
 	return job, allEnd, nil
 }
 
+// retryLimit löst die Versuchsschwelle für eine Aufgabe in ihrer Spalte auf.
+func (l *loop) retryLimit(s *sprint.Sprint, id, state string) int {
+	var taskRetries *int
+	if tk, err := task.Find(l.c.Project.TasksDir(), id); err == nil {
+		taskRetries = tk.Retries
+	}
+	limit, _ := l.c.Project.Config.RetriesFor(s.Retries, state, taskRetries)
+	return limit
+}
+
+// retryState liefert die Spalte des letzten Versuchs, der zum aktuellen
+// Fehlerzähler beiträgt. Bei der Wiederaufnahme ist das nicht notwendigerweise
+// die aktuelle Board-Spalte.
+func retryState(evs []event.Event, name, id, fallback string) string {
+	state := fallback
+	for _, e := range causalEvents(evs, name, id) {
+		if e.Type != event.TypeSprintAttempt || !inSprint(e, name) {
+			continue
+		}
+		switch attrStr(e, "outcome") {
+		case outcomeFailed, outcomeNoProgress:
+			if from := attrStr(e, "from"); from != "" {
+				state = from
+			}
+		}
+	}
+	return state
+}
+
+// deferIfExhausted schreibt eine fehlende Zurückstellung nach, wenn die
+// Versuche in Folge die Schwelle schon erreicht haben. Der zurückgegebene
+// Event darf vom Aufrufer an seinen Log-Snapshot angehängt werden.
+func (l *loop) deferIfExhausted(evs []event.Event, s *sprint.Sprint, id, state string) (event.Event, bool, error) {
+	if s.Closed || deferred(evs, l.name, id) {
+		return event.Event{}, false, nil
+	}
+	state = retryState(evs, l.name, id, state)
+	n := attemptsInRow(evs, l.name, id)
+	if n < l.retryLimit(s, id, state) {
+		return event.Event{}, false, nil
+	}
+	ev, err := l.c.Project.Events.Append(event.TypeTaskDeferred,
+		map[string]any{"sprint": l.name, "attempts": n},
+		[]event.Rel{{Object: event.TaskObj(id), Qualifier: "subject"},
+			{Object: event.SprintObj(l.name), Qualifier: "sprint"}})
+	if err != nil {
+		return event.Event{}, false, err
+	}
+	l.res.Deferred = append(l.res.Deferred, id)
+	return ev, true, nil
+}
+
+// recoverAttempts rekonstruiert beendete Läufe, deren sprint_attempt nach
+// einem Absturz nie geschrieben wurde. Offene Läufe bleiben unangetastet:
+// sie können noch laufen und dürfen nicht nachträglich doppelt gezählt werden.
+func (l *loop) recoverAttempts(evs []event.Event) ([]event.Event, error) {
+	for _, start := range evs {
+		if start.Type != event.TypeRunStarted || attrStr(start, "sprint") != l.name || attrStr(start, "kind") != "" {
+			continue
+		}
+		id, run := taskOf(start), runOf(start)
+		from, role := attrStr(start, "state"), attrStr(start, "role")
+		if id == "" || run == "" || from == "" || role == "" {
+			continue
+		}
+		exists := false
+		for _, e := range evs {
+			if e.Type == event.TypeSprintAttempt && inSprint(e, l.name) &&
+				taskOf(e) == id && runOf(e) == run {
+				exists = true
+				break
+			}
+		}
+		if exists {
+			continue
+		}
+		var finished event.Event
+		found := false
+		for _, e := range evs {
+			if e.Type == event.TypeRunFinished && runOf(e) == run && taskOf(e) == id {
+				finished, found = e, true
+			}
+		}
+		if !found {
+			continue
+		}
+		_, to := runState(evs, id, run, from)
+		if to == "" {
+			to = from
+		}
+		var runErr error
+		if ok, _ := finished.Attrs["ok"].(bool); !ok {
+			message := attrStr(finished, "error")
+			if message == "" {
+				message = "Lauf ohne erfolgreiche Abschaltung"
+			}
+			runErr = errors.New(message)
+		}
+		outcome := attemptOutcome(l.c, id, from, to, runErr)
+		attrs := map[string]any{"task": id, "role": role, "run": run, "outcome": outcome,
+			"from": from, "to": to}
+		if runErr != nil {
+			attrs["error"] = runErr.Error()
+		}
+		rel := []event.Rel{
+			{Object: event.TaskObj(id), Qualifier: "subject"},
+			{Object: event.SprintObj(l.name), Qualifier: "sprint"},
+			{Object: event.RunObj(run), Qualifier: "run"},
+		}
+		ev, err := l.c.Project.Events.Append(event.TypeSprintAttempt, attrs, rel)
+		if err != nil {
+			return nil, err
+		}
+		evs = append(evs, ev)
+	}
+	return evs, nil
+}
+
+// runState bestimmt Start und Ende eines Laufs aus dessen eigenen
+// Ereignissen. Ein späterer menschlicher Zug liegt hinter run_finished und
+// wird deshalb nicht als Fortschritt dieses Laufs gewertet.
+func runState(evs []event.Event, id, run, fallback string) (from, to string) {
+	from, to = fallback, fallback
+	active := false
+	for _, e := range evs {
+		if e.Type == event.TypeRunStarted && runOf(e) == run && taskOf(e) == id {
+			active = true
+			if state := attrStr(e, "state"); state != "" {
+				from, to = state, state
+			}
+			continue
+		}
+		if !active {
+			continue
+		}
+		if e.Type == event.TypeTaskMoved && taskOf(e) == id {
+			if state := attrStr(e, "to"); state != "" {
+				to = state
+			}
+		}
+		if e.Type == event.TypeRunFinished && runOf(e) == run && taskOf(e) == id {
+			break
+		}
+	}
+	return from, to
+}
+
 // record schreibt den Versuch und stellt die Aufgabe zurück, wenn ihr die
 // Versuche ausgegangen sind.
 func (l *loop) record(d loopDone) error {
 	p := l.c.Project
-	board, err := p.Board()
+	evs, err := p.Events.All()
 	if err != nil {
 		return err
 	}
-	to := d.from
-	if t, ok := board.Task(d.id); ok {
-		to = t.State
+	if d.setupError {
+		if d.err != nil {
+			return d.err
+		}
+		return errors.New("Lauf ohne Start oder Setup-Ergebnis")
 	}
 	run := ""
 	if d.res != nil {
 		run = d.res.Run
+	} else if d.run != "" {
+		run = d.run
 	}
 	if run == "" {
 		// Ein gescheiterter Lauf liefert kein Ergebnis; seine Kennung steht
 		// im Log.
-		evs, err := p.Events.All()
-		if err != nil {
-			return err
-		}
 		run = lastRun(evs, l.name, d.id)
 	}
-	outcome := attemptOutcome(l.c, d.id, d.from, to, d.err)
+	from, to := d.from, d.from
+	if run != "" {
+		from, to = runState(evs, d.id, run, d.from)
+	} else if d.res != nil && d.res.State != "" {
+		to = d.res.State
+	}
+	outcome := attemptOutcome(l.c, d.id, from, to, d.err)
 	attrs := map[string]any{"task": d.id, "role": d.role, "run": run, "outcome": outcome,
-		"from": d.from, "to": to}
+		"from": from, "to": to}
 	if d.err != nil {
 		attrs["error"] = d.err.Error()
 	}
@@ -534,36 +834,21 @@ func (l *loop) record(d loopDone) error {
 		return err
 	}
 	l.res.Attempts = append(l.res.Attempts, LoopAttempt{Task: d.id, Role: d.role, Run: run,
-		Outcome: outcome, From: d.from, To: to})
+		Outcome: outcome, From: from, To: to})
 	if outcome != outcomeFailed && outcome != outcomeNoProgress {
 		return nil
 	}
 
-	evs, err := p.Events.All()
+	evs, err = p.Events.All()
 	if err != nil {
 		return err
-	}
-	n := attemptsInRow(evs, l.name, d.id)
-	var taskRetries *int
-	if tk, err := task.Find(p.TasksDir(), d.id); err == nil {
-		taskRetries = tk.Retries
 	}
 	s, err := loadSprint(l.c, l.name)
 	if err != nil {
 		return err
 	}
-	limit, _ := p.Config.RetriesFor(s.Retries, d.from, taskRetries)
-	if n < limit {
-		return nil
-	}
-	if _, err := p.Events.Append(event.TypeTaskDeferred,
-		map[string]any{"sprint": l.name, "attempts": n},
-		[]event.Rel{{Object: event.TaskObj(d.id), Qualifier: "subject"},
-			{Object: event.SprintObj(l.name), Qualifier: "sprint"}}); err != nil {
-		return err
-	}
-	l.res.Deferred = append(l.res.Deferred, d.id)
-	return nil
+	_, _, err = l.deferIfExhausted(evs, s, d.id, from)
+	return err
 }
 
 // lastRun ist der gewöhnliche Lauf des Sprints an der Aufgabe, der nach dem
@@ -572,7 +857,7 @@ func (l *loop) record(d loopDone) error {
 // Richterläufe tragen den Sprint ebenfalls, zählen hier aber nicht.
 func lastRun(evs []event.Event, name, id string) string {
 	run := ""
-	for _, e := range evs {
+	for _, e := range causalEvents(evs, name, id) {
 		if taskOf(e) != id {
 			continue
 		}
@@ -592,6 +877,7 @@ var loopReasons = map[string]string{
 	reasonStopped:       "angehalten",
 	reasonBudget:        "das Kostenlimit ist erreicht",
 	reasonBudgetUnknown: "das Budget ist nicht prüfbar, ein Preissatz fehlt",
+	reasonError:         "interner Fehler",
 }
 
 func loopHuman(v any) string {
@@ -621,6 +907,7 @@ func init() {
 		// starten dürfte, wäre ein Orchestrator.
 		AgentVisible: false,
 		NeedsProject: true,
+		CLIOnly:      true,
 		Effect:       sprintRun,
 		Human:        loopHuman,
 	})

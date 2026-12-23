@@ -92,6 +92,12 @@ func (s *Server) dispatch(cmd registry.Command) http.HandlerFunc {
 				"über die CLI aufrufen")
 			return
 		}
+		if cmd.CLIOnly {
+			writeErr(w, http.StatusBadRequest, "CLI_ONLY",
+				fmt.Sprintf("%q ist nur über die CLI aufrufbar", cmd.Name),
+				"über die CLI aufrufen")
+			return
+		}
 
 		args := registry.Args{}
 		if r.Body != nil {

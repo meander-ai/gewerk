@@ -350,6 +350,65 @@ func TestNacharbeitZaehltAlsKeinFortschritt(t *testing.T) {
 	}
 }
 
+func TestMenschlicherZugNachLaufendeWirdNichtDemLaufzugerechnet(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		res, err := vorwaerts(c, id, role, s)
+		if err != nil {
+			return nil, err
+		}
+		// Der Lauf ist mit run_finished beendet. Der menschliche Rückzug
+		// geschieht erst danach und darf seinen Ausgang nicht verändern.
+		if _, err := c.Project.Events.Append(event.TypeTaskMoved,
+			map[string]any{"from": "doing", "to": "backlog", "actor": "human"},
+			[]event.Rel{{Object: event.TaskObj(id), Qualifier: "subject"}}); err != nil {
+			return nil, err
+		}
+		stopNow(t, c)
+		return res, nil
+	})
+	r := loopRun(t, c)
+	if len(r.Attempts) != 1 {
+		t.Fatalf("Versuche: %+v", r.Attempts)
+	}
+	a := r.Attempts[0]
+	if a.From != "backlog" || a.To != "doing" || a.Outcome != "fortschritt" {
+		t.Fatalf("Lauf-Endzustand vermischt: %+v", a)
+	}
+	if deferred(allEvents(t, c), "s1", "1") {
+		t.Fatal("menschlicher Nachzug wurde fälschlich als kein Fortschritt gezählt")
+	}
+}
+
+func TestMenschlicherZugNachFehlversuchSetztZaehlerZurueck(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		res, err := stillstand(c, id, role, s)
+		if err != nil {
+			return nil, err
+		}
+		// Der Zug liegt nach run_finished, aber vor dem Anhängen des
+		// sprint_attempt. Fachlich folgt er dem Versuch und setzt seinen
+		// Zähler zurück.
+		if _, err := c.Project.Events.Append(event.TypeTaskMoved,
+			map[string]any{"from": "backlog", "to": "doing", "actor": "human"},
+			[]event.Rel{{Object: event.TaskObj(id), Qualifier: "subject"}}); err != nil {
+			return nil, err
+		}
+		stopNow(t, c)
+		return res, nil
+	})
+	r := loopRun(t, c)
+	if len(r.Attempts) != 1 || r.Attempts[0].Outcome != "kein_fortschritt" {
+		t.Fatalf("Versuch: %+v", r.Attempts)
+	}
+	evs := allEvents(t, c)
+	if deferred(evs, "s1", "1") || attemptsInRow(evs, "s1", "1") != 0 {
+		t.Fatalf("menschlicher Zug nach run_finished zählt nicht: deferred=%v, n=%d",
+			deferred(evs, "s1", "1"), attemptsInRow(evs, "s1", "1"))
+	}
+}
+
 func TestRequireHumanIstWarten(t *testing.T) {
 	c := loopCtx(t, humanCfg, 1, nil)
 	if _, err := c.Project.Move("1", "doing", "", engine.Human()); err != nil {
@@ -474,6 +533,26 @@ func TestBudgetOhnePreissatz(t *testing.T) {
 	}
 }
 
+func TestBudgetMitKaputterPreistabelleIstNichtPruefbar(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"budget": "1.0"})
+	if err := os.WriteFile(pricing.Path(c.Root), []byte("{kaputt"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := loopRun(t, c)
+	if r.Reason != "budget_nicht_pruefbar" || len(r.Attempts) != 0 || r.CostKnown {
+		t.Fatalf("kaputte Preistabelle nicht als nicht prüfbar behandelt: %+v", r)
+	}
+	evs := allEvents(t, c)
+	if countType(evs, event.TypeSprintFinished) != 1 {
+		t.Fatal("sprint_finished fehlt")
+	}
+	for _, e := range evs {
+		if e.Type == event.TypeSprintFinished && attrStr(e, "reason") != "budget_nicht_pruefbar" {
+			t.Fatalf("falscher Grund: %+v", e)
+		}
+	}
+}
+
 func TestHaltedatei(t *testing.T) {
 	c := loopCtx(t, loopCfg, 2, nil)
 	// Eine Haltedatei vom letzten Mal hält die neue Schleife nicht an.
@@ -508,6 +587,107 @@ func TestNeustartZaehltWeiter(t *testing.T) {
 	}
 }
 
+func TestNeustartRekonstruiertBeendetenLaufOhneAttempt(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
+	const run = "crash1"
+	rel := []event.Rel{
+		{Object: event.RunObj(run), Qualifier: "subject"},
+		{Object: event.TaskObj("1"), Qualifier: "works_on"},
+		{Object: event.RoleObj("dev"), Qualifier: "acting_as"},
+	}
+	if _, err := c.Project.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "sprint": "s1", "actor": "human"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Project.Events.Append(event.TypeRunFinished,
+		map[string]any{"role": "dev", "ok": false, "error": "abgestürzt"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	runs := 0
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		runs++
+		return stillstand(c, id, role, s)
+	})
+	loopRun(t, c)
+	if runs != 0 {
+		t.Fatalf("beendeter Lauf wurde noch einmal gestartet: %d", runs)
+	}
+	evs := allEvents(t, c)
+	var attempts []event.Event
+	for _, e := range evs {
+		if e.Type == event.TypeSprintAttempt {
+			attempts = append(attempts, e)
+		}
+	}
+	if len(attempts) != 1 || runOf(attempts[0]) != run || attrStr(attempts[0], "outcome") != "gescheitert" {
+		t.Fatalf("Attempt nicht rekonstruiert: %+v", attempts)
+	}
+	if !deferred(evs, "s1", "1") {
+		t.Fatal("rekonstruierter Versuch löste keine Zurückstellung aus")
+	}
+}
+
+func TestNeustartStelltAttemptOhneDeferredZurueck(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
+	rel := []event.Rel{
+		{Object: event.TaskObj("1"), Qualifier: "subject"},
+		{Object: event.SprintObj("s1"), Qualifier: "sprint"},
+	}
+	// Simuliert den Absturz genau zwischen sprint_attempt und task_deferred.
+	if _, err := c.Project.Events.Append(event.TypeSprintAttempt,
+		map[string]any{"task": "1", "role": "dev", "outcome": "kein_fortschritt",
+			"from": "backlog", "to": "backlog"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	runs := 0
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		runs++
+		return stillstand(c, id, role, s)
+	})
+	r := loopRun(t, c)
+	if runs != 0 || len(r.Attempts) != 0 {
+		t.Fatalf("nach Absturz ein zu vieler Lauf: runs=%d, attempts=%+v", runs, r.Attempts)
+	}
+	evs := allEvents(t, c)
+	if !deferred(evs, "s1", "1") || countType(evs, event.TypeTaskDeferred) != 1 {
+		t.Fatalf("fehlende Zurückstellung wurde nicht rekonstruiert: %+v", evs)
+	}
+}
+
+func TestNeustartNutztVersuchsspalteFuerRetries(t *testing.T) {
+	cfg := strings.Replace(loopCfg, "\"roles\":{", "\"states\":{\"review\":{\"retries\":1},\"doing\":{\"retries\":3}},\"roles\":{", 1)
+	c := loopCtx(t, cfg, 1, nil)
+	for _, to := range []string{"doing", "review", "doing"} {
+		if _, err := c.Project.Move("1", to, "", engine.Human()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rel := []event.Rel{
+		{Object: event.TaskObj("1"), Qualifier: "subject"},
+		{Object: event.SprintObj("s1"), Qualifier: "sprint"},
+	}
+	// Der Versuch begann in review und endete nach einem Rückschritt in
+	// doing. Beim Restart steht das Board bereits in doing.
+	if _, err := c.Project.Events.Append(event.TypeSprintAttempt,
+		map[string]any{"task": "1", "role": "rev", "outcome": "kein_fortschritt",
+			"from": "review", "to": "doing"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	runs := 0
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		runs++
+		stopNow(t, c)
+		return stillstand(c, id, role, s)
+	})
+	r := loopRun(t, c)
+	if runs != 0 || len(r.Attempts) != 0 {
+		t.Fatalf("falsche Spalte für die Retry-Schwelle: runs=%d, attempts=%+v", runs, r.Attempts)
+	}
+	if !deferred(allEvents(t, c), "s1", "1") {
+		t.Fatal("die Schwelle von review wurde nicht angewendet")
+	}
+}
+
 func TestZweiteSchleifeWirdAbgewiesen(t *testing.T) {
 	c := loopCtx(t, loopCfg, 1, nil)
 	p, err := sprint.LockPath(c.Root, "s1")
@@ -534,11 +714,89 @@ func TestZweiteSchleifeWirdAbgewiesen(t *testing.T) {
 	}
 }
 
+func TestSprintClosedEndetZurueckstellungAusDemLog(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"retries": "1"})
+	rel := []event.Rel{
+		{Object: event.TaskObj("1"), Qualifier: "subject"},
+		{Object: event.SprintObj("s1"), Qualifier: "sprint"},
+	}
+	if _, err := c.Project.Events.Append(event.TypeSprintAttempt,
+		map[string]any{"task": "1", "role": "dev", "outcome": "kein_fortschritt"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Project.Events.Append(event.TypeTaskDeferred,
+		map[string]any{"sprint": "s1", "attempts": 1}, rel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Project.Events.Append(event.TypeSprintClosed, nil,
+		[]event.Rel{{Object: event.SprintObj("s1"), Qualifier: "subject"}}); err != nil {
+		t.Fatal(err)
+	}
+	evs := allEvents(t, c)
+	if deferred(evs, "s1", "1") || attemptsInRow(evs, "s1", "1") != 0 {
+		t.Fatal("sprint_closed beendet Zurückstellung und Zähler nicht")
+	}
+}
+
 func TestGeschlossenerSprintLaeuftNicht(t *testing.T) {
 	c := loopCtx(t, loopCfg, 1, nil)
 	mustDo(t, c, "sprint.close", Args{"name": "s1"})
 	if e := doErr(t, c, "sprint.run", Args{"name": "s1"}); e.Code != engine.CodeSprintInvalid {
 		t.Fatalf("%v", e)
+	}
+}
+
+func TestCloseWaehrendLaufStopptWeitereLaeufe(t *testing.T) {
+	c := loopCtx(t, loopCfg, 2, Args{"retries": "1"})
+	runs := 0
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		runs++
+		if runs > 1 {
+			return stillstand(c, id, role, s)
+		}
+		res, err := stillstand(c, id, role, s)
+		if err != nil {
+			return nil, err
+		}
+		cmd, _ := Lookup("sprint.close")
+		if _, err := cmd.Effect(c, Args{"name": "s1"}); err != nil {
+			return nil, err
+		}
+		return res, nil
+	})
+	r := loopRun(t, c)
+	if runs != 1 || len(r.Attempts) != 1 || r.Reason != "angehalten" {
+		t.Fatalf("nach close weitergelaufen: runs=%d, result=%+v", runs, r)
+	}
+	if n := countType(allEvents(t, c), event.TypeTaskDeferred); n != 0 {
+		t.Fatalf("nach sprint_closed eine neue Zurückstellung: %d", n)
+	}
+}
+
+func TestFatalerFehlerSchreibtSprintFinished(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
+		path, err := sprint.Path(c.Root, "s1")
+		if err != nil {
+			return nil, err
+		}
+		if err := os.Remove(path); err != nil {
+			return nil, err
+		}
+		return stillstand(c, id, role, s)
+	})
+	cmd, _ := Lookup("sprint.run")
+	if _, err := cmd.Effect(c, Args{"name": "s1"}); err == nil {
+		t.Fatal("fataler Fehler wurde verschluckt")
+	}
+	var finished []event.Event
+	for _, e := range allEvents(t, c) {
+		if e.Type == event.TypeSprintFinished {
+			finished = append(finished, e)
+		}
+	}
+	if len(finished) != 1 || attrStr(finished[0], "reason") != "fehler" {
+		t.Fatalf("sprint_finished mit fehlergrund fehlt: %+v", finished)
 	}
 }
 
@@ -578,6 +836,23 @@ func TestSprintAttributImLauf(t *testing.T) {
 	}
 	if got := runStartedAttr(allEvents(t, c), "sprint"); len(got) != 2 || got[1] != "" {
 		t.Fatalf("run_started.sprint = %v", got)
+	}
+}
+
+func TestManuellerLaufErbtKeinenSprintAusDerUmgebung(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	if err := os.WriteFile(filepath.Join(c.Root, "probe.sh"), []byte(sprintSkript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GEWERK_SPRINT", "s1")
+	cmd, _ := Lookup("run")
+	if _, err := cmd.Effect(c, Args{"task": "1", "role": "dev"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range allEvents(t, c) {
+		if e.Type == event.TypeRunStarted && attrStr(e, "sprint") != "" {
+			t.Fatalf("manueller Lauf wurde dem Sprint zugerechnet: %+v", e)
+		}
 	}
 }
 
@@ -673,34 +948,56 @@ func TestZurueckgestelltEndetMitMenschlichemZug(t *testing.T) {
 	}
 }
 
-// TestGescheitertOhneLaufNenntKeinenAltenLauf: scheitert ein Lauf, bevor er
-// run_started schreibt, hängt am Versuch kein Lauf eines früheren Versuchs.
-func TestGescheitertOhneLaufNenntKeinenAltenLauf(t *testing.T) {
+func TestSetupFehlerZaehltNichtAlsVersuch(t *testing.T) {
 	c := loopCtx(t, loopCfg, 1, nil)
-	n := 0
 	setRunOne(t, func(c *Ctx, id, role, s string) (*engine.RunResult, error) {
-		n++
-		switch n {
-		case 1:
-			return stillstand(c, id, role, s)
-		case 2:
-			return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: "kein Runner"}
-		}
-		stopNow(t, c)
-		return fakeRun(c, id, role, s, false, nil)
+		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: "kein Runner"}
 	})
-	r := loopRun(t, c)
-	if len(r.Attempts) != 3 {
-		t.Fatalf("%+v", r.Attempts)
+	cmd, _ := Lookup("sprint.run")
+	if _, err := cmd.Effect(c, Args{"name": "s1"}); err == nil {
+		t.Fatal("Setup-Fehler wurde als Agent-Versuch behandelt")
 	}
-	if r.Attempts[0].Run == "" || r.Attempts[1].Run != "" || r.Attempts[2].Run == "" ||
-		r.Attempts[2].Run == r.Attempts[0].Run {
-		t.Fatalf("Läufe %+v", r.Attempts)
+	evs := allEvents(t, c)
+	if countType(evs, event.TypeSprintAttempt) != 0 || countType(evs, event.TypeTaskDeferred) != 0 {
+		t.Fatalf("Setup-Fehler verbraucht Versuche: %+v", evs)
 	}
-	if got := strings.Join(outcomes(r, "1"), ","); got != "kein_fortschritt,gescheitert,gescheitert" {
-		t.Fatalf("%s", got)
+	for _, e := range evs {
+		if e.Type == event.TypeSprintFinished && attrStr(e, "reason") != "fehler" {
+			t.Fatalf("falscher Abschlussgrund: %+v", e)
+		}
 	}
-	if len(r.Deferred) != 1 {
-		t.Fatalf("nach drei Versuchen nicht zurückgestellt: %+v", r)
+}
+
+// TestLastRunNachAttemptErbtKeinenAltenLauf prüft die Lognaht direkt: Nach
+// einem Versuch darf kein älterer Lauf als laufender neuer Versuch erscheinen.
+func TestLastRunNachAttemptErbtKeinenAltenLauf(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	rel := func(run string) []event.Rel {
+		return []event.Rel{
+			{Object: event.RunObj(run), Qualifier: "subject"},
+			{Object: event.TaskObj("1"), Qualifier: "works_on"},
+			{Object: event.RoleObj("dev"), Qualifier: "acting_as"},
+		}
+	}
+	if _, err := c.Project.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "sprint": "s1"}, rel("alt")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Project.Events.Append(event.TypeSprintAttempt,
+		map[string]any{"task": "1", "role": "dev", "run": "alt", "outcome": "kein_fortschritt"},
+		[]event.Rel{{Object: event.TaskObj("1"), Qualifier: "subject"},
+			{Object: event.SprintObj("s1"), Qualifier: "sprint"},
+			{Object: event.RunObj("alt"), Qualifier: "run"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastRun(allEvents(t, c), "s1", "1"); got != "" {
+		t.Fatalf("alter Lauf geerbt: %q", got)
+	}
+	if _, err := c.Project.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "sprint": "s1"}, rel("neu")); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastRun(allEvents(t, c), "s1", "1"); got != "neu" {
+		t.Fatalf("neuer Lauf nicht gefunden: %q", got)
 	}
 }
