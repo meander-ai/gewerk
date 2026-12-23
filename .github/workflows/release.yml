@@ -1,0 +1,78 @@
+name: release
+
+# Ein Tag v* baut und veröffentlicht ein Release (ADR 0029): vier
+# cross-kompilierte Binaries, checksums.txt und install.sh als Assets.
+# Alle Ziele entstehen auf einem Runner mit CGO_ENABLED=0 — gewerk ist
+# reines Go, auch das optionale SQLite ist cgo-frei (R-F aus Plan 4).
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: go test -tags sqlite ./...
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: linux
+            goarch: arm64
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Bau
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: 0
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          go build -trimpath -ldflags "-s -w -X github.com/meander-ai/gewerk/internal/version.Number=$version" -o gewerk ./cmd/gewerk
+          tar -czf "gewerk_${version}_${GOOS}_${GOARCH}.tar.gz" gewerk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gewerk-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: gewerk_*.tar.gz
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Die Prüfsummen tragen nackte Dateinamen, damit sha256sum -c
+          # nach dem Herunterladen direkt läuft.
+          (cd dist && sha256sum gewerk_*.tar.gz > checksums.txt)
+          gh release create "$TAG" dist/gewerk_*.tar.gz dist/checksums.txt scripts/install.sh \
+            --title "$TAG" --generate-notes
