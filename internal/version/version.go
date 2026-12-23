@@ -16,4 +16,4 @@ package version
 
 // Number ist die Version des Programms. Ohne Injektion gilt der
 // Entwicklungsstand.
-var Number = "0.26.0"
+var Number = "0.26.1"
