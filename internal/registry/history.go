@@ -24,6 +24,8 @@ type HistoryEntry struct {
 	Summary string `json:"summary"`          // eine Zeile für Menschen
 	Run     string `json:"run,omitempty"`    // bei kind=run und bei denied mit Lauf
 	Failed  bool   `json:"failed,omitempty"` // run nicht ok, gate nicht bestanden, denied
+	Judge   bool   `json:"judge,omitempty"`  // bei kind=run: Richterlauf
+	Gate    string `json:"gate,omitempty"`   // bei Richterläufen: das Gate
 }
 
 // HistoryView ist die Antwort von task.history.
@@ -180,6 +182,7 @@ func taskHistory(c *Ctx, id string) (*HistoryView, error) {
 			if e.Type == event.TypeRunStarted {
 				en.At = e.Time
 				en.Summary = fmt.Sprintf("Lauf %s in %s (%s)", attrStr(e, "role"), attrStr(e, "state"), attrStr(e, "runner"))
+				en.Judge, en.Gate = attrStr(e, "kind") == "judge", attrStr(e, "gate")
 			} else {
 				finished[run] = true
 				if ok, _ := e.Attrs["ok"].(bool); !ok {
@@ -198,15 +201,32 @@ func taskHistory(c *Ctx, id string) (*HistoryView, error) {
 	// kein Fehlschlag, den das Log belegt, also nicht Failed.
 	for run, i := range runIdx {
 		if !finished[run] {
-			v.Entries[i].Summary += " — läuft noch oder wurde unterbrochen"
+			v.Entries[i].Summary += LaufOhneEnde
 		}
 	}
 	return v, nil
 }
 
+// LaufOhneEnde steht hinter der Zusammenfassung eines Laufs ohne
+// run_finished. Die Kommandozeile zeigt es so; die UI erkennt daran den
+// offenen Lauf und sagt dafür ihr eines Wort "offen".
+const LaufOhneEnde = " — läuft noch oder wurde unterbrochen"
+
 func firstLineOf(s string) string {
 	line, _, _ := strings.Cut(s, "\n")
 	return line
+}
+
+// callFrom baut den Aufruf aus einem llm_request. Der einzige Weg dahin: was
+// `run.show` und `problems` über einen Lauf sagen, kommt aus derselben Zeile.
+func callFrom(e event.Event, table *pricing.Table) RunCall {
+	amount, missing := stats.EventCost(e, table)
+	return RunCall{
+		Model: attrStr(e, "model"), Provider: attrStr(e, "provider"), API: attrStr(e, "api"),
+		Input: attrInt(e, "input"), Output: attrInt(e, "output"),
+		CacheRead: attrInt(e, "cache_read"), CacheWrite: attrInt(e, "cache_write"),
+		Cost: amount, CostKnown: len(missing) == 0,
+	}
 }
 
 func runShow(c *Ctx, run string) (*RunView, error) {
@@ -249,17 +269,11 @@ func runShow(c *Ctx, run string) (*RunView, error) {
 			v.OK, _ = e.Attrs["ok"].(bool)
 			v.Error = attrStr(e, "error")
 		case event.TypeLLMRequest:
-			amount, missing := stats.EventCost(e, table)
-			call := RunCall{
-				Model: attrStr(e, "model"), Provider: attrStr(e, "provider"), API: attrStr(e, "api"),
-				Input: attrInt(e, "input"), Output: attrInt(e, "output"),
-				CacheRead: attrInt(e, "cache_read"), CacheWrite: attrInt(e, "cache_write"),
-				Cost: amount, CostKnown: len(missing) == 0,
-			}
+			call := callFrom(e, table)
 			if !call.CostKnown {
 				v.CostKnown = false
 			}
-			v.Cost += amount
+			v.Cost += call.Cost
 			v.Calls = append(v.Calls, call)
 		case event.TypeToolDenied:
 			v.Denied = append(v.Denied, RunDenial{At: e.Time, Tool: attrStr(e, "tool"),
@@ -331,7 +345,11 @@ func historyHuman(v any) string {
 		if e.Failed {
 			mark = "!"
 		}
-		fmt.Fprintf(&b, "%s %s  %-8s %s\n", mark, e.At, e.Kind, e.Summary)
+		sum := e.Summary
+		if e.Judge {
+			sum = "Richter · " + e.Gate + ": " + sum
+		}
+		fmt.Fprintf(&b, "%s %s  %-8s %s\n", mark, e.At, e.Kind, sum)
 	}
 	return b.String()
 }

@@ -7,12 +7,15 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/pricing"
 	"github.com/meander-ai/gewerk/internal/registry"
 	"github.com/meander-ai/gewerk/internal/runner"
@@ -678,7 +681,7 @@ func TestJedeSeiteTraegtDieNavigation(t *testing.T) {
 	s, _ := server(t)
 	for _, pfad := range []string{"/", "/aufgabe", "/einstellungen/projekt", "/einstellungen/spalte/doing"} {
 		p := seite(t, s, pfad)
-		for _, want := range []string{`href="/"`, `href="/aufgabe/"`, `href="/einstellungen"`} {
+		for _, want := range []string{`href="/board"`, `href="/aufgabe/"`, `href="/lauf/"`, `href="/probleme"`, `href="/einstellungen"`} {
 			if !strings.Contains(p, want) {
 				t.Errorf("%s: die Navigation kennt %s nicht", pfad, want)
 			}
@@ -1040,5 +1043,452 @@ func TestLaufAusFremderAufgabeWirdNichtGezeigt(t *testing.T) {
 	}
 	if strings.Contains(html, "bitte bauen") || strings.Contains(html, "m-benutzt") {
 		t.Error("der fremde Lauf wird angezeigt")
+	}
+}
+
+func TestStatischeDateienSindEingebettet(t *testing.T) {
+	s, _ := server(t)
+	for _, p := range []string{"/static/htmx.min.js", "/static/sse.js"} {
+		resp, err := http.Get(s.URL + p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 200 || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/javascript") {
+			t.Fatalf("%s: %d %s", p, resp.StatusCode, resp.Header.Get("Content-Type"))
+		}
+		if resp.Header.Get("Cache-Control") != "max-age=86400" {
+			t.Errorf("%s: Cache-Control = %q", p, resp.Header.Get("Cache-Control"))
+		}
+	}
+}
+
+// TestKeinCDN: kein Skript und kein Stylesheet kommt von außen. Links im Text
+// sind erlaubt, nur geladen wird nichts.
+func TestKeinCDN(t *testing.T) {
+	s, _ := server(t)
+	html := seite(t, s, "/board")
+	for _, nein := range []string{`src="http`, `href="http`, "unpkg"} {
+		if strings.Contains(html, nein) {
+			t.Fatalf("externe Quelle im Markup: %s", nein)
+		}
+	}
+	if !strings.Contains(html, `src="/static/htmx.min.js"`) {
+		t.Fatal("htmx fehlt")
+	}
+}
+
+func TestLeisteAufJederSeite(t *testing.T) {
+	s, _ := server(t)
+	for _, p := range []string{"/", "/board", "/aufgabe/", "/einstellungen/projekt"} {
+		html := seite(t, s, p)
+		for _, want := range []string{`href="/board"`, `href="/aufgabe/"`, `href="/lauf/"`, `href="/probleme"`, `href="/einstellungen"`, `id="probleme"`, `id="inhalt"`} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s: fehlt %s", p, want)
+			}
+		}
+	}
+}
+
+// problemeProjekt legt Aufgabe 1 an.
+func problemeProjekt(t *testing.T) (*httptest.Server, string, *engine.Project) {
+	t.Helper()
+	s, root := server(t)
+	if code, env := post(t, s, Route("task.create"), map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, root, p
+}
+
+// gateAbgelehnt schreibt eine Gate-Ablehnung für Aufgabe 1 ins Log.
+func gateAbgelehnt(t *testing.T, p *engine.Project, gate, grund string) {
+	t.Helper()
+	time.Sleep(2 * time.Millisecond)
+	_, err := p.Events.Append(event.TypeGateEvaluated, map[string]any{
+		"gate": gate, "pass": false, "reason": grund, "from": "backlog", "to": "ready", "actor": "human",
+	}, []event.Rel{
+		{Object: event.TaskObj("1"), Qualifier: "subject"},
+		{Object: event.GateObj(gate), Qualifier: "evaluated_by"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestProblemeFragmentLeer(t *testing.T) {
+	s, _ := server(t)
+	html := seite(t, s, "/teil/probleme")
+	if !strings.Contains(html, "Keine Probleme.") || strings.Contains(html, "<html") {
+		t.Errorf("Fragment: %s", html)
+	}
+}
+
+func TestProblemeFragmentVerlinktDenLauf(t *testing.T) {
+	s, _, p := problemeProjekt(t)
+	script := filepath.Join(t.TempDir(), "r.sh")
+	if err := os.WriteFile(script, []byte("echo kaputt >&2\nexit 3\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := p.ExecuteRun(runner.Spec{Name: "probe", Command: "sh " + script, Timeout: 10 * time.Second},
+		runner.Request{Run: "f1", Task: "1", Role: "dev", State: p.Config.Board.Start,
+			Context: "# Rolle: dev\n"}, engine.Human())
+	if err == nil {
+		t.Fatal("Lauf hätte scheitern müssen")
+	}
+	html := seite(t, s, "/teil/probleme")
+	if !strings.Contains(html, `href="/aufgabe/1?lauf=f1"`) || !strings.Contains(html, "Probleme · 1") {
+		t.Errorf("Fragment: %s", html)
+	}
+}
+
+func TestProblemeSindMaskiert(t *testing.T) {
+	s, _, p := problemeProjekt(t)
+	gateAbgelehnt(t, p, "tests", "<script>alert(1)</script>")
+	for _, pfad := range []string{"/teil/probleme", "/probleme"} {
+		html := seite(t, s, pfad)
+		if !strings.Contains(html, "&lt;script&gt;") || strings.Contains(html, "<script>alert") {
+			t.Errorf("%s nicht maskiert: %s", pfad, html)
+		}
+	}
+}
+
+func TestProblemeSeiteZeigtAlle(t *testing.T) {
+	s, _, p := problemeProjekt(t)
+	for i := 0; i < 10; i++ {
+		gateAbgelehnt(t, p, "g"+strconv.Itoa(i), "nein")
+	}
+	frag := seite(t, s, "/teil/probleme")
+	if n := strings.Count(frag, `class="karte`); n != 8 || !strings.Contains(frag, "alle 10 ansehen") {
+		t.Errorf("Fragment: %d Karten: %s", n, frag)
+	}
+	if n := strings.Count(seite(t, s, "/probleme"), `<tr class="problem`); n != 10 {
+		t.Errorf("Seite: %d Zeilen", n)
+	}
+}
+
+func TestProblemeSpalteLaedtLive(t *testing.T) {
+	s, _ := server(t)
+	for _, pfad := range []string{"/board", "/probleme", "/einstellungen", "/aufgabe/"} {
+		html := seite(t, s, pfad)
+		if !strings.Contains(html, `id="probleme"`) || !strings.Contains(html, `hx-get="/teil/probleme"`) ||
+			!regexp.MustCompile(`hx-trigger="[^"]*sse:log`).MatchString(html) {
+			t.Errorf("%s: Spalte lädt nicht live", pfad)
+		}
+	}
+}
+
+func TestModellKonfliktVerweistAufDenAgenten(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "review", "done"]},
+	  "transitions": [{"from": "backlog", "to": "review"}, {"from": "review", "to": "done"}],
+	  "gewerke": {
+	    "a": {"roles": ["setzer"], "states": ["review"], "model": "m-a"},
+	    "b": {"roles": ["setzer"], "states": ["review"], "model": "m-b"}},
+	  "roles": {"setzer": {"commands": ["next"]}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if html := seite(t, s, "/teil/probleme"); !strings.Contains(html, `href="/einstellungen/agent/setzer"`) {
+		t.Errorf("Fragment: %s", html)
+	}
+}
+
+// richterLauf schreibt einen offenen Richterlauf für Aufgabe 1 ins Log.
+func richterLauf(t *testing.T, root, run string) {
+	t.Helper()
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "runner": "probe", "actor": "human",
+			"kind": "judge", "gate": "review"},
+		[]event.Rel{{Object: event.RunObj(run), Qualifier: "subject"},
+			{Object: event.TaskObj("1"), Qualifier: "works_on"},
+			{Object: event.RoleObj("dev"), Qualifier: "acting_as"}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLaufSeiteListe(t *testing.T) {
+	s, _, run := verlaufProjekt(t)
+	html := seite(t, s, "/lauf/")
+	if !strings.Contains(html, run) || !strings.Contains(html, `href="/aufgabe/1?lauf=`+run+`"`) ||
+		!strings.Contains(html, "m-benutzt") {
+		t.Errorf("Liste:\n%s", html)
+	}
+	if !strings.Contains(html, `class="punkt-nav on" href="/lauf/"`) {
+		t.Error("Leiste markiert Läufe nicht")
+	}
+	if leer := seite(t, s, "/lauf/?task=2"); strings.Contains(leer, run) || !strings.Contains(leer, "Keine Läufe.") {
+		t.Error("Filter task wirkt nicht")
+	}
+	if strings.Contains(seite(t, s, "/lauf/?failed=1"), "m-benutzt") {
+		t.Error("Filter failed wirkt nicht")
+	}
+}
+
+func TestLaufSeiteEinzeln(t *testing.T) {
+	s, _, run := verlaufProjekt(t)
+	html := seite(t, s, "/lauf/"+run)
+	if !strings.Contains(html, ".rot {") {
+		t.Error("die Regel .rot fehlt auf der Laufseite")
+	}
+	for _, want := range []string{"m-benutzt", "api-x", "zur Aufgabe", `href="/aufgabe/1?lauf=` + run + `"`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("fehlt %q", want)
+		}
+	}
+}
+
+func TestLaufSeiteFremdeKennung(t *testing.T) {
+	s, _, _ := verlaufProjekt(t)
+	html := seite(t, s, "/lauf/..%2Fconfig")
+	if strings.Contains(html, `"board"`) {
+		t.Fatal("Config-Inhalt ausgeliefert")
+	}
+	if !strings.Contains(html, "Lauf-Kennung") {
+		t.Errorf("kein Fehler auf der Seite:\n%s", html)
+	}
+}
+
+func TestRichterlaufIstGekennzeichnet(t *testing.T) {
+	s, root, _ := verlaufProjekt(t)
+	richterLauf(t, root, "j00001")
+	if html := seite(t, s, "/aufgabe/1"); !strings.Contains(html, "Richter · review") {
+		t.Error("Zeitleiste kennzeichnet den Richterlauf nicht")
+	}
+	if html := seite(t, s, "/aufgabe/1?lauf=j00001"); !strings.Contains(html, "Richter · review") {
+		t.Error("Laufansicht kennzeichnet den Richterlauf nicht")
+	}
+	if html := seite(t, s, "/lauf/"); !strings.Contains(html, "Richter · review") {
+		t.Error("Laufliste kennzeichnet den Richterlauf nicht")
+	}
+}
+
+func TestHinweisAufRunnersUpdate(t *testing.T) {
+	s, root, run := verlaufProjekt(t)
+	if err := os.RemoveAll(filepath.Join(root, ".gewerk", "runs", run)); err != nil {
+		t.Fatal(err)
+	}
+	for _, pfad := range []string{"/aufgabe/1?lauf=" + run, "/lauf/" + run} {
+		if !strings.Contains(seite(t, s, pfad), "runners update") {
+			t.Errorf("%s: Hinweis fehlt", pfad)
+		}
+	}
+}
+
+// mainTag gibt das öffnende <main ...> einer Seite zurück.
+func mainTag(t *testing.T, html string) string {
+	t.Helper()
+	i := strings.Index(html, "<main")
+	if i < 0 {
+		t.Fatal("kein <main>")
+	}
+	j := strings.Index(html[i:], ">")
+	return html[i : i+j+1]
+}
+
+func TestLiveSeitenTragenDenAusloeser(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("task.create"), map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	for _, pfad := range []string{"/board", "/", "/aufgabe/1", "/aufgabe/1?lauf=abc&tab=text", "/lauf/", "/probleme"} {
+		m := mainTag(t, seite(t, s, pfad))
+		if !strings.Contains(m, `hx-trigger="sse:log[darfAktualisieren()]"`) {
+			t.Errorf("%s: Auslöser fehlt: %s", pfad, m)
+		}
+		if !strings.Contains(seite(t, s, pfad), "function darfAktualisieren") {
+			t.Errorf("%s: Skript definiert darfAktualisieren nicht", pfad)
+		}
+		want := `hx-get="` + strings.ReplaceAll(pfad, "&", "&amp;") + `"`
+		if !strings.Contains(m, want) {
+			t.Errorf("%s: %s fehlt in %s", pfad, want, m)
+		}
+		if !strings.Contains(m, `hx-select="#inhalt"`) || !strings.Contains(m, `hx-swap="outerHTML"`) {
+			t.Errorf("%s: select/swap fehlt: %s", pfad, m)
+		}
+	}
+}
+
+func TestEinstellungenSindNichtLive(t *testing.T) {
+	s, _ := server(t)
+	m := mainTag(t, seite(t, s, "/einstellungen/projekt"))
+	if strings.Contains(m, "hx-") {
+		t.Errorf("Einstellungen dürfen nicht live sein: %s", m)
+	}
+}
+
+// Die Seiten, die Kopf und Fuß tragen.
+var chromeSeiten = []string{"/board", "/aufgabe/", "/lauf/", "/probleme", "/einstellungen/projekt"}
+
+// TestAusgabeStehtAusserhalbDesInhalts: #out zeigt, warum ein Zug abgelehnt
+// wurde. Die Ablehnung steht im Log, der Weckruf tauscht #inhalt aus — stünde
+// #out darin, wäre die Meldung nach einer Sekunde weg.
+func TestAusgabeStehtAusserhalbDesInhalts(t *testing.T) {
+	s, _ := server(t)
+	for _, pfad := range chromeSeiten {
+		html := seite(t, s, pfad)
+		i := strings.Index(html, `<main id="inhalt"`)
+		j := strings.Index(html, "</main>")
+		k := strings.Index(html, `id="out"`)
+		if i < 0 || j < i || k < 0 {
+			t.Fatalf("%s: main=%d /main=%d out=%d", pfad, i, j, k)
+		}
+		if k > i && k < j {
+			t.Errorf("%s: #out steht in main#inhalt", pfad)
+		}
+		if strings.Count(html, `id="out"`) != 1 {
+			t.Errorf("%s: #out nicht genau einmal", pfad)
+		}
+	}
+}
+
+// TestStromHaengtAmUmschlag: der Strom hängt an einem Element um Inhalt und
+// Spalte, nicht an body, und das Skript schließt ihn bei verborgenem Tab.
+// Ob Browser ihn wirklich schließen und wieder öffnen, prüft kein Go-Test.
+func TestStromHaengtAmUmschlag(t *testing.T) {
+	s, _ := server(t)
+	for _, pfad := range chromeSeiten {
+		html := seite(t, s, pfad)
+		body := html[strings.Index(html, "<body"):]
+		body = body[:strings.Index(body, ">")]
+		if strings.Contains(body, "sse-connect") {
+			t.Errorf("%s: sse-connect steht noch an body: %s", pfad, body)
+		}
+		l := strings.Index(html, `<div id="live"`)
+		m := strings.Index(html, `<main id="inhalt"`)
+		a := strings.Index(html, `<aside id="probleme"`)
+		e := strings.Index(html, "</aside>\n</div>")
+		if l < 0 || !(l < m && m < a && a < e) {
+			t.Errorf("%s: live=%d main=%d aside=%d ende=%d", pfad, l, m, a, e)
+			continue
+		}
+		tag := html[l : l+strings.Index(html[l:], ">")]
+		if !regexp.MustCompile(`sse-connect="/events\?seit=[0-9]+"`).MatchString(tag) {
+			t.Errorf("%s: #live ohne sse-connect: %s", pfad, tag)
+		}
+		for _, want := range []string{"visibilitychange", "'hidden'", "htmx.createEventSource",
+			"htmx:sseMessage", "lastEventId", ".close()", "htmx.process(", "/events?seit="} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s: Skript fehlt %q", pfad, want)
+			}
+		}
+	}
+}
+
+// TestAuswahlVergleichtDenIndex: eine Auswahl gilt als unverändert, solange
+// ihr selectedIndex auf der vorgewählten Option steht (oder auf 0, wenn keine
+// vorgewählt ist) — sonst blockierte ?role=unbekannt die Aktualisierung für
+// immer. Nur die Mehrfachauswahl vergleicht je Option.
+func TestAuswahlVergleichtDenIndex(t *testing.T) {
+	s, _ := server(t)
+	html := seite(t, s, "/board")
+	for _, want := range []string{"selectedIndex", "defaultSelected", "f.multiple"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("darfAktualisieren: fehlt %q", want)
+		}
+	}
+}
+
+// TestStileSindGeschlossen: jede Regel in jedem <style> hat ihre Klammern.
+// Ein verwaistes Bruchstück wie "background: …; }" schließt sonst den Block
+// davor und frisst die Regel dahinter.
+func TestStileSindGeschlossen(t *testing.T) {
+	s, _, run := verlaufProjekt(t)
+	for _, pfad := range []string{"/board", "/aufgabe/1", "/aufgabe/1?lauf=" + run, "/lauf/", "/lauf/" + run, "/probleme"} {
+		html := seite(t, s, pfad)
+		for _, m := range regexp.MustCompile(`(?s)<style>(.*?)</style>`).FindAllStringSubmatch(html, -1) {
+			tiefe := 0
+			for _, r := range m[1] {
+				switch r {
+				case '{':
+					tiefe++
+				case '}':
+					tiefe--
+				}
+				if tiefe < 0 || tiefe > 2 {
+					t.Errorf("%s: Klammern im Stil kaputt", pfad)
+					break
+				}
+			}
+			if tiefe != 0 {
+				t.Errorf("%s: Stil endet mit Tiefe %d", pfad, tiefe)
+			}
+		}
+	}
+}
+
+// TestLaufListeHatIhreStile: die Liste rendert weder Zeitleiste noch
+// Laufansicht, also kommen deren Regeln nicht mit.
+func TestLaufListeHatIhreStile(t *testing.T) {
+	s, _, _ := verlaufProjekt(t)
+	html := seite(t, s, "/lauf/")
+	for _, want := range []string{".richter {", ".rot {"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("/lauf/: Regel %s fehlt", want)
+		}
+	}
+}
+
+// TestProblemeFehlerLeertDieZahl: scheitert `problems`, darf die Zahl an der
+// Leiste nicht auf dem alten Stand stehen bleiben.
+func TestProblemeFehlerLeertDieZahl(t *testing.T) {
+	leer := t.TempDir()
+	t.Setenv(brand.EnvRoot, leer)
+	s := httptest.NewServer((&Server{Root: leer}).Handler())
+	t.Cleanup(s.Close)
+	html := seite(t, s, "/teil/probleme")
+	if !strings.Contains(html, `class="err"`) {
+		t.Fatalf("kein Fehler im Fragment: %s", html)
+	}
+	if !strings.Contains(html, `<span id="probleme-zahl" hx-swap-oob="true"></span>`) {
+		t.Errorf("Fehlerzweig ohne leere Zahl: %s", html)
+	}
+}
+
+// offenerLauf schreibt nur run_started: der Lauf läuft noch oder wurde
+// unterbrochen.
+func offenerLauf(t *testing.T, root, run string) {
+	t.Helper()
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "runner": "probe", "actor": "human"},
+		[]event.Rel{{Object: event.RunObj(run), Qualifier: "subject"},
+			{Object: event.TaskObj("1"), Qualifier: "works_on"},
+			{Object: event.RoleObj("dev"), Qualifier: "acting_as"}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestOffenerLaufHeisstUeberallOffen: ein Wort für einen Lauf ohne Ende — in
+// der Liste, in der Laufansicht und in der Zeitleiste. Die lange Fassung
+// steht im title.
+func TestOffenerLaufHeisstUeberallOffen(t *testing.T) {
+	s, root, _ := verlaufProjekt(t)
+	offenerLauf(t, root, "0ffe11")
+	const lang = "läuft noch oder wurde unterbrochen"
+	const wort = `title="` + lang + `">offen<`
+	for _, pfad := range []string{"/lauf/", "/lauf/0ffe11", "/aufgabe/1?lauf=0ffe11"} {
+		html := seite(t, s, pfad)
+		if !strings.Contains(html, wort) {
+			t.Errorf("%s: %s fehlt", pfad, wort)
+		}
+		if n, m := strings.Count(html, lang), strings.Count(html, `title="`+lang+`"`); n != m {
+			t.Errorf("%s: %q steht %d-mal, davon nur %d-mal als title", pfad, lang, n, m)
+		}
+		if strings.Contains(html, ">läuft<") {
+			t.Errorf("%s: noch \"läuft\" statt \"offen\"", pfad)
+		}
 	}
 }

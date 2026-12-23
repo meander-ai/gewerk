@@ -43,11 +43,11 @@ type boardData struct {
 // überhaupt nicht: jeder Knopf ruft eine der erzeugten Routen auf. Die Seite
 // kennt kein Kommando beim Namen außer dem, das sie anzeigt.
 func (s *Server) board(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
+	if r.URL.Path != "/" && r.URL.Path != "/board" {
 		http.NotFound(w, r)
 		return
 	}
-	d := boardData{chrome: s.chrome("board"), Moves: map[string][]string{}}
+	d := boardData{chrome: s.chrome(r, "board", true), Moves: map[string][]string{}}
 
 	cmd, ok := registry.Lookup("board.show")
 	if !ok {

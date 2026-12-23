@@ -3,10 +3,12 @@ package engine
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/projection"
 	"github.com/meander-ai/gewerk/internal/task"
 )
 
@@ -356,4 +358,57 @@ func snapshot(t *testing.T, dir string) string {
 		b.WriteString(e.Name() + ":" + string(raw))
 	}
 	return b.String()
+}
+
+// TestReconcileWithPrueftGegenDasGegebeneBoard: wer das Log schon gefaltet
+// hat, reicht das Board herein und spart die zweite Faltung. Das Ergebnis
+// gleicht Reconcile(false), und es wird nichts geschrieben.
+func TestReconcileWithPrueftGegenDasGegebeneBoard(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("104", "OAuth Refresh", Human()); err != nil {
+		t.Fatal(err)
+	}
+	vorher, err := p.Events.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Create("105", "Später", Human()); err != nil {
+		t.Fatal(err)
+	}
+	handedit(t, p, "104", "done")
+	logBefore := snapshot(t, p.Dir("events"))
+
+	board, err := p.Board()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := p.ReconcileWith(board)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := p.Reconcile(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("ReconcileWith = %+v, Reconcile(false) = %+v", got, want)
+	}
+	if snapshot(t, p.Dir("events")) != logBefore {
+		t.Fatal("ReconcileWith hat ins Log geschrieben")
+	}
+
+	// Gefaltet wird nicht neu: ein Board von früher kennt 105 nicht.
+	alt, err := p.ReconcileWith(projection.Project(vorher))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var untracked []string
+	for _, f := range alt.Findings {
+		if f.Kind == DriftUntracked {
+			untracked = append(untracked, f.Task)
+		}
+	}
+	if !reflect.DeepEqual(untracked, []string{"105"}) {
+		t.Fatalf("Befunde gegen das alte Board = %+v", alt.Findings)
+	}
 }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/registry"
@@ -61,7 +60,7 @@ type aufgabenData struct {
 // aufgaben bedient die Liste und die einzelne Aufgabe.
 func (s *Server) aufgaben(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/aufgabe"), "/")
-	d := aufgabenData{chrome: s.chrome("aufgaben"), ID: id, Tab: "verlauf"}
+	d := aufgabenData{chrome: s.chrome(r, "aufgaben", true), ID: id, Tab: "verlauf"}
 	switch r.URL.Query().Get("tab") {
 	case "kontext":
 		d.Tab = "kontext"
@@ -194,14 +193,7 @@ func (s *Server) verlauf(ctx *registry.Ctx, d *aufgabenData, lauf string) {
 		return
 	}
 	d.Lauf = rv
-	if a, e1 := time.Parse(time.RFC3339, rv.Started); e1 == nil {
-		if b, e2 := time.Parse(time.RFC3339, rv.Finished); e2 == nil {
-			d.Dauer = b.Sub(a).Round(time.Second).String()
-		}
-	}
-	if rv.Finished == "" {
-		d.Dauer = "läuft noch oder wurde unterbrochen"
-	}
+	d.Dauer = dauerVon(rv)
 }
 
 // runWith führt ein Kommando in einem schon geöffneten Projekt aus.

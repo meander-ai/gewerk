@@ -155,3 +155,31 @@ func TestTail(t *testing.T) {
 		t.Fatalf("Tail liefert nicht das Ende: %+v", got)
 	}
 }
+
+func TestStampWaechstMitJedemEreignis(t *testing.T) {
+	s := NewStore(t.TempDir(), nil)
+	a, _ := s.Stamp()
+	if a != 0 {
+		t.Fatal(a)
+	}
+	s.Append("x", nil, nil)
+	b, _ := s.Stamp()
+	if b <= a {
+		t.Fatal(a, b)
+	}
+}
+
+func TestStampKenntDenMonatswechsel(t *testing.T) {
+	dir := t.TempDir()
+	nov, _ := time.Parse(time.RFC3339, "2026-11-30T23:59:00Z")
+	cur := nov
+	s := NewStore(dir, func() time.Time { return cur })
+	s.Append("x", nil, nil)
+	a, _ := s.Stamp()
+	cur = nov.Add(2 * time.Minute) // Dezember
+	s.Append("x", nil, nil)
+	b, _ := s.Stamp()
+	if b <= a {
+		t.Fatal(a, b)
+	}
+}
