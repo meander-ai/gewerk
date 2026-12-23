@@ -1,0 +1,146 @@
+{{define "liste"}}
+{{template "kopf" .}}
+<h1>Sprints</h1>
+{{if .Sprints}}
+<table>
+  <tr><th>Name</th><th>Status</th><th>Fortschritt</th><th>Kosten</th></tr>
+  {{range .Sprints}}
+  <tr>
+    <td><a href="/sprint/{{.Name}}">{{.Name}}</a></td>
+    <td>{{if .Closed}}geschlossen{{else if .Running}}läuft{{else if .Open}}offen{{else}}fertig{{end}}</td>
+    <td>{{.Done}} / {{.Tasks}}</td>
+    <td>{{if .CostKnown}}{{printf "%.4f" .Cost}}{{if .Currency}} {{.Currency}}{{end}}{{else}}unbekannt{{end}}</td>
+  </tr>
+  {{end}}
+</table>
+{{else}}
+<p class="hint">Noch keine Sprints.</p>
+{{end}}
+<h3>Sprint anlegen</h3>
+<form onsubmit="return anlegen(event)">
+  <p class="feld">
+    <label>Name <input name="name" required></label>
+    <label>Versuche <input name="retries" inputmode="numeric"></label>
+    <label>Budget <input name="budget" inputmode="decimal"></label>
+    <label>Parallel <input name="parallel" inputmode="numeric"></label>
+    <button type="submit">Anlegen</button>
+  </p>
+</form>
+<script>
+// Leere Felder bleiben weg; der Server setzt sie auf den Standard.
+async function anlegen(e) {
+  e.preventDefault();
+  const f = e.target;
+  const body = {name: f.elements.name.value};
+  for (const k of ['retries', 'budget', 'parallel']) {
+    if (f.elements[k].value !== '') body[k] = f.elements[k].value;
+  }
+  done(await post('/api/sprint/create', body));
+}
+</script>
+{{template "fuss" .}}
+{{end}}
+
+{{define "detail"}}
+{{template "kopf" .}}
+{{if .Planen}}<p><a href="/sprint/">Sprint planen</a></p>{{end}}
+{{if .View}}
+<div id="sprint-seite" data-name="{{.View.Name}}">
+<h1>{{.View.Name}}</h1>
+<p>
+  {{if .View.Running}}läuft{{if .View.Started}} seit {{.View.Started | zeit}}{{end}}{{else if .View.Finished}}beendet: {{.View.Reason}}{{else if .View.Closed}}geschlossen{{else if .View.Open}}offen{{else}}alle Aufgaben sind fertig{{end}}
+  {{if and .View.Open (not .View.Running)}}<button onclick="aktion('start')">Starten</button>{{end}}
+  {{if .View.Running}}<button onclick="aktion('stop')">Anhalten</button>{{end}}
+  {{if .View.Open}}<button onclick="aktion('close')">Schließen</button>{{end}}
+</p>
+<p>
+  {{if .View.CostKnown}}Kosten {{printf "%.4f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{if .View.BudgetSet}} von Limit {{.View.Budget}}{{end}}{{else}}Kosten unbekannt{{end}}
+</p>
+{{if .Rows}}
+<div class="sprints">
+  {{range .Rows}}
+  <div class="sprint-aufgabe" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
+    <span class="sym">{{.Symbol}}</span>
+    <a href="/aufgabe/{{.Task}}">{{.Task}}</a>
+    <span class="state">{{.State}}</span>
+    <span class="runs">{{.Runs}} Läufe</span>
+    {{if .CostKnown}}<span class="cost">{{printf "%.4f" .Cost}}</span>{{end}}
+    {{if and $.View.Open (not $.View.Running)}}
+    <button onclick="aktion('remove', {task: this.closest('[data-task]').dataset.task})">Entfernen</button>
+    {{end}}
+    {{if eq .Status "zurückgestellt"}}
+    <button onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button>
+    {{end}}
+  </div>
+  {{end}}
+</div>
+{{else}}
+<p class="hint">Keine Aufgaben in diesem Sprint.</p>
+{{end}}
+{{if and .View.Open (not .View.Running)}}
+<h3>Aufgaben hinzufügen</h3>
+{{if .Free}}
+<form onsubmit="return hinzufügen(event)">
+  {{range .Free}}
+  <p><label><input type="checkbox" id="hinzu-{{.ID}}" value="{{.ID}}"> {{.ID}} {{.Title}} ({{.State}})</label></p>
+  {{end}}
+  <button type="submit">Hinzufügen</button>
+</form>
+{{else}}
+<p class="hint">Keine freien Aufgaben.</p>
+{{end}}
+<h3>Werte</h3>
+<form onsubmit="return werte(event)">
+  <p class="feld">
+    <label>Versuche <input name="retries" value="{{.View.Retries}}" inputmode="numeric"></label>
+    <label>Budget <input name="budget" value="{{if .View.BudgetSet}}{{.View.Budget}}{{end}}" inputmode="decimal"></label>
+    <label>Parallel <input name="parallel" value="{{.View.Parallel}}" inputmode="numeric"></label>
+    <button type="submit">Speichern</button>
+  </p>
+</form>
+{{end}}
+</div>
+<script>
+const NAME = document.getElementById('sprint-seite').dataset.name;
+async function aktion(verb, extra) {
+  done(await post('/api/sprint/' + verb, Object.assign({name: NAME}, extra || {})));
+}
+async function hinzufügen(e) {
+  e.preventDefault();
+  for (const cb of e.target.querySelectorAll('input[type=checkbox]:checked')) {
+    const res = await post('/api/sprint/add', {name: NAME, task: cb.value});
+    if (!res.ok) { done(res); return; }
+  }
+  done({ok: true});
+}
+async function werte(e) {
+  e.preventDefault();
+  const f = e.target;
+  const body = {name: NAME};
+  for (const k of ['retries', 'budget', 'parallel']) {
+    body[k] = f.elements[k].value; // leer setzt auf den Standard zurück
+  }
+  done(await post('/api/sprint/set', body));
+}
+</script>
+{{end}}
+{{template "fuss" .}}
+{{end}}
+
+{{define "start"}}
+{{template "kopf" .}}
+<h1>Sprints</h1>
+{{if .Err}}{{else}}<p>{{.Hinweis}} <a href="/sprint/">Sprint planen</a></p>{{end}}
+{{template "fuss" .}}
+{{end}}
+
+{{define "stil"}}
+  .sprints { border: 1px solid #8884; border-radius: 6px; }
+  .sprint-aufgabe { display: flex; gap: .6rem; align-items: baseline;
+                    padding: .5rem .8rem; border-bottom: 1px solid #8882; }
+  .sprint-aufgabe:last-child { border-bottom: 0; }
+  .sprint-aufgabe .sym { width: 1.2rem; text-align: center; }
+  .sprint-aufgabe .state, .sprint-aufgabe .runs, .sprint-aufgabe .cost { color: #777; font-size: .85rem; }
+  .sprint-aufgabe button { margin-left: .3rem; }
+  form .feld label { display: inline-block; margin-right: 1rem; }
+{{end}}

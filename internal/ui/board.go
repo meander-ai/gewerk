@@ -37,13 +37,14 @@ type boardData struct {
 	NextID string
 }
 
-// board rendert das Board.
+// board rendert das Board unter /board; die Startseite / gehört den Sprints
+// (R-G, Task 6).
 //
 // Es liest über dasselbe Kommando wie die CLI (`board.show`) und schreibt
 // überhaupt nicht: jeder Knopf ruft eine der erzeugten Routen auf. Die Seite
 // kennt kein Kommando beim Namen außer dem, das sie anzeigt.
 func (s *Server) board(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" && r.URL.Path != "/board" {
+	if r.URL.Path != "/board" {
 		http.NotFound(w, r)
 		return
 	}

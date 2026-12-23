@@ -312,19 +312,25 @@ func sprintClose(c *Ctx, a Args) (any, error) {
 
 // SprintRow ist eine Zeile der Sprint-Liste. Spätere Aufgaben ergänzen Felder.
 type SprintRow struct {
-	Name     string   `json:"name"`
-	Tasks    int      `json:"tasks"`
-	Done     int      `json:"done"` // Aufgaben im Endzustand
-	Open     bool     `json:"open"`
-	Closed   bool     `json:"closed"`
-	Running  bool     `json:"running,omitempty"`
-	PID      int      `json:"pid,omitempty"`
-	Retries  *int     `json:"retries,omitempty"`
-	Budget   *float64 `json:"budget,omitempty"`
-	Parallel *int     `json:"parallel,omitempty"`
-	Start    string   `json:"start,omitempty"`
-	End      string   `json:"end,omitempty"`
-	Note     string   `json:"note,omitempty"`
+	Name     string `json:"name"`
+	Tasks    int    `json:"tasks"`
+	Done     int    `json:"done"` // Aufgaben im Endzustand
+	Open     bool   `json:"open"`
+	Closed   bool   `json:"closed"`
+	Running  bool   `json:"running,omitempty"`
+	PID      int    `json:"pid,omitempty"`
+	Started  string `json:"started,omitempty"`
+	Finished string `json:"finished,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+	// StartedIdx ist die Position des letzten sprint_started im Log — die
+	// eindeutige Reihenfolge, wenn zwei Starts denselben Zeitstempel haben.
+	StartedIdx int      `json:"started_idx"`
+	Retries    *int     `json:"retries,omitempty"`
+	Budget     *float64 `json:"budget,omitempty"`
+	Parallel   *int     `json:"parallel,omitempty"`
+	Start      string   `json:"start,omitempty"`
+	End        string   `json:"end,omitempty"`
+	Note       string   `json:"note,omitempty"`
 }
 
 // SprintListView ist die Antwort von sprint.list.
@@ -337,11 +343,25 @@ func sprintList(c *Ctx, a Args) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	evs, err := c.Project.Events.All()
+	if err != nil {
+		return nil, err
+	}
 	b, err := c.Project.Board()
 	if err != nil {
 		return nil, err
 	}
 	v := &SprintListView{Sprints: []SprintRow{}}
+	// Die Position des letzten Starts je Sprint: die Log-Reihenfolge ist die
+	// eindeutige Ordnung, Zeitstempel können gleich sein.
+	startedIdx := map[string]int{}
+	for i, e := range evs {
+		if e.Type == event.TypeSprintStarted {
+			if name := sprintNameOf(e); name != "" {
+				startedIdx[name] = i
+			}
+		}
+	}
 	for _, raw := range all {
 		s, resolveErr := loadSprint(c, raw.Name)
 		if resolveErr != nil {
@@ -351,6 +371,8 @@ func sprintList(c *Ctx, a Args) (any, error) {
 			Closed: s.Closed, Retries: s.Retries, Budget: s.Budget, Parallel: s.Parallel,
 			Start: s.Start, End: s.End, Note: s.Note}
 		r.PID, r.Running = sprintRunning(c.Root, s.Name)
+		r.Started, r.Finished, r.Reason = sprintTimes(evs, s.Name)
+		r.StartedIdx = startedIdx[s.Name]
 		for _, id := range s.Tasks {
 			if t, ok := b.Task(id); ok && t.State == c.Project.Config.Board.End {
 				r.Done++

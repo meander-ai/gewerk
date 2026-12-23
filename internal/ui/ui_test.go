@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -234,7 +235,7 @@ func TestBoardZeigtDasBoard(t *testing.T) {
 		map[string]any{"task": "7", "title": "Sichtbar"}); code != http.StatusOK {
 		t.Fatalf("create: %+v", env.Error)
 	}
-	resp, err := http.Get(s.URL + "/")
+	resp, err := http.Get(s.URL + "/board")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +269,7 @@ func TestNurRueckschleife(t *testing.T) {
 // get liest die Board-Seite.
 func get(t *testing.T, s *httptest.Server) string {
 	t.Helper()
-	resp, err := http.Get(s.URL + "/")
+	resp, err := http.Get(s.URL + "/board")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -545,7 +546,7 @@ func seite(t *testing.T, s *httptest.Server, pfad string) string {
 // Inhalt, und wer eine Aufgabe bewegen will, hat damit nichts zu tun.
 func TestInhaltUndEinstellungenSindGetrennt(t *testing.T) {
 	s, _ := server(t)
-	board := seite(t, s, "/")
+	board := seite(t, s, "/board")
 	for _, darfNicht := range []string{"addState(", "+ Spalte", "Spalte dahinter einfügen"} {
 		if strings.Contains(board, darfNicht) {
 			t.Errorf("das Board trägt noch %q — das gehört in die Einstellungen", darfNicht)
@@ -689,7 +690,7 @@ func TestJedeSeiteTraegtDieNavigation(t *testing.T) {
 	s, _ := server(t)
 	for _, pfad := range []string{"/", "/aufgabe", "/einstellungen/projekt", "/einstellungen/spalte/doing"} {
 		p := seite(t, s, pfad)
-		for _, want := range []string{`href="/board"`, `href="/aufgabe/"`, `href="/lauf/"`, `href="/probleme"`, `href="/einstellungen"`} {
+		for _, want := range []string{`href="/"`, `href="/board"`, `href="/aufgabe/"`, `href="/lauf/"`, `href="/probleme"`, `href="/einstellungen"`} {
 			if !strings.Contains(p, want) {
 				t.Errorf("%s: die Navigation kennt %s nicht", pfad, want)
 			}
@@ -1090,7 +1091,7 @@ func TestLeisteAufJederSeite(t *testing.T) {
 	s, _ := server(t)
 	for _, p := range []string{"/", "/board", "/aufgabe/", "/einstellungen/projekt"} {
 		html := seite(t, s, p)
-		for _, want := range []string{`href="/board"`, `href="/aufgabe/"`, `href="/lauf/"`, `href="/probleme"`, `href="/einstellungen"`, `id="probleme"`, `id="inhalt"`} {
+		for _, want := range []string{`href="/"`, `href="/board"`, `href="/aufgabe/"`, `href="/lauf/"`, `href="/probleme"`, `href="/einstellungen"`, `id="probleme"`, `id="inhalt"`} {
 			if !strings.Contains(html, want) {
 				t.Errorf("%s: fehlt %s", p, want)
 			}
@@ -1511,5 +1512,243 @@ func TestProblemVerweistAufSprint(t *testing.T) {
 	budget := registry.Problem{Kind: registry.ProblemBudgetLimit, Sprint: "s1"}
 	if got := problemLink(budget); got != "/sprint/s1" {
 		t.Errorf("budget_limit: %s", got)
+	}
+}
+
+// === Task 6: Sprints in der App, und / ist die Sprint-Startseite ===
+
+// sprintLock hält die exklusive Sperre eines Sprints wie eine laufende
+// Schleife und notiert die PID der Test-Prozess — so sieht sprintRunning
+// einen laufenden Sprint, ohne die Registry-Interna zu kennen.
+func sprintLock(t *testing.T, root, name string) {
+	t.Helper()
+	p := filepath.Join(root, ".gewerk", "sprints", name+".lock")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(p, os.O_RDWR|os.O_CREATE, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteAt([]byte(strconv.Itoa(os.Getpid())+"\n"), 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.Close() })
+}
+
+func TestStartseiteOhneSprint(t *testing.T) {
+	s, _ := server(t)
+	html := seite(t, s, "/")
+	if !strings.Contains(html, `href="/sprint/"`) {
+		t.Errorf("Startseite ohne Sprint verweist nicht auf /sprint/: %s", html)
+	}
+	// Das Board steht nicht mehr auf "/".
+	if strings.Contains(html, "addState(") || strings.Contains(html, "/api/board/") {
+		t.Errorf("Startseite zeigt das Board: %s", html)
+	}
+}
+
+func TestStartseiteZeigtLaufendenSprint(t *testing.T) {
+	s, root := server(t)
+	if code, env := post(t, s, Route("sprint.create"), map[string]any{"name": "s1"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	sprintLock(t, root, "s1")
+	html := seite(t, s, "/")
+	if !strings.Contains(html, "s1") || !strings.Contains(html, "läuft") {
+		t.Errorf("Startseite zeigt den laufenden Sprint nicht: %s", html)
+	}
+}
+
+func TestStartseiteZeigtLetztenSprint(t *testing.T) {
+	s, root := server(t)
+	if code, env := post(t, s, Route("sprint.create"), map[string]any{"name": "s1"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel := []event.Rel{{Object: event.SprintObj("s1"), Qualifier: "subject"}}
+	if _, err := p.Events.Append(event.TypeSprintStarted, nil, rel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Events.Append(event.TypeSprintFinished,
+		map[string]any{"reason": "fertig"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	html := seite(t, s, "/")
+	if !strings.Contains(html, "s1") || !strings.Contains(html, "fertig") {
+		t.Errorf("Startseite zeigt das Ergebnis nicht: %s", html)
+	}
+	if !strings.Contains(html, `href="/sprint/"`) || !strings.Contains(html, "Sprint planen") {
+		t.Errorf("Knopf Sprint planen fehlt: %s", html)
+	}
+}
+
+func TestBoardUnterBoard(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "7", "title": "Sichtbar"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	board := seite(t, s, "/board")
+	if !strings.Contains(board, "Sichtbar") {
+		t.Errorf("/board zeigt die Aufgabe nicht: %s", board)
+	}
+	start := seite(t, s, "/")
+	if strings.Contains(start, "Sichtbar") || strings.Contains(start, "/api/task/move") {
+		t.Errorf("/ zeigt noch das Board: %s", start)
+	}
+}
+
+func TestSprintListeUndAnlegen(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("sprint.create"), map[string]any{"name": "s1", "retries": "2"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	html := seite(t, s, "/sprint/")
+	if !strings.Contains(html, "s1") {
+		t.Errorf("Liste zeigt den Sprint nicht: %s", html)
+	}
+	if !strings.Contains(html, "/api/sprint/create") {
+		t.Errorf("Anlege-Formular fehlt: %s", html)
+	}
+}
+
+func TestSprintAnsichtStatus(t *testing.T) {
+	s, root := server(t)
+	for _, call := range []struct {
+		route string
+		body  map[string]any
+	}{
+		{Route("sprint.create"), map[string]any{"name": "s1"}},
+		{Route("task.create"), map[string]any{"task": "1", "title": "Erste"}},
+		{Route("sprint.add"), map[string]any{"name": "s1", "task": "1"}},
+	} {
+		if code, env := post(t, s, call.route, call.body); code != http.StatusOK {
+			t.Fatalf("%s: %+v", call.route, env.Error)
+		}
+	}
+	html := seite(t, s, "/sprint/s1")
+	// bereit: Zeile mit Anker und Verweis auf die Aufgabe.
+	if !strings.Contains(html, `id="aufgabe-1"`) || !strings.Contains(html, `href="/aufgabe/1"`) {
+		t.Errorf("Aufgabenzeile fehlt: %s", html)
+	}
+	// zurückgestellt: Symbol und der Knopf Erneut versuchen.
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel := []event.Rel{{Object: event.TaskObj("1"), Qualifier: "subject"},
+		{Object: event.SprintObj("s1"), Qualifier: "sprint"}}
+	if _, err := p.Events.Append(event.TypeSprintAttempt,
+		map[string]any{"task": "1", "role": "dev", "outcome": "gescheitert",
+			"from": "backlog", "to": "backlog"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Events.Append(event.TypeTaskDeferred,
+		map[string]any{"sprint": "s1", "attempts": 1}, rel); err != nil {
+		t.Fatal(err)
+	}
+	html = seite(t, s, "/sprint/s1")
+	if !strings.Contains(html, "Erneut versuchen") || !strings.Contains(html, "aktion('retry'") {
+		t.Errorf("Knopf Erneut versuchen fehlt: %s", html)
+	}
+}
+
+func TestSprintPlanenNurFreieAufgaben(t *testing.T) {
+	s, _ := server(t)
+	for _, call := range []struct {
+		route string
+		body  map[string]any
+	}{
+		{Route("sprint.create"), map[string]any{"name": "s1"}},
+		{Route("sprint.create"), map[string]any{"name": "s2"}},
+		{Route("task.create"), map[string]any{"task": "1", "title": "Fertig"}},
+		{Route("task.create"), map[string]any{"task": "2", "title": "Anderer Sprint"}},
+		{Route("task.create"), map[string]any{"task": "3", "title": "Frei"}},
+		{Route("sprint.add"), map[string]any{"name": "s2", "task": "2"}},
+	} {
+		if code, env := post(t, s, call.route, call.body); code != http.StatusOK {
+			t.Fatalf("%s: %+v", call.route, env.Error)
+		}
+	}
+	// Aufgabe 1 in den Endzustand bewegen (jeder Schritt eine Kante).
+	for _, to := range []string{"ready", "design", "doing", "review", "done"} {
+		if code, env := post(t, s, Route("task.move"), map[string]any{"task": "1", "to": to}); code != http.StatusOK {
+			t.Fatalf("move nach %s: %+v", to, env.Error)
+		}
+	}
+	html := seite(t, s, "/sprint/s1")
+	// Nur Aufgabe 3 ist free: nicht im Endzustand, nicht in einem anderen
+	// offenen Sprint. Die Auswahl trägt eigene Anker, keine Wert-Kollisionen.
+	if !strings.Contains(html, `id="hinzu-3"`) {
+		t.Errorf("freie Aufgabe fehlt in der Auswahl: %s", html)
+	}
+	for _, id := range []string{"hinzu-1", "hinzu-2"} {
+		if strings.Contains(html, `id="`+id+`"`) {
+			t.Errorf("%s darf nicht zur Auswahl stehen: %s", id, html)
+		}
+	}
+}
+
+func TestSprintSeitenSindLive(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("sprint.create"), map[string]any{"name": "s1"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	for _, pfad := range []string{"/", "/sprint/", "/sprint/s1"} {
+		m := mainTag(t, seite(t, s, pfad))
+		if !strings.Contains(m, `hx-trigger="sse:log[darfAktualisieren()]"`) {
+			t.Errorf("%s: Auslöser fehlt: %s", pfad, m)
+		}
+	}
+}
+
+func TestLeisteHatSprint(t *testing.T) {
+	s, _ := server(t)
+	html := seite(t, s, "/board")
+	if !strings.Contains(html, `href="/" title="Sprint"`) {
+		t.Errorf("Sprint-Punkt fehlt in der Leiste: %s", html)
+	}
+	if !strings.Contains(html, "▶") {
+		t.Errorf("Sprint-Symbol ▶ fehlt: %s", html)
+	}
+	sprintIdx := strings.Index(html, `title="Sprint"`)
+	boardIdx := strings.Index(html, `title="Board"`)
+	if sprintIdx < 0 || boardIdx < 0 || sprintIdx > boardIdx {
+		t.Errorf("▶ Sprint ist nicht der erste Punkt: %s", html)
+	}
+	// Aktive Markierung: auf /board ist Board an, auf / der Sprint.
+	board := seite(t, s, "/board")
+	if !strings.Contains(board, `punkt-nav on" href="/board" title="Board"`) {
+		t.Errorf("Board nicht als aktiv markiert: %s", board)
+	}
+	start := seite(t, s, "/")
+	if !strings.Contains(start, `punkt-nav on" href="/" title="Sprint"`) {
+		t.Errorf("Sprint nicht als aktiv markiert: %s", start)
+	}
+}
+
+func TestSprintGeschlossenOhneStart(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("sprint.create"), map[string]any{"name": "s1"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	if code, env := post(t, s, Route("sprint.close"), map[string]any{"name": "s1"}); code != http.StatusOK {
+		t.Fatalf("close: %+v", env.Error)
+	}
+	html := seite(t, s, "/sprint/s1")
+	if !strings.Contains(html, "geschlossen") {
+		t.Errorf("geschlossener Sprint ohne Start nicht als geschlossen bezeichnet: %s", html)
+	}
+	// Die Startseite unterscheidet existierende, nie gestartete Sprints.
+	start := seite(t, s, "/")
+	if !strings.Contains(start, "keiner wurde gestartet") {
+		t.Errorf("Startseite unterscheidet nie gestartete Sprints nicht: %s", start)
 	}
 }

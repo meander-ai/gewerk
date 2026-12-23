@@ -1,0 +1,267 @@
+package ui
+
+// Sprints in der App (Task 6, R-G): die Startseite / zeigt den laufenden
+// Sprint, sonst den zuletzt gestarteten mit seinem Ergebnis und dem Knopf
+// „Sprint planen“; /sprint/ listet alle Sprints und legt einen an;
+// /sprint/<name> zeigt die Sprint-Ansicht. Alle Seiten lesen über die
+// Registry-Kommandos und schreiben ausschließlich über deren Routen.
+
+import (
+	_ "embed"
+	"net/http"
+	"strings"
+
+	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/registry"
+)
+
+//go:embed sprints.html
+var sprintsHTML string
+
+var sprintsTmpl = page("sprints", sprintsHTML)
+
+// renderSprints rendert ein benanntes Template der Sprint-Seiten.
+func renderSprints(w http.ResponseWriter, name string, d any) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := sprintsTmpl.ExecuteTemplate(w, name, d); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// sprintListData ist die Antwort der Liste /sprint/.
+type sprintListData struct {
+	chrome
+	Sprints []sprintListEintrag
+}
+
+type sprintListEintrag struct {
+	Name      string
+	Open      bool
+	Closed    bool
+	Running   bool
+	Done      int
+	Tasks     int
+	Cost      float64
+	CostKnown bool
+	Currency  string
+}
+
+// sprintDetailData ist die Sprint-Ansicht (/sprint/<name> und die Startseite).
+type sprintDetailData struct {
+	chrome
+	View   *registry.SprintView
+	Rows   []sprintTaskRow
+	Free   []freeTask
+	Planen bool // Startseite: Knopf „Sprint planen“ darüber
+}
+
+type sprintTaskRow struct {
+	registry.SprintTaskView
+	Symbol string
+}
+
+type freeTask struct {
+	ID    string
+	Title string
+	State string
+}
+
+// statusSymbole ordnet jedem Status das Zeichen der Sprint-Ansicht zu.
+var statusSymbole = map[string]string{
+	"fertig": "✓", "läuft": "⟳", "wartet": "⏸", "wartet auf Mensch": "⏸",
+	"zurückgestellt": "✗", "bereit": "·",
+}
+
+// startseite ist GET / (R-G): läuft ein Sprint, steht dort seine Ansicht;
+// sonst der zuletzt im Log gestartete mit seinem Ergebnis und dem Knopf
+// „Sprint planen“; ohne Sprint ein Hinweis mit Verweis auf /sprint/.
+func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
+	data, _, err := s.run("sprint.list", registry.Args{})
+	if err != nil {
+		s.startHint(w, r, err, "")
+		return
+	}
+	list, ok := data.(*registry.SprintListView)
+	if !ok {
+		s.startHint(w, r, errNoCommand("unerwartete Antwort von sprint.list"), "")
+		return
+	}
+	for i := range list.Sprints {
+		if list.Sprints[i].Running {
+			s.sprintDetail(w, r, list.Sprints[i].Name, false)
+			return
+		}
+	}
+	// Zuletzt gestartet heißt: höchste Position im Log (StartedIdx), nicht
+	// der Zeitstempel — der kann bei zwei Starts gleich sein.
+	var last *registry.SprintRow
+	for i := range list.Sprints {
+		row := &list.Sprints[i]
+		if row.Started == "" {
+			continue // nie gestartet
+		}
+		if last == nil || row.StartedIdx > last.StartedIdx {
+			last = row
+		}
+	}
+	if last == nil {
+		hinweis := "Noch kein Sprint angelegt."
+		if len(list.Sprints) > 0 {
+			hinweis = "Es gibt Sprints, aber keiner wurde gestartet."
+		}
+		s.startHint(w, r, nil, hinweis)
+		return
+	}
+	s.sprintDetail(w, r, last.Name, true)
+}
+
+// startHint rendert den Fall ohne Start: einen Fehler (über .Err) oder den
+// Hinweistext, der zwischen „keine Sprints“ und „nie gestartet“ unterscheidet.
+func (s *Server) startHint(w http.ResponseWriter, r *http.Request, err error, hinweis string) {
+	d := struct {
+		chrome
+		Hinweis string
+	}{chrome: s.chrome(r, "sprint", true), Hinweis: hinweis}
+	if err != nil {
+		d.Err = err.Error()
+	}
+	renderSprints(w, "start", d)
+}
+
+// sprints ist GET /sprint und /sprint/<name>.
+func (s *Server) sprints(w http.ResponseWriter, r *http.Request) {
+	name := strings.Trim(strings.TrimPrefix(r.URL.Path, "/sprint"), "/")
+	if name == "" {
+		s.sprintListe(w, r)
+		return
+	}
+	s.sprintDetail(w, r, name, false)
+}
+
+// sprintListe ist GET /sprint/: alle Sprints und das Anlege-Formular.
+func (s *Server) sprintListe(w http.ResponseWriter, r *http.Request) {
+	d := sprintListData{chrome: s.chrome(r, "sprint", true), Sprints: []sprintListEintrag{}}
+	data, _, err := s.run("sprint.list", registry.Args{})
+	if err != nil {
+		d.Err = err.Error()
+		renderSprints(w, "liste", d)
+		return
+	}
+	list, ok := data.(*registry.SprintListView)
+	if !ok {
+		d.Err = "unerwartete Antwort von sprint.list"
+		renderSprints(w, "liste", d)
+		return
+	}
+	for _, row := range list.Sprints {
+		eintrag := sprintListEintrag{Name: row.Name, Open: row.Open, Closed: row.Closed,
+			Running: row.Running, Done: row.Done, Tasks: row.Tasks}
+		// Die Kosten kommen aus der Detailansicht des Sprints.
+		if show, _, err := s.run("sprint.show", registry.Args{"name": row.Name}); err == nil {
+			if v, ok := show.(*registry.SprintView); ok {
+				eintrag.Cost, eintrag.CostKnown, eintrag.Currency = v.Cost, v.CostKnown, v.Currency
+			}
+		}
+		d.Sprints = append(d.Sprints, eintrag)
+	}
+	renderSprints(w, "liste", d)
+}
+
+// sprintDetail ist GET /sprint/<name>; mit planen=true (Startseite) steht der
+// Knopf „Sprint planen“ darüber.
+func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name string, planen bool) {
+	d := sprintDetailData{chrome: s.chrome(r, "sprint", true), Planen: planen,
+		Rows: []sprintTaskRow{}, Free: []freeTask{}}
+	data, _, err := s.run("sprint.show", registry.Args{"name": name})
+	if err != nil {
+		d.Err = err.Error()
+		renderSprints(w, "detail", d)
+		return
+	}
+	view, ok := data.(*registry.SprintView)
+	if !ok {
+		d.Err = "unerwartete Antwort von sprint.show"
+		renderSprints(w, "detail", d)
+		return
+	}
+	d.View = view
+	for _, t := range view.Tasks {
+		d.Rows = append(d.Rows, sprintTaskRow{SprintTaskView: t, Symbol: statusSymbole[t.Status]})
+	}
+	// Das Planen (Hinzufügen, Entfernen, Werte) steht nur an, wenn der Sprint
+	// offen ist und keine Schleife läuft — ein geschlossener Sprint nimmt
+	// keine Hinzufügungen an.
+	if view.Open && !view.Running {
+		free, err := s.freeTasks(name, view)
+		if err != nil {
+			d.Err = err.Error()
+			renderSprints(w, "detail", d)
+			return
+		}
+		d.Free = free
+	}
+	renderSprints(w, "detail", d)
+}
+
+// freeTasks list die Aufgaben, die in den Sprint hinzugefügt werden können:
+// nicht im Endzustand, nicht in diesem und nicht in einem anderen offenen
+// Sprint.
+func (s *Server) freeTasks(name string, view *registry.SprintView) ([]freeTask, error) {
+	data, ctx, err := s.run("board.show", registry.Args{})
+	if err != nil {
+		return nil, err
+	}
+	board, ok := data.(*registry.BoardView)
+	if !ok {
+		return nil, errNoCommand("unerwartete Antwort von board.show")
+	}
+	end := ctx.Project.Config.Board.End
+	excluded := map[string]bool{}
+	for _, t := range view.Tasks {
+		excluded[t.Task] = true // schon in diesem Sprint
+	}
+	listData, _, err := s.run("sprint.list", registry.Args{})
+	if err != nil {
+		return nil, err
+	}
+	list, ok := listData.(*registry.SprintListView)
+	if !ok {
+		return nil, errNoCommand("unerwartete Antwort von sprint.list")
+	}
+	for _, row := range list.Sprints {
+		if row.Name == name || !row.Open {
+			continue
+		}
+		show, _, err := s.run("sprint.show", registry.Args{"name": row.Name})
+		if err != nil {
+			return nil, err
+		}
+		v, ok := show.(*registry.SprintView)
+		if !ok {
+			return nil, errNoCommand("unerwartete Antwort von sprint.show")
+		}
+		for _, t := range v.Tasks {
+			excluded[t.Task] = true
+		}
+	}
+	var free []freeTask
+	consider := func(ts []*projection.Task) {
+		for _, t := range ts {
+			if t.State == end || excluded[t.ID] {
+				continue
+			}
+			free = append(free, freeTask{ID: t.ID, Title: t.Title, State: t.State})
+		}
+	}
+	for _, col := range board.Columns {
+		consider(col.Tasks)
+	}
+	for _, stranded := range board.Stranded {
+		consider(stranded.Tasks)
+	}
+	return free, nil
+}

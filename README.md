@@ -617,28 +617,66 @@ die ein Kommando geben kann.
 
 Für den zweiten Fall gibt es `task adopt` — siehe unten.
 
+## Sprints
+
+Ein Sprint ist eine geordnete Liste von Aufgaben mit eigenen Grenzen — eine
+Datei in `.gewerk/sprints/`, von Hand lesbar. Die Schleife `sprint run`
+arbeitet ihn ab, **ohne Orchestrator zu sein** (ADR 0028): sie wählt nur, *wer*
+as Nächstes läuft und *wann* Schluss ist. Wohin eine Aufgabe geht, entscheiden
+die Gates und Router beim `task advance` des Agenten selbst.
+
+```sh
+gewerk sprint create s1 --retries 3 --budget 5.0 --parallel 1
+gewerk sprint add s1 104 105          # Aufgaben in Abarbeitungsreihenfolge
+gewerk sprint start s1                # Schleife losgelöst im Hintergrund
+gewerk sprint stop s1                 # Haltedatei: hält vor dem nächsten Lauf an
+gewerk sprint show s1                 # Stand: Status je Aufgabe, Kosten
+gewerk sprint retry s1 104            # Zurückstellung aufheben
+gewerk sprint close s1                # Sprint schließen
+```
+
+**Werte und ihre Ebenen** (ADR 0026, die speziellere gewinnt): `retries`
+Projekt → Sprint → Spalte → Aufgabe; `budget` und `parallel` Projekt →
+Sprint; `model` Board → Gewerk → Spalte → Rolle → Aufgabe.
+
+**Zurückgestellt** heißt: nach so vielen Versuchen in Folge ohne Fortschritt
+(`gescheitert` oder `kein_fortschritt`) steht die Aufgabe still. Ein
+menschlicher Zug, `sprint retry` oder das Schließen des Sprints beenden die
+Zurückstellung. **Das Kostenlimit** hält die Schleife mit dem Grund
+`kostenlimit` an; fehlt für einen Lauf ein Preissatz, mit
+`budget_nicht_pruefbar` — unbekannte Kosten sind nicht null.
+
 ## Das Board im Browser
 
 ```sh
 gewerk ui                    # http://127.0.0.1:7777
 ```
 
-**Die Seite hat drei Teile.** Links eine schmale Leiste: **Board**,
-**Aufgaben**, **Läufe**, **Probleme** und ganz unten die **Einstellungen**.
-In der Mitte steht der Inhalt, rechts immer die Spalte **Probleme** — was ein
-Mensch ansehen sollte (dasselbe, was `gewerk problems` auf der Kommandozeile
-ausgibt). Wo rechts kein Platz ist, rutscht sie unter den Inhalt, und die Zahl
-sitzt an der Leiste. Auf dem Board stand vorher, wie man Spalten anlegt; das ist
-eine Einstellung, und wer eine Aufgabe bewegen will, hat damit nichts zu tun.
+**Die Seite hat drei Teile.** Links eine schmale Leiste: **▶ Sprint** (`/`, die
+Startseite), **Board** (`/board`), **Aufgaben**, **Läufe**, **Probleme** und
+ganz unten die **Einstellungen**. In der Mitte steht der Inhalt, rechts immer
+die Spalte **Probleme** — was ein Mensch ansehen sollte (dasselbe, was
+`gewerk problems` auf der Kommandozeile ausgibt). Wo rechts kein Platz ist,
+rutscht sie unter den Inhalt, und die Zahl sitzt an der Leiste. Auf dem Board
+stand vorher, wie man Spalten anlegt; das ist eine Einstellung, und wer eine
+Aufgabe bewegen will, hat damit nichts zu tun.
+
+**Die Startseite `/`** (R-G) zeigt den Sprint, der gerade läuft — oder, wenn
+keiner läuft, den zuletzt gestarteten mit seinem Ergebnis und dem Knopf
+**Sprint planen**. `/sprint/` listet alle Sprints mit Fortschritt und Kosten
+und legt einen an; `/sprint/<name>` zeigt die Sprint-Ansicht: Status je
+Aufgabe, Knöpfe **Starten** / **Anhalten** / **Schließen**, und solange der
+Sprint offen ist und nicht läuft, das Hinzufügen von Aufgaben, das Entfernen
+und die Werte.
 
 **Läufe** (`/lauf/`) ist die Liste aller Läufe, jüngste zuerst, Richterläufe
 erkennbar; `/lauf/<id>` zeigt einen davon. Auf der Kommandozeile ist das
 `gewerk run list`. **Probleme** (`/probleme`) ist dieselbe Liste als eigene
 Seite.
 
-**Live.** Board, Aufgaben, Läufe und Probleme folgen dem Log: schreibt
-irgendwer — ein zweites Terminal, ein Agent, ein Router —, holt die Seite sich
-neu, ohne dass man lädt (htmx mit SSE, `/events`, ADR 0027). Sie holt genau die
+**Live.** Board, Aufgaben, Läufe, Probleme und die Sprint-Seiten folgen dem
+Log: schreibt irgendwer — ein zweites Terminal, ein Agent, ein Router —, holt
+die Seite sich neu, ohne dass man lädt (htmx mit SSE, `/events`, ADR 0027). Sie holt genau die
 Adresse, die offen ist, mit Query (`?lauf=…&tab=text`). Zwei Ausnahmen: die
 **Einstellungen** bleiben stehen, weil man dort tippt, und solange der Cursor
 in einem Formular des Inhalts steht, wird nichts ausgetauscht — ein

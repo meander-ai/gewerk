@@ -73,8 +73,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/teil/probleme", s.problemeTeil)
 	mux.HandleFunc("/probleme", s.problemeVoll)
 	mux.Handle("/static/", staticHandler())
+	mux.HandleFunc("/sprint", s.sprints)
+	mux.HandleFunc("/sprint/", s.sprints)
 	mux.HandleFunc("/board", s.board)
-	mux.HandleFunc("/", s.board)
+	mux.HandleFunc("/", s.startseite)
 	return mux
 }
 

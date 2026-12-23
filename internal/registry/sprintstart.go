@@ -125,6 +125,7 @@ type SprintTaskView struct {
 type SprintView struct {
 	Name              string
 	Open              bool
+	Closed            bool
 	Running           bool
 	PID               int    `json:"pid,omitempty"`
 	Started           string `json:"started,omitempty"`  // letztes sprint_started
@@ -272,6 +273,26 @@ func sprintShow(c *Ctx, a Args) (any, error) {
 	return showSprint(c, a.Str("name"))
 }
 
+// sprintTimes liest started, finished und reason eines Sprints aus dem Log:
+// das letzte sprint_started und, falls danach, das letzte sprint_finished.
+// Ein neuer Start setzt das Ergebnis zurück.
+func sprintTimes(evs []event.Event, name string) (started, finished, reason string) {
+	for _, e := range evs {
+		if !inSprint(e, name) {
+			continue
+		}
+		switch e.Type {
+		case event.TypeSprintStarted:
+			started, finished, reason = e.Time, "", ""
+		case event.TypeSprintFinished:
+			if started != "" {
+				finished, reason = e.Time, attrStr(e, "reason")
+			}
+		}
+	}
+	return started, finished, reason
+}
+
 // showSprint baut den Stand eines Sprints vollständig aus dem Log nach.
 func showSprint(c *Ctx, name string) (*SprintView, error) {
 	s, err := loadSprint(c, name)
@@ -287,23 +308,11 @@ func showSprint(c *Ctx, name string) (*SprintView, error) {
 	pid, running := sprintRunning(c.Root, name)
 	retries, _ := cfg.RetriesFor(s.Retries, "", nil)
 	budget, budgetSet := cfg.BudgetFor(s.Budget)
-	v := &SprintView{Name: name, Open: sprintOpen(b, cfg, s), Running: running, PID: pid,
+	v := &SprintView{Name: name, Open: sprintOpen(b, cfg, s), Closed: s.Closed, Running: running, PID: pid,
 		Retries: retries, Parallel: cfg.ParallelFor(s.Parallel),
 		Budget: budget, BudgetSet: budgetSet,
 		Start: s.Start, End: s.End, Note: s.Note, Tasks: []SprintTaskView{}}
-	for _, e := range evs {
-		if !inSprint(e, name) {
-			continue
-		}
-		switch e.Type {
-		case event.TypeSprintStarted:
-			v.Started, v.Finished, v.Reason = e.Time, "", ""
-		case event.TypeSprintFinished:
-			if v.Started != "" {
-				v.Finished, v.Reason = e.Time, attrStr(e, "reason")
-			}
-		}
-	}
+	v.Started, v.Finished, v.Reason = sprintTimes(evs, name)
 	table, terr := pricing.Load(c.Root)
 	if terr != nil {
 		// Eine kaputte oder fehlende Tabelle macht die Kosten nicht
@@ -440,6 +449,8 @@ func sprintStatusWord(s *SprintView) string {
 	switch {
 	case s.Running:
 		return fmt.Sprintf("läuft (PID %d)", s.PID)
+	case s.Closed:
+		return "geschlossen"
 	case !s.Open:
 		return "alle Aufgaben sind fertig"
 	default:

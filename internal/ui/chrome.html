@@ -101,6 +101,7 @@
 <body hx-ext="sse">
 <nav class="leiste">
   <a class="projekt" href="/board" title="{{.Root}}">{{.Brand}}</a>
+  <a class="punkt-nav{{if eq .Nav "sprint"}} on{{end}}" href="/" title="Sprint" aria-label="Sprint">▶</a>
   <a class="punkt-nav{{if eq .Nav "board"}} on{{end}}" href="/board" title="Board" aria-label="Board">▦</a>
   <a class="punkt-nav{{if eq .Nav "aufgaben"}} on{{end}}" href="/aufgabe/" title="Aufgaben" aria-label="Aufgaben">☰</a>
   <a class="punkt-nav{{if eq .Nav "laeufe"}} on{{end}}" href="/lauf/" title="Läufe" aria-label="Läufe">⟳</a>
