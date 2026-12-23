@@ -1104,6 +1104,11 @@ func TestPilotStylesheetWirdEingebettet(t *testing.T) {
 		"body.pilot .planning-card",
 		"body.pilot .value-cards",
 		"body.pilot .status-badge.danger",
+		"body.pilot .running-card",
+		"body.pilot .running-metrics",
+		"body.pilot .running-task",
+		"body.pilot .running-status.warning",
+		"body.pilot .running-progress",
 		"@media (prefers-color-scheme: dark)",
 		"@media (max-width: 640px)",
 		".pilot-only { display: none; }",
@@ -1678,14 +1683,194 @@ func TestPilotPlanungsansichtUndScope(t *testing.T) {
 		t.Errorf("Planungsansicht: %d Aufgabenzeilen statt 2", n)
 	}
 
-	// Dieselbe Detailroute verliert den Pilot-Scope, sobald die Schleife läuft.
+	// Dieselbe Detailroute wechselt von der Planung in den Lauf-Scope; die
+	// Startseite behält auch bei einer laufenden Schleife ihre Bestandsansicht.
 	sprintLock(t, root, "s1")
 	html = seite(t, s, "/sprint/s1")
-	if strings.Contains(html, `<body class="pilot"`) {
-		t.Errorf("Laufender Sprint behält fälschlich den Planungs-Scope")
+	for _, want := range []string{`<body class="pilot"`, "SPRINT / LÄUFT", `class="running-card"`, `aktion('stop')`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("Laufansicht: fehlt %q", want)
+		}
 	}
-	if !strings.Contains(html, "läuft") {
-		t.Errorf("Laufstatus geht in der Bestandsansicht verloren: %s", html)
+	for _, nein := range []string{`class="planning-card"`, `aktion('start')`, `id="hinzu-3"`} {
+		if strings.Contains(html, nein) {
+			t.Errorf("Laufansicht enthält Planungs-Element %q", nein)
+		}
+	}
+	if start := seite(t, s, "/"); strings.Contains(start, `<body class="pilot"`) || !strings.Contains(start, "läuft") {
+		t.Errorf("Startseite verliert ihren Bestands-Laufzustand: %s", start)
+	}
+}
+
+// appendUISprintRun schreibt einen Sprint-Lauf ohne einen Runner zu starten.
+func appendUISprintRun(t *testing.T, p *engine.Project, run, task, sprint string, finish bool) {
+	t.Helper()
+	rel := []event.Rel{{Object: event.RunObj(run), Qualifier: "subject"},
+		{Object: event.TaskObj(task), Qualifier: "works_on"},
+		{Object: event.RoleObj("dev"), Qualifier: "acting_as"}}
+	if _, err := p.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "sprint": sprint, "actor": "human"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	if finish {
+		if _, err := p.Events.Append(event.TypeRunFinished,
+			map[string]any{"role": "dev", "ok": true}, rel); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func appendUISprintAttempt(t *testing.T, p *engine.Project, sprint, task, outcome, from, to string) {
+	t.Helper()
+	if _, err := p.Events.Append(event.TypeSprintAttempt,
+		map[string]any{"task": task, "role": "dev", "outcome": outcome, "from": from, "to": to},
+		[]event.Rel{{Object: event.TaskObj(task), Qualifier: "subject"},
+			{Object: event.SprintObj(sprint), Qualifier: "sprint"}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRelativZeit(t *testing.T) {
+	now := time.Date(2026, 8, 25, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		start string
+		want  string
+	}{
+		{"2026-08-25T12:00:30Z", "gerade eben"},
+		{"2026-08-25T11:59:00Z", "vor 1 Min."},
+		{"2026-08-25T11:56:00Z", "vor 4 Min."},
+		{"2026-08-25T10:00:00Z", "vor 2 Std."},
+		{"2026-08-24T12:00:00Z", "vor 1 Tag"},
+		{"2026-08-22T12:00:00Z", "vor 3 Tagen"},
+		{"2026-08-25T13:00:00Z", "gerade eben"},
+		{"kaputt", "kaputt"},
+	} {
+		if got := relativZeit(tc.start, now); got != tc.want {
+			t.Errorf("relativZeit(%q) = %q, erwartet %q", tc.start, got, tc.want)
+		}
+	}
+}
+
+func TestPilotLaufansichtKennzahlenUndAktionen(t *testing.T) {
+	s, root := server(t)
+	if code, env := post(t, s, Route("sprint.create"), map[string]any{"name": "s1", "budget": "5"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	for i, title := range []string{"Login-Formular", "Passwort vergessen", "Mail-Templates", "Rate-Limit"} {
+		id := strconv.Itoa(i + 1)
+		for _, call := range []struct {
+			route string
+			body  map[string]any
+		}{
+			{Route("task.create"), map[string]any{"task": id, "title": title}},
+			{Route("sprint.add"), map[string]any{"name": "s1", "task": id}},
+		} {
+			if code, env := post(t, s, call.route, call.body); code != http.StatusOK {
+				t.Fatalf("%s: %+v", call.route, env.Error)
+			}
+		}
+	}
+	for _, move := range []struct {
+		task string
+		to   []string
+	}{
+		{"1", []string{"ready", "design", "doing", "review", "done"}},
+		{"3", []string{"ready", "design", "doing", "review"}},
+	} {
+		for _, to := range move.to {
+			if code, env := post(t, s, Route("task.move"), map[string]any{"task": move.task, "to": to}); code != http.StatusOK {
+				t.Fatalf("move %s nach %s: %+v", move.task, to, env.Error)
+			}
+		}
+	}
+	tbl := `{"version":"t","currency":"EUR","per":1000000,"models":{"m":{"input":1,"output":1}}}`
+	if err := os.WriteFile(pricing.Path(root), []byte(tbl), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Die Testuhr von server(t) steht bei 2026-08-25 10:00 UTC. Der Start vor
+	// vier Minuten muss deshalb genau „vor 4 Min.“ ergeben.
+	started := time.Date(2026, 8, 25, 9, 56, 0, 0, time.UTC)
+	pStarted, err := engine.Open(root, func() time.Time { return started })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pStarted.Events.Append(event.TypeSprintStarted, nil,
+		[]event.Rel{{Object: event.SprintObj("s1"), Qualifier: "subject"}}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := engine.Open(root, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, run := range []string{"run-1a", "run-1b", "run-1c"} {
+		appendUISprintRun(t, p, run, "1", "s1", true)
+	}
+	appendUISprintRun(t, p, "run-2", "2", "s1", false) // läuft
+	appendUISprintRun(t, p, "run-3", "3", "s1", true)
+	if _, err := p.Events.Append(event.TypeLLMRequest,
+		map[string]any{"model": "m", "input": 2_000_000, "output": 0, "cache_read": 0, "cache_write": 0},
+		[]event.Rel{{Object: event.RunObj("run-1a"), Qualifier: "emitted_by"},
+			{Object: event.TaskObj("1"), Qualifier: "charged_to"}}); err != nil {
+		t.Fatal(err)
+	}
+	appendUISprintAttempt(t, p, "s1", "3", "wartet", "review", "review")
+	appendUISprintAttempt(t, p, "s1", "4", "gescheitert", "backlog", "backlog")
+	if _, err := p.Events.Append(event.TypeTaskDeferred,
+		map[string]any{"sprint": "s1", "attempts": 1},
+		[]event.Rel{{Object: event.TaskObj("4"), Qualifier: "subject"},
+			{Object: event.SprintObj("s1"), Qualifier: "sprint"}}); err != nil {
+		t.Fatal(err)
+	}
+	sprintLock(t, root, "s1")
+
+	html := seite(t, s, "/sprint/s1")
+	for _, want := range []string{
+		`<body class="pilot"`,
+		"SPRINT / LÄUFT",
+		"Gestartet vor 4 Min.",
+		"läuft seit 4 Min.",
+		`<span>Kosten</span><strong>2.00 EUR</strong>`,
+		`<span>Fortschritt</span><strong>1 / 4</strong>`,
+		`<span>Läufe</span><strong>5</strong>`,
+		`aria-valuenow="25"`,
+		`style="width: 25%"`,
+		"2.00 EUR von 5.00 EUR",
+		`running-status success`,
+		`running-status info`,
+		`running-status warning`,
+		`running-status danger`,
+		"wartet auf Mensch",
+		"zurückgestellt",
+		`aktion('stop')`,
+		`aktion('close')`,
+		`aktion('retry'`,
+		"htmx:sseOpen",
+		"htmx:sseError",
+		"htmx:sseClose",
+		"EventSource.OPEN",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("Laufansicht: fehlt %q", want)
+		}
+	}
+	for _, nein := range []string{`class="planning-card"`, `class="value-cards"`, `aktion('start')`, `aktion('remove'`} {
+		if strings.Contains(html, nein) {
+			t.Errorf("Laufansicht enthält unzulässiges Planungselement %q", nein)
+		}
+	}
+	if n := strings.Count(html, `class="running-task"`); n != 4 {
+		t.Errorf("Laufansicht: %d Aufgabenzeilen statt 4", n)
+	}
+	if m := mainTag(t, html); !strings.Contains(m, `hx-trigger="sse:log[darfAktualisieren()]"`) {
+		t.Errorf("Laufansicht aktualisiert sich nicht über SSE: %s", m)
+	}
+	// Dasselbe Skript wird bei jedem htmx-Swap erneut ausgeführt. Eine const-
+	// Deklaration würde dort mit "Identifier 'NAME' has already been declared"
+	// abbrechen; var ist absichtlich erneut deklarierbar.
+	if !strings.Contains(html, "var NAME = document.getElementById('sprint-seite').dataset.name") ||
+		strings.Contains(html, "const NAME = document.getElementById('sprint-seite').dataset.name") {
+		t.Error("Sprint-Skript ist nicht für wiederholte SSE-Swaps deklariert")
 	}
 }
 
@@ -1924,6 +2109,9 @@ func TestSprintGeschlossenOhneStart(t *testing.T) {
 	html := seite(t, s, "/sprint/s1")
 	if !strings.Contains(html, "geschlossen") {
 		t.Errorf("geschlossener Sprint ohne Start nicht als geschlossen bezeichnet: %s", html)
+	}
+	if strings.Contains(html, `<body class="pilot"`) {
+		t.Errorf("Geschlossener, nicht laufender Sprint gerät fälschlich in den Pilot-Scope")
 	}
 	// Die Startseite unterscheidet existierende, nie gestartete Sprints.
 	start := seite(t, s, "/")

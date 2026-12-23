@@ -50,6 +50,34 @@ func zeit(s string) string {
 	return s
 }
 
+// relativZeit formatiert einen Startzeitpunkt für die Laufansicht. now wird
+// übergeben, damit die deutschen Kurzformen ohne schlafende Tests prüfbar
+// bleiben. Ungültige oder leere Zeitangaben bleiben wie bei zeit lesbar.
+func relativZeit(s string, now time.Time) string {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return zeit(s)
+	}
+	d := now.Sub(t)
+	if d < 0 {
+		d = 0
+	}
+	if d < time.Minute {
+		return "gerade eben"
+	}
+	if d < time.Hour {
+		return fmt.Sprintf("vor %d Min.", int(d/time.Minute))
+	}
+	if d < 24*time.Hour {
+		return fmt.Sprintf("vor %d Std.", int(d/time.Hour))
+	}
+	age := int(d / (24 * time.Hour))
+	if age == 1 {
+		return "vor 1 Tag"
+	}
+	return fmt.Sprintf("vor %d Tagen", age)
+}
+
 // farbe gibt jedem Namen eine eigene, stabile Farbe.
 //
 // Abgeleitet statt konfiguriert: derselbe Name ergibt immer denselben Ton,

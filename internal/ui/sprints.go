@@ -11,6 +11,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/meander-ai/gewerk/internal/projection"
 	"github.com/meander-ai/gewerk/internal/registry"
@@ -57,6 +58,14 @@ type sprintDetailData struct {
 	Rows   []sprintTaskRow
 	Free   []freeTask
 	Planen bool // Startseite: Knopf „Sprint planen“ darüber
+
+	// Kennzahlen der Laufansicht; sie werden aus derselben Sprint-View wie
+	// die Zeilen abgeleitet und nicht separat aus dem Log gelesen.
+	Done            int
+	Runs            int
+	Progress        int
+	StartedRelative string
+	RunningSince    string
 }
 
 type sprintTaskRow struct {
@@ -224,12 +233,28 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 		return
 	}
 	d.View = view
-	// Der zweite Penpot-Screen gilt nur für die direkt geöffnete Planungsansicht.
-	// Startseite, laufende und geschlossene Sprints behalten ihr bisheriges Layout.
-	d.Pilot = r.URL.Path != "/" && view.Open && !view.Running
+	// Die Penpot-Screens für Planung und Lauf gelten nur für direkt geöffnete
+	// Detailseiten. Die Startseite und geschlossene, nicht laufende Sprints
+	// behalten ihr bisheriges Layout.
+	d.Pilot = r.URL.Path != "/" && (view.Open || view.Running)
 	for _, t := range view.Tasks {
 		d.Rows = append(d.Rows, sprintTaskRow{SprintTaskView: t,
 			Symbol: statusSymbole[t.Status], Tone: statusTone(t.Status)})
+		d.Runs += t.Runs
+		if t.Status == "fertig" {
+			d.Done++
+		}
+	}
+	if len(d.Rows) > 0 {
+		d.Progress = d.Done * 100 / len(d.Rows)
+	}
+	if view.Started != "" {
+		now := s.Now
+		if now == nil {
+			now = time.Now
+		}
+		d.StartedRelative = relativZeit(view.Started, now())
+		d.RunningSince = strings.TrimPrefix(d.StartedRelative, "vor ")
 	}
 	// Das Planen (Hinzufügen, Entfernen, Werte) steht nur an, wenn der Sprint
 	// offen ist und keine Schleife läuft — ein geschlossener Sprint nimmt

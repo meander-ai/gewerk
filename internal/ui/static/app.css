@@ -649,6 +649,157 @@ body.pilot .planning-footnote {
 
 body.pilot .planning-footnote { margin-top: var(--spacing-5); }
 
+/* Laufansicht "03 · Läuft". Die Kennzahlen stammen aus derselben View wie
+   die Aufgabenzeilen; der Verbindungsstatus wird über htmx:sseOpen/Error
+   aus dem vorhandenen EventSource gesetzt. */
+body.pilot .running-subtitle-mobile { display: none; }
+
+body.pilot .running-card {
+  padding: var(--spacing-5);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+body.pilot .running-progress { display: none; }
+body.pilot .running-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent-default);
+}
+
+body.pilot .running-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-5);
+}
+
+body.pilot .running-state { flex: 0 0 auto; }
+
+body.pilot .running-metrics {
+  display: grid;
+  flex: 0 1 512px;
+  grid-template-columns: repeat(3, minmax(0, 160px));
+  gap: var(--spacing-4);
+}
+
+body.pilot .metric-card {
+  min-width: 0;
+  min-height: 72px;
+  padding: var(--spacing-3) var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-base);
+}
+
+body.pilot .metric-card > span {
+  display: block;
+  margin-bottom: var(--spacing-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .metric-card > strong {
+  display: block;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+
+body.pilot .running-actions {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--spacing-4);
+  margin-top: var(--spacing-4);
+}
+
+body.pilot .running-actions .button { min-width: 180px; }
+
+body.pilot .running-close {
+  padding: var(--spacing-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+body.pilot .running-close:hover {
+  color: var(--color-text-default);
+  text-decoration: underline;
+}
+
+body.pilot .running-task-list { display: grid; gap: var(--spacing-3); }
+
+body.pilot .running-task {
+  display: grid;
+  grid-template-columns: minmax(140px, 180px) 56px minmax(120px, 1fr) auto;
+  gap: var(--spacing-4);
+  align-items: center;
+  padding: var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-base);
+}
+
+body.pilot .running-status {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--spacing-2);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: 20px;
+}
+
+body.pilot .running-status .status-dot { flex: 0 0 auto; }
+body.pilot .running-status.neutral { color: var(--color-text-muted); }
+body.pilot .running-status.info { color: var(--color-semantic-info); }
+body.pilot .running-status.success { color: var(--color-semantic-success); }
+body.pilot .running-status.warning { color: var(--color-semantic-warning); }
+body.pilot .running-status.danger { color: var(--color-semantic-danger); }
+
+body.pilot .running-task-meta {
+  display: grid;
+  grid-template-columns: minmax(70px, 110px) 70px minmax(80px, 104px);
+  gap: var(--spacing-4);
+  align-items: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .running-task-meta .task-cost { text-align: right; }
+
+body.pilot .running-task-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+body.pilot .running-task-actions .button {
+  min-width: 0;
+  min-height: 32px;
+  padding: var(--spacing-1) var(--spacing-2);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .running-log-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin: var(--spacing-5) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .running-log-hint .status-dot { color: var(--color-live-default); }
+
 /* Mittlere Breiten: die Probleme-Spalte wird schmaler, bevor sie umbricht. */
 @media (max-width: 1200px) {
   body.pilot { grid-template-columns: 72px minmax(0, 1fr) 300px; }
@@ -751,6 +902,27 @@ body.pilot .planning-footnote { margin-top: var(--spacing-5); }
   body.pilot .task-main { grid-template-columns: 1fr; gap: var(--spacing-1); }
   body.pilot .task-meta { justify-content: flex-start; }
   body.pilot .task-actions { flex-direction: column; align-items: stretch; }
+  body.pilot .running-summary { flex-direction: column; }
+  body.pilot .running-metrics {
+    width: 100%;
+    flex-basis: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  body.pilot .running-task {
+    grid-template-columns: 140px 48px minmax(0, 1fr);
+    gap: var(--spacing-3);
+    padding: var(--spacing-3);
+  }
+  body.pilot .running-task .task-title { grid-column: 3; grid-row: 1; }
+  body.pilot .running-task-meta {
+    display: flex;
+    grid-column: 3;
+    grid-row: 2;
+    flex-wrap: wrap;
+    gap: var(--spacing-1) var(--spacing-3);
+  }
+  body.pilot .running-task-meta .task-cost { text-align: left; }
+  body.pilot .running-task-actions { grid-column: 3; grid-row: 3; }
 }
 
 @media (max-width: 900px) {
@@ -779,6 +951,52 @@ body.pilot .planning-footnote { margin-top: var(--spacing-5); }
   body.pilot .task-meta { justify-content: flex-start; }
   body.pilot .add-task-option { grid-template-columns: auto 40px minmax(0, 1fr); }
   body.pilot .add-task-option .task-state { grid-column: 2 / -1; }
+  body.pilot .running-subtitle-desktop { display: none; }
+  body.pilot .running-subtitle-mobile { display: inline; }
+  body.pilot .running-card {
+    display: flex;
+    padding: 0;
+    flex-direction: column;
+    border: 0;
+    background: transparent;
+  }
+  body.pilot .running-progress {
+    display: block;
+    height: var(--spacing-2);
+    order: 0;
+    margin-bottom: var(--spacing-5);
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-sunken);
+  }
+  body.pilot .running-summary,
+  body.pilot .running-divider { display: none; }
+  body.pilot .running-list-header { order: 1; }
+  body.pilot .running-task-list,
+  body.pilot .running-card > .hint { order: 2; }
+  body.pilot .running-task {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--spacing-3);
+    padding: var(--spacing-4);
+  }
+  body.pilot .running-task .running-status { grid-column: 1; grid-row: 1; justify-self: start; }
+  body.pilot .running-task .task-id { grid-column: 2; grid-row: 1; text-align: right; }
+  body.pilot .running-task .task-title { grid-column: 1 / -1; grid-row: 2; }
+  body.pilot .running-task-meta {
+    display: flex;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    flex-wrap: wrap;
+    gap: var(--spacing-2) var(--spacing-4);
+  }
+  body.pilot .running-task-actions { grid-column: 1 / -1; grid-row: 4; }
+  body.pilot .running-actions {
+    order: 4;
+    justify-content: space-between;
+    margin-top: var(--spacing-5);
+  }
+  body.pilot .running-actions .button { min-width: 0; flex: 0 1 180px; }
+  body.pilot .running-log-hint { order: 5; }
 }
 
 @media (prefers-reduced-motion: reduce) {

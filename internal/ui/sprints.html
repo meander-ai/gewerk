@@ -46,7 +46,94 @@ async function anlegen(e) {
 {{if .Planen}}<p><a href="/sprint/">Sprint planen</a></p>{{end}}
 {{if .View}}
 <div id="sprint-seite" data-name="{{.View.Name}}">
-{{if .Pilot}}
+{{if and .Pilot .View.Running}}
+<header class="pilot-header running-header">
+  <div>
+    <p class="pilot-eyebrow">SPRINT / LÄUFT</p>
+    <h1>{{.View.Name}}</h1>
+    <p class="pilot-subtitle">{{if .View.Started}}Gestartet {{.StartedRelative}} · {{end}}<span class="running-subtitle-desktop">{{len .Rows}} {{if eq (len .Rows) 1}}Aufgabe{{else}}Aufgaben{{end}} · {{if .View.BudgetSet}}Budget {{printf "%.2f" .View.Budget}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}kein Budget{{end}}</span><span class="running-subtitle-mobile">{{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}Kosten unbekannt{{end}}{{if .View.BudgetSet}} von {{printf "%.2f" .View.Budget}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{end}}</span></p>
+  </div>
+  <span id="sprint-live-status" class="live-status neutral" role="status" aria-live="polite">Live wird verbunden …</span>
+</header>
+<section class="running-card" aria-label="Laufender Sprint">
+  <div class="running-progress" role="progressbar" aria-label="Sprintfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Progress}}">
+    <span style="width: {{.Progress}}%"></span>
+  </div>
+  <div class="running-summary">
+    <span class="status-badge info running-state"><span class="status-dot" aria-hidden="true"></span>läuft{{if .View.Started}} seit {{.RunningSince}}{{end}}</span>
+    <div class="running-metrics">
+      <div class="metric-card"><span>Kosten</span><strong>{{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}unbekannt{{end}}</strong></div>
+      <div class="metric-card"><span>Fortschritt</span><strong>{{.Done}} / {{len .Rows}}</strong></div>
+      <div class="metric-card"><span>Läufe</span><strong>{{.Runs}}</strong></div>
+    </div>
+  </div>
+  <div class="running-actions">
+    <button type="button" class="running-close" onclick="aktion('close')">Sprint schließen</button>
+    <button type="button" class="button secondary" onclick="aktion('stop')">Anhalten</button>
+  </div>
+  <hr class="planning-divider running-divider">
+  <div class="planning-list-header running-list-header">
+    <h2>Aufgaben · {{len .Rows}}</h2>
+    <span>Live aus dem Event-Log</span>
+  </div>
+  {{if .Rows}}
+  <div class="running-task-list">
+    {{range .Rows}}
+    <article class="running-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
+      <span class="running-status {{.Tone}}"><span class="status-dot" aria-hidden="true"></span>{{.Status}}</span>
+      <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
+      <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
+      <div class="running-task-meta">
+        <span class="task-state">{{.State}}</span>
+        <span class="task-runs">{{.Runs}} {{if eq .Runs 1}}Lauf{{else}}Läufe{{end}}</span>
+        <span class="task-cost">{{if .CostKnown}}{{printf "%.2f" .Cost}}{{if $.View.Currency}} {{$.View.Currency}}{{end}}{{else}}—{{end}}</span>
+      </div>
+      {{if eq .Status "zurückgestellt"}}
+      <div class="running-task-actions"><button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button></div>
+      {{end}}
+    </article>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="hint">Keine Aufgaben in diesem Sprint.</p>
+  {{end}}
+  <p class="running-log-hint"><span class="status-dot success" aria-hidden="true"></span>Aktualisiert über das Event-Log</p>
+</section>
+<script>
+(function() {
+  if (window.sprintLiveStatusBound) return;
+  window.sprintLiveStatusBound = true;
+  function zeige(text, tone) {
+    const el = document.getElementById('sprint-live-status');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'live-status ' + tone;
+  }
+  document.addEventListener('htmx:sseOpen', function(e) {
+    if (!e.target || e.target.id !== 'live') return;
+    window.sprintLiveSource = e.detail && e.detail.source;
+    zeige('Live verbunden', 'success');
+  });
+  document.addEventListener('htmx:sseError', function(e) {
+    if (!e.target || e.target.id !== 'live') return;
+    window.sprintLiveSource = e.detail && e.detail.source;
+    zeige('Live getrennt', 'danger');
+  });
+  document.addEventListener('htmx:sseClose', function(e) {
+    if (!e.target || e.target.id !== 'live') return;
+    zeige('Live pausiert', 'neutral');
+  });
+  document.addEventListener('htmx:afterSwap', function(e) {
+    if (!e.target || e.target.id !== 'inhalt') return;
+    const source = window.sprintLiveSource;
+    if (!source) return;
+    if (source.readyState === EventSource.OPEN) zeige('Live verbunden', 'success');
+    else if (source.readyState === EventSource.CONNECTING) zeige('Live wird verbunden …', 'neutral');
+    else zeige('Live pausiert', 'neutral');
+  });
+})();
+</script>
+{{else if .Pilot}}
 <header class="pilot-header">
   <div>
     <p class="pilot-eyebrow">SPRINT / PLANUNG</p>
@@ -183,7 +270,9 @@ async function anlegen(e) {
 {{end}}
 </div>
 <script>
-const NAME = document.getElementById('sprint-seite').dataset.name;
+// htmx wertet dieses Skript bei jedem SSE-Swap erneut aus. var darf im
+// Gegensatz zu const dabei erneut deklariert werden.
+var NAME = document.getElementById('sprint-seite').dataset.name;
 async function aktion(verb, extra) {
   done(await post('/api/sprint/' + verb, Object.assign({name: NAME}, extra || {})));
 }
