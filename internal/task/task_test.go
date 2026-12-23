@@ -171,3 +171,28 @@ func TestFind(t *testing.T) {
 		t.Fatal("unbekannte ID wurde gefunden")
 	}
 }
+
+func TestAufgabeKenntModellUndRetries(t *testing.T) {
+	tk, err := Load(writeTask(t, "---\nid: 1\nstate: doing\nschema: 1\nmodel: m-aufgabe\nretries: 2\n---\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tk.Model != "m-aufgabe" || tk.Retries == nil || *tk.Retries != 2 || tk.Schema != 1 {
+		t.Fatalf("%+v", tk)
+	}
+	if err := tk.Save(); err != nil {
+		t.Fatal(err)
+	}
+	back, err := Load(tk.Path)
+	if err != nil || back.Model != "m-aufgabe" || *back.Retries != 2 {
+		t.Fatal(back, err)
+	}
+	o, err := Load(writeTask(t, "---\nid: 2\nstate: doing\nschema: 1\n---\n"))
+	if err != nil || o.Model != "" || o.Retries != nil || o.Schema != 1 {
+		t.Fatal(o, err)
+	}
+	if _, err := Load(writeTask(t, "---\nid: 3\nstate: doing\nschema: 1\nretries: 0\n---\n")); err == nil ||
+		!strings.Contains(err.Error(), "retries muss mindestens 1 sein") {
+		t.Fatal(err)
+	}
+}

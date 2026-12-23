@@ -85,6 +85,11 @@ type Command struct {
 	// lassen.
 	NeedsStdin bool
 
+	// CLIOnly markiert Kommandos, die bewusst nicht über HTTP ausgeführt
+	// werden dürfen. Ihre Route bleibt zur Registry-Parität bestehen, dispatch
+	// weist sie aber ab, bevor der Effekt läuft.
+	CLIOnly bool
+
 	Effect func(*Ctx, Args) (any, error)
 
 	// Human rendert das Ergebnis für Menschen. §5.2: stdout = Daten,

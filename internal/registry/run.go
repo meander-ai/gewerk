@@ -14,7 +14,12 @@ import (
 )
 
 func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
-	id, roleName := a.Str("task"), a.Str("role")
+	return runOne(c, a.Str("task"), a.Str("role"), "")
+}
+
+// runOne führt einen Lauf aus. sprintName ist leer, wenn ein Mensch den Lauf
+// von Hand startet; die Sprint-Schleife nennt ihren Sprint (ADR 0028).
+func runOne(c *Ctx, id, roleName, sprintName string) (*engine.RunResult, error) {
 	cfg := c.Project.Config
 
 	role, ok := cfg.Roles[roleName]
@@ -42,7 +47,7 @@ func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
 		return nil, err
 	}
 	allowed := cfg.AllowedNext(b.State)
-	mc, err := cfg.ModelFor(roleName, b.State)
+	mc, err := cfg.ModelFor(roleName, b.State, b.Task.Model)
 	if err != nil {
 		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error(),
 			Hint: "`model` an Gewerk, Spalte oder Rolle eindeutig setzen (ADR 0026)"}
@@ -57,6 +62,7 @@ func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
 			Artifacts:   requiredArtifacts(c, id, b.State, roleName, allowed),
 			Commands:    role.Commands,
 			Model:       mc.Model,
+			Sprint:      sprintName,
 		},
 		c.Actor,
 	)

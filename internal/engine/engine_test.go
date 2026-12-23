@@ -9,11 +9,25 @@ import (
 	"time"
 
 	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/scaffold"
 	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // setup legt ein Projekt an. cfg ersetzt die Standardconfig, wenn gesetzt.
+func TestCurrentRunMoveNormalisiertRunID(t *testing.T) {
+	t.Setenv("GEWERK_RUN", "run-abc")
+	run, rel := currentRunMove()
+	if run != "abc" || len(rel) != 1 || rel[0].Object != "run-abc" || rel[0].Qualifier != "run" {
+		t.Fatalf("Run-Zuordnung = %q, %+v", run, rel)
+	}
+	t.Setenv("GEWERK_RUN", "")
+	run, rel = currentRunMove()
+	if run != "" || rel != nil {
+		t.Fatalf("menschlicher Move hat Run-Zuordnung: %q, %+v", run, rel)
+	}
+}
+
 func setup(t *testing.T, cfg string) *Project {
 	t.Helper()
 	root := t.TempDir()
@@ -349,5 +363,57 @@ func TestGateFehlerOhneAusweg(t *testing.T) {
 	}
 	if e.Hint == "" {
 		t.Fatal("ohne allowed_next muss wenigstens der Hint tragen")
+	}
+}
+
+// TestCommitValidiertZustandUnterSperre sichert den Read-Check-Write in
+// commit: prepare las den Zustand vor den Gates; ein paralleler Zug darf ihn
+// zwischenzeitlich verändert haben. Das commit mit veralteter Vorbereitung
+// muss scheitern, statt ein zweites task_moved von derselben Spalte zu
+// schreiben.
+func TestCommitValidiertZustandUnterSperre(t *testing.T) {
+	p := setup(t, `{
+      "version": 1,
+      "board": {"states": ["backlog", "doing", "done"]},
+      "transitions": [
+        {"from": "backlog", "to": "doing", "assign": "dev"},
+        {"from": "doing", "to": "done"}
+      ]}`)
+	if _, err := p.Create("1", "Race", Human()); err != nil {
+		t.Fatal(err)
+	}
+	// prepare liest den Zustand backlog.
+	s, err := p.prepare("1", Human())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Ein paralleler Zug bewegt die Aufgabe zwischen prepare und commit.
+	if _, err := p.Move("1", "doing", "", Human()); err != nil {
+		t.Fatal(err)
+	}
+	tr, ok := p.Config.Transition("backlog", "doing")
+	if !ok {
+		t.Fatal("Kante backlog->doing fehlt")
+	}
+	_, err = p.commit(s, tr, "", Human(), nil, nil)
+	if err == nil {
+		t.Fatal("commit mit veraltetem Zustand wurde zugelassen")
+	}
+	if c := code(t, err); c != CodeStateChanged {
+		t.Fatalf("Code = %s, erwartet %s", c, CodeStateChanged)
+	}
+	// Das Log darf nur den einen echten Zug tragen.
+	evs, err := p.Events.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := 0
+	for _, e := range evs {
+		if e.Type == event.TypeTaskMoved {
+			moved++
+		}
+	}
+	if moved != 1 {
+		t.Fatalf("%d task_moved-Events, erwartet 1", moved)
 	}
 }

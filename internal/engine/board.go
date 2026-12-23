@@ -19,6 +19,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/projectlock"
 	"github.com/meander-ai/gewerk/internal/task"
 )
 
@@ -202,7 +203,38 @@ func (p *Project) relocate(t *projection.Task, from, to string, actor Actor) err
 		"from": from, "to": to, "actor": actor.Name, "source": event.SourceBoardEdit,
 		"note": fmt.Sprintf("Spalte %q entfernt", from),
 	}
-	if _, err := p.Events.Append(event.TypeTaskMoved, attrs, relFor(t.ID, actor)); err != nil {
+	run, runRel := currentRunMove()
+	if run != "" {
+		attrs["run"] = run
+	}
+	rel := relFor(t.ID, actor)
+	rel = append(rel, runRel...)
+	err := func() error {
+		unlock, lockErr := projectlock.LockState(p.Root)
+		if lockErr != nil {
+			return lockErr
+		}
+		defer unlock()
+		// Read-Check-Write unter der Sperre: der Resident-Stand kam aus
+		// RemoveState vor der Sperre. Ein paralleler Zug oder eine parallele
+		// Spaltenänderung kann die Aufgabe bereits aus `from` heraus bewegt
+		// haben; ohne diese Prüfung stünde ein veraltetes task_moved im Log.
+		board, boardErr := p.Board()
+		if boardErr != nil {
+			return boardErr
+		}
+		cur, ok := board.Task(t.ID)
+		if !ok || cur.State != from {
+			return &Error{
+				Code:    CodeStateChanged,
+				Message: fmt.Sprintf("task %s steht nicht mehr in %q", t.ID, from),
+				Hint:    "die Spaltenänderung erneut anstoßen",
+			}
+		}
+		_, appendErr := p.Events.Append(event.TypeTaskMoved, attrs, rel)
+		return appendErr
+	}()
+	if err != nil {
 		return err
 	}
 	f, err := task.Find(p.TasksDir(), t.ID)

@@ -73,6 +73,21 @@ const (
 	// das Log unbrauchbar, und die interessante Kennzahl ist ohnehin, wer
 	// wiederholt versucht, was er nicht darf.
 	TypeToolDenied = "tool_denied"
+
+	// Sprints. Die Datei hält den Plan, das Log hält, was geschah.
+	// attrs: retries, parallel; Relation sprint-<name> als subject.
+	// Das Budget bleibt in der Sprint-Datei; keine Geldbeträge ins Log.
+	TypeSprintStarted = "sprint_started"
+	// attrs: reason (fertig|nichts_lauffaehig|angehalten|kostenlimit|budget_nicht_pruefbar|fehler).
+	TypeSprintFinished = "sprint_finished"
+	// attrs: task, role, run, outcome (fortschritt|wartet|gescheitert|kein_fortschritt),
+	// from, to; Relationen sprint, task als subject, run.
+	TypeSprintAttempt = "sprint_attempt"
+	// attrs: sprint, attempts; Relationen task als subject, sprint.
+	TypeTaskDeferred = "task_deferred"
+	// attrs: sprint, reason (retry|zug|geschlossen); Relationen task als subject, sprint.
+	TypeTaskUndeferred = "task_undeferred"
+	TypeSprintClosed   = "sprint_closed"
 )
 
 // Werte des Attributs `source`. Es sagt, woher ein Ereignis stammt — nicht als
@@ -98,6 +113,9 @@ func TaskObj(id string) string { return "task-" + id }
 func RoleObj(id string) string { return "role-" + id }
 func GateObj(id string) string { return "gate-" + id }
 func RunObj(id string) string  { return "run-" + id }
+
+// SprintObj benennt einen Sprint im Log.
+func SprintObj(name string) string { return "sprint-" + name }
 
 // Store ist ein Log unterhalb von dir (typisch `.gewerk/events`).
 type Store struct {

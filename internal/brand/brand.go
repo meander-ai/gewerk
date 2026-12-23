@@ -13,3 +13,7 @@ const Dir = "." + Name
 
 // EnvRoot überschreibt die Wurzelsuche, vor allem für Tests.
 const EnvRoot = "GEWERK_ROOT"
+
+// EnvSprint nennt den Sprint, zu dem ein Lauf gehört. Die Schleife setzt sie
+// dem Runner; ein Richterlauf, den der Agent auslöst, erbt sie (ADR 0028).
+const EnvSprint = "GEWERK_SPRINT"

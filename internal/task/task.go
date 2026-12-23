@@ -42,8 +42,14 @@ type Task struct {
 	Grant []string `yaml:"grant,omitempty"`
 	// Tools verengt, womit an dieser einen Aufgabe gearbeitet wird — die
 	// unterste Ebene der Werkzeug-Kaskade (ADR 0018).
-	Tools  []string `yaml:"tools,omitempty"`
-	Schema int      `yaml:"schema"`
+	Tools []string `yaml:"tools,omitempty"`
+	// Model ist das vorgesehene Modell für diese eine Aufgabe — die unterste
+	// Ebene der Kaskade; sie gewinnt vor allem (ADR 0026).
+	Model string `yaml:"model,omitempty"`
+	// Retries ist die Zahl der Versuche für diese Aufgabe in einem Sprint-Lauf.
+	// Nil heißt: die Aufgabe sagt nichts.
+	Retries *int `yaml:"retries,omitempty"`
+	Schema  int  `yaml:"schema"`
 
 	// Meta gehört dem Nutzer. Das Framework liest hier nichts und schreibt
 	// hier nichts — es reicht den Block unverändert durch.
@@ -79,6 +85,9 @@ func (t *Task) UnmarshalYAML(node *yaml.Node) error {
 			"unbekannte Systemfelder im Frontmatter: %s\n"+
 				"Das Frontmatter-Schema gehört dem Framework. Eigene Felder gehören unter `meta:`",
 			strings.Join(unknown, ", "))
+	}
+	if t.Retries != nil && *t.Retries < 1 {
+		return fmt.Errorf("retries muss mindestens 1 sein (ist %d)", *t.Retries)
 	}
 	return nil
 }

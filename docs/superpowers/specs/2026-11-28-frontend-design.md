@@ -134,10 +134,11 @@ Ansatz gleich.
   - Eine Aufgabe wird nach **n gescheiterten Versuchen in Folge** zurückgestellt
     und als Problem gemeldet; die übrigen laufen weiter. Fortschritt setzt den
     Zähler zurück.
-  - **Zurückgestellt** *(unsere Wahl)* gilt nur innerhalb dieses Sprints. Jede
-    menschliche Handlung an der Aufgabe (Zug, Bearbeiten) hebt es auf und setzt
-    den Zähler zurück; außerdem gibt es ein Kommando zum Aufheben. Ein neuer
-    Sprint beginnt mit frischem Zähler.
+  - **Zurückgestellt** *(unsere Wahl)* gilt nur innerhalb dieses Sprints. Jeder
+    menschliche Zug an der Aufgabe hebt es auf und setzt den Zähler zurück;
+    Prosa-Bearbeitungen ohne `task_moved` sind nicht Teil dieses Log-Vertrags.
+    Außerdem gibt es ein Kommando zum Aufheben. Ein neuer Sprint beginnt mit
+    frischem Zähler.
   - Ein **optionales Kostenlimit** verhindert den nächsten Lauf, bricht aber
     keinen laufenden ab (wie das Richter-Budget, ADR 0024).
   - Der Sprint endet, wenn keine Aufgabe mehr lauffähig ist.

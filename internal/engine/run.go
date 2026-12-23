@@ -9,9 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/projectlock"
 	"github.com/meander-ai/gewerk/internal/runner"
 	"github.com/meander-ai/gewerk/internal/usage"
 	"github.com/meander-ai/gewerk/internal/worktree"
@@ -48,6 +50,14 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 		req.Run = mintRunID(req.Task, req.Role, p.now())
 	}
 	req.Root = p.Root
+	// Ein Richterlauf entsteht im `task advance` des Agenten, nicht in der
+	// Schleife. Er erbt den Sprint aus der Umgebung, die die Schleife dem
+	// Agenten gesetzt hat, und gibt ihn an seinen eigenen Runner weiter
+	// (ADR 0028, R-F). Nur Richter erben sie: Ein manueller Lauf in einer
+	// Shell mit gesetzter Variable darf nicht versehentlich zum Sprint zählen.
+	if req.Sprint == "" && req.Kind == runner.KindJudge {
+		req.Sprint = os.Getenv(brand.EnvSprint)
+	}
 	// Ebenso den Arbeitsbereich: ein Richter beurteilt den Stand, in dem
 	// gearbeitet wurde — unter Isolation der Worktree, nicht die Wurzel.
 	if req.Workspace == "" {
@@ -135,7 +145,47 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 		// Das Budget eines judge-Gates rechnet über genau diese Läufe.
 		startAttrs["gate"] = req.Gate
 	}
-	if _, err := p.Events.Append(event.TypeRunStarted, startAttrs, runRel); err != nil {
+	if req.Sprint != "" {
+		// Daran hängt die Kostenzuordnung des Sprints.
+		startAttrs["sprint"] = req.Sprint
+	}
+	// Schleifenläufe (Sprint gesetzt, kein Richterlauf): Auswahl und Start
+	// müssen atomar sein. Unter der Zustands-Sperre wird nachgeprüft, ob die
+	// Aufgabe noch in req.State steht und req.Role dort noch die arbeitetende
+	// Rolle ist (WorkingRole schließt RoleActsIn und den Fanout-Stand
+	// !delivered ein); erst dann wird run_started geschrieben. Ein zwischen
+	// Auswahl und Start veralteter Job wird so verworfen, statt mit falscher
+	// Rolle zu laufen. Manuelle und Richterläufe bleiben ausgenommen.
+	if req.Sprint != "" && req.Kind == "" {
+		err := func() error {
+			unlock, lockErr := projectlock.LockState(p.Root)
+			if lockErr != nil {
+				return lockErr
+			}
+			defer unlock()
+			board, boardErr := p.Board()
+			if boardErr != nil {
+				return boardErr
+			}
+			t, ok := board.Task(req.Task)
+			if !ok || t.State != req.State {
+				return &Error{Code: CodeStateChanged,
+					Message: fmt.Sprintf("task %s steht nicht mehr in %q", req.Task, req.State),
+					Hint:    "die Sprint-Schleife wählt den Lauf neu aus"}
+			}
+			role, ok := WorkingRole(p, req.Task, t.State)
+			if !ok || role != req.Role {
+				return &Error{Code: CodeStateChanged,
+					Message: fmt.Sprintf("rolle %q ist nicht mehr die arbeitetende Rolle in %q", req.Role, t.State),
+					Hint:    "die Sprint-Schleife wählt die Rolle neu aus"}
+			}
+			_, appendErr := p.Events.Append(event.TypeRunStarted, startAttrs, runRel)
+			return appendErr
+		}()
+		if err != nil {
+			return nil, err
+		}
+	} else if _, err := p.Events.Append(event.TypeRunStarted, startAttrs, runRel); err != nil {
 		return nil, err
 	}
 

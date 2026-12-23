@@ -54,6 +54,10 @@ type Config struct {
 	// (ADR 0018).
 	Toolsets map[string]Toolset `json:"toolsets,omitempty"`
 
+	// Sprint sind die Vorgaben für Sprint-Läufe auf Projektebene (ADR 0026).
+	// omitzero, damit ein leerer Abschnitt beim Zurückschreiben nicht auftaucht.
+	Sprint SprintDefaults `json:"sprint,omitzero"`
+
 	// Ob `start` und `end` in der Datei standen. Gebraucht beim
 	// Zurückschreiben (siehe write.go): eine Angabe, die der Nutzer
 	// weggelassen hat, soll nicht plötzlich in seiner Datei auftauchen,
@@ -499,6 +503,9 @@ func (c *Config) normalizeAndValidate() error {
 	if len(dangling) > 0 {
 		sort.Strings(dangling)
 		return fmt.Errorf("board unvollständig:\n  - %s", strings.Join(dangling, "\n  - "))
+	}
+	if err := c.validateSprint(); err != nil {
+		return err
 	}
 	return c.validateRoles()
 }

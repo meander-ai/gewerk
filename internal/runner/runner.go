@@ -23,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/proc"
 	"github.com/meander-ai/gewerk/internal/usage"
 )
@@ -91,6 +92,10 @@ type Request struct {
 	Kind string `json:"kind,omitempty"`
 	// Gate nennt bei einem Richterlauf das Gate, für das er urteilt.
 	Gate string `json:"gate,omitempty"`
+	// Sprint nennt den Sprint, für den die Schleife diesen Lauf startet. Er
+	// geht als GEWERK_SPRINT an den Runner, damit ein Richterlauf, den der
+	// Agent auslöst, ihn erbt (ADR 0028).
+	Sprint string `json:"sprint,omitempty"`
 	// Accept und Reject sind bei einem Richterlauf die Worte aus der Config,
 	// an denen das Gate sein Urteil erkennt. Der Adapter muss sie dem Modell
 	// wörtlich nennen — geraten trifft es sie nicht.
@@ -152,6 +157,7 @@ func Run(s Spec, req Request) (*Result, error) {
 			"GEWERK_KIND":              req.Kind,
 			"GEWERK_JUDGE_ACCEPT":      req.Accept,
 			"GEWERK_JUDGE_REJECT":      req.Reject,
+			brand.EnvSprint:            req.Sprint,
 		},
 		Timeout: timeout,
 	})

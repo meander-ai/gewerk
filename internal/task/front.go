@@ -50,7 +50,7 @@ var keyLine = regexp.MustCompile(`^([A-Za-z_$][A-Za-z0-9_$.-]*):(\s.*)?$`)
 // Eine Quelle für beides, weil sonst `UnmarshalYAML` ein Feld ablehnte, das
 // `task import` für ein Systemfeld hält — oder umgekehrt eines unter `meta:`
 // schöbe, das der Vertrag selbst führt.
-var Canonical = []string{"id", "title", "state", "kb", "grant", "tools", "schema", "meta"}
+var Canonical = []string{"id", "title", "state", "kb", "grant", "tools", "model", "retries", "schema", "meta"}
 
 // IsSystemField sagt, ob ein Feld der obersten Ebene dem Framework gehört.
 func IsSystemField(key string) bool { return index(Canonical, key) >= 0 }

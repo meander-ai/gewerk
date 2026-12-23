@@ -183,6 +183,14 @@ func TestStdinKommandoWirdAbgewiesen(t *testing.T) {
 }
 
 // TestNurPost: lesende Anfragen dürfen nichts auslösen.
+func TestCliOnlyKommandoWirdAbgewiesen(t *testing.T) {
+	s, _ := server(t)
+	code, env := post(t, s, Route("sprint.run"), map[string]any{"name": "s1"})
+	if code == http.StatusOK || env.Error == nil || env.Error.Code != "CLI_ONLY" {
+		t.Fatalf("CLI-only-Kommando über HTTP: Status %d, Fehler %+v", code, env.Error)
+	}
+}
+
 func TestNurPost(t *testing.T) {
 	s, _ := server(t)
 	resp, err := http.Get(s.URL + Route("task.create"))
