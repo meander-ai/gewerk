@@ -1500,3 +1500,16 @@ func TestOffenerLaufHeisstUeberallOffen(t *testing.T) {
 		}
 	}
 }
+
+// TestProblemVerweistAufSprint sichert die Sprint-Verweise von Task 5:
+// deferred führt zur Sprint-Aufgabe, budget_limit zum Sprint.
+func TestProblemVerweistAufSprint(t *testing.T) {
+	deferred := registry.Problem{Kind: registry.ProblemDeferred, Task: "1", Sprint: "s1"}
+	if got := problemLink(deferred); got != "/sprint/s1#aufgabe-1" {
+		t.Errorf("deferred: %s", got)
+	}
+	budget := registry.Problem{Kind: registry.ProblemBudgetLimit, Sprint: "s1"}
+	if got := problemLink(budget); got != "/sprint/s1" {
+		t.Errorf("budget_limit: %s", got)
+	}
+}

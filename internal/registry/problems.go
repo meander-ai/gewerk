@@ -6,13 +6,17 @@ import (
 	"strings"
 
 	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/pricing"
 	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/sprint"
 )
 
 // Arten von Problemen. Die Zahl dahinter ist die Schwere: je kleiner, desto
 // eher sollte ein Mensch hinsehen.
 const (
+	ProblemDeferred      = "deferred"       // Schwere 1
 	ProblemRunFailed     = "run_failed"     // Schwere 2
+	ProblemBudgetLimit   = "budget_limit"   // Schwere 3
 	ProblemGateRejected  = "gate_rejected"  // Schwere 4
 	ProblemToolDenied    = "tool_denied"    // Schwere 5
 	ProblemModelMismatch = "model_mismatch" // Schwere 6
@@ -22,7 +26,9 @@ const (
 
 // Severity-Werte der Arten, an einer Stelle.
 const (
+	severityDeferred      = 1
 	severityRunFailed     = 2
+	severityBudgetLimit   = 3
 	severityGateRejected  = 4
 	severityToolDenied    = 5
 	severityModelMismatch = 6
@@ -35,6 +41,7 @@ type Problem struct {
 	Kind     string `json:"kind"`
 	Severity int    `json:"severity"`
 	Task     string `json:"task,omitempty"`
+	Sprint   string `json:"sprint,omitempty"`
 	Run      string `json:"run,omitempty"`
 	Role     string `json:"role,omitempty"`
 	State    string `json:"state,omitempty"`
@@ -47,6 +54,20 @@ type Problem struct {
 // ProblemsView ist die Antwort von `problems`.
 type ProblemsView struct {
 	Problems []Problem `json:"problems"` // nie nil
+}
+
+// sprintNameOf liest den Sprint eines Ereignisses: Zurückstellungen tragen
+// ihn als Attribut, die Sprint-Ereignisse als Relation.
+func sprintNameOf(e event.Event) string {
+	if s := attrStr(e, "sprint"); s != "" {
+		return s
+	}
+	for _, r := range e.Rel {
+		if name, ok := strings.CutPrefix(r.Object, "sprint-"); ok {
+			return name
+		}
+	}
+	return ""
 }
 
 // problemRun sammelt, was das Log über einen Lauf sagt.
@@ -184,6 +205,79 @@ func problems(c *Ctx) (*ProblemsView, error) {
 		out = append(out, *p)
 	}
 
+	// Zurückstellungen (Schwere 1): offen, solange deferred() gilt (R-C) —
+	// ein menschlicher Zug, sprint retry oder das Schließen des Sprints
+	// beenden sie. Kandidaten kommen aus den task_deferred-Ereignissen;
+	// der Zeitstempel der letzten Zurückstellung steht im Problem.
+	type deferKey struct{ sprint, task string }
+	candidates := map[deferKey]string{}
+	for _, e := range evs {
+		if e.Type == event.TypeTaskDeferred {
+			if s := sprintNameOf(e); s != "" {
+				if id := taskOf(e); id != "" {
+					candidates[deferKey{s, id}] = e.Time
+				}
+			}
+		}
+	}
+	for k, at := range candidates {
+		if !deferred(evs, k.sprint, k.task) {
+			continue
+		}
+		n := attemptsInRow(evs, k.sprint, k.task)
+		out = append(out, Problem{Kind: ProblemDeferred, Severity: severityDeferred,
+			Task: k.task, Sprint: k.sprint, At: at, Count: 1,
+			Summary: fmt.Sprintf("zurückgestellt nach %s im Sprint %s",
+				zahlwort(n, "einem Versuch", "%d Versuchen"), k.sprint)})
+	}
+
+	// Kostenlimit (Schwere 3): offen, wenn der letzte Abschluss des Sprints
+	// das Limit meldet und danach kein sprint_started und kein sprint_closed
+	// folgte. Ein Neustart oder Close nimmt das Problem aus der Liste.
+	type finishState struct {
+		reason string
+		at     string
+		open   bool
+	}
+	finishes := map[string]*finishState{}
+	for _, e := range evs {
+		name := sprintNameOf(e)
+		if name == "" {
+			continue
+		}
+		switch e.Type {
+		case event.TypeSprintStarted, event.TypeSprintClosed:
+			if f := finishes[name]; f != nil {
+				f.open = false
+			}
+		case event.TypeSprintFinished:
+			finishes[name] = &finishState{reason: attrStr(e, "reason"), at: e.Time, open: true}
+		}
+	}
+	if len(finishes) > 0 {
+		// Kaputte Preise verdecken die Probleme nicht: Kosten bleiben dann
+		// unbekannt und die Summary ohne Zahlen.
+		table, _ := pricing.Load(c.Root)
+		for name, f := range finishes {
+			if !f.open || (f.reason != reasonBudget && f.reason != reasonBudgetUnknown) {
+				continue
+			}
+			p := Problem{Kind: ProblemBudgetLimit, Severity: severityBudgetLimit,
+				Sprint: name, At: f.at, Count: 1, Summary: "Kostenlimit nicht prüfbar"}
+			if f.reason == reasonBudget {
+				p.Summary = "Kostenlimit erreicht"
+				if s, err := sprint.Load(c.Root, name); err == nil {
+					budget, set := c.Project.Config.BudgetFor(s.Budget)
+					spent, known := sprintSpent(evs, name, table)
+					if set && known {
+						p.Summary = fmt.Sprintf("Kostenlimit erreicht: %g von %g", spent, budget)
+					}
+				}
+			}
+			out = append(out, p)
+		}
+	}
+
 	// Modellabweichung: je Lauf mit vorgesehenem Modell.
 	for _, run := range runOrder {
 		r := runs[run]
@@ -244,6 +338,8 @@ func problems(c *Ctx) (*ProblemsView, error) {
 			return a.At > b.At
 		case a.Task != b.Task:
 			return a.Task < b.Task
+		case a.Sprint != b.Sprint:
+			return a.Sprint < b.Sprint
 		case a.Run != b.Run:
 			return a.Run < b.Run
 		case a.Role != b.Role:

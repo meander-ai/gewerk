@@ -28,11 +28,16 @@ type problemeData struct {
 
 // problemLink sagt, wohin ein Problem führt.
 //
-// Die Registry kennt keine URLs; die Verweise entstehen hier. Aufgabe mit
-// Lauf führt in die Laufansicht, Aufgabe ohne Lauf zur Aufgabe, ein
-// Modellkonflikt (keine Aufgabe) zur Einstellung des Agenten.
+// Die Registry kennt keine URLs; die Verweise entstehen hier. Sprint-Probleme
+// führen in den Sprint (Task 6 legt die Seiten an), Aufgabe mit Lauf in die
+// Laufansicht, Aufgabe ohne Lauf zur Aufgabe, ein Modellkonflikt (keine
+// Aufgabe) zur Einstellung des Agenten.
 func problemLink(p registry.Problem) string {
 	switch {
+	case p.Kind == registry.ProblemDeferred && p.Sprint != "":
+		return "/sprint/" + url.PathEscape(p.Sprint) + "#aufgabe-" + url.PathEscape(p.Task)
+	case p.Kind == registry.ProblemBudgetLimit && p.Sprint != "":
+		return "/sprint/" + url.PathEscape(p.Sprint)
 	case p.Task != "" && p.Run != "":
 		return "/aufgabe/" + url.PathEscape(p.Task) + "?lauf=" + url.QueryEscape(p.Run)
 	case p.Task != "":
@@ -46,6 +51,10 @@ func problemLink(p registry.Problem) string {
 // problemSymbol ist das Zeichen der Karte nach Art.
 func problemSymbol(kind string) string {
 	switch kind {
+	case registry.ProblemDeferred:
+		return "⏸"
+	case registry.ProblemBudgetLimit:
+		return "€"
 	case registry.ProblemRunFailed:
 		return "✕"
 	case registry.ProblemGateRejected:

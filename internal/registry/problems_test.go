@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -306,5 +307,180 @@ func TestRunListTrotzKaputterPreistabelle(t *testing.T) {
 	rs := listOf(t, kaputtePreise(t), Args{})
 	if len(rs) != 1 || rs[0].Run != "f1" || rs[0].Status != "gescheitert" {
 		t.Fatalf("%+v", rs)
+	}
+}
+
+// === Task 5: Probleme 1 und 3 ===
+
+// sprintDeferred schreibt die Events, die eine Zurückstellung auslösen,
+// so wie die Schleife sie schreiben würde.
+func sprintDeferred(t *testing.T, c *Ctx, sprintName, id string, attempts int) {
+	t.Helper()
+	for i := 0; i < attempts; i++ {
+		appendAttempt(t, c, sprintName, id, "gescheitert", "backlog", "backlog")
+	}
+	_, err := c.Project.Events.Append(event.TypeTaskDeferred,
+		map[string]any{"sprint": sprintName, "attempts": attempts},
+		[]event.Rel{{Object: event.TaskObj(id), Qualifier: "subject"},
+			{Object: event.SprintObj(sprintName), Qualifier: "sprint"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// sprintFinished schreibt sprint_started und sprint_finished mit Grund,
+// wie die Schleife sie schreiben würde.
+func sprintFinished(t *testing.T, c *Ctx, sprintName, reason string) {
+	t.Helper()
+	rel := []event.Rel{{Object: event.SprintObj(sprintName), Qualifier: "subject"}}
+	if _, err := c.Project.Events.Append(event.TypeSprintStarted, nil, rel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Project.Events.Append(event.TypeSprintFinished,
+		map[string]any{"reason": reason}, rel); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestProblemZurueckgestellt(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	sprintDeferred(t, c, "s1", "1", 2)
+	ps := problemsOf(t, c)
+	if len(ps) != 1 {
+		t.Fatalf("%+v", ps)
+	}
+	p := ps[0]
+	if p.Kind != ProblemDeferred || p.Severity != 1 || p.Task != "1" || p.Sprint != "s1" {
+		t.Fatalf("%+v", p)
+	}
+	if !strings.Contains(p.Summary, "2 Versuchen") || !strings.Contains(p.Summary, "s1") {
+		t.Fatalf("Summary = %q", p.Summary)
+	}
+}
+
+func TestProblemZurueckgestelltEndetMitRetry(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, nil)
+	sprintDeferred(t, c, "s1", "1", 2)
+	if len(problemsOf(t, c)) != 1 {
+		t.Fatal("Zurückstellung fehlt")
+	}
+	mustDo(t, c, "sprint.retry", Args{"name": "s1", "task": "1"})
+	if ps := problemsOf(t, c); len(ps) != 0 {
+		t.Fatalf("%+v", ps)
+	}
+}
+
+func TestProblemKostenlimit(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"budget": "1.0"})
+	writePricing(t, c)
+	// Ein Lauf des Sprints mit 2 EUR, danach das Limit.
+	rel := []event.Rel{
+		{Object: event.RunObj("k1"), Qualifier: "subject"},
+		{Object: event.TaskObj("1"), Qualifier: "works_on"},
+		{Object: event.RoleObj("dev"), Qualifier: "acting_as"},
+	}
+	if _, err := c.Project.Events.Append(event.TypeRunStarted,
+		map[string]any{"role": "dev", "state": "backlog", "sprint": "s1", "actor": "human"}, rel); err != nil {
+		t.Fatal(err)
+	}
+	llmRequest(t, c, "k1", "1", "m-teuer", 2_000_000) // 2 EUR
+	sprintFinished(t, c, "s1", "kostenlimit")
+	ps := problemsOf(t, c)
+	if len(ps) != 1 {
+		t.Fatalf("%+v", ps)
+	}
+	p := ps[0]
+	if p.Kind != ProblemBudgetLimit || p.Severity != 3 || p.Sprint != "s1" || p.Task != "" {
+		t.Fatalf("%+v", p)
+	}
+	if p.Summary != "Kostenlimit erreicht: 2 von 1" {
+		t.Fatalf("Summary = %q", p.Summary)
+	}
+	// Nicht prüfbar hat einen eigenen Text.
+	c2 := loopCtx(t, loopCfg, 1, Args{"budget": "1.0"})
+	sprintFinished(t, c2, "s1", "budget_nicht_pruefbar")
+	ps = problemsOf(t, c2)
+	if len(ps) != 1 || ps[0].Summary != "Kostenlimit nicht prüfbar" {
+		t.Fatalf("%+v", ps)
+	}
+}
+
+func TestProblemKostenlimitEndetMitNeustart(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"budget": "1.0"})
+	writePricing(t, c)
+	sprintFinished(t, c, "s1", "kostenlimit")
+	if len(problemsOf(t, c)) != 1 {
+		t.Fatal("Kostenlimit-Problem fehlt")
+	}
+	// Ein Neustart nach dem Limit beendet das Problem.
+	rel := []event.Rel{{Object: event.SprintObj("s1"), Qualifier: "subject"}}
+	if _, err := c.Project.Events.Append(event.TypeSprintStarted, nil, rel); err != nil {
+		t.Fatal(err)
+	}
+	if ps := problemsOf(t, c); len(ps) != 0 {
+		t.Fatalf("%+v", ps)
+	}
+	// Nochmal Limit, dann Close: auch das beendet das Problem.
+	sprintFinished(t, c, "s1", "kostenlimit")
+	if len(problemsOf(t, c)) != 1 {
+		t.Fatal("Kostenlimit-Problem fehlt nach Neustart")
+	}
+	if _, err := c.Project.Events.Append(event.TypeSprintClosed, nil, rel); err != nil {
+		t.Fatal(err)
+	}
+	if ps := problemsOf(t, c); len(ps) != 0 {
+		t.Fatalf("%+v", ps)
+	}
+}
+
+func TestProblemReihenfolgeMitSprints(t *testing.T) {
+	c := loopCtx(t, loopCfg, 2, Args{"budget": "1.0"})
+	writePricing(t, c)
+	// deferred (Schwere 1) an Aufgabe 1.
+	sprintDeferred(t, c, "s1", "1", 1)
+	// run_failed (Schwere 2) an Aufgabe 2.
+	if err := histRun(t, c, "2", "f1", "", "exit 1\n"); err == nil {
+		t.Fatal("Lauf hätte scheitern müssen")
+	}
+	// budget_limit (Schwere 3).
+	sprintFinished(t, c, "s1", "kostenlimit")
+	// gate_rejected (Schwere 4) an Aufgabe 2.
+	probGate(t, c, "2", "tests", "nein")
+	ps := problemsOf(t, c)
+	want := []string{ProblemDeferred, ProblemRunFailed, ProblemBudgetLimit, ProblemGateRejected}
+	if got := kinds(ps); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("%v", got)
+	}
+}
+
+// TestProblemReihenfolgeDeterministisch sichert, dass die Probleme-Liste
+// bei mehreren Sprints reproduzierbar sortiert ist. Die feste Uhr gibt allen
+// Events denselben Zeitstempel — dann muss der Sprint als Tie-Breaker
+// entscheiden, nicht die Map-Reihenfolge.
+func TestProblemReihenfolgeDeterministisch(t *testing.T) {
+	c := loopCtx(t, loopCfg, 1, Args{"budget": "1.0"})
+	mustDo(t, c, "sprint.create", Args{"name": "s2", "budget": "1.0"})
+	fixed := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	p, err := engine.Open(c.Root, func() time.Time { return fixed })
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Project = p
+	sprintDeferred(t, c, "s1", "1", 1)
+	sprintDeferred(t, c, "s2", "1", 1)
+	sprintFinished(t, c, "s1", "kostenlimit")
+	sprintFinished(t, c, "s2", "kostenlimit")
+	order := func() []string {
+		var out []string
+		for _, p := range problemsOf(t, c) {
+			out = append(out, p.Kind+"/"+p.Sprint)
+		}
+		return out
+	}
+	want := []string{"deferred/s1", "deferred/s2", "budget_limit/s1", "budget_limit/s2"}
+	for i := 0; i < 10; i++ {
+		if got := order(); !reflect.DeepEqual(got, want) {
+			t.Fatalf("Aufruf %d: %v, erwartet %v", i, got, want)
+		}
 	}
 }
