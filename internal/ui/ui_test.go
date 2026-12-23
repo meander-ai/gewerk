@@ -1619,6 +1619,41 @@ func TestSprintListeUndAnlegen(t *testing.T) {
 	}
 }
 
+func TestSprintListeZeigtKaputteDatei(t *testing.T) {
+	s, root := server(t)
+	if code, env := post(t, s, Route("sprint.create"), map[string]any{"name": "s1"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	dir := filepath.Join(root, brand.Dir, "sprints")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "kaputt.json"), []byte("{kein json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	html := seite(t, s, "/sprint/")
+	if !strings.Contains(html, ">kaputt<") {
+		t.Errorf("kaputter Sprint nicht als 'kaputt' markiert: %s", html)
+	}
+	// Die Detailansicht eines kaputten Sprints zeigt den Fehler.
+	html = seite(t, s, "/sprint/kaputt")
+	if !strings.Contains(html, `class="err"`) {
+		t.Errorf("Detail eines kaputten Sprints zeigt keinen Fehler: %s", html)
+	}
+	// Planen neben einem kaputten Fremden zeigt den Fehler statt still
+	// freie Aufgaben anzubieten, die sprint add ablehnen würde.
+	html = seite(t, s, "/sprint/s1")
+	if !strings.Contains(html, `class="err"`) {
+		t.Errorf("Planen bei kaputtem Fremden zeigt keinen Fehler: %s", html)
+	}
+	// Die Startseite verschweigt den kaputten Sprint nicht hinter dem
+	// Hinweis „nie gestartet".
+	html = seite(t, s, "/")
+	if !strings.Contains(html, `class="err"`) || !strings.Contains(html, "nicht lesbar") {
+		t.Errorf("Startseite zeigt den kaputten Sprint nicht als Fehler: %s", html)
+	}
+}
+
 func TestSprintAnsichtStatus(t *testing.T) {
 	s, root := server(t)
 	for _, call := range []struct {

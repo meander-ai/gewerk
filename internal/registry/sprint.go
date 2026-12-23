@@ -34,24 +34,30 @@ func sprintOpen(b *projection.Board, cfg *config.Config, s *sprint.Sprint) bool 
 	return false
 }
 
+// closedAusLog übernimmt den geschlossenen Zustand aus dem Log. sprintClose
+// schreibt die Ereignisse vor der Datei, also ist das Log maßgeblich: Ein
+// Absturz zwischen Log und Datei lässt den Sprint geschlossen gelten. Umgekehrt
+// bleibt ein Sprint geschlossen, dessen Datei closed trägt, auch ohne
+// Log-Ereignis — ein erneuter Close schreibt das fehlende Ereignis nach.
+func closedAusLog(evs []event.Event, s *sprint.Sprint) {
+	for _, e := range evs {
+		if e.Type == event.TypeSprintClosed && inSprint(e, s.Name) {
+			s.Closed = true
+			break
+		}
+	}
+}
+
 // loadSprint lädt einen Sprint und übersetzt Fehler in Handlungsanweisungen.
 func loadSprint(c *Ctx, name string) (*sprint.Sprint, error) {
 	s, err := sprint.Load(c.Root, name)
 	switch {
 	case err == nil:
-		// Das Log ist für den geschlossenen Zustand maßgeblich. So wird
-		// auch ein Datei-/Log-Widerspruch nach einem Absturz nicht als
-		// offener Sprint weiterverwendet.
 		evs, readerr := c.Project.Events.All()
 		if readerr != nil {
 			return nil, readerr
 		}
-		for _, e := range evs {
-			if e.Type == event.TypeSprintClosed && inSprint(e, s.Name) {
-				s.Closed = true
-				break
-			}
-		}
+		closedAusLog(evs, s)
 		return s, nil
 	case errors.Is(err, sprint.ErrName):
 		return nil, &engine.Error{Code: engine.CodeSprintInvalid, Message: err.Error()}
@@ -59,8 +65,11 @@ func loadSprint(c *Ctx, name string) (*sprint.Sprint, error) {
 		return nil, &engine.Error{Code: engine.CodeNoSuchSprint,
 			Message: fmt.Sprintf("kein Sprint %q", name),
 			Hint:    "`gewerk sprint list` zeigt die vorhandenen, `gewerk sprint create` legt einen an"}
+	default:
+		// Kaputte Datei (JSON, Duplikate, Werte): konsistent als ungültiger
+		// Sprint melden, nicht als roher Dateifehler.
+		return nil, &engine.Error{Code: engine.CodeSprintInvalid, Message: err.Error()}
 	}
-	return nil, err
 }
 
 func sprintInvalid(format string, a ...any) *engine.Error {
@@ -118,6 +127,9 @@ func parseOptInt(name, v string) (*int, error) {
 }
 
 func sprintCreate(c *Ctx, a Args) (any, error) {
+	// Die projektweite Zustandsperre serialisiert die Prüfung (Datei existiert)
+	// und das Schreiben gegen andere Prozesse — ein create-Rennen kann so
+	// nicht zwei verschiedene Sprintdateien mit demselben Namen entstehen.
 	unlock, err := projectlock.LockState(c.Root)
 	if err != nil {
 		return nil, err
@@ -174,17 +186,28 @@ func sprintAdd(c *Ctx, a Args) (any, error) {
 			return nil, sprintInvalid("--before %s: die Aufgabe steht nicht in Sprint %q", before, s.Name)
 		}
 	}
-	others, err := sprint.List(c.Root)
+	// Ein kaputter fremder Sprint lässt sich nicht auf Membership prüfen — add
+	// bricht deshalb ab, statt zu riskieren, dass die Aufgabe schon darin steht.
+	evs, err := c.Project.Events.All()
 	if err != nil {
 		return nil, err
 	}
-	for _, o := range others {
-		resolved, resolveErr := loadSprint(c, o.Name)
-		if resolveErr != nil {
-			return nil, resolveErr
+	entries, err := sprint.ListEntries(c.Root)
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if entry.Name == s.Name {
+			continue
 		}
-		o = resolved
-		if o.Name != s.Name && slices.Contains(o.Tasks, id) && sprintOpen(b, c.Project.Config, o) {
+		if entry.Err != nil {
+			return nil, &engine.Error{Code: engine.CodeSprintInvalid,
+				Message: fmt.Sprintf("Sprint %q ist nicht lesbar: %v", entry.Name, entry.Err),
+				Hint:    "die Sprint-Datei reparieren oder entfernen, bevor Aufgaben verschoben werden"}
+		}
+		o := entry.Sprint
+		closedAusLog(evs, o)
+		if slices.Contains(o.Tasks, id) && sprintOpen(b, c.Project.Config, o) {
 			return nil, &engine.Error{Code: engine.CodeTaskInSprint,
 				Message: fmt.Sprintf("Aufgabe %s steht schon im offenen Sprint %q", id, o.Name),
 				Hint:    fmt.Sprintf("erst `gewerk sprint remove %s %s` oder den Sprint schließen", o.Name, id)}
@@ -241,10 +264,12 @@ func sprintSet(c *Ctx, a Args) (any, error) {
 	return s, s.Save(c.Root)
 }
 
-// sprintClose schließt den Sprint und ist idempotent: Ein Absturz zwischen
-// Datei und Events wird durch einen erneuten Aufruf vollendet, ohne Events zu
-// duplizieren. Zurückstellungen, die dann noch offen sind, enden mit dem Grund
-// `geschlossen`.
+// sprintClose schließt den Sprint und ist idempotent: sprint_closed steht im
+// Log vor den übrigen Ereignissen und vor der Datei, also gilt der Sprint nach
+// einem Absturz an jeder Stelle als geschlossen oder noch offen — nie als
+// halbgeschlossen. Ein erneuter Aufruf vollendet die Nacharbeit, ohne Events
+// zu duplizieren. Zurückstellungen, die dann noch offen sind, enden mit dem
+// Grund `geschlossen`.
 func sprintClose(c *Ctx, a Args) (any, error) {
 	unlock, err := projectlock.LockState(c.Root)
 	if err != nil {
@@ -282,14 +307,21 @@ func sprintClose(c *Ctx, a Args) (any, error) {
 		seen[id] = true
 		order = append(order, id)
 	}
-	// Auch bei bereits im Log geschlossenem Sprint wird die Datei
-	// vollständig geschrieben; das repariert einen Datei-/Log-Widerspruch.
-	s.Closed = true
-	if err := s.Save(c.Root); err != nil {
-		return nil, err
+	// sprint_closed ist das Commit-Ereignis des Close: Erst wenn es im Log
+	// steht, gilt der Sprint als geschlossen (closedAusLog). Die
+	// Zurückstellungen enden danach als Nacharbeit — ein Absturz zwischen
+	// closed und undeferred lässt den Sprint geschlossen gelten, und ein
+	// erneuter Close schreibt die fehlenden Events nach, ohne zu
+	// duplizieren. Umgekehrt kann ein Absturz nie eine geschlossene Datei
+	// ohne Log-Ereignis hinterlassen; die Datei folgt zuletzt.
+	if !closedLogged {
+		if _, err := c.Project.Events.Append(event.TypeSprintClosed, nil,
+			[]event.Rel{{Object: event.SprintObj(s.Name), Qualifier: "subject"}}); err != nil {
+			return nil, err
+		}
 	}
 	for _, id := range order {
-		if !deferred(evs, s.Name, id) {
+		if !zurueckgestelltOhneClose(evs, s.Name, id) {
 			continue
 		}
 		ev, err := c.Project.Events.Append(event.TypeTaskUndeferred,
@@ -301,11 +333,11 @@ func sprintClose(c *Ctx, a Args) (any, error) {
 		}
 		evs = append(evs, ev)
 	}
-	if !closedLogged {
-		if _, err := c.Project.Events.Append(event.TypeSprintClosed, nil,
-			[]event.Rel{{Object: event.SprintObj(s.Name), Qualifier: "subject"}}); err != nil {
-			return nil, err
-		}
+	// Auch bei bereits im Log geschlossenem Sprint wird die Datei
+	// vollständig geschrieben; das repariert einen Datei-/Log-Widerspruch.
+	s.Closed = true
+	if err := s.Save(c.Root); err != nil {
+		return nil, err
 	}
 	return s, nil
 }
@@ -331,6 +363,10 @@ type SprintRow struct {
 	Start      string   `json:"start,omitempty"`
 	End        string   `json:"end,omitempty"`
 	Note       string   `json:"note,omitempty"`
+	// Error setzt, wenn die Sprint-Datei nicht lesbar ist. Dann bedeuten nur
+	// Name und Error etwas; die übrigen Felder stehen auf ihren Nullwerten —
+	// das JSON-Schema bleibt für die übrigen Zeilen unverändert.
+	Error string `json:"error,omitempty"`
 }
 
 // SprintListView ist die Antwort von sprint.list.
@@ -339,7 +375,9 @@ type SprintListView struct {
 }
 
 func sprintList(c *Ctx, a Args) (any, error) {
-	all, err := sprint.List(c.Root)
+	// Eine kaputte Sprint-Datei blockiert die Liste nicht; ihre Zeile trägt
+	// stattdessen den Fehler.
+	entries, err := sprint.ListEntries(c.Root)
 	if err != nil {
 		return nil, err
 	}
@@ -362,11 +400,13 @@ func sprintList(c *Ctx, a Args) (any, error) {
 			}
 		}
 	}
-	for _, raw := range all {
-		s, resolveErr := loadSprint(c, raw.Name)
-		if resolveErr != nil {
-			return nil, resolveErr
+	for _, entry := range entries {
+		if entry.Err != nil {
+			v.Sprints = append(v.Sprints, SprintRow{Name: entry.Name, Error: entry.Err.Error()})
+			continue
 		}
+		s := entry.Sprint
+		closedAusLog(evs, s)
 		r := SprintRow{Name: s.Name, Tasks: len(s.Tasks), Open: sprintOpen(b, c.Project.Config, s),
 			Closed: s.Closed, Retries: s.Retries, Budget: s.Budget, Parallel: s.Parallel,
 			Start: s.Start, End: s.End, Note: s.Note}
@@ -390,6 +430,10 @@ func sprintListHuman(v any) string {
 	}
 	var b strings.Builder
 	for _, r := range rows {
+		if r.Error != "" {
+			fmt.Fprintf(&b, "%-20s %-12s %s\n", r.Name, "kaputt", r.Error)
+			continue
+		}
 		status := "offen"
 		switch {
 		case r.Closed:

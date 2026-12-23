@@ -8,6 +8,7 @@ package ui
 
 import (
 	_ "embed"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -44,6 +45,9 @@ type sprintListEintrag struct {
 	Cost      float64
 	CostKnown bool
 	Currency  string
+	// Error setzt bei einer nicht lesbaren Sprint-Datei; dann zählen die
+	// übrigen Felder nicht.
+	Error string
 }
 
 // sprintDetailData ist die Sprint-Ansicht (/sprint/<name> und die Startseite).
@@ -109,6 +113,15 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if last == nil {
+		// Kaputte Sprint-Dateien nicht hinter dem Hinweis „nie gestartet"
+		// verschweigen — der Fehler wäre sonst auf der Startseite verloren.
+		for i := range list.Sprints {
+			if list.Sprints[i].Error != "" {
+				s.startHint(w, r, errors.New("Sprint "+list.Sprints[i].Name+
+					" ist nicht lesbar: "+list.Sprints[i].Error), "")
+				return
+			}
+		}
 		hinweis := "Noch kein Sprint angelegt."
 		if len(list.Sprints) > 0 {
 			hinweis = "Es gibt Sprints, aber keiner wurde gestartet."
@@ -159,11 +172,13 @@ func (s *Server) sprintListe(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, row := range list.Sprints {
 		eintrag := sprintListEintrag{Name: row.Name, Open: row.Open, Closed: row.Closed,
-			Running: row.Running, Done: row.Done, Tasks: row.Tasks}
-		// Die Kosten kommen aus der Detailansicht des Sprints.
-		if show, _, err := s.run("sprint.show", registry.Args{"name": row.Name}); err == nil {
-			if v, ok := show.(*registry.SprintView); ok {
-				eintrag.Cost, eintrag.CostKnown, eintrag.Currency = v.Cost, v.CostKnown, v.Currency
+			Running: row.Running, Done: row.Done, Tasks: row.Tasks, Error: row.Error}
+		if row.Error == "" {
+			// Die Kosten kommen aus der Detailansicht des Sprints.
+			if show, _, err := s.run("sprint.show", registry.Args{"name": row.Name}); err == nil {
+				if v, ok := show.(*registry.SprintView); ok {
+					eintrag.Cost, eintrag.CostKnown, eintrag.Currency = v.Cost, v.CostKnown, v.Currency
+				}
 			}
 		}
 		d.Sprints = append(d.Sprints, eintrag)
@@ -233,7 +248,16 @@ func (s *Server) freeTasks(name string, view *registry.SprintView) ([]freeTask, 
 		return nil, errNoCommand("unerwartete Antwort von sprint.list")
 	}
 	for _, row := range list.Sprints {
-		if row.Name == name || !row.Open {
+		if row.Name == name {
+			continue
+		}
+		if row.Error != "" {
+			// Wie `sprint add`: Eine nicht lesbare fremde Sprint-Datei lässt
+			// sich nicht auf Mitgliedschaft prüfen, also ist Planen nicht
+			// sicher möglich.
+			return nil, errors.New("Sprint " + row.Name + " ist nicht lesbar: " + row.Error)
+		}
+		if !row.Open {
 			continue
 		}
 		show, _, err := s.run("sprint.show", registry.Args{"name": row.Name})

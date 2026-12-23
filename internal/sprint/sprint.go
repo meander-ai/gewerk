@@ -78,10 +78,27 @@ func Load(root, name string) (*Sprint, error) {
 	if s.Name != name {
 		return nil, fmt.Errorf("%s: name %q passt nicht zum Dateinamen", p, s.Name)
 	}
+	if dup := duplicate(s.Tasks); dup != "" {
+		return nil, fmt.Errorf("%s: Aufgabe %q steht doppelt in der Liste", p, dup)
+	}
 	if err := s.Check(); err != nil {
 		return nil, fmt.Errorf("%s: %w", p, err)
 	}
 	return &s, nil
+}
+
+// duplicate liefert die erste Aufgabe, die in der Liste doppelt steht, oder
+// "". Die Reihenfolge ist die Abarbeitungsreihenfolge — ein Duplikat würde sie
+// mehrdeutig machen.
+func duplicate(list []string) string {
+	seen := make(map[string]bool, len(list))
+	for _, id := range list {
+		if seen[id] {
+			return id
+		}
+		seen[id] = true
+	}
+	return ""
 }
 
 // Check prüft die Werte.
@@ -98,6 +115,11 @@ func (s *Sprint) Save(root string) error {
 	}
 	if err := s.Check(); err != nil {
 		return err
+	}
+	// Die Liste muss so ladbar sein, wie sie geschrieben wird: Load lehnt
+	// Duplikate ab, also tut es Save gleich.
+	if dup := duplicate(s.Tasks); dup != "" {
+		return fmt.Errorf("Aufgabe %q steht doppelt in der Liste", dup)
 	}
 	if s.Tasks == nil {
 		s.Tasks = []string{}
@@ -131,9 +153,18 @@ func (s *Sprint) Save(root string) error {
 	return nil
 }
 
-// List liefert alle Sprints nach Name sortiert. Ohne Verzeichnis ist die
-// Liste leer.
-func List(root string) ([]*Sprint, error) {
+// ListEntry ist ein Eintrag aus dem Sprint-Verzeichnis: entweder ein geladener
+// Sprint oder der Grund, warum die Datei nicht lesbar ist.
+type ListEntry struct {
+	Name   string
+	Sprint *Sprint
+	Err    error
+}
+
+// ListEntries liefert alle Einträge des Sprint-Verzeichnisses nach Name
+// sortiert. Eine kaputte Datei blockiert die übrigen Einträge nicht; ihr Fehler
+// steht in Err. Ohne Verzeichnis ist die Liste leer.
+func ListEntries(root string) ([]ListEntry, error) {
 	es, err := os.ReadDir(Dir(root))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -141,18 +172,33 @@ func List(root string) ([]*Sprint, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []*Sprint
+	var out []ListEntry
 	for _, e := range es {
 		name, ok := strings.CutSuffix(e.Name(), ".json")
 		if !ok || e.IsDir() || !nameRE.MatchString(name) {
 			continue
 		}
-		s, err := Load(root, name)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, s)
+		s, lerr := Load(root, name)
+		out = append(out, ListEntry{Name: name, Sprint: s, Err: lerr})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
+// List liefert alle Sprints nach Name sortiert. Ohne Verzeichnis ist die
+// Liste leer. Eine kaputte Datei lässt die Liste scheitern — wer die Einträge
+// tolerant brauchen will, nimmt ListEntries.
+func List(root string) ([]*Sprint, error) {
+	entries, err := ListEntries(root)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Sprint
+	for _, e := range entries {
+		if e.Err != nil {
+			return nil, e.Err
+		}
+		out = append(out, e.Sprint)
+	}
 	return out, nil
 }

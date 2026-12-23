@@ -14,6 +14,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/pricing"
 	"github.com/meander-ai/gewerk/internal/runner"
 	"github.com/meander-ai/gewerk/internal/scaffold"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 const histReport = `{"usage":[{"model":"m-benutzt","provider":"p","api":"a1","input":10,"output":5}]}`
@@ -260,6 +261,75 @@ func TestRunShowPlanEbeneAusDerConfig(t *testing.T) {
 	// Die Config hat sich seither geändert: Ebene und Herkunft bleiben leer.
 	if v := runShowOf(t, c, "e2"); v.Planned.Model != "m-alt" || v.Planned.Level != "" || v.Planned.From != "" {
 		t.Fatalf("%+v", v.Planned)
+	}
+}
+
+// TestRunVerdrahtetModellDerAufgabe prüft die Kette doRun → ModelFor → Log und
+// run.show → ModelFor: `model` im Frontmatter der Aufgabe wird als geplant
+// geschrieben und als Ebene "aufgabe" zurückgerechnet.
+func TestRunVerdrahtetModellDerAufgabe(t *testing.T) {
+	c := histOpen(t)
+	tk, err := task.Find(c.Project.TasksDir(), "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk.Model = "m-aufgabe"
+	if err := tk.Save(); err != nil {
+		t.Fatal(err)
+	}
+	// Die Rolle dev läuft über ein Shell-Skript, damit doRun kein echtes
+	// Agenten-Binary braucht; der Bericht nennt dasselbe Modell.
+	report := `{"usage":[{"model":"m-aufgabe","provider":"p","api":"a1","input":10,"output":5}]}`
+	body := "printf '%s\\n' '{\"kind\":\"message\",\"role\":\"user\",\"text\":\"hallo\"}' > \"$GEWERK_TRANSCRIPT\"\n" +
+		"printf '%s' '" + report + "'\n"
+	script := filepath.Join(t.TempDir(), "r.sh")
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if c.Project.Config.Runners == nil {
+		c.Project.Config.Runners = map[string]config.Runner{}
+	}
+	c.Project.Config.Runners["probe"] = config.Runner{Run: "sh " + script}
+	if c.Project.Config.Roles == nil {
+		c.Project.Config.Roles = map[string]config.Role{}
+	}
+	r := c.Project.Config.Roles["dev"]
+	r.Runner = "probe"
+	r.Commands = []string{"next"}
+	c.Project.Config.Roles["dev"] = r
+
+	cmd, _ := Lookup("run")
+	if _, err := cmd.Effect(c, Args{"task": "1", "role": "dev"}); err != nil {
+		t.Fatal(err)
+	}
+	evs := allEvents(t, c)
+	var started *event.Event
+	for i := range evs {
+		if evs[i].Type == event.TypeRunStarted {
+			started = &evs[i]
+		}
+	}
+	if started == nil {
+		t.Fatal("kein run_started im Log")
+	}
+	if got := attrStr(*started, "model_planned"); got != "m-aufgabe" {
+		t.Fatalf("model_planned = %q, erwartet m-aufgabe von der Aufgabe", got)
+	}
+	var runID string
+	for _, rel := range started.Rel {
+		if rel.Qualifier == "subject" && strings.HasPrefix(rel.Object, "run-") {
+			runID = strings.TrimPrefix(rel.Object, "run-")
+		}
+	}
+	if runID == "" {
+		t.Fatalf("keine Run-ID im Event: %+v", started.Rel)
+	}
+	v := runShowOf(t, c, runID)
+	if v.Planned.Model != "m-aufgabe" || v.Planned.Level != config.LevelTask {
+		t.Fatalf("geplant: %+v", v.Planned)
+	}
+	if len(v.Mismatch) != 0 {
+		t.Fatalf("Abweichung obwohl dasselbe Modell: %+v", v.Mismatch)
 	}
 }
 

@@ -89,5 +89,8 @@ dafür die Regel, kein Versionssprung ist nötig.
   Standard.
 - Ein mehrdeutiges `model` lässt `gewerk run` mit `config_invalid` scheitern,
   bevor etwas gestartet wird.
+- Ältere Programmversionen lehnen eine Aufgabe mit `model` oder `retries` im
+  Frontmatter ab (strenge Prüfung unbekannter Felder, Invariante 1); neue
+  Versionen lesen die Felder additiv, ohne Schema-Versionssprung (§6).
 - Weitere Werte (`ask`, `retries`) folgen derselben Regel und brauchen kein
   eigenes ADR, nur ihre Ebenenzeile in der Tabelle.

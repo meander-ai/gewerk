@@ -6,10 +6,10 @@
   <tr><th>Name</th><th>Status</th><th>Fortschritt</th><th>Kosten</th></tr>
   {{range .Sprints}}
   <tr>
-    <td><a href="/sprint/{{.Name}}">{{.Name}}</a></td>
-    <td>{{if .Closed}}geschlossen{{else if .Running}}läuft{{else if .Open}}offen{{else}}fertig{{end}}</td>
-    <td>{{.Done}} / {{.Tasks}}</td>
-    <td>{{if .CostKnown}}{{printf "%.4f" .Cost}}{{if .Currency}} {{.Currency}}{{end}}{{else}}unbekannt{{end}}</td>
+    <td>{{if .Error}}<span title="{{.Error}}">{{.Name}}</span>{{else}}<a href="/sprint/{{.Name}}">{{.Name}}</a>{{end}}</td>
+    <td>{{if .Error}}<span title="{{.Error}}">kaputt</span>{{else if .Closed}}geschlossen{{else if .Running}}läuft{{else if .Open}}offen{{else}}fertig{{end}}</td>
+    <td>{{if .Error}}—{{else}}{{.Done}} / {{.Tasks}}{{end}}</td>
+    <td>{{if .Error}}—{{else if .CostKnown}}{{printf "%.4f" .Cost}}{{if .Currency}} {{.Currency}}{{end}}{{else}}unbekannt{{end}}</td>
   </tr>
   {{end}}
 </table>

@@ -36,7 +36,7 @@ func judgeRun(p *engine.Project, call engine.JudgeCall) (*engine.RunResult, erro
 	mc, err := cfg.ModelFor(call.Role, call.State, taskModelOf(c, call.Task))
 	if err != nil {
 		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error(),
-			Hint: "`model` an Gewerk, Spalte oder Rolle eindeutig setzen (ADR 0026)"}
+			Hint: "`model` an Gewerk, Spalte, Rolle oder Aufgabe eindeutig setzen (ADR 0026)"}
 	}
 
 	// Gerendert wie jeder andere Lauf: für die Rolle des Richters, in der

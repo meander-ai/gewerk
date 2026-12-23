@@ -40,6 +40,50 @@ func TestLoadMinimal(t *testing.T) {
 	}
 }
 
+// TestRundreiseAlteConfigOhneSprint: Eine Config von vor den Sprint-Werten
+// lädt ohne sie, und das Schreiben eines anderen Eintrags ergänzt kein
+// sprint-Feld — additiv statt migrationspflichtig (ADR 0026, R-A).
+func TestRundreiseAlteConfigOhneSprint(t *testing.T) {
+	root := write(t, minimal)
+	c, err := Load(root)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if c.Sprint.Retries != nil || c.Sprint.Budget != nil || c.Sprint.Parallel != nil {
+		t.Fatalf("alte Config hat Sprint-Werte: %+v", c.Sprint)
+	}
+	if err := c.Save(root, "board"); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	raw, err := os.ReadFile(Path(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), `"sprint"`) {
+		t.Fatalf("Save hat ein sprint-Feld ergänzt:\n%s", raw)
+	}
+	c2, err := Load(root)
+	if err != nil {
+		t.Fatalf("erneutes Load: %v", err)
+	}
+	if c2.Board.Start != c.Board.Start || c2.Board.End != c.Board.End ||
+		strings.Join(c2.Board.States, ",") != strings.Join(c.Board.States, ",") {
+		t.Fatalf("Rundreise verändert das Board: %+v vs %+v", c2.Board, c.Board)
+	}
+	// Der volle Serialisierungspfad ebenfalls: omitzero lässt sprint weg,
+	// und die Ausgabe lädt wieder.
+	out, err := c.Marshal()
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if strings.Contains(string(out), `"sprint"`) {
+		t.Fatalf("Marshal hat ein sprint-Feld ergänzt:\n%s", out)
+	}
+	if _, err := Load(write(t, string(out))); err != nil {
+		t.Fatalf("Marshal-Ausgabe lädt nicht: %v", err)
+	}
+}
+
 // TestRejects prüft, was §4.2 ausschließt. Jeder Fall ist eine Aussage des
 // Handovers, nicht bloß eine Plausibilitätsprüfung.
 func TestRejects(t *testing.T) {

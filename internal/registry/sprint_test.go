@@ -274,6 +274,50 @@ func TestSprintCloseRecoverNachDateispeicherung(t *testing.T) {
 	}
 }
 
+func TestSprintCloseRecoverNachLogVorDatei(t *testing.T) {
+	c := sprintCtx(t)
+	mustDo(t, c, "sprint.create", Args{"name": "s1"})
+	mustDo(t, c, "sprint.add", Args{"name": "s1", "task": "1"})
+	rel := []event.Rel{
+		{Object: event.TaskObj("1"), Qualifier: "subject"},
+		{Object: event.SprintObj("s1"), Qualifier: "sprint"},
+	}
+	if _, err := c.Project.Events.Append(event.TypeTaskDeferred,
+		map[string]any{"sprint": "s1", "attempts": 3}, rel); err != nil {
+		t.Fatal(err)
+	}
+	// Simuliert den Absturz direkt nach sprint_closed, bevor die
+	// Zurückstellung beendet wurde: Das Log trägt closed, die Datei ist
+	// noch offen, die Zurückstellung steht noch. Der Sprint gilt als
+	// geschlossen; der erneute Close beendet die Zurückstellung und
+	// repariert die Datei, ohne closed zu duplizieren.
+	if _, err := c.Project.Events.Append(event.TypeSprintClosed, nil,
+		[]event.Rel{{Object: event.SprintObj("s1"), Qualifier: "subject"}}); err != nil {
+		t.Fatal(err)
+	}
+	mustDo(t, c, "sprint.close", Args{"name": "s1"})
+	evs := allEvents(t, c)
+	if countType(evs, event.TypeTaskUndeferred) != 1 || countType(evs, event.TypeSprintClosed) != 1 {
+		t.Fatalf("Close nicht vollendet oder dupliziert: %+v", evs)
+	}
+	var undeferred event.Event
+	for _, e := range evs {
+		if e.Type == event.TypeTaskUndeferred {
+			undeferred = e
+		}
+	}
+	if attrStr(undeferred, "reason") != "geschlossen" || taskOf(undeferred) != "1" {
+		t.Fatalf("undeferred: %+v", undeferred)
+	}
+	s, err := sprint.Load(c.Root, "s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.Closed {
+		t.Fatal("Close hat die offene Datei nicht repariert")
+	}
+}
+
 func TestLogClosedSchliesstBeiOffenerDatei(t *testing.T) {
 	c := sprintCtx(t)
 	mustDo(t, c, "sprint.create", Args{"name": "s1"})
@@ -669,5 +713,108 @@ func TestSpawnLoopEcht(t *testing.T) {
 	}
 	if _, err := os.Stat(lp); err != nil {
 		t.Fatalf("Schleifen-Log fehlt: %v", err)
+	}
+}
+
+// === Minor-Punkte: Testlücken und kaputte Sprint-Dateien ===
+
+func TestSprintAddAufGeschlossenenSprint(t *testing.T) {
+	c := sprintCtx(t)
+	mustDo(t, c, "sprint.create", Args{"name": "s1"})
+	mustDo(t, c, "sprint.close", Args{"name": "s1"})
+	if e := doErr(t, c, "sprint.add", Args{"name": "s1", "task": "1"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("%v", e)
+	}
+	if got := tasksOf(t, c, "s1"); len(got) != 0 {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestSprintAddBeforeUnbekannt(t *testing.T) {
+	c := sprintCtx(t)
+	mustDo(t, c, "sprint.create", Args{"name": "s1"})
+	mustDo(t, c, "sprint.add", Args{"name": "s1", "task": "1"})
+	if e := doErr(t, c, "sprint.add", Args{"name": "s1", "task": "2", "before": "3"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("%v", e)
+	}
+	if got := tasksOf(t, c, "s1"); !reflect.DeepEqual(got, []string{"1"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestSprintRemoveFehlendeAufgabe(t *testing.T) {
+	c := sprintCtx(t)
+	mustDo(t, c, "sprint.create", Args{"name": "s1"})
+	mustDo(t, c, "sprint.add", Args{"name": "s1", "task": "1"})
+	if e := doErr(t, c, "sprint.remove", Args{"name": "s1", "task": "2"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("%v", e)
+	}
+	if got := tasksOf(t, c, "s1"); !reflect.DeepEqual(got, []string{"1"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+// kaputteSprintDatei legt eine nicht lesbare Sprint-Datei an.
+func kaputteSprintDatei(t *testing.T, c *Ctx, name string) {
+	t.Helper()
+	p := filepath.Join(sprint.Dir(c.Root), name+".json")
+	if err := os.MkdirAll(sprint.Dir(c.Root), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte("{kein json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSprintListZeigtKaputteDatei(t *testing.T) {
+	c := sprintCtx(t)
+	mustDo(t, c, "sprint.create", Args{"name": "s1"})
+	kaputteSprintDatei(t, c, "kaputt")
+	cmd, _ := Lookup("sprint.list")
+	v, err := cmd.Effect(c, Args{})
+	if err != nil {
+		t.Fatalf("kaputte Datei blockiert die Liste: %v", err)
+	}
+	rows := v.(*SprintListView).Sprints
+	if len(rows) != 2 {
+		t.Fatalf("%d Zeilen, erwartet 2: %+v", len(rows), rows)
+	}
+	var kaputt *SprintRow
+	for i := range rows {
+		if rows[i].Name == "kaputt" {
+			kaputt = &rows[i]
+		}
+	}
+	if kaputt == nil || kaputt.Error == "" {
+		t.Fatalf("kaputter Sprint nicht als Fehler ausgewiesen: %+v", rows)
+	}
+	if !strings.Contains(cmd.Human(v), "kaputt") {
+		t.Fatal(cmd.Human(v))
+	}
+}
+
+func TestSprintAddBlockiertBeiKaputtemFremdenSprint(t *testing.T) {
+	c := sprintCtx(t)
+	mustDo(t, c, "sprint.create", Args{"name": "s1"})
+	kaputteSprintDatei(t, c, "kaputt")
+	//add kann nicht prüfen, ob die Aufgabe schon im kaputten Sprint steht.
+	if e := doErr(t, c, "sprint.add", Args{"name": "s1", "task": "1"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("add bei kaputtem fremden Sprint nicht abgelehnt: %v", e)
+	}
+}
+
+func TestSprintAddAufKaputtenZielSprint(t *testing.T) {
+	c := sprintCtx(t)
+	kaputteSprintDatei(t, c, "kaputt")
+	// Der Ziel-Sprint selbst ist kaputt: konsistent SPRINT_INVALID, kein
+	// roher Dateifehler.
+	if e := doErr(t, c, "sprint.add", Args{"name": "kaputt", "task": "1"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("%v", e)
+	}
+	if e := doErr(t, c, "sprint.set", Args{"name": "kaputt", "note": "x"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("%v", e)
+	}
+	if e := doErr(t, c, "sprint.close", Args{"name": "kaputt"}); e.Code != engine.CodeSprintInvalid {
+		t.Fatalf("%v", e)
 	}
 }

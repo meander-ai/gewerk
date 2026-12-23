@@ -139,6 +139,8 @@ func (c Command) Usage() string {
 }
 
 // commands ist die Registry. Reihenfolge egal — Lookup und Hilfe sortieren.
+// Weitere Kommandos registrieren sich in init()-Funktionen ihrer Datei
+// (judge.go, sprint.go, sprintloop.go, sprintstart.go) an diese Liste an.
 var commands = []Command{
 	{
 		Name:         "init",

@@ -214,6 +214,31 @@ func deferred(evs []event.Event, name, id string) bool {
 	return d
 }
 
+// zurueckgestelltOhneClose ist deferred ohne die Wirkung von sprint_closed:
+// Es sagt, ob die Aufgabe VOR dem Schließen zurückgestellt war. sprintClose
+// nutzt das, damit der Grund "geschlossen" auch dann im Log steht, wenn das
+// closed-Ereignis bereits geschrieben war (Recovery nach einem Absturz).
+func zurueckgestelltOhneClose(evs []event.Event, name, id string) bool {
+	d := false
+	for _, e := range causalEvents(evs, name, id) {
+		if e.Type == event.TypeSprintClosed && inSprint(e, name) {
+			continue
+		}
+		if taskOf(e) != id {
+			continue
+		}
+		switch {
+		case e.Type == event.TypeTaskDeferred && inSprint(e, name):
+			d = true
+		case e.Type == event.TypeTaskUndeferred && inSprint(e, name):
+			d = false
+		case humanMove(e):
+			d = false
+		}
+	}
+	return d
+}
+
 // waiting sagt, ob der letzte Versuch an der Aufgabe `wartet` ergab und sie
 // sich seitdem nicht bewegt hat. Bis dahin hat niemand in der Schleife etwas
 // an ihr zu tun.

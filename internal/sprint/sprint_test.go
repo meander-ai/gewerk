@@ -91,3 +91,50 @@ func TestSprintListeSortiert(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 }
+
+func TestSprintSpeichernLehntDuplikateAb(t *testing.T) {
+	root := t.TempDir()
+	s := &Sprint{Name: "s1", Tasks: []string{"1", "1"}}
+	if err := s.Save(root); err == nil || !strings.Contains(err.Error(), "doppelt") {
+		t.Fatalf("Save hat Duplikate geschrieben: %v", err)
+	}
+}
+
+func TestSprintLadenLehntDuplikateAb(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(Dir(root), 0o755)
+	raw := `{"name":"s1","tasks":["1","2","1"]}` + "\n"
+	if err := os.WriteFile(filepath.Join(Dir(root), "s1.json"), []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(root, "s1"); err == nil || !strings.Contains(err.Error(), "doppelt") {
+		t.Fatalf("Duplikat nicht abgelehnt: %v", err)
+	}
+}
+
+func TestSprintListeToleriertKaputteDatei(t *testing.T) {
+	root := t.TempDir()
+	if err := (&Sprint{Name: "gut"}).Save(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(Dir(root), "kaputt.json"), []byte("{kein json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := ListEntries(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 || entries[0].Name != "gut" || entries[1].Name != "kaputt" {
+		t.Fatalf("Einträge: %+v", entries)
+	}
+	if entries[0].Err != nil || entries[0].Sprint == nil {
+		t.Fatalf("guter Sprint: %+v", entries[0])
+	}
+	if entries[1].Err == nil || entries[1].Sprint != nil {
+		t.Fatalf("kaputter Sprint ohne Fehler: %+v", entries[1])
+	}
+	// List selbst bleibt streng.
+	if _, err := List(root); err == nil {
+		t.Fatal("List hat die kaputte Datei nicht gemeldet")
+	}
+}

@@ -50,7 +50,7 @@ func runOne(c *Ctx, id, roleName, sprintName string) (*engine.RunResult, error) 
 	mc, err := cfg.ModelFor(roleName, b.State, b.Task.Model)
 	if err != nil {
 		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error(),
-			Hint: "`model` an Gewerk, Spalte oder Rolle eindeutig setzen (ADR 0026)"}
+			Hint: "`model` an Gewerk, Spalte, Rolle oder Aufgabe eindeutig setzen (ADR 0026)"}
 	}
 
 	return c.Project.ExecuteRun(

@@ -269,6 +269,38 @@ func TestModellZweiGewerkeWidersprechen(t *testing.T) {
 	}
 }
 
+// TestModellSpeziellereEbeneUmgehtWiderspruch: Steht auf einer spezielleren
+// Ebene ein Wert (Aufgabe, Rolle oder Spalte), ist ein Widerspruch zwischen
+// Gewerken ohne Wirkung — ADR 0026 §4. Die Reihenfolge ist Aufgabe vor Rolle
+// vor Spalte vor Gewerk.
+func TestModellSpeziellereEbeneUmgehtWiderspruch(t *testing.T) {
+	c := laden(t, `{
+  "board": {"states": ["backlog", "review", "done"]},
+  "transitions": [{"from": "backlog", "to": "review"}, {"from": "review", "to": "done"}],
+  "gewerke": {
+    "a": {"roles": ["setzer", "other"], "states": ["review"], "model": "m-a"},
+    "b": {"roles": ["setzer", "other"], "states": ["review"], "model": "m-b"}
+  },
+  "roles": {"setzer": {"commands": ["next"], "model": "m-rolle"}, "other": {"commands": ["next"]}},
+  "states": {"review": {"model": "m-spalte"}}
+}`)
+	for _, tc := range []struct{ name, role, state, task, want, level string }{
+		{"aufgabe", "setzer", "review", "m-aufgabe", "m-aufgabe", LevelTask},
+		{"rolle", "setzer", "review", "", "m-rolle", LevelRole},
+		{"spalte", "other", "review", "", "m-spalte", LevelState},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mc, err := c.ModelFor(tc.role, tc.state, tc.task)
+			if err != nil {
+				t.Fatalf("speziellere Ebene löst den Widerspruch nicht: %v", err)
+			}
+			if mc.Model != tc.want || mc.Level != tc.level {
+				t.Fatalf("got %+v, erwartet %s/%s", mc, tc.want, tc.level)
+			}
+		})
+	}
+}
+
 func TestModellNirgendsGesetzt(t *testing.T) {
 	c := laden(t, kaskade)
 	mc, err := c.ModelFor("lektor", "entwurf", "")
@@ -324,8 +356,8 @@ func TestRetriesKaskade(t *testing.T) {
 	}{
 		{"aufgabe", &one, "entwurf", &seven, 7, LevelTask},
 		{"spalte", &one, "entwurf", nil, 5, LevelState},
-		{"sprint", &one, "backlog", nil, 1, "sprint"},
-		{"projekt", nil, "backlog", nil, 4, "projekt"},
+		{"sprint", &one, "backlog", nil, 1, LevelSprint},
+		{"projekt", nil, "backlog", nil, 4, LevelProject},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -336,7 +368,7 @@ func TestRetriesKaskade(t *testing.T) {
 		})
 	}
 	d := laden(t, strings.Replace(sprintConfig, "%s", `"version": 1`, 1))
-	if n, level := d.RetriesFor(nil, "entwurf", nil); n != DefaultRetries || level != "standard" {
+	if n, level := d.RetriesFor(nil, "entwurf", nil); n != DefaultRetries || level != LevelDefault {
 		t.Fatalf("got %d %q", n, level)
 	}
 }
