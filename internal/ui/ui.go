@@ -75,6 +75,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/static/", staticHandler())
 	mux.HandleFunc("/sprint", s.sprints)
 	mux.HandleFunc("/sprint/", s.sprints)
+	mux.HandleFunc("/adr", s.adrs)
+	mux.HandleFunc("/adr/", s.adrs)
 	mux.HandleFunc("/board", s.board)
 	mux.HandleFunc("/", s.startseite)
 	return mux

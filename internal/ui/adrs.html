@@ -1,0 +1,245 @@
+{{template "kopf" .}}
+<div class="adr-seite">
+  <aside class="adr-liste" aria-label="ADR-Liste">
+    <div class="adr-liste-kopf"><a href="/adr/">ADR</a><span>{{len .Documents}}</span></div>
+    {{range .Documents}}
+    <a class="adr-eintrag{{if eq .ID $.SelectedID}} on{{end}}" href="/adr/{{.ID}}">
+      <span class="adr-id">{{.ID}}</span>
+      <span class="adr-titel">{{.Title}}</span>
+      {{if .Status}}<span class="adr-status">{{.Status}}</span>{{end}}
+    </a>
+    {{else}}
+    <p class="hint">Noch keine ADRs.</p>
+    {{end}}
+  </aside>
+
+  <section class="adr-inhalt">
+    {{if .Selected}}
+    <p class="hint"><a href="/adr/">Alle ADRs</a> · <code>{{.Selected.Path}}</code></p>
+    <h1>ADR {{.Selected.ID}} — {{.Selected.Title}}</h1>
+    <p class="adr-kopf">
+      {{if .Selected.Status}}<span class="tag">{{.Selected.Status}}</span>{{end}}
+      {{if .Selected.Date}}<span>{{.Selected.Date | zeit}}</span>{{end}}
+    </p>
+
+    {{if .Metadata}}
+    <dl class="adr-metadaten">
+      {{range .Metadata}}<div><dt>{{.Key}}</dt><dd>{{.Value}}</dd></div>{{end}}
+    </dl>
+    {{end}}
+
+    <details class="adr-formular">
+      <summary>Bearbeiten oder Nachtrag hinzufügen</summary>
+      <form class="adr-edit-form" onsubmit="editADR(event)">
+        <input type="hidden" name="adr" value="{{.Selected.ID}}">
+        <div class="adr-form-grid">
+          <label>Titel <input name="title" value="{{.Selected.Title}}" required></label>
+          <label>Status <input name="status" value="{{.Selected.Status}}" required></label>
+          <label>Datum <input type="date" name="date" value="{{.Selected.Date}}"></label>
+        </div>
+        <label>Markdown-Rumpf <textarea name="body" spellcheck="false">{{.Selected.Body}}</textarea></label>
+        <label>Nachtrag <textarea name="append" spellcheck="false" placeholder="Text für einen neuen, datierten Abschnitt"></textarea></label>
+        <button type="submit">Änderungen speichern</button>
+      </form>
+    </details>
+
+    {{if .CanReplace}}
+    <details class="adr-formular">
+      <summary>ADR ersetzen</summary>
+      <p class="hint">Eine neue ADR wird angelegt. Diese Datei bleibt mit Status „ersetzt“ und einem Rückverweis erhalten.</p>
+      <form class="adr-edit-form" onsubmit="replaceADR(event)">
+        <input type="hidden" name="adr" value="{{.Selected.ID}}">
+        <div class="adr-form-grid">
+          <label>Neue ID <input name="id" placeholder="automatisch"></label>
+          <label>Neuer Titel <input name="title" required></label>
+          <label>Status <input name="status" value="vorgeschlagen"></label>
+          <label>Datum <input type="date" name="date"></label>
+        </div>
+        <label>Folgt aus <input name="follows" placeholder="optional, Kennungen kommagetrennt"></label>
+        <label>Markdown-Rumpf der Ersatz-ADR <textarea name="body" spellcheck="false"></textarea></label>
+        <button type="submit">Ersatz-ADR anlegen</button>
+      </form>
+    </details>
+    {{else}}
+    <p class="hint">Diese ADR wurde bereits ersetzt. Der Verweis in den Metadaten führt zur Ersatz-ADR.</p>
+    {{end}}
+
+    <section class="adr-verweise">
+      <h3>Verknüpfungen</h3>
+      {{if .Outgoing}}
+      <div>
+        <strong>Diese ADR verweist auf</strong>
+        <ul>
+          {{range .Outgoing}}<li>
+            {{if .Exists}}<a href="/adr/{{.ID}}">ADR {{.ID}}{{if .Title}} — {{.Title}}{{end}}</a>{{else}}<span>ADR {{.ID}} (fehlt)</span>{{end}}
+            {{if .Relation}}<span class="hint"> · {{.Relation}}</span>{{end}}
+          </li>{{end}}
+        </ul>
+      </div>
+      {{else}}<p class="hint">Keine ausgehenden Verweise.</p>{{end}}
+      {{if .Incoming}}
+      <div>
+        <strong>Verweist von</strong>
+        <ul>
+          {{range .Incoming}}<li>
+            <a href="/adr/{{.ID}}">ADR {{.ID}}{{if .Title}} — {{.Title}}{{end}}</a>
+            {{if .Relation}}<span class="hint"> · {{.Relation}}</span>{{end}}
+          </li>{{end}}
+        </ul>
+      </div>
+      {{end}}
+    </section>
+
+    <article class="adr-body">{{.Body}}</article>
+
+    <section class="adr-historie">
+      <h3>Änderungsverlauf</h3>
+      {{if .History.Available}}
+        {{if .History.Entries}}
+        <ol class="adr-commits">
+          {{range .History.Entries}}<li>
+            <div class="adr-commit-kopf"><code>{{.Hash}}</code><time>{{.Date | zeit}}</time></div>
+            <p>{{.Subject}}</p>
+            <span class="hint">+{{.Added}} / −{{.Deleted}}</span>
+          </li>{{end}}
+        </ol>
+        {{else}}
+        <p class="hint">Für diese Datei sind keine Commits vorhanden.</p>
+        {{end}}
+      {{else}}
+        <p class="hint">{{.History.Note}}</p>
+      {{end}}
+    </section>
+    {{else}}
+    <h1>Architekturentscheidungen</h1>
+    <p class="hint">Die ADRs liegen als Markdown unter <code>docs/adr</code>. Verweise und Historie werden aus denselben Dateien gelesen.</p>
+
+    <details class="adr-formular">
+      <summary>Neue ADR anlegen</summary>
+      <form class="adr-edit-form" onsubmit="createADR(event)">
+        <div class="adr-form-grid">
+          <label>ID <input name="id" placeholder="automatisch"></label>
+          <label>Titel <input name="title" required></label>
+          <label>Status <input name="status" value="vorgeschlagen"></label>
+          <label>Datum <input type="date" name="date"></label>
+        </div>
+        <label>Folgt aus <input name="follows" placeholder="Kennungen kommagetrennt, etwa 0001, 0002"></label>
+        <label>Markdown-Rumpf <textarea name="body" spellcheck="false" placeholder="## Kontext"></textarea></label>
+        <button type="submit">ADR anlegen</button>
+      </form>
+    </details>
+
+    {{if .Timeline}}
+    <section class="adr-zeit">
+      <h3>Zeitverlauf <span class="hint">· älteste zuerst</span></h3>
+      <ol>
+        {{range .Timeline}}<li>
+          <time>{{if .Date}}{{.Date | zeit}}{{else}}ohne Datum{{end}}</time>
+          <a href="/adr/{{.ID}}">ADR {{.ID}} — {{.Title}}</a>
+          {{if .Status}}<span class="tag">{{.Status}}</span>{{end}}
+        </li>{{end}}
+      </ol>
+    </section>
+    {{end}}
+
+    <div class="adr-uebersicht">
+      {{range .Documents}}
+      <a class="adr-karte" href="/adr/{{.ID}}">
+        <span class="adr-id">{{.ID}}</span>
+        <strong>{{.Title}}</strong>
+        <span>{{if .Date}}{{.Date | zeit}}{{else}}ohne Datum{{end}}{{if .Status}} · {{.Status}}{{end}}</span>
+      </a>
+      {{else}}
+      <p class="hint">Lege die erste ADR-Datei unter <code>docs/adr</code> an.</p>
+      {{end}}
+    </div>
+    {{end}}
+  </section>
+</div>
+{{template "fuss" .}}
+<script>
+async function adrSave(route, form, redirect) {
+  const data = Object.fromEntries(new FormData(form).entries());
+  const res = await post(route, data);
+  if (!res.ok) { done(res); return; }
+  if (redirect && res.data && res.data.document) {
+    location.href = '/adr/' + encodeURIComponent(res.data.document.id);
+    return;
+  }
+  location.reload();
+}
+function createADR(event) {
+  event.preventDefault();
+  return adrSave('/api/adr/create', event.target, true);
+}
+function editADR(event) {
+  event.preventDefault();
+  return adrSave('/api/adr/edit', event.target, false);
+}
+function replaceADR(event) {
+  event.preventDefault();
+  return adrSave('/api/adr/replace', event.target, true);
+}
+</script>
+
+{{define "stil"}}
+  .adr-seite { display: grid; grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+  .adr-liste { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+  .adr-liste-kopf { display: flex; justify-content: space-between; padding: .3rem .6rem .6rem; color: #777; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; }
+  .adr-liste-kopf a { color: inherit; text-decoration: none; }
+  .adr-eintrag { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: .15rem .4rem; padding: .45rem .6rem; border-radius: 5px; color: inherit; text-decoration: none; }
+  .adr-eintrag:hover { background: #8882; }
+  .adr-eintrag.on { background: #8883; }
+  .adr-id { font-family: ui-monospace, monospace; color: #888; font-size: .78rem; }
+  .adr-titel { min-width: 0; overflow-wrap: anywhere; font-size: .85rem; }
+  .adr-status { grid-column: 2; color: #888; font-size: .72rem; }
+  .adr-inhalt { min-width: 0; }
+  .adr-kopf { display: flex; gap: .6rem; align-items: center; color: #777; font-size: .85rem; }
+  .adr-metadaten { margin: 1rem 0; border-top: 1px solid #8883; border-bottom: 1px solid #8883; }
+  .adr-metadaten > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: .6rem; padding: .35rem 0; border-bottom: 1px solid #8882; }
+  .adr-metadaten > div:last-child { border-bottom: 0; }
+  .adr-metadaten dt { color: #777; font-size: .8rem; }
+  .adr-metadaten dd { margin: 0; overflow-wrap: anywhere; }
+  .adr-verweise { margin: 1.2rem 0; padding: .8rem 1rem; border: 1px solid #8883; border-radius: 6px; }
+  .adr-verweise h3 { margin-top: 0; }
+  .adr-verweise ul { margin: .35rem 0 .8rem; padding-left: 1.2rem; }
+  .adr-verweise li { margin: .25rem 0; }
+  .adr-body { max-width: 75ch; overflow-wrap: anywhere; }
+  .adr-body h2 { font-size: 1.05rem; margin: 1.5rem 0 .4rem; }
+  .adr-body h3 { font-size: .95rem; }
+  .adr-body p { margin: .55rem 0; }
+  .adr-body pre { white-space: pre-wrap; }
+  .adr-body blockquote { margin: .7rem 0; padding: .1rem .8rem; border-left: 3px solid #8886; color: #777; }
+  .adr-ref { white-space: nowrap; }
+  .adr-fehlt { color: #c33; font-size: .8rem; }
+  .adr-historie, .adr-zeit { margin-top: 1.5rem; }
+  .adr-commits { list-style: none; padding: 0; }
+  .adr-commits li { position: relative; margin-left: .35rem; padding: 0 0 1rem 1rem; border-left: 1px solid #8884; }
+  .adr-commits li::before { content: ""; position: absolute; left: -.3rem; top: .35rem; width: .55rem; height: .55rem; border-radius: 50%; background: #888; }
+  .adr-commit-kopf { display: flex; gap: .7rem; flex-wrap: wrap; color: #777; font-size: .78rem; }
+  .adr-commits p { margin: .2rem 0; }
+  .adr-zeit ol { padding-left: 1.3rem; }
+  .adr-zeit li { margin: .45rem 0; }
+  .adr-zeit time { display: inline-block; min-width: 7rem; color: #777; font-family: ui-monospace, monospace; font-size: .78rem; }
+  .adr-uebersicht { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .6rem; margin-top: 1.5rem; }
+  .adr-karte { display: flex; flex-direction: column; gap: .25rem; padding: .7rem .8rem; border: 1px solid #8883; border-radius: 6px; color: inherit; text-decoration: none; }
+  .adr-karte:hover { background: #8881; }
+  .adr-karte > span:last-child { color: #777; font-size: .78rem; }
+  .adr-formular { margin: 1rem 0; padding: .7rem .9rem; border: 1px solid #8883; border-radius: 6px; }
+  .adr-formular > summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+  .adr-edit-form { margin-top: .8rem; }
+  .adr-edit-form label { display: block; margin: .55rem 0; color: #777; font-size: .8rem; }
+  .adr-edit-form input, .adr-edit-form textarea, .adr-edit-form select {
+    display: block; box-sizing: border-box; width: 100%; margin-top: .2rem;
+    padding: .35rem .45rem; border: 1px solid #8884; border-radius: 4px;
+    background: #8881; color: inherit; font: inherit; font-size: .85rem;
+  }
+  .adr-edit-form textarea { min-height: 7rem; resize: vertical; font-family: ui-monospace, monospace; line-height: 1.45; }
+  .adr-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .6rem; }
+  .adr-form-grid label { margin: 0; }
+  @media (max-width: 900px) {
+    .adr-seite { grid-template-columns: 1fr; }
+    .adr-liste { position: static; max-height: none; }
+    .adr-metadaten > div { grid-template-columns: 1fr; gap: .1rem; }
+  }
+{{end}}

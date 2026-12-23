@@ -29,6 +29,10 @@ import (
 const (
 	CodeNoSuchTask  = "NO_SUCH_TASK"
 	CodeNoSuchState = "NO_SUCH_STATE"
+	CodeNoSuchADR   = "NO_SUCH_ADR"
+	CodeADRInvalid  = "ADR_INVALID"
+	CodeADRExists   = "ADR_EXISTS"
+	CodeADRConflict = "ADR_CONFLICT"
 	// CodeStateNotEmpty hält eine Spaltenänderung auf, die Aufgaben
 	// zurücklassen würde.
 	CodeStateNotEmpty = "STATE_NOT_EMPTY"

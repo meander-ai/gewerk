@@ -674,6 +674,19 @@ erkennbar; `/lauf/<id>` zeigt einen davon. Auf der Kommandozeile ist das
 `gewerk run list`. **Probleme** (`/probleme`) ist dieselbe Liste als eigene
 Seite.
 
+**ADR.** `/adr/` listet die Entscheidungen unter `docs/adr` mit ihrer
+Zeitfolge; `/adr/<id>` zeigt den Markdown-Text, ausgehende und eingehende
+Verweise sowie den tatsächlichen Git-Änderungsverlauf der Datei. Über die
+Formulare lassen sich ADRs anlegen, bearbeiten, mit einem datierten Nachtrag
+ergänzen und ersetzen. Ersetzen legt eine neue ADR an und markiert die alte
+mit Status „ersetzt“ sowie einem beidseitigen Verweis, statt sie zu löschen.
+Dieselben Vorgänge stehen als `gewerk adr create <titel>`,
+`gewerk adr edit <id>` und `gewerk adr replace <id> <titel>` zur Verfügung;
+`adr list` und `adr show` bleiben die Lesekommandos. Schreiben geht über die
+Registry, nicht über einen UI-eigenen Pfad. Die Seite aktualisiert sich nicht
+über den Event-Strom, weil die Markdown-Dateien nicht im Log stehen; Commits
+bleiben wie bei jeder anderen Repository-Änderung beim Nutzer.
+
 **Live.** Board, Aufgaben, Läufe, Probleme und die Sprint-Seiten folgen dem
 Log: schreibt irgendwer — ein zweites Terminal, ein Agent, ein Router —, holt
 die Seite sich neu, ohne dass man lädt (htmx mit SSE, `/events`, ADR 0027). Sie holt genau die
