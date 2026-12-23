@@ -1,0 +1,75 @@
+# Evaluierung: Penpot als Design-Werkzeug für gewerk
+
+- Datum: 2026-12-23
+- Status: zur Diskussion
+- Anlass: Soll Penpot den Design-Workflow des Projekts unterstützen?
+
+## Zusammenfassung
+
+Penpot ist ein Open-Source-Werkzeug für UI/UX-Design und interaktive
+Prototypen (Lizenz MPL 2.0, Alternative zu Figma). Es passt inhaltlich gut zu
+gewerk, weil das Projekt eine Frontend-Spec und eine HTML-Template-Basis hat
+und Designs damit visuell entworfen und mit CSS/SVG an den Code übergeben
+werden können. **Empfehlung: Als optionales Design-Werkzeug evaluieren, nicht
+als Pflicht im Build.** Ein Pilot an einer Seite (etwa der Sprint-Startseite)
+zeigt den Nutzen, bevor über Self-Hosting oder einen festen Workflow
+entschieden wird.
+
+## Kurzprofil
+
+| Aspekt | Lage |
+|---|---|
+| Lizenz | MPL 2.0 (Open Source) |
+| Einsatz | UI/UX-Design, Wireframes, interaktive Prototypen, Kollaboration |
+| Hosting | gehostet (penpot.app) oder selbst gehostet (Docker Compose/Kubernetes) |
+| Self-Hosting | Docker-Stack: Frontend, Backend, Exporter, PostgreSQL, Redis; mind. 2 CPU, 4 GB RAM |
+| Design zu Code | Inspect-Panel liefert echtes CSS, SVG und Layout; Exporter für PNG/SVG/PDF |
+| Extendbarkeit | Plugin-System, offene API, MCP-Server |
+
+## Passung zum gewerk-Workflow
+
+Im heutigen Workflow entsteht das Design direkt im Code: Go-`html/template`,
+eingebettetes htmx, handgeschriebenes CSS (`internal/ui/`). Die Spec
+(`docs/superpowers/specs/2026-11-28-frontend-design.md`) beschreibt Struktur
+und Verhalten, nicht das visuelle Design.
+
+Penpot ergänzt das um einen visuellen Entwurfsschritt:
+
+- **Wireframes und Prototypen** lassen sich mit Nicht-Entwicklern
+  besprechen, bevor sie ins Template gehen.
+- **Inspect/Export** liefert CSS und SVG, die in die Templates und das
+  Stylesheet übernommen werden können (Developer Handoff).
+- **Design-Tokens und Komponenten** können die wiederkehrenden Bausteine
+  (Leiste, Karten, Formulare) konsistent halten.
+
+Grenzen:
+
+- Es gibt **keinen automatischen Export nach Go-Templates**. Der Übertrag
+  Design → HTML/CSS bleibt ein manueller Schritt; Penpot ersetzt das
+  Template-System nicht.
+- Penpot ist auf **Team-Kollaboration** ausgelegt. Für ein Einzelprojekt ist
+  der Nutzen kleiner als in einem Design-Team.
+- Self-Hosting bringt Betrieb (Docker-Stack, PostgreSQL, Redis, Exporter)
+  mit, der für ein einzelnes Projekt überdimensioniert wirkt.
+
+## Betriebsmodelle
+
+| Modell | Aufwand | Wann sinnvoll |
+|---|---|---|
+| Gehostet (penpot.app) | niedrig; kostenlos mit Limits | Zum Evaluieren und für erste Prototypen |
+| Self-hosted (Docker) | mittel; laufender Betrieb | Wenn Designs intern bleiben müssen oder teamintern genutzt wird |
+
+## Empfehlung und nächste Schritte
+
+1. **Pilot:** Eine Seite (Vorschlag: `/` Sprint-Startseite oder `/board`) in
+   Penpot entwerfen und mit dem bestehenden Template vergleichen — Nutzen und
+   Übertragbarkeit des Hand-offs prüfen.
+2. **Entscheidung:** Erst nach dem Pilot über einen festen Workflow oder
+   Self-Hosting entscheiden. Bis dahin bleibt der Code-first-Workflow der
+   Standard.
+
+## Quellen
+
+- Penpot-Projekt: https://github.com/penpot/penpot
+- Self-Hosting (Docker): https://help.penpot.app/technical-guide/getting-started/docker/
+- Penpot: https://penpot.app/
