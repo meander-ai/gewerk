@@ -68,8 +68,42 @@ Grenzen:
    Self-Hosting entscheiden. Bis dahin bleibt der Code-first-Workflow der
    Standard.
 
+## Praxistest (2026-12-23)
+
+Getestet mit der gehosteten Version (penpot.app) über den gehosteten
+MCP-Server, gesteuert von Vibe per `execute_code` (JavaScript in der
+Penpot-Plugin-Umgebung).
+
+Funktionsfähig:
+
+- **MCP-Anbindung:** Server-URL + Token in der Vibe-Config, Plugin im
+  Browser verbunden; Teams, Projects und Files lassen sich auflisten und
+  Files öffnen.
+- **Token-System:** Token-Set anlegen und Tokens der Typen `color`,
+  `spacing`, `fontSize` hinzufügen; Token-Bindung an Shapes
+  (`applyToken`) löst den Fill mit dem Token-Wert auf.
+- **Components:** `createComponent` macht Boards zu Library-Components.
+- **Prototyp:** Boards anlegen und `addInteraction("click", navigate-to)`
+  verbindet Screens.
+- **Export:** `generateMarkup` liefert HTML-Struktur,
+  `generateStyle` liefert CSS mit aufgelösten Token-Werten.
+
+Erkenntnisse und Fallstricke:
+
+- Der Export ist generisches HTML/CSS/SVG — keine eigenen Web Components
+  oder Framework-Components. Für Go-`html/template` ist das der passende
+  Weg; Web Components bräuchten einen eigenen Generator.
+- Änderungen sind asynchron: `waitForLayoutUpdate` kann in ein Timeout
+  laufen; Reads direkt nach einer Änderung können den alten Stand
+  liefern.
+- `fontSize` nimmt eine Zahl, nicht `"14px"`; Token-Werte für
+  `spacing`/`fontSize` nehmen Strings wie `"8px"`.
+- Shapes hängen am `penpot.root` („Root Frame"), nicht an
+  `currentPage.children`.
+
 ## Quellen
 
 - Penpot-Projekt: https://github.com/penpot/penpot
 - Self-Hosting (Docker): https://help.penpot.app/technical-guide/getting-started/docker/
 - Penpot: https://penpot.app/
+- MCP-Server: https://help.penpot.app/mcp/
