@@ -267,3 +267,32 @@ func readFile(path string) ([]Event, error) {
 	}
 	return out, nil
 }
+
+// Stamp ist die Summe der Größen aller Monatsdateien. Das Log wächst nur, die
+// Zahl steigt also mit jedem Ereignis und mit jeder neuen Monatsdatei; wer sie
+// zweimal liest und einen Unterschied sieht, weiß, dass etwas geschrieben
+// wurde. Ein fehlendes Verzeichnis ist ein leeres Log.
+func (s *Store) Stamp() (int64, error) {
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return 0, nil
+		}
+		return 0, fmt.Errorf("logverzeichnis lesen: %w", err)
+	}
+	var sum int64
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".jsonl") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return 0, fmt.Errorf("logdatei lesen: %w", err)
+		}
+		sum += info.Size()
+	}
+	return sum, nil
+}

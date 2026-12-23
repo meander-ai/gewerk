@@ -28,7 +28,16 @@ func page(name, body string) *template.Template {
 }
 
 // funcs sind die Helfer, die jede Vorlage kennt.
-var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit}
+var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit,
+	"problemLink": problemLink, "problemSymbol": problemSymbol,
+	"offen": offen, "ohneEnde": ohneEnde}
+
+// offen sagt, ob ein Eintrag der Zeitleiste ein Lauf ohne Ende ist.
+func offen(summary string) bool { return strings.HasSuffix(summary, registry.LaufOhneEnde) }
+
+// ohneEnde nimmt der Zusammenfassung den langen Vermerk; die UI sagt
+// stattdessen "offen" und erklärt es im title.
+func ohneEnde(summary string) string { return strings.TrimSuffix(summary, registry.LaufOhneEnde) }
 
 // roh macht eine eingebettete JSON-Eingabe lesbar; html/template maskiert.
 func roh(m json.RawMessage) string { return string(m) }
@@ -66,10 +75,27 @@ type chrome struct {
 	Root  string
 	Nav   string
 	Err   string
+	// Pfad ist der angefragte Pfad samt Query; die Live-Aktualisierung holt
+	// genau diese Seite neu.
+	Pfad string
+	// Live sagt, ob die Seite sich selbst aktualisiert.
+	Live bool
+	// Stamp ist der Stand des Logs beim Rendern; der Strom meldet, was seither
+	// geschrieben wurde (ADR 0027).
+	Stamp int64
 }
 
-func (s *Server) chrome(nav string) chrome {
-	return chrome{Brand: brand.Name, Root: s.Root, Nav: nav}
+// chrome baut Kopf und Navigation; live schaltet die Selbstaktualisierung
+// der Seite ein, sie holt dann r's Pfad samt Query neu.
+func (s *Server) chrome(r *http.Request, nav string, live bool) chrome {
+	c := chrome{Brand: brand.Name, Root: s.Root, Nav: nav, Live: live}
+	if live {
+		c.Pfad = r.URL.RequestURI()
+	}
+	if store, err := s.eventStore(); err == nil {
+		c.Stamp, _ = store.Stamp()
+	}
+	return c
 }
 
 // run führt ein Kommando der Registry aus und gibt seine Antwort zurück.

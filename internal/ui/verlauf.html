@@ -9,7 +9,37 @@
   .zeitleiste .eintrag.on { background: #8883; font-weight: 600; }
   .zeitleiste .eintrag .at { display: block; font-size: .72rem; color: #888; font-family: ui-monospace, monospace; }
   .zeitleiste .eintrag .mark { font-weight: 600; margin-right: .3rem; }
-  .zeitleiste .eintrag.fail .mark, .rot { color: #c33; }
+  .zeitleiste .eintrag.fail .mark { color: #c33; }
+  .richter { font-size: .78rem; font-weight: 600; }
+</style>
+<div class="verlauf">
+  <div class="zeitleiste">
+    {{range .History.Entries}}
+      {{if and (eq .Kind "run") .Run}}
+        <a class="eintrag{{if .Failed}} fail{{end}}{{if eq .Run $.LaufID}} on{{end}}" href="/aufgabe/{{$.ID}}?lauf={{.Run}}">
+          <span class="at">{{zeit .At}}</span>{{if .Failed}}<span class="mark">✗</span>{{else if offen .Summary}}<span class="mark">○</span>{{else}}<span class="mark">✓</span>{{end}}{{if .Judge}}<span class="richter">Richter · {{.Gate}}</span> {{end}}{{if offen .Summary}}{{ohneEnde .Summary}} · <span title="läuft noch oder wurde unterbrochen">offen</span>{{else}}{{.Summary}}{{end}}</a>
+      {{else}}
+        <div class="eintrag{{if .Failed}} fail{{end}}">
+          <span class="at">{{zeit .At}}</span>{{if .Failed}}<span class="mark">✗</span>{{end}}{{.Summary}}</div>
+      {{end}}
+    {{else}}
+      <div class="hint">Noch nichts geschehen.</div>
+    {{end}}
+  </div>
+
+  <div class="lauf">
+    {{if .Lauf}}{{template "laufansicht" .}}
+    {{else if not .Err}}
+      <p class="hint">Noch kein Lauf für diese Aufgabe.</p>
+    {{end}}
+  </div>
+</div>
+{{end}}
+{{end}}
+
+{{define "laufansicht"}}
+<style>
+  .rot { color: #c33; }
   .lauf { flex: 1 1 auto; min-width: 0; }
   .lauf .kopf { font-size: .9rem; margin-bottom: .3rem; }
   .lauf .modell { font-size: .85rem; margin-bottom: .6rem; }
@@ -24,25 +54,8 @@
   .chat details.fehler { background: #f003; border-radius: 4px; padding: .1rem .5rem; }
   .abgelehnt { background: #f003; padding: .4rem .7rem; border-radius: 4px; font-size: .85rem; margin: .3rem 0; }
 </style>
-<div class="verlauf">
-  <div class="zeitleiste">
-    {{range .History.Entries}}
-      {{if and (eq .Kind "run") .Run}}
-        <a class="eintrag{{if .Failed}} fail{{end}}{{if eq .Run $.LaufID}} on{{end}}" href="/aufgabe/{{$.ID}}?lauf={{.Run}}">
-          <span class="at">{{zeit .At}}</span><span class="mark">{{if .Failed}}✗{{else}}✓{{end}}</span>{{.Summary}}</a>
-      {{else}}
-        <div class="eintrag{{if .Failed}} fail{{end}}">
-          <span class="at">{{zeit .At}}</span>{{if .Failed}}<span class="mark">✗</span>{{end}}{{.Summary}}</div>
-      {{end}}
-    {{else}}
-      <div class="hint">Noch nichts geschehen.</div>
-    {{end}}
-  </div>
-
-  <div class="lauf">
-    {{if .Lauf}}
       {{with .Lauf}}
-      <div class="kopf"><strong>{{.Role}}</strong> · {{.Runner}} · {{$.Dauer}} ·
+      <div class="kopf">{{if eq .Kind "judge"}}<strong>Richter · {{.Gate}}</strong> · {{end}}<strong>{{.Role}}</strong> · {{.Runner}} · {{if .Finished}}{{$.Dauer}}{{else}}<span title="läuft noch oder wurde unterbrochen">offen</span>{{end}} ·
         {{if .CostKnown}}Kosten {{printf "%.4f" .Cost}}{{with .Currency}} {{.}}{{end}}{{else}}<span class="rot">Kosten unbekannt: Preissatz fehlt</span>{{end}}
         {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
       </div>
@@ -62,7 +75,7 @@
       {{end}}
 
       {{if eq .TranscriptState "fehlt"}}
-        <p class="hint">Für diesen Lauf ist kein Verlauf aufgezeichnet (älterer Lauf oder Runner ohne Verlauf).</p>
+        <p class="hint">Für diesen Lauf ist kein Verlauf aufgezeichnet (älterer Lauf oder Runner ohne Verlauf). Ist der Runner aktuell? <code>gewerk runners update</code> zeigt, ob eine neuere Fassung bereitliegt.</p>
       {{else}}
         {{if eq .TranscriptState "unvollständig"}}
           <div class="warnung">Der Verlauf ist unvollständig: der Lauf endete, bevor der Runner ihn zu Ende schreiben konnte.</div>
@@ -85,10 +98,4 @@
         </div>
       {{end}}
       {{end}}
-    {{else if not .Err}}
-      <p class="hint">Noch kein Lauf für diese Aufgabe.</p>
-    {{end}}
-  </div>
-</div>
-{{end}}
 {{end}}

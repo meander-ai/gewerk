@@ -1,0 +1,41 @@
+{{template "kopf" .}}
+
+{{define "stil"}}
+  .filter { display: flex; gap: .6rem; align-items: flex-end; margin: 0 0 1rem; font-size: .85rem; }
+  .filter label { display: block; font-size: .78rem; color: #777; }
+  .filter input[type=text] { width: 7rem; }
+  td.ok { color: #2a7; } td.fail, td.fail a { color: #c33; }
+  /* Die Liste rendert weder Zeitleiste noch Laufansicht; deren Regeln für
+     Richter und Abweichung kommen hier nicht von selbst mit. */
+  .richter { font-size: .78rem; font-weight: 600; }
+  .rot { color: #c33; }
+{{end}}
+
+{{if .Einzeln}}
+<h1>Lauf {{.ID}}</h1>
+{{if .Lauf}}<p class="hint"><a href="/aufgabe/{{.Lauf.Task}}?lauf={{.ID}}">zur Aufgabe {{.Lauf.Task}}</a> · <a href="/lauf/">alle Läufe</a></p>
+<div class="lauf">{{template "laufansicht" .}}</div>
+{{else}}<p class="hint"><a href="/lauf/">alle Läufe</a></p>{{end}}
+{{else}}
+<h1>Läufe</h1>
+<form class="filter" method="get" action="/lauf/">
+  <div><label for="f-task">Aufgabe</label><input type="text" id="f-task" name="task" value="{{.Task}}"></div>
+  <div><label for="f-role">Rolle</label><input type="text" id="f-role" name="role" value="{{.Role}}"></div>
+  <label><input type="checkbox" name="failed" value="1"{{if .Failed}} checked{{end}}> nur gescheiterte</label>
+  <button type="submit">Filtern</button>
+</form>
+{{if not .Runs}}<p class="hint">Keine Läufe.</p>{{else}}
+<table>
+<tr><th>Zeit</th><th>Aufgabe</th><th>Rolle</th><th>Art</th><th>Modell</th><th>Status</th></tr>
+{{range .Runs}}<tr>
+  <td><a href="/lauf/{{.Run}}">{{zeit .Started}}</a></td>
+  <td><a href="/aufgabe/{{.Task}}?lauf={{.Run}}">{{.Task}}</a></td>
+  <td>{{.Role}}</td>
+  <td>{{if eq .Kind "judge"}}<span class="richter">Richter · {{.Gate}}</span>{{end}}</td>
+  <td>{{range $i, $m := .Models}}{{if $i}}, {{end}}{{$m}}{{end}}{{if .Mismatch}} <span class="rot" title="vorgesehen: {{.Planned}}">≠</span>{{end}}</td>
+  {{if eq .Status "ok"}}<td class="ok">✓</td>{{else if eq .Status "gescheitert"}}<td class="fail">✗</td>{{else}}<td title="läuft noch oder wurde unterbrochen">offen</td>{{end}}
+</tr>
+{{end}}</table>
+{{end}}
+{{end}}
+{{template "fuss" .}}

@@ -1,0 +1,28 @@
+{{define "teil"}}{{if .Err}}<span id="probleme-zahl" hx-swap-oob="true"></span><div class="err">{{.Err}}</div>{{else}}
+<h2 class="p-kopf">Probleme · {{len .Probleme}}</h2>
+{{if .Probleme}}<span id="probleme-zahl" hx-swap-oob="true">{{len .Probleme}}</span>
+{{range .Karten}}<a class="karte sev{{.Severity}}" href="{{problemLink .}}">
+  <span class="sym" aria-hidden="true">{{problemSymbol .Kind}}</span>
+  <span class="text">{{if .Task}}<b>#{{.Task}}</b> {{end}}{{.Summary}}{{if gt .Count 1}} <span class="n">{{.Count}}×</span>{{end}}</span>
+</a>
+{{end}}{{if gt (len .Probleme) (len .Karten)}}<a class="alle" href="/probleme">alle {{len .Probleme}} ansehen</a>{{end}}
+{{else}}<span id="probleme-zahl" hx-swap-oob="true"></span><p class="hint">Keine Probleme.</p>{{end}}{{end}}{{end}}
+
+{{template "kopf" .}}
+<h1>Probleme</h1>
+{{if not .Probleme}}<p class="hint">Keine Probleme.</p>{{else}}
+<table>
+<tr><th>Schwere</th><th>Art</th><th>Aufgabe</th><th>Lauf</th><th>Rolle</th><th>Zeit</th><th>Summary</th><th>Anzahl</th></tr>
+{{range .Probleme}}<tr class="problem">
+  <td>{{.Severity}}</td>
+  <td>{{problemSymbol .Kind}} {{.Kind}}</td>
+  <td>{{if .Task}}<a href="{{problemLink .}}">{{.Task}}</a>{{end}}</td>
+  <td>{{.Run}}</td>
+  <td>{{if .Role}}{{if eq .Kind "model_conflict"}}<a href="{{problemLink .}}">{{.Role}}</a>{{else}}{{.Role}}{{end}}{{end}}</td>
+  <td>{{zeit .At}}</td>
+  <td>{{.Summary}}</td>
+  <td>{{if gt .Count 1}}{{.Count}}×{{end}}</td>
+</tr>
+{{end}}</table>
+{{end}}
+{{template "fuss" .}}

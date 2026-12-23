@@ -330,6 +330,31 @@ var commands = []Command{
 		Human: historyHuman,
 	},
 	{
+		Name:         "problems",
+		Summary:      "listet, was ein Mensch ansehen sollte: gescheiterte Läufe, abgelehnte Gates und Käfig-Zugriffe, Modellabweichungen, Drift",
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return problems(c)
+		},
+		Human: problemsHuman,
+	},
+	{
+		Name:    "run.list",
+		Summary: "listet die Läufe, jüngster zuerst, mit Status und benutzten Modellen",
+		Args: []Arg{
+			{Name: "task", Type: TypeTaskRef, Desc: "nur Läufe dieser Aufgabe"},
+			{Name: "role", Type: TypeStr, Desc: "nur Läufe dieser Rolle"},
+			{Name: "failed", Type: TypeFlag, Desc: "nur gescheiterte Läufe"},
+		},
+		NeedsProject: true,
+		AgentVisible: false,
+		Effect: func(c *Ctx, a Args) (any, error) {
+			return runList(c, a)
+		},
+		Human: runListHuman,
+	},
+	{
 		Name:    "run.show",
 		Summary: "zeigt einen Lauf: Modell, Kosten, Kontext, Verlauf und Ablehnungen",
 		Args: []Arg{

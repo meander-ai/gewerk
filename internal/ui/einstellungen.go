@@ -67,7 +67,7 @@ func (s *Server) einstellungen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	d := einstellungenData{chrome: s.chrome("einstellungen")}
+	d := einstellungenData{chrome: s.chrome(r, "einstellungen", false)}
 	data, ctx, err := s.run("team", registry.Args{})
 	if err != nil {
 		d.Err = err.Error()
