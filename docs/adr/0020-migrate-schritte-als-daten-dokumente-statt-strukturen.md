@@ -172,3 +172,9 @@ gemacht, das sich im Nachhinein ändert. Dann wäre es kein Log.
   Dokument zu neu ist, lautet die Antwort `SCHEMA_TOO_NEW` samt "nimm ein
   neueres Binary"; sonst `MIGRATION_BLOCKED`. Ein kaputtes Frontmatter mit
   einem Update zu beantworten schickte den Nutzer an die falsche Stelle.
+- Der Update-Pfad ergänzt die Dry-Run-Regel um eine Ausnahme
+  ([ADR 0029](0029-auslieferung-installation-und-update.md)): `gewerk update`
+  lässt nach dem Selbst-Update die **neue** Binary migrieren — berichtet
+  vorher und schreibt nur auf sauberem Git-Baum. Dry-Run-zuerst gilt für den
+  direkten Aufruf von `migrate`; wer `update` aufruft, hat das Nachführen mit
+  beauftragt.

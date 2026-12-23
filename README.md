@@ -560,6 +560,50 @@ Dateien auf der alten Version stehen, und der nächste nimmt genau die übrigen.
 Das Event-Log wird nicht angefasst: es ist append-only, und ein älterer Client
 darf ein neueres Log lesen (§4.4).
 
+## Wenn das Werkzeug sich ändert
+
+Installiert wird gewerk über ein Skript, aktualisiert über ein Kommando
+([ADR 0029](docs/adr/0029-auslieferung-installation-und-update.md)):
+
+```sh
+curl -fsSL https://github.com/meander-ai/gewerk/releases/latest/download/install.sh | sh
+gewerk update --check     # liegt ein neueres Release bereit? lädt nichts
+gewerk update             # installieren und das aktuelle Projekt nachführen
+```
+
+Das Skript erkennt OS und Architektur, prüft die sha256 gegen die
+`checksums.txt` des Releases und installiert nach `~/.local/bin`. Es ist
+idempotent, und mit `--version <tag>` pinnt es eine Fassung — das ist der
+Rollback-Weg.
+
+`gewerk update` ersetzt die eigene Binary atomar (Temp-Datei + `rename`) und
+lässt danach die **neue** Binary das aktuelle Projekt migrieren: erst der
+Bericht, dann `--write`. Eine Binary migriert nie auf eine Version, die sie
+nicht lesen kann — deshalb übernimmt der neue Prozess diesen Schritt.
+Geschrieben wird nur auf sauberem Git-Baum; bei uncommitteten Änderungen
+unter `.gewerk/` erscheint der Bericht mit Grund, und `gewerk migrate --write`
+holt es später nach. Außerhalb eines Projekts aktualisiert das Kommando nur
+die Binary und weist auf die Migration in den Projekten hin. Rollen weist es
+ab — wer das Werkzeug ersetzt, arbeitet nicht mehr unter ihm.
+
+Die Reihenfolge ist verbindlich: erst das Binary, dann die Dateien. Umgekehrt
+meldet das alte Binary die neuen Dokumente als `SCHEMA_TOO_NEW`. Ein
+Zurückrollen auf ein älteres Binary geht daher vor der Migration oder nach
+`git checkout -- .gewerk`.
+
+```
+$ gewerk update
+gewerk 0.25.0 → 0.26.0 installiert (gewerk_0.26.0_linux_amd64.tar.gz).
+Projekt /home/ich/webshop:
+  .gewerk/config.json          0 -> 1: `version: 1` ergänzt
+  nachgeführt — `git diff` zeigt genau die geänderten Zeilen.
+```
+
+Releases baut GitHub Actions bei jedem Tag `v*` für linux/darwin ×
+amd64/arm64 (`.github/workflows/release.yml`). Unter Windows ersetzt sich
+eine laufende Binary nicht selbst; dort installiert das Skript bzw. das Asset
+des Releases von Hand.
+
 ## Wenn jemand am Prozess vorbei arbeitet
 
 Die Task-Datei ist eine Textdatei, und irgendwann schreibt jemand `state: done`
