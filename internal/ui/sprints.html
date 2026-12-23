@@ -78,61 +78,59 @@ async function anlegen(e) {
   </div>
   {{if .Rows}}
   <div class="running-task-list">
-    {{range .Rows}}
-    <article class="running-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
-      <span class="running-status {{.Tone}}"><span class="status-dot" aria-hidden="true"></span>{{.Status}}</span>
-      <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
-      <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
-      <div class="running-task-meta">
-        <span class="task-state">{{.State}}</span>
-        <span class="task-runs">{{.Runs}} {{if eq .Runs 1}}Lauf{{else}}Läufe{{end}}</span>
-        <span class="task-cost">{{if .CostKnown}}{{printf "%.2f" .Cost}}{{if $.View.Currency}} {{$.View.Currency}}{{end}}{{else}}—{{end}}</span>
-      </div>
-      {{if eq .Status "zurückgestellt"}}
-      <div class="running-task-actions"><button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button></div>
-      {{end}}
-    </article>
-    {{end}}
+    {{template "runningTasks" .}}
   </div>
   {{else}}
   <p class="hint">Keine Aufgaben in diesem Sprint.</p>
   {{end}}
   <p class="running-log-hint"><span class="status-dot success" aria-hidden="true"></span>Aktualisiert über das Event-Log</p>
 </section>
-<script>
-(function() {
-  if (window.sprintLiveStatusBound) return;
-  window.sprintLiveStatusBound = true;
-  function zeige(text, tone) {
-    const el = document.getElementById('sprint-live-status');
-    if (!el) return;
-    el.textContent = text;
-    el.className = 'live-status ' + tone;
-  }
-  document.addEventListener('htmx:sseOpen', function(e) {
-    if (!e.target || e.target.id !== 'live') return;
-    window.sprintLiveSource = e.detail && e.detail.source;
-    zeige('Live verbunden', 'success');
-  });
-  document.addEventListener('htmx:sseError', function(e) {
-    if (!e.target || e.target.id !== 'live') return;
-    window.sprintLiveSource = e.detail && e.detail.source;
-    zeige('Live getrennt', 'danger');
-  });
-  document.addEventListener('htmx:sseClose', function(e) {
-    if (!e.target || e.target.id !== 'live') return;
-    zeige('Live pausiert', 'neutral');
-  });
-  document.addEventListener('htmx:afterSwap', function(e) {
-    if (!e.target || e.target.id !== 'inhalt') return;
-    const source = window.sprintLiveSource;
-    if (!source) return;
-    if (source.readyState === EventSource.OPEN) zeige('Live verbunden', 'success');
-    else if (source.readyState === EventSource.CONNECTING) zeige('Live wird verbunden …', 'neutral');
-    else zeige('Live pausiert', 'neutral');
-  });
-})();
-</script>
+{{else if and .Pilot .Kostenlimit}}
+<header class="pilot-header budget-header">
+  <div>
+    <p class="pilot-eyebrow">SPRINT / UNTERBROCHEN</p>
+    <h1>{{.View.Name}}</h1>
+    <p class="pilot-subtitle"><span class="budget-subtitle-desktop">Durch Kostenlimit angehalten · kein neuer Lauf gestartet</span><span class="budget-subtitle-mobile">{{.Done}} / {{len .Rows}} fertig · {{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}Kosten unbekannt{{end}}{{if .View.BudgetSet}} von {{printf "%.2f" .View.Budget}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{end}}</span></p>
+  </div>
+  <span id="sprint-live-status" class="live-status neutral" role="status" aria-live="polite">Live wird verbunden …</span>
+</header>
+<section class="running-card budget-card" aria-label="Kostenlimit erreicht">
+  <div class="running-progress" role="progressbar" aria-label="Sprintfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Progress}}">
+    <span style="width: {{.Progress}}%"></span>
+  </div>
+  <div class="budget-alert" role="alert">
+    <span class="budget-alert-bar" aria-hidden="true"></span>
+    <div>
+      <h2>Kostenlimit erreicht</h2>
+      <p>{{if and .View.CostKnown .View.BudgetSet}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}} von {{printf "%.2f" .View.Budget}}{{if .View.Currency}} {{.View.Currency}}{{end}} ausgegeben. {{else}}Die Kosten sind derzeit nicht vollständig prüfbar. {{end}}Der letzte Lauf endete regulär; kein neuer startet.</p>
+    </div>
+  </div>
+  <div class="running-summary budget-summary">
+    <span class="status-badge danger budget-status"><span class="status-dot" aria-hidden="true"></span>Kostenlimit</span>
+    <div class="running-metrics">
+      <div class="metric-card"><span>Kosten</span><strong>{{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}unbekannt{{end}}</strong></div>
+      <div class="metric-card"><span>Fortschritt</span><strong>{{.Done}} / {{len .Rows}}</strong></div>
+      <div class="metric-card"><span>Läufe</span><strong>{{.Runs}}</strong></div>
+    </div>
+  </div>
+  <div class="running-actions budget-actions">
+    <button type="button" class="running-close" onclick="aktion('close')">Sprint schließen</button>
+    <a class="button primary" href="/sprint/{{.View.Name}}?planen=1#sprint-budget">Budget anpassen</a>
+  </div>
+  <hr class="planning-divider running-divider budget-divider">
+  <div class="planning-list-header running-list-header budget-list-header">
+    <h2>Aufgaben · {{len .Rows}}</h2>
+    <span>{{.Done}} fertig · {{.Waiting}} wartet · {{.Deferred}} zurückgestellt</span>
+  </div>
+  {{if .Rows}}
+  <div class="running-task-list budget-task-list">
+    {{template "runningTasks" .}}
+  </div>
+  {{else}}
+  <p class="hint">Keine Aufgaben in diesem Sprint.</p>
+  {{end}}
+  <p class="running-log-hint"><span class="status-dot success" aria-hidden="true"></span>Aktualisiert über das Event-Log</p>
+</section>
 {{else if .Pilot}}
 <header class="pilot-header">
   <div>
@@ -151,7 +149,7 @@ async function anlegen(e) {
     </div>
     <form class="value-cards" onsubmit="return werte(event)">
       <label class="value-card"><span>Versuche</span><input name="retries" type="number" min="1" step="1" value="{{.View.Retries}}" required></label>
-      <label class="value-card"><span>Budget</span><input name="budget" type="number" min="0" step="any" inputmode="decimal" value="{{if .View.BudgetSet}}{{.View.Budget}}{{end}}" placeholder="keins"></label>
+      <label class="value-card"><span>Budget</span><input id="sprint-budget" name="budget" type="number" min="0" step="any" inputmode="decimal" value="{{if .View.BudgetSet}}{{.View.Budget}}{{end}}" placeholder="keins"></label>
       <label class="value-card"><span>Parallel</span><input name="parallel" type="number" min="1" step="1" value="{{.View.Parallel}}" required></label>
       <button type="submit" class="button secondary value-save">Werte speichern</button>
     </form>
@@ -160,7 +158,7 @@ async function anlegen(e) {
   <div class="planning-actions">
     <a class="text-link" href="/sprint/">Zur Übersicht</a>
     <button type="button" class="button secondary" onclick="aktion('close')">Schließen</button>
-    <button type="button" class="button primary" onclick="aktion('start')">Sprint starten</button>
+    {{if .View.Open}}<button type="button" class="button primary" onclick="aktion('start')">Sprint starten</button>{{end}}
   </div>
   <hr class="planning-divider">
   <div class="planning-list-header">
@@ -269,6 +267,42 @@ async function anlegen(e) {
 {{end}}
 {{end}}
 </div>
+{{if and .Pilot (or .View.Running .Kostenlimit)}}
+<script>
+(function() {
+  if (window.sprintLiveStatusBound) return;
+  window.sprintLiveStatusBound = true;
+  function zeige(text, tone) {
+    const el = document.getElementById('sprint-live-status');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'live-status ' + tone;
+  }
+  document.addEventListener('htmx:sseOpen', function(e) {
+    if (!e.target || e.target.id !== 'live') return;
+    window.sprintLiveSource = e.detail && e.detail.source;
+    zeige('Live verbunden', 'success');
+  });
+  document.addEventListener('htmx:sseError', function(e) {
+    if (!e.target || e.target.id !== 'live') return;
+    window.sprintLiveSource = e.detail && e.detail.source;
+    zeige('Live getrennt', 'danger');
+  });
+  document.addEventListener('htmx:sseClose', function(e) {
+    if (!e.target || e.target.id !== 'live') return;
+    zeige('Live pausiert', 'neutral');
+  });
+  document.addEventListener('htmx:afterSwap', function(e) {
+    if (!e.target || e.target.id !== 'inhalt') return;
+    const source = window.sprintLiveSource;
+    if (!source) return;
+    if (source.readyState === EventSource.OPEN) zeige('Live verbunden', 'success');
+    else if (source.readyState === EventSource.CONNECTING) zeige('Live wird verbunden …', 'neutral');
+    else zeige('Live pausiert', 'neutral');
+  });
+})();
+</script>
+{{end}}
 <script>
 // htmx wertet dieses Skript bei jedem SSE-Swap erneut aus. var darf im
 // Gegensatz zu const dabei erneut deklariert werden.
@@ -296,6 +330,24 @@ async function werte(e) {
 </script>
 {{end}}
 {{template "fuss" .}}
+{{end}}
+
+{{define "runningTasks"}}
+{{range .Rows}}
+<article class="running-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
+  <span class="running-status {{.Tone}}"><span class="status-dot" aria-hidden="true"></span>{{.Status}}</span>
+  <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
+  <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
+  <div class="running-task-meta">
+    <span class="task-state">{{.State}}</span>
+    <span class="task-runs">{{.Runs}} {{if eq .Runs 1}}Lauf{{else}}Läufe{{end}}</span>
+    <span class="task-cost">{{if .CostKnown}}{{printf "%.2f" .Cost}}{{if $.View.Currency}} {{$.View.Currency}}{{end}}{{else}}—{{end}}</span>
+  </div>
+  {{if eq .Status "zurückgestellt"}}
+  <div class="running-task-actions"><button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button></div>
+  {{end}}
+</article>
+{{end}}
 {{end}}
 
 {{define "start"}}

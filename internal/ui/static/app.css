@@ -800,6 +800,45 @@ body.pilot .running-log-hint {
 
 body.pilot .running-log-hint .status-dot { color: var(--color-live-default); }
 
+/* Budget-Ansicht "04 · Kostenlimit". Karten, Metriken und Aufgabenzeilen
+   werden mit der Laufansicht geteilt; nur Warnung und Handlungsfluss sind eigen. */
+body.pilot .budget-subtitle-mobile { display: none; }
+
+body.pilot .budget-alert {
+  position: relative;
+  margin-bottom: var(--spacing-5);
+  padding: var(--spacing-4) var(--spacing-4) var(--spacing-4) 20px;
+  border-radius: var(--radius-md);
+  background: var(--color-semantic-danger-surface);
+  color: var(--color-semantic-danger);
+}
+
+body.pilot .budget-alert-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--spacing-1);
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+
+body.pilot .budget-alert h2 {
+  margin: 0 0 var(--spacing-1);
+  color: inherit;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: 28px;
+}
+
+body.pilot .budget-alert p {
+  margin: 0;
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+  line-height: 22px;
+}
+
+body.pilot .budget-status { flex: 0 0 auto; }
+body.pilot .budget-actions { justify-content: space-between; }
+
 /* Mittlere Breiten: die Probleme-Spalte wird schmaler, bevor sie umbricht. */
 @media (max-width: 1200px) {
   body.pilot { grid-template-columns: 72px minmax(0, 1fr) 300px; }
@@ -997,6 +1036,18 @@ body.pilot .running-log-hint .status-dot { color: var(--color-live-default); }
   }
   body.pilot .running-actions .button { min-width: 0; flex: 0 1 180px; }
   body.pilot .running-log-hint { order: 5; }
+  body.pilot .budget-subtitle-desktop { display: none; }
+  body.pilot .budget-subtitle-mobile { display: inline; }
+  body.pilot .budget-alert {
+    order: 1;
+    margin-bottom: var(--spacing-4);
+    padding: var(--spacing-3) var(--spacing-3) var(--spacing-3) var(--spacing-4);
+  }
+  body.pilot .budget-alert h2 { font-size: var(--font-size-sm); line-height: 24px; }
+  body.pilot .budget-alert p { font-size: var(--font-size-xs); line-height: 20px; }
+  body.pilot .budget-list-header { order: 2; }
+  body.pilot .budget-task-list,
+  body.pilot .budget-card > .hint { order: 3; }
 }
 
 @media (prefers-reduced-motion: reduce) {

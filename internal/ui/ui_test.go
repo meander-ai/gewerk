@@ -1109,6 +1109,10 @@ func TestPilotStylesheetWirdEingebettet(t *testing.T) {
 		"body.pilot .running-task",
 		"body.pilot .running-status.warning",
 		"body.pilot .running-progress",
+		"body.pilot .budget-card",
+		"body.pilot .budget-alert",
+		"body.pilot .budget-actions",
+		"body.pilot .budget-subtitle-mobile",
 		"@media (prefers-color-scheme: dark)",
 		"@media (max-width: 640px)",
 		".pilot-only { display: none; }",
@@ -1871,6 +1875,173 @@ func TestPilotLaufansichtKennzahlenUndAktionen(t *testing.T) {
 	if !strings.Contains(html, "var NAME = document.getElementById('sprint-seite').dataset.name") ||
 		strings.Contains(html, "const NAME = document.getElementById('sprint-seite').dataset.name") {
 		t.Error("Sprint-Skript ist nicht für wiederholte SSE-Swaps deklariert")
+	}
+}
+
+func TestPilotKostenlimitUndPlanungsmodus(t *testing.T) {
+	s, root := server(t)
+	if code, env := post(t, s, Route("sprint.create"), map[string]any{"name": "s1", "budget": "5"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	for i, title := range []string{"Login-Formular", "Rate-Limit"} {
+		id := strconv.Itoa(i + 1)
+		for _, call := range []struct {
+			route string
+			body  map[string]any
+		}{
+			{Route("task.create"), map[string]any{"task": id, "title": title}},
+			{Route("sprint.add"), map[string]any{"name": "s1", "task": id}},
+		} {
+			if code, env := post(t, s, call.route, call.body); code != http.StatusOK {
+				t.Fatalf("%s: %+v", call.route, env.Error)
+			}
+		}
+	}
+	for _, move := range []struct {
+		task string
+		to   []string
+	}{
+		{"1", []string{"ready", "design", "doing", "review", "done"}},
+		{"2", []string{"ready", "design", "doing", "review"}},
+	} {
+		for _, to := range move.to {
+			if code, env := post(t, s, Route("task.move"), map[string]any{"task": move.task, "to": to}); code != http.StatusOK {
+				t.Fatalf("move %s nach %s: %+v", move.task, to, env.Error)
+			}
+		}
+	}
+	tbl := `{"version":"t","currency":"EUR","per":1000000,"models":{"m":{"input":1,"output":1}}}`
+	if err := os.WriteFile(pricing.Path(root), []byte(tbl), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Alle direkt geschriebenen Events nutzen Uhren im selben Monat wie der
+	// Testserver (2026-08). Das Log rotiert monatlich und Store.All liest die
+	// Dateien in Namensreihenfolge: Eine zusätzliche reale Uhr (time.Now)
+	// schrieb die Läufe in eine spätere Monatsdatei und kehrte damit die
+	// fachliche Reihenfolge um — das task_undeferred des Retry läge dann im
+	// Log vor dem task_deferred und die Zurückstellung bliebe bestehen.
+	started := time.Date(2026, 8, 25, 9, 56, 0, 0, time.UTC)
+	pStarted, err := engine.Open(root, func() time.Time { return started })
+	if err != nil {
+		t.Fatal(err)
+	}
+	sprintRel := []event.Rel{{Object: event.SprintObj("s1"), Qualifier: "subject"}}
+	if _, err := pStarted.Events.Append(event.TypeSprintStarted, nil, sprintRel); err != nil {
+		t.Fatal(err)
+	}
+	whileRunning := time.Date(2026, 8, 25, 9, 59, 0, 0, time.UTC)
+	p, err := engine.Open(root, func() time.Time { return whileRunning })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, run := range []string{"b1a", "b1b", "b1c"} {
+		appendUISprintRun(t, p, run, "1", "s1", true)
+	}
+	for _, run := range []string{"b2a", "b2b"} {
+		appendUISprintRun(t, p, run, "2", "s1", true)
+	}
+	if _, err := p.Events.Append(event.TypeLLMRequest,
+		map[string]any{"model": "m", "input": 5_000_000, "output": 0, "cache_read": 0, "cache_write": 0},
+		[]event.Rel{{Object: event.RunObj("b1a"), Qualifier: "emitted_by"},
+			{Object: event.TaskObj("1"), Qualifier: "charged_to"}}); err != nil {
+		t.Fatal(err)
+	}
+	appendUISprintAttempt(t, p, "s1", "2", "gescheitert", "review", "review")
+	if _, err := p.Events.Append(event.TypeTaskDeferred,
+		map[string]any{"sprint": "s1", "attempts": 1},
+		[]event.Rel{{Object: event.TaskObj("2"), Qualifier: "subject"},
+			{Object: event.SprintObj("s1"), Qualifier: "sprint"}}); err != nil {
+		t.Fatal(err)
+	}
+	finished := time.Date(2026, 8, 25, 10, 0, 0, 0, time.UTC)
+	pFinished, err := engine.Open(root, func() time.Time { return finished })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pFinished.Events.Append(event.TypeSprintFinished,
+		map[string]any{"reason": "kostenlimit"}, sprintRel); err != nil {
+		t.Fatal(err)
+	}
+
+	html := seite(t, s, "/sprint/s1")
+	for _, want := range []string{
+		`<body class="pilot"`,
+		"SPRINT / UNTERBROCHEN",
+		`class="running-card budget-card"`,
+		`class="budget-alert"`,
+		"Kostenlimit erreicht",
+		"5.00 EUR von 5.00 EUR ausgegeben. Der letzte Lauf endete regulär; kein neuer startet.",
+		`<span>Kosten</span><strong>5.00 EUR</strong>`,
+		`<span>Fortschritt</span><strong>1 / 2</strong>`,
+		`<span>Läufe</span><strong>5</strong>`,
+		`aria-valuenow="50"`,
+		`style="width: 50%"`,
+		"1 / 2 fertig · 5.00 EUR von 5.00 EUR",
+		"1 fertig · 0 wartet · 1 zurückgestellt",
+		`running-status success`,
+		`running-status danger`,
+		`aktion('close')`,
+		`aktion('retry'`,
+		`href="/sprint/s1?planen=1#sprint-budget"`,
+		"Budget anpassen",
+		`id="sprint-live-status"`,
+		"htmx:sseOpen",
+		"htmx:sseError",
+		"htmx:sseClose",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("Budget-Ansicht: fehlt %q", want)
+		}
+	}
+	for _, nein := range []string{`class="planning-card"`, `class="value-cards"`, `aktion('start')`, `aktion('stop')`} {
+		if strings.Contains(html, nein) {
+			t.Errorf("Budget-Ansicht enthält unpassendes Element %q", nein)
+		}
+	}
+	if n := strings.Count(html, `class="running-task"`); n != 2 {
+		t.Errorf("Budget-Ansicht: %d Aufgabenzeilen statt 2", n)
+	}
+	if m := mainTag(t, html); !strings.Contains(m, `hx-trigger="sse:log[darfAktualisieren()]"`) {
+		t.Errorf("Budget-Ansicht aktualisiert sich nicht über SSE: %s", m)
+	}
+	if start := seite(t, s, "/"); strings.Contains(start, `<body class="pilot"`) || !strings.Contains(start, "beendet: kostenlimit") {
+		t.Errorf("Startseite verliert ihren Bestands-Budgetzustand: %s", start)
+	}
+
+	planning := seite(t, s, "/sprint/s1?planen=1")
+	for _, want := range []string{`<body class="pilot"`, `class="planning-card"`, `id="sprint-budget"`, `aktion('start')`} {
+		if !strings.Contains(planning, want) {
+			t.Errorf("Planungsmodus: fehlt %q", want)
+		}
+	}
+	if strings.Contains(planning, `class="running-card budget-card"`) {
+		t.Error("Planungsmodus bleibt in der Budget-Ansicht gefangen")
+	}
+
+	// Retry hebt nur die Zurückstellung auf; der Budget-Abschluss bleibt bestehen.
+	if code, env := post(t, s, Route("sprint.retry"), map[string]any{"name": "s1", "task": "2"}); code != http.StatusOK {
+		t.Fatalf("retry: %+v", env.Error)
+	}
+	html = seite(t, s, "/sprint/s1")
+	if !strings.Contains(html, `class="running-card budget-card"`) || !strings.Contains(html, `running-status neutral`) {
+		t.Errorf("Retry verliert Budget-Zustand oder neuen Bereit-Status: %s", html)
+	}
+	if strings.Contains(html, `aktion('retry'`) {
+		t.Error("Retry bleibt nach dem Aufheben der Zurückstellung sichtbar")
+	}
+
+	// Auch wenn inzwischen alle Aufgaben fertig sind, bleibt der Budget-Abschluss
+	// sichtbar. Im Planungsmodus darf dann kein ungültiger Start mehr erscheinen.
+	if code, env := post(t, s, Route("task.move"), map[string]any{"task": "2", "to": "done"}); code != http.StatusOK {
+		t.Fatalf("move done: %+v", env.Error)
+	}
+	if html = seite(t, s, "/sprint/s1"); !strings.Contains(html, `class="running-card budget-card"`) ||
+		!strings.Contains(html, `aria-valuenow="100"`) {
+		t.Errorf("Budget-Abschluss bei allen Endzuständen verloren: %s", html)
+	}
+	planning = seite(t, s, "/sprint/s1?planen=1")
+	if !strings.Contains(planning, `class="planning-card"`) || strings.Contains(planning, `aktion('start')`) {
+		t.Errorf("Planungsmodus bietet bei allen Endzuständen einen ungültigen Start: %s", planning)
 	}
 }
 

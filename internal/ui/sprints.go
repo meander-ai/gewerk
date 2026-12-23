@@ -59,13 +59,16 @@ type sprintDetailData struct {
 	Free   []freeTask
 	Planen bool // Startseite: Knopf „Sprint planen“ darüber
 
-	// Kennzahlen der Laufansicht; sie werden aus derselben Sprint-View wie
-	// die Zeilen abgeleitet und nicht separat aus dem Log gelesen.
+	// Kennzahlen der Lauf- und Budgetansicht; sie werden aus derselben
+	// Sprint-View wie die Zeilen abgeleitet und nicht separat aus dem Log gelesen.
 	Done            int
 	Runs            int
 	Progress        int
+	Waiting         int
+	Deferred        int
 	StartedRelative string
 	RunningSince    string
+	Kostenlimit     bool
 }
 
 type sprintTaskRow struct {
@@ -233,16 +236,25 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 		return
 	}
 	d.View = view
-	// Die Penpot-Screens für Planung und Lauf gelten nur für direkt geöffnete
-	// Detailseiten. Die Startseite und geschlossene, nicht laufende Sprints
-	// behalten ihr bisheriges Layout.
-	d.Pilot = r.URL.Path != "/" && (view.Open || view.Running)
+	// Die Penpot-Screens gelten nur für direkt geöffnete Detailseiten. Ein
+	// Budget-Abschluss bleibt auch dann sichtbar, wenn alle Aufgaben inzwischen
+	// im Endzustand stehen. ?planen=1 öffnet trotz gespeichertem Abschlussgrund
+	// gezielt das Formular; ein laufender Sprint hat immer Vorrang.
+	budgetState := !view.Running && !view.Closed && view.Finished != "" && view.Reason == "kostenlimit"
+	direct := r.URL.Path != "/"
+	d.Pilot = direct && (view.Open || view.Running || budgetState)
+	d.Kostenlimit = d.Pilot && budgetState && r.URL.Query().Get("planen") != "1"
 	for _, t := range view.Tasks {
 		d.Rows = append(d.Rows, sprintTaskRow{SprintTaskView: t,
 			Symbol: statusSymbole[t.Status], Tone: statusTone(t.Status)})
 		d.Runs += t.Runs
-		if t.Status == "fertig" {
+		switch t.Status {
+		case "fertig":
 			d.Done++
+		case "wartet", "wartet auf Mensch":
+			d.Waiting++
+		case "zurückgestellt":
+			d.Deferred++
 		}
 	}
 	if len(d.Rows) > 0 {
@@ -256,10 +268,9 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 		d.StartedRelative = relativZeit(view.Started, now())
 		d.RunningSince = strings.TrimPrefix(d.StartedRelative, "vor ")
 	}
-	// Das Planen (Hinzufügen, Entfernen, Werte) steht nur an, wenn der Sprint
-	// offen ist und keine Schleife läuft — ein geschlossener Sprint nimmt
-	// keine Hinzufügungen an.
-	if view.Open && !view.Running {
+	// Freie Aufgaben werden nur für die tatsächliche Planung gelesen, nicht
+	// für die Budget-Anzeige. Ein geschlossener Sprint nimmt keine Hinzufügungen an.
+	if view.Open && !view.Running && !d.Kostenlimit {
 		free, err := s.freeTasks(name, view)
 		if err != nil {
 			d.Err = err.Error()
