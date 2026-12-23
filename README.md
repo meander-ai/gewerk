@@ -7,6 +7,31 @@ einem append-only Event-Log; das Board ist eine Projektion darüber.
 
 **Stand: M5** — alle fünf Meilensteine aus HANDOVER.md §8.
 
+## In 60 Sekunden
+
+gewerk koordiniert die Zusammenarbeit mit KI-Agenten — als Werkzeug in deinem
+Repo, nicht als Dienst. Ein Agent bekommt eine Arbeitsanweisung, keine
+Auswahl: `gewerk next` gibt genau eine Aufgabe samt Kontext, Gates entscheiden,
+wohin sie wandert, und `git diff` zeigt jede Änderung. Die Binary läuft lokal,
+die Daten bleiben deine Dateien.
+
+```mermaid
+flowchart TB
+    A["Mensch & Agenten"] -->|schreiben über die CLI| L[("Event-Log, append-only")]
+    L -->|Projektion| B["Board & UI im Browser"]
+    L -->|Zustand| T["Task-Dateien: Prosa + Frontmatter"]
+    G["Gates & Router"] -->|entscheiden Übergänge| L
+```
+
+Installiert mit einem Befehl, aktualisiert mit `gewerk update`:
+
+```sh
+curl -fsSL https://github.com/meander-ai/gewerk/releases/latest/download/install.sh | sh
+```
+
+Der ganze Kreis in sechs Zeilen steht unter [Der Kreis](#der-kreis-in-sechs-zeilen),
+die Entscheidungen dahinter unter [Entscheidungen](#entscheidungen).
+
 ## Bauen
 
 ```sh
