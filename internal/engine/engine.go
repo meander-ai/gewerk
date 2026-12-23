@@ -90,6 +90,12 @@ const (
 	CodeMigrationBlocked = "MIGRATION_BLOCKED"
 	CodeInternal         = "INTERNAL"
 
+	// Auslieferung (ADR 0029): das Release ist nicht erreichbar, das Asset
+	// fehlt für die Plattform, die Prüfsumme passt nicht oder das Ersetzen
+	// ist gescheitert. Die installierte Binary bleibt in jedem Fall
+	// unangetastet, solange das Ersetzen nicht selbst fehlschlägt.
+	CodeUpdateFailed = "UPDATE_FAILED"
+
 	// Sprints: eine Sprint-Datei fehlt, gibt es schon oder trägt Werte, die
 	// nicht gelten; eine Aufgabe steht schon in einem anderen offenen Sprint.
 	CodeNoSuchSprint  = "NO_SUCH_SPRINT"

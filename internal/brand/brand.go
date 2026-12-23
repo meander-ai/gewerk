@@ -14,6 +14,13 @@ const Dir = "." + Name
 // EnvRoot überschreibt die Wurzelsuche, vor allem für Tests.
 const EnvRoot = "GEWERK_ROOT"
 
+// EnvUpdateURL überschreibt die Basis-URL der Release-API (ADR 0029),
+// damit Tests gegen einen lokalen Server laufen und nie gegen GitHub.
+const EnvUpdateURL = "GEWERK_UPDATE_URL"
+
+// DefaultUpdateURL ist die Release-API des Projekts (ADR 0029).
+const DefaultUpdateURL = "https://api.github.com/repos/meander-ai/gewerk"
+
 // EnvSprint nennt den Sprint, zu dem ein Lauf gehört. Die Schleife setzt sie
 // dem Runner; ein Richterlauf, den der Agent auslöst, erbt sie (ADR 0028).
 const EnvSprint = "GEWERK_SPRINT"
