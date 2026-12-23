@@ -6,14 +6,16 @@ import (
 	"strings"
 )
 
-// Die Skripte liegen im Binär, nicht im Netz: die UI ist lokal und soll ohne
-// Verbindung funktionieren. Herkunft und Prüfsummen stehen in static/HERKUNFT.md.
+// Skripte und Styles liegen im Binär, nicht im Netz: die UI ist lokal und soll
+// ohne Verbindung funktionieren. Herkunft und Prüfsummen stehen in
+// static/HERKUNFT.md.
 //
-//go:embed static/*.js
+//go:embed static/*.js static/*.css
 var staticFS embed.FS
 
-// staticHandler liefert die eingebetteten Skripte mit festem Content-Type —
-// nichts wird aus der Dateiendung geraten.
+// staticHandler liefert eingebettete Dateien mit festem Content-Type. Das
+// Pilot-Stylesheet wird nicht lang gecacht, damit Designänderungen nach einem
+// Binary-Wechsel nicht an einer alten Browserkopie scheitern.
 func staticHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, "/static/")
@@ -26,8 +28,17 @@ func staticHandler() http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		w.Header().Set("Cache-Control", "max-age=86400")
+		switch {
+		case strings.HasSuffix(name, ".js"):
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+			w.Header().Set("Cache-Control", "max-age=86400")
+		case strings.HasSuffix(name, ".css"):
+			w.Header().Set("Content-Type", "text/css; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-cache")
+		default:
+			http.NotFound(w, r)
+			return
+		}
 		w.Write(raw)
 	})
 }

@@ -6,7 +6,7 @@
   <span class="text">{{if .Task}}<b>#{{.Task}}</b> {{end}}{{.Summary}}{{if gt .Count 1}} <span class="n">{{.Count}}×</span>{{end}}</span>
 </a>
 {{end}}{{if gt (len .Probleme) (len .Karten)}}<a class="alle" href="/probleme">alle {{len .Probleme}} ansehen</a>{{end}}
-{{else}}<span id="probleme-zahl" hx-swap-oob="true"></span><p class="hint">Keine Probleme.</p>{{end}}{{end}}{{end}}
+{{else}}<span id="probleme-zahl" hx-swap-oob="true"></span><p class="hint">Keine Probleme.<span class="pilot-only"> Neue Probleme erscheinen hier automatisch.</span></p>{{end}}{{end}}{{end}}
 
 {{template "kopf" .}}
 <h1>Probleme</h1>

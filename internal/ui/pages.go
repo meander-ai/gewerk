@@ -83,6 +83,9 @@ type chrome struct {
 	// Stamp ist der Stand des Logs beim Rendern; der Strom meldet, was seither
 	// geschrieben wurde (ADR 0027).
 	Stamp int64
+	// Pilot schaltet ausschließlich den freigegebenen Penpot-Leerzustand frei.
+	// Alle anderen Seiten behalten ihr bisheriges Erscheinungsbild.
+	Pilot bool
 }
 
 // chrome baut Kopf und Navigation; live schaltet die Selbstaktualisierung

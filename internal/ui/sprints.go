@@ -86,12 +86,12 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 	}
 	data, _, err := s.run("sprint.list", registry.Args{})
 	if err != nil {
-		s.startHint(w, r, err, "")
+		s.startHint(w, r, err, "", false)
 		return
 	}
 	list, ok := data.(*registry.SprintListView)
 	if !ok {
-		s.startHint(w, r, errNoCommand("unerwartete Antwort von sprint.list"), "")
+		s.startHint(w, r, errNoCommand("unerwartete Antwort von sprint.list"), "", false)
 		return
 	}
 	for i := range list.Sprints {
@@ -118,7 +118,7 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 		for i := range list.Sprints {
 			if list.Sprints[i].Error != "" {
 				s.startHint(w, r, errors.New("Sprint "+list.Sprints[i].Name+
-					" ist nicht lesbar: "+list.Sprints[i].Error), "")
+					" ist nicht lesbar: "+list.Sprints[i].Error), "", false)
 				return
 			}
 		}
@@ -126,7 +126,7 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 		if len(list.Sprints) > 0 {
 			hinweis = "Es gibt Sprints, aber keiner wurde gestartet."
 		}
-		s.startHint(w, r, nil, hinweis)
+		s.startHint(w, r, nil, hinweis, len(list.Sprints) == 0)
 		return
 	}
 	s.sprintDetail(w, r, last.Name, true)
@@ -134,11 +134,13 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 
 // startHint rendert den Fall ohne Start: einen Fehler (über .Err) oder den
 // Hinweistext, der zwischen „keine Sprints“ und „nie gestartet“ unterscheidet.
-func (s *Server) startHint(w http.ResponseWriter, r *http.Request, err error, hinweis string) {
+// pilot wird ausschließlich bei einer leeren Sprintliste gesetzt.
+func (s *Server) startHint(w http.ResponseWriter, r *http.Request, err error, hinweis string, pilot bool) {
 	d := struct {
 		chrome
 		Hinweis string
 	}{chrome: s.chrome(r, "sprint", true), Hinweis: hinweis}
+	d.Pilot = err == nil && pilot
 	if err != nil {
 		d.Err = err.Error()
 	}

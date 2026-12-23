@@ -17,7 +17,7 @@
 <p class="hint">Noch keine Sprints.</p>
 {{end}}
 <h3>Sprint anlegen</h3>
-<form onsubmit="return anlegen(event)">
+<form id="anlegen" onsubmit="return anlegen(event)">
   <p class="feld">
     <label>Name <input name="name" required></label>
     <label>Versuche <input name="retries" inputmode="numeric"></label>
@@ -129,8 +129,27 @@ async function werte(e) {
 
 {{define "start"}}
 {{template "kopf" .}}
+{{if .Pilot}}
+<header class="pilot-header">
+  <div>
+    <p class="pilot-eyebrow">PROJEKT / SPRINTS</p>
+    <h1>Sprints</h1>
+    <p class="pilot-subtitle">Planen, starten und den Überblick behalten.</p>
+  </div>
+  <span class="live-status neutral" role="status">Live bereit</span>
+</header>
+<section class="empty-card" aria-labelledby="empty-title">
+  <div class="empty-icon" aria-hidden="true">+</div>
+  <h2 id="empty-title">{{.Hinweis}}</h2>
+  <p>Legen Sie den ersten Sprint an und wählen Sie die Aufgaben, die automatisiert bearbeitet werden sollen.</p>
+  <a class="button primary" href="/sprint/#anlegen">Sprint anlegen</a>
+  <a class="text-link" href="/sprint/">Vorhandenen Sprint öffnen</a>
+</section>
+<p class="footer-hint">Tipp: Ein Sprint ist eine geordnete Auswahl von Aufgaben.</p>
+{{else}}
 <h1>Sprints</h1>
 {{if .Err}}{{else}}<p>{{.Hinweis}} <a href="/sprint/">Sprint planen</a></p>{{end}}
+{{end}}
 {{template "fuss" .}}
 {{end}}
 

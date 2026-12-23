@@ -97,8 +97,9 @@
   #live { display: contents; }
 {{block "stil" .}}{{end}}
 </style>
+<link rel="stylesheet" href="/static/app.css">
 
-<body hx-ext="sse">
+<body{{if .Pilot}} class="pilot"{{end}} hx-ext="sse">
 <nav class="leiste">
   <a class="projekt" href="/board" title="{{.Root}}">{{.Brand}}</a>
   <a class="punkt-nav{{if eq .Nav "sprint"}} on{{end}}" href="/" title="Sprint" aria-label="Sprint">▶</a>

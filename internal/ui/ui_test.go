@@ -1076,6 +1076,45 @@ func TestStatischeDateienSindEingebettet(t *testing.T) {
 	}
 }
 
+func TestPilotStylesheetWirdEingebettet(t *testing.T) {
+	s, _ := server(t)
+	resp, err := http.Get(s.URL + "/static/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/css") {
+		t.Fatalf("app.css: %d %s", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	if resp.Header.Get("Cache-Control") != "no-cache" {
+		t.Errorf("app.css: Cache-Control = %q", resp.Header.Get("Cache-Control"))
+	}
+	css := string(raw)
+	for _, want := range []string{
+		"--color-surface-base: #ffffff",
+		"--color-surface-base: #111418",
+		"--color-text-default: #262626",
+		"--color-text-default: #f3f4f6",
+		"body.pilot .empty-card",
+		"body.pilot .button.primary",
+		"@media (prefers-color-scheme: dark)",
+		"@media (max-width: 640px)",
+		".pilot-only { display: none; }",
+		"body.pilot .pilot-only { display: inline; }",
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css: fehlt %q", want)
+		}
+	}
+	if strings.Count(css, "{") != strings.Count(css, "}") {
+		t.Errorf("app.css: Klammern sind nicht ausgeglichen")
+	}
+}
+
 // TestKeinCDN: kein Skript und kein Stylesheet kommt von außen. Links im Text
 // sind erlaubt, nur geladen wird nichts.
 func TestKeinCDN(t *testing.T) {
@@ -1552,6 +1591,45 @@ func TestStartseiteOhneSprint(t *testing.T) {
 	// Das Board steht nicht mehr auf "/".
 	if strings.Contains(html, "addState(") || strings.Contains(html, "/api/board/") {
 		t.Errorf("Startseite zeigt das Board: %s", html)
+	}
+}
+
+func TestPilotLeerzustandUndScope(t *testing.T) {
+	s, _ := server(t)
+	start := seite(t, s, "/")
+	for _, want := range []string{
+		`<body class="pilot"`,
+		`href="/static/app.css"`,
+		`class="empty-card"`,
+		`class="button primary"`,
+		`Live bereit`,
+		`href="/sprint/#anlegen"`,
+		`Vorhandenen Sprint öffnen`,
+	} {
+		if !strings.Contains(start, want) {
+			t.Errorf("Pilot-Startseite: fehlt %q", want)
+		}
+	}
+	board := seite(t, s, "/board")
+	if strings.Contains(board, `<body class="pilot"`) || strings.Contains(board, `class="empty-card"`) {
+		t.Errorf("Pilot-Stile oder Leerzustand laufen auf das Board über")
+	}
+	if liste := seite(t, s, "/sprint/"); !strings.Contains(liste, `id="anlegen"`) {
+		t.Errorf("Anlegeformular hat kein Sprungziel: %s", liste)
+	}
+}
+
+func TestPilotBleibtBeiNieGestartetemSprintAus(t *testing.T) {
+	s, _ := server(t)
+	if code, env := post(t, s, Route("sprint.create"), map[string]any{"name": "s1"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	html := seite(t, s, "/")
+	if strings.Contains(html, `<body class="pilot"`) {
+		t.Errorf("Nie gestarteter Sprint bekommt fälschlich den Leerzustands-Piloten")
+	}
+	if !strings.Contains(html, "Es gibt Sprints, aber keiner wurde gestartet.") {
+		t.Errorf("Bestehender Hinweis geht verloren: %s", html)
 	}
 }
 
