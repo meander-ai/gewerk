@@ -186,9 +186,13 @@ func TestStdinKommandoWirdAbgewiesen(t *testing.T) {
 // TestNurPost: lesende Anfragen dürfen nichts auslösen.
 func TestCliOnlyKommandoWirdAbgewiesen(t *testing.T) {
 	s, _ := server(t)
-	code, env := post(t, s, Route("sprint.run"), map[string]any{"name": "s1"})
-	if code == http.StatusOK || env.Error == nil || env.Error.Code != "CLI_ONLY" {
-		t.Fatalf("CLI-only-Kommando über HTTP: Status %d, Fehler %+v", code, env.Error)
+	// `update` steht ausdrücklich dabei: Ein Selbst-Update über das Board
+	// wäre der eine Aufruf, den das HTTP nie auslösen darf (ADR 0029).
+	for _, name := range []string{"sprint.run", "update"} {
+		code, env := post(t, s, Route(name), map[string]any{"name": "s1"})
+		if code == http.StatusOK || env.Error == nil || env.Error.Code != "CLI_ONLY" {
+			t.Fatalf("%s über HTTP: Status %d, Fehler %+v", name, code, env.Error)
+		}
 	}
 }
 
