@@ -20,6 +20,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/registry"
+	"github.com/meander-ai/gewerk/internal/version"
 )
 
 // fauxNewBinary ist die "neue Binary" der Tests: ein Shell-Skript, das die
@@ -170,7 +171,7 @@ func TestUpdateCheckLädtNichts(t *testing.T) {
 		t.Fatalf("kein Envelope: %v\n%s", err, out)
 	}
 	data := env.Data.(map[string]any)
-	if data["update_available"] != true || data["from"] != "0.25.0" || data["to"] != "9.9.9" {
+	if data["update_available"] != true || data["from"] != version.Number || data["to"] != "9.9.9" {
 		t.Fatalf("data = %v", data)
 	}
 	if fr.downloadCalls != 0 {
@@ -184,7 +185,7 @@ func TestUpdateCheckLädtNichts(t *testing.T) {
 // TestUpdateIstAktuell: kein neueres Release — Meldung, kein Download, kein
 // Ersetzen.
 func TestUpdateIstAktuell(t *testing.T) {
-	fr := fauxUpdateServer(t, "v0.25.0", true, true)
+	fr := fauxUpdateServer(t, "v"+version.Number, true, true)
 	t.Setenv(brand.EnvUpdateURL, fr.server.URL)
 	root := project(t)
 	c, out, errOut := run(t, root, "update")
@@ -222,7 +223,7 @@ func TestUpdateInstalliertUndMigriert(t *testing.T) {
 	if !strings.Contains(aufrufe, "migrate --json") || !strings.Contains(aufrufe, "migrate --write --json") {
 		t.Fatalf("Aufrufe der neuen Binary:\n%s", aufrufe)
 	}
-	for _, want := range []string{"0.25.0 → 9.9.9 installiert", "0 -> 1", "nachgeführt", "Achtung"} {
+	for _, want := range []string{version.Number + " → 9.9.9 installiert", "0 -> 1", "nachgeführt", "Achtung"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("Ausgabe nennt %q nicht:\n%s", want, out)
 		}
