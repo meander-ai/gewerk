@@ -1276,9 +1276,6 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 billigere Alternative zu Worktrees genannt wird. Begründet in
 [ADR 0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md).
 
-**Der Käfig hat nur einen Harness:** Pi. Ein Hook für Claude Code wäre eine
-weitere dünne Datei, die dieselbe Frage stellt.
-
 **Der Kreis ist durchgelaufen** — mit einem lokalen Modell über Ollama. Der
 Agent schrieb sein Artefakt, rief selbst `gewerk task move` auf, das Gate
 prüfte und ließ durch. Drei Fehler kamen dabei ans Licht, die kein Test
