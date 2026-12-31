@@ -162,3 +162,23 @@ func TestFromTasks(t *testing.T) {
 		t.Fatal("kennunglose Aufgabe wurde ohne Fehler akzeptiert")
 	}
 }
+
+// TestApplyAufNullwert: Apply ist exportiert und muss auch auf dem Nullwert
+// eines Board funktionieren, statt an der nil-Map zu scheitern.
+func TestApplyAufNullwert(t *testing.T) {
+	var b Board
+	b.Apply([]event.Event{
+		{Type: event.TypeTaskCreated, Time: "t1", Attrs: map[string]any{"title": "A", "state": "backlog"}, Rel: sub("1")},
+		{Type: event.TypeTaskMoved, Time: "t2", Attrs: map[string]any{"to": "done"}, Rel: sub("1")},
+	})
+	task, ok := b.Task("1")
+	if !ok {
+		t.Fatal("Apply auf Nullwert: task 1 fehlt")
+	}
+	if task.State != "done" || task.Moves != 1 || task.Title != "A" {
+		t.Fatalf("Apply auf Nullwert: %+v", task)
+	}
+	if len(b.Tasks()) != 1 {
+		t.Fatalf("Apply auf Nullwert: %d Aufgaben", len(b.Tasks()))
+	}
+}

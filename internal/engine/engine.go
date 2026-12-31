@@ -21,8 +21,11 @@ import (
 	"github.com/meander-ai/gewerk/internal/gate"
 	"github.com/meander-ai/gewerk/internal/projection"
 	"github.com/meander-ai/gewerk/internal/projectlock"
-	// Der Alias vermeidet die Kollision mit der Test-Hilfsfunktion
-	// snapshot() in reconcile_test.go; der Paketname bleibt snapshot.
+	// Der Alias ist erforderlich: Der gc verbietet einen Importnamen, der
+	// mit einer paketweiten Deklaration kollidiert — hier die Test-Hilfsfunktion
+	// snapshot() in reconcile_test.go. Ohne Alias schlagen go vet und go test
+	// mit "snapshot already declared through import of package snapshot" fehl
+	// (nachprüft). Die fremde Testdatei bleibt unangetastet.
 	boardcache "github.com/meander-ai/gewerk/internal/snapshot"
 	"github.com/meander-ai/gewerk/internal/task"
 )
@@ -202,9 +205,10 @@ func Open(root string, now func() time.Time) (*Project, error) {
 // .gewerk/events/compact/, wenn er gültig und kompatibel ist, und liest
 // nur die danach angehängten Rohereignisse nach (ADR 0031). Fehlt er oder
 // ist er unbrauchbar, fällt der Pfad auf die volle Projektion über
-// Events.All() zurück — das Ergebnis ist in beiden Fällen dasselbe. Stats,
-// Export und Historie lesen weiterhin einzelne Rohereignisse über
-// Events.All(); der Snapshot ersetzt sie bewusst nicht.
+// Events.All() zurück — bei intaktem append-only Log ist das Ergebnis in
+// beiden Fällen dasselbe. Stats, Export und Historie lesen weiterhin
+// einzelne Rohereignisse über Events.All(); der Snapshot ersetzt sie
+// bewusst nicht.
 func (p *Project) Board() (*projection.Board, error) {
 	return boardcache.ReadBoard(p.Events)
 }

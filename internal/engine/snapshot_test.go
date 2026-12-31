@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/meander-ai/gewerk/internal/projection"
-	// Der Alias vermeidet die Kollision mit der Test-Hilfsfunktion
-	// snapshot() in reconcile_test.go; der Paketname bleibt snapshot.
+	// Alias wie in engine.go: Der Importname snapshot kollidiert mit der
+	// paketweiten Test-Hilfsfunktion snapshot() in reconcile_test.go.
 	boardcache "github.com/meander-ai/gewerk/internal/snapshot"
 )
 

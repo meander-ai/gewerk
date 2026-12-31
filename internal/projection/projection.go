@@ -51,8 +51,12 @@ func Project(events []event.Event) *Board {
 // Apply faltet weitere Events auf einen bestehenden Board-Zustand. Der
 // Snapshot-Lesepfad (ADR 0031) baut damit auf dem serialisierten Zustand
 // auf, statt den gelesenen Präfix erneut zu falten; die Faltungsregeln
-// selbst stehen genau einmal hier.
+// selbst stehen genau einmal hier. Apply funktioniert auch auf dem Nullwert
+// eines Board.
 func (b *Board) Apply(events []event.Event) {
+	if b.tasks == nil {
+		b.tasks = map[string]*Task{}
+	}
 	for _, ev := range events {
 		id := subjectTask(ev)
 		if id == "" {

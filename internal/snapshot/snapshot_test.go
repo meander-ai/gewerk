@@ -633,6 +633,127 @@ func TestParallelerAppendNeueMonatsdatei(t *testing.T) {
 	}
 }
 
+// TestReadBoardWährendAppendGleicheDatei orchestriert einen Append, der
+// während ReadBoard in derselben Monatsdatei ankommt (Testnaht zwischen
+// Stat und Tail). Ein erster Append liegt bereits hinter dem Cursor, damit
+// der Leser einen Tail zu lesen hat. Mit intakter Lesesperre ist der
+// überlappende Read deterministisch der Stand nach dem ersten Append: Der
+// zweite Append wartet auf LOCK_EX, bis der Leser freigibt, und kann weder
+// Stat noch Tail verändern. Ohne Sperre wäre er im Tail sichtbar oder
+// risse einen partiellen Write — der Test fiele dann auf.
+func TestReadBoardWährendAppendGleicheDatei(t *testing.T) {
+	root, _, s, _ := setup(t, "2026-08-15T10:00:00Z")
+	seedEvents(t, s)
+	if _, err := Compact(root, s, true); err != nil {
+		t.Fatal(err)
+	}
+	mustAppend(t, s, event.TypeTaskMoved, map[string]any{"from": "review", "to": "done"}, taskRel("104"))
+	oldJSON := boardJSON(t, fullBoard(t, s))
+
+	appendDone := make(chan error, 1)
+	var once sync.Once
+	BeforeTailRead = func(path string) {
+		once.Do(func() {
+			go func() {
+				_, err := s.Append(event.TypeTaskMoved,
+					map[string]any{"from": "done", "to": "review"}, taskRel("104"))
+				appendDone <- err
+			}()
+			// Dem Append Zeit geben: Ohne Lesesperre wäre er jetzt schon
+			// im Tail sichtbar; mit Sperre wartet er auf die Freigabe.
+			time.Sleep(20 * time.Millisecond)
+		})
+	}
+	defer func() { BeforeTailRead = nil }()
+
+	b, err := ReadBoard(s)
+	if err != nil {
+		t.Fatalf("ReadBoard während Append: %v", err)
+	}
+	if got := boardJSON(t, b); got != oldJSON {
+		t.Fatalf("ReadBoard während Append wich vom Stand nach dem ersten Append ab "+
+			"(zweiter Append durfte Stat/Tail nicht erreichen):\n got: %s\nwant: %s", got, oldJSON)
+	}
+	if err := <-appendDone; err != nil {
+		t.Fatalf("paralleler Append: %v", err)
+	}
+
+	// Nach Append-Abschluss enthält der nächste Read beide Events genau einmal.
+	b2 := requireSameBoard(t, s)
+	t104, ok := b2.Task("104")
+	if !ok {
+		t.Fatal("task 104 fehlt")
+	}
+	if t104.State != "review" || t104.Moves != 4 {
+		t.Fatalf("task 104: state=%q moves=%d, erwartet review/4 (kein Verlust, keine Doppelung)",
+			t104.State, t104.Moves)
+	}
+}
+
+// TestReadBoardAppendInVersiegelterDatei deckt den Stat-/Tail-Race an einer
+// älteren Cursor-Datei ab: Nach einer neueren Monatsdatei stellt die Uhr
+// zurück, und ein Append landet in der versiegelten Datei. Der überlappende
+// Read liefert alten oder neuen kompletten Stand; der nächste Read muss den
+// Fallback nehmen und das Event genau einmal enthalten.
+func TestReadBoardAppendInVersiegelterDatei(t *testing.T) {
+	root, dir, s, clk := setup(t, "2026-08-31T23:59:50Z")
+	seedEvents(t, s) // August → 2026-08.jsonl (A)
+	clk.set(mustTime(t, "2026-09-01T00:00:10Z"))
+	mustAppend(t, s, event.TypeTaskMoved, map[string]any{"from": "review", "to": "done"}, taskRel("104")) // September → B
+	if _, err := Compact(root, s, true); err != nil {
+		t.Fatal(err)
+	}
+	// Neue Monatsdatei nach dem Snapshot.
+	clk.set(mustTime(t, "2026-10-01T00:00:10Z"))
+	mustAppend(t, s, event.TypeTaskMoved, map[string]any{"from": "doing", "to": "review"}, taskRel("105")) // Oktober → C
+	requireSameBoard(t, s)
+	oldJSON := boardJSON(t, fullBoard(t, s))
+
+	// Uhr zurück: der Append landet in der versiegelten August-Datei A,
+	// während der Leser zwischen Stat und Tail steht.
+	appendDone := make(chan error, 1)
+	var once sync.Once
+	BeforeTailRead = func(path string) {
+		once.Do(func() {
+			clk.set(mustTime(t, "2026-08-15T12:00:00Z"))
+			go func() {
+				_, err := s.Append(event.TypeTaskMoved,
+					map[string]any{"from": "done", "to": "review"}, taskRel("104"))
+				appendDone <- err
+			}()
+		})
+	}
+	defer func() { BeforeTailRead = nil }()
+
+	b, err := ReadBoard(s)
+	if err != nil {
+		t.Fatalf("ReadBoard während Append in versiegelter Datei: %v", err)
+	}
+	// Mit intakter Sperre ist das deterministisch der Stand vor dem späten
+	// Append: Die Größenprüfung an A lief vor der Testnaht, und der Append
+	// wartet auf die Freigabe von A.
+	if got := boardJSON(t, b); got != oldJSON {
+		t.Fatalf("überlappender Read wich vom Stand vor dem späten Append ab:\n got: %s\nwant: %s", got, oldJSON)
+	}
+	if err := <-appendDone; err != nil {
+		t.Fatalf("paralleler Append: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "2026-08.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+
+	// Die versiegelte Datei ist gewachsen: Der nächste Read muss den
+	// Fallback nehmen und das Event genau einmal enthalten.
+	b2 := requireSameBoard(t, s)
+	t104, ok := b2.Task("104")
+	if !ok {
+		t.Fatal("task 104 fehlt")
+	}
+	if t104.Moves != 4 {
+		t.Fatalf("task 104: moves=%d, erwartet 4 (2 Seed + September + später Append, genau einmal)", t104.Moves)
+	}
+}
+
 // TestInstrumentiertPraefixWirdNichtErneutGelesen belegt mit gezählten
 // Lesezugriffen, dass der Snapshot-Lesepfad den alten Präfix nicht noch
 // einmal komplett liest — nur die Cursor-Grenze und den Tail.

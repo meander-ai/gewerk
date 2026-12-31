@@ -8,7 +8,8 @@
 // (event.Store.Files erfasst nur `*.jsonl` im obersten Verzeichnis), er
 // verändert event.Store.Stamp nicht und löst darum keinen SSE-Weckruf aus.
 // Sein Verlust ist kein Datenverlust — der Leser fällt auf die volle
-// Projektion über das Rohlog zurück, die immer dasselbe Ergebnis liefert.
+// Projektion über das Rohlog zurück, die bei intaktem append-only Log
+// dasselbe Ergebnis liefert.
 //
 // Kompaktiert wird nur der Board-Lesepfad. Stats, OCEL-Export, Pricing und
 // die Run-/Task-Historie brauchen einzelne Rohereignisse und bleiben

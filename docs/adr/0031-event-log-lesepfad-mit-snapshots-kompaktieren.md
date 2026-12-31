@@ -81,24 +81,33 @@ Geprüft wird auf drei Ebenen:
   Faltungsreihenfolge eindeutig.
 
 Bewusste Grenze, benannt statt verschwiegen: Das **Innere** des gelesenen
-Präfix wird beim Lesen nicht erneut gehasht — das wäre genau die Lesearbeit,
-die der Snapshot einsparen soll. Der Lesepfad ist damit nicht schwächer als
-das Rohlog selbst, das ebenfalls keine Inhaltsprüfung kennt; die volle
-Prüfung aller Bytes passiert beim Compact-Lauf, der ohnehin alles liest.
+Präfix wird beim schnellen Lesen nicht erneut geprüft — das wäre genau die
+Lesearbeit, die der Snapshot einsparen soll. `Events.All()` parst das innere
+Präfix bei jedem Lesen und erkennt dort beschädigtes JSON; der
+Snapshot-Lesepfad prüft stattdessen die Prüfsumme der eigenen Nutzlast, die
+Dateigrößen und die Cursor-Grenzzeile. Innere nachträgliche Änderungen am
+rohen Präfix können so unentdeckt bleiben. Unter der Append-only-Annahme ist
+das als Cache-Entscheidung vertretbar: Bei intaktem Log liefert der Lesepfad
+dasselbe Ergebnis wie die volle Projektion. Bei Verdacht auf Veränderung
+heißt der Reparaturweg: Snapshot löschen und voll projizieren —
+`gewerk event compact` liest und validiert beim Neubau ohnehin alle Bytes.
+Eine kryptografische Vollprüfung des Präfix beim Lesen wird nicht
+behauptet.
 
 ### 3. Lesepfad mit sicherem Fallback
 
 `engine.Project.Board()` benutzt den neuesten gültigen kompatiblen Snapshot
 und liest nur die danach angehängten Rohereignisse nach: den Rest der letzten
-Cursor-Datei ab ihrem Offset und neue Monatsdateien vollständig. Das Ergebnis
-muss exakt `projection.Project(Events.All())` entsprechen — das ist in Tests
+Cursor-Datei ab ihrem Offset und neue Monatsdateien vollständig. Bei
+intaktem append-only Log muss das Ergebnis exakt
+`projection.Project(Events.All())` entsprechen — das ist in Tests
 byte-gleich nachgewiesen, einschließlich Append in derselben Monatsdatei und
 neuer Monatsdateien (jeweils genau einmal).
 
 Fehlender, beschädigter, veralteter oder inkompatibler Snapshot ist **kein
 Datenverlust und kein Board-Ausfall**: Der Pfad fällt auf die volle
-Rohlog-Projektion zurück, still und mit demselben Ergebnis. Niemals wird ein
-fragwürdiger Snapshot als Wahrheit akzeptiert. Der Reparaturweg ist das
+Rohlog-Projektion zurück, still und bei intaktem Log mit demselben
+Ergebnis. Niemals wird ein fragwürdiger Snapshot als Wahrheit akzeptiert. Der Reparaturweg ist das
 Löschen genau dieser einen abgeleiteten Datei oder `gewerk event compact
 --write`.
 
@@ -109,22 +118,35 @@ nicht — er enthält keine Rohereignisse.
 
 ### 4. Parallelität: Sperren statt Read-Check-Write
 
-Ein während des Compact-Laufs ankommendes Event darf weder verloren gehen
-noch doppelt projiziert werden. Gelöst wird das mit den vorhandenen Mustern,
-nicht mit einer unsicheren Lese-Prüf-Schreib-Sequenz:
+Ein während des Compact-Laufs oder eines Lesezugriffs ankommendes Event darf
+weder verloren gehen noch doppelt projiziert werden. Gelöst wird das mit den
+vorhandenen Mustern, nicht mit einer unsicheren Lese-Prüf-Schreib-Sequenz:
 
 - `event compact --write` nimmt die **Zustandssperre** (`projectlock.LockState`,
   wie ein Move-Commit) und hält auf jeder Monatsdatei eine **Lesesperre**
-  (`flock LOCK_SH`), während `Append` dort mit `LOCK_EX` schreibt. Die
-  Sperrreihenfolge ist überall gleich (Zustandssperre → Monatsdatei), es
-  gibt keinen Deadlock-Pfad.
+  (`flock LOCK_SH`), während `Append` dort mit `LOCK_EX` schreibt.
 - Alle Rohdaten werden **vor dem ersten Snapshot-Schreibzugriff vollständig
   gelesen und validiert** (parsebar, Zeilenenden intakt).
+- Der **Lesepfad** (`ReadBoard`) sperrt pro Monatsdatei ebenfalls mit
+  `flock LOCK_SH`: Öffnen, `Stat`, Cursor-Grenzprüfung und Tail laufen am
+  selben gesperrten Deskriptor als eine konsistente Einheit, in
+  lexikografischer Reihenfolge wie Compact und **ohne Zustandssperre**.
+  Neue Monatsdateien werden ebenso unter eigener Lesesperre ganz gelesen.
+  Ein Append kommt so nicht mitten in eine Prüfung: Ein überlappender
+  Lesezugriff liefert den kompletten alten oder den kompletten neuen Stand,
+  niemals ein halbes Event; der nächste Lesezugriff nach Append-Abschluss
+  enthält das Event genau einmal.
+- Die Sperrreihenfolge ist überall gleich (Zustandssperre → Monatsdateien,
+  lexikografisch); der Leser hält höchstens eine Dateisperre zugleich und
+  wartet niemals auf die Zustandssperre. Ein Deadlock mit Move
+  (Zustand → Datei) ist damit ausgeschlossen.
 - Ein Event, das während des Laufs ankommt, landet hinter dem
   protokollierten Cursor oder in einer neuen Monatsdatei und wird vom
   Lesepfad genau einmal nachgelesen. Monatsrotation während des Laufs ist
   gedeckt: Neue Dateien sind vom Cursor nicht erfasst und werden voll
-  gelesen.
+  gelesen. Wuchs eine versiegelte ältere Monatsdatei doch (etwa bei
+  zurückgestellter Uhr), verwirft der Leser den Snapshot und projiziert
+  voll.
 - Der trockene Lauf (ohne `--write`) nimmt keine Zustandssperre und erzeugt
   keine Dateien — er hat keine Schreibzugriffe.
 
@@ -155,5 +177,3 @@ er nicht mächtiger als `reconcile --write`, das ins Log selbst schreibt.
 - Der Snapshot ist ein weiterer flüchtiger Zustand unter `.gewerk/`; wer ihn
   versionieren will, versioniert einen Cache. Das Rohlog bleibt die
   alleinige Wahrheit.
-- HANDOVER.md, GLOSSAR und README werden von dieser Änderung nicht angerührt;
-  die zentrale Integration zieht die Doku an einem Ort nach.
