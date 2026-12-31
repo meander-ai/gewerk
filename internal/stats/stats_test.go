@@ -1,6 +1,7 @@
 package stats
 
 import (
+	"math"
 	"testing"
 
 	"github.com/meander-ai/gewerk/internal/config"
@@ -254,6 +255,47 @@ func TestTeilmengenZaehlenNichtDoppelt(t *testing.T) {
 	}
 	if got := *c.Money; got < 32.4999 || got > 32.5001 {
 		t.Fatalf("Betrag = %v, erwartet 32.50 (25.00 + 5.00 + 2.50)", got)
+	}
+}
+
+func TestStaffelpreisAbPromptschwelleFuerGesamtenAufruf(t *testing.T) {
+	v := func(f float64) *float64 { return &f }
+	tab := &pricing.Table{
+		Per: 1000000,
+		Models: map[string]pricing.Rates{"m": {
+			Input: v(1), Output: v(2), CacheRead: v(0.1), CacheWrite: v(0.2), CacheWrite1h: v(0.4),
+		}},
+		Tiers: []pricing.Tier{{
+			Model: "m", AbovePrompt: 100000,
+			Rates: pricing.Rates{Input: v(5), Output: v(10), CacheRead: v(0.5), CacheWrite: v(1), CacheWrite1h: v(2)},
+		}},
+	}
+
+	for _, tc := range []struct {
+		name  string
+		input int
+		want  float64
+	}{
+		// 50000 input + 30000 cache_read + 20000 cache_write = 100000.
+		// Grundpreise: .050 + .002 + .003 + .003 + .002 = .060.
+		{name: "schwelle ist exklusiv", input: 50000, want: 0.060},
+		// Ein Token mehr erreicht die Staffel. Sie gilt für den ganzen Aufruf:
+		// .250005 + .010 + .015 + .015 + .010 = .300005.
+		{name: "staffel gilt fuer den gesamten aufruf", input: 50001, want: 0.300005},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := llm("r1", "dev", nil, map[string]any{
+				"input": tc.input, "output": 1000,
+				"cache_read": 30000, "cache_write": 20000, "cache_write_1h": 5000,
+			}, "t")
+			got, missing := EventCost(e, tab)
+			if len(missing) != 0 {
+				t.Fatalf("fehlende Sätze: %v", missing)
+			}
+			if math.Abs(got-tc.want) > 1e-9 {
+				t.Fatalf("Betrag = %.9f, erwartet %.9f", got, tc.want)
+			}
+		})
 	}
 }
 

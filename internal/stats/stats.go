@@ -394,7 +394,12 @@ func deriveEvent(e event.Event, table *pricing.Table) (float64, []string) {
 	if table == nil || table.Per <= 0 {
 		return 0, []string{"keine Preistabelle"}
 	}
-	rates, known := table.Models[attrString(e, "model")]
+	// Die Promptschwelle zählt alle Eingabe-Token einschließlich Cache. Der
+	// 1h-Anteil steckt bereits in cache_write und darf nicht noch einmal
+	// addiert werden. Überschreitet die Summe eine Staffel, gilt deren Satz
+	// für den gesamten Aufruf, nicht nur für die Token oberhalb der Schwelle.
+	prompt := attrInt64(e, "input") + attrInt64(e, "cache_read") + attrInt64(e, "cache_write")
+	rates, known := table.RatesFor(attrString(e, "model"), prompt)
 	if !known {
 		return 0, []string{"modell nicht in der Tabelle"}
 	}

@@ -176,6 +176,40 @@ func TestPreistabelleLaedt(t *testing.T) {
 	}
 }
 
+func TestHaikuStaffelpreisWirdAusgeliefert(t *testing.T) {
+	root := t.TempDir()
+	if _, err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	tab, err := pricing.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		prompt                         int64
+		input, output                  float64
+		cacheRead, cacheWrite, cache1h float64
+	}{
+		{prompt: 100000, input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.125, cache1h: 0.20},
+		{prompt: 100001, input: 0.50, output: 2.50, cacheRead: 0.05, cacheWrite: 0.625, cache1h: 1.00},
+	} {
+		r, ok := tab.RatesFor("claude-haiku-5-5", tc.prompt)
+		if !ok {
+			t.Fatal("Haiku 5.5 fehlt in der ausgelieferten Tabelle")
+		}
+		if r.Input == nil || r.Output == nil || r.CacheRead == nil || r.CacheWrite == nil || r.CacheWrite1h == nil {
+			t.Fatalf("Prompt %d: unvollständige Sätze: %+v", tc.prompt, r)
+		}
+		if *r.Input != tc.input || *r.Output != tc.output || *r.CacheRead != tc.cacheRead ||
+			*r.CacheWrite != tc.cacheWrite || *r.CacheWrite1h != tc.cache1h {
+			t.Errorf("Prompt %d: Sätze = %v/%v/%v/%v/%v, erwartet %v/%v/%v/%v/%v",
+				tc.prompt, *r.Input, *r.Output, *r.CacheRead, *r.CacheWrite, *r.CacheWrite1h,
+				tc.input, tc.output, tc.cacheRead, tc.cacheWrite, tc.cache1h)
+		}
+	}
+}
+
 // TestFehlendePreistabelleIstKeinFehler: ein Lauf soll nicht daran scheitern,
 // dass niemand Preise gepflegt hat.
 func TestFehlendePreistabelleIstKeinFehler(t *testing.T) {
@@ -247,6 +281,10 @@ func TestSchemaKenntAlleFelder(t *testing.T) {
 		{"isolation", configSchema, []string{"roles", "additionalProperties", "isolation"}, reflect.TypeOf(config.Isolation{})},
 		{"gate", configSchema, []string{"transitions", "items", "gates", "items"}, reflect.TypeOf(config.Gate{})},
 		{"layer", configSchema, []string{"roles", "additionalProperties", "layers", "items"}, reflect.TypeOf(config.LayerSpec{})},
+		{"pricing", pricingSchema, nil, reflect.TypeOf(pricing.Table{})},
+		{"pricingRates", pricingSchema, []string{"models", "additionalProperties"}, reflect.TypeOf(pricing.Rates{})},
+		{"pricingTier", pricingSchema, []string{"tiers", "items"}, reflect.TypeOf(pricing.Tier{})},
+		{"pricingTierRates", pricingSchema, []string{"tiers", "items", "rates"}, reflect.TypeOf(pricing.Rates{})},
 		{"task", taskSchema, nil, reflect.TypeOf(task.Task{})},
 	}
 	for _, tc := range cases {

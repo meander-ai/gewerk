@@ -220,3 +220,29 @@ func TestOhneWaehrungsangabe(t *testing.T) {
 		t.Fatalf("Satz = %v", cr.Rate)
 	}
 }
+
+func TestStaffelmodelleWerdenNichtAlsGrundpreisGelernt(t *testing.T) {
+	tab := table()
+	tab.Tiers = []Tier{{
+		Model: "m", AbovePrompt: 100000,
+		Rates: Rates{Input: rate(10), Output: rate(50)},
+	}}
+	evs := []event.Event{
+		call("m", map[string]int{"input": 50000}, map[string]int64{"input": at(50000, 5)}, "t"),
+		call("m", map[string]int{"input": 100001}, map[string]int64{"input": at(100001, 10)}, "t"),
+	}
+
+	res := Learn(evs, tab)
+	if res.SkippedTiers != 2 {
+		t.Fatalf("SkippedTiers = %d, erwartet 2", res.SkippedTiers)
+	}
+	if len(res.Proposals) != 0 {
+		t.Fatalf("Staffelpreise erzeugten Grundpreisvorschläge: %+v", res.Proposals)
+	}
+	if n := tab.Apply(res); n != 0 {
+		t.Fatalf("%d Sätze übernommen, erwartet 0", n)
+	}
+	if got := *tab.Models["m"].Input; got != 5 {
+		t.Fatalf("Grundpreis wurde verändert: %v", got)
+	}
+}

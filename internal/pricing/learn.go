@@ -82,6 +82,10 @@ type LearnResult struct {
 	SkippedCurrency int `json:"skipped_wrong_currency"`
 	// OtherCurrencies nennt die dabei gesehenen Währungen.
 	OtherCurrencies []string `json:"other_currencies,omitempty"`
+	// SkippedTiers zählt Aufrufe für Modelle mit Staffelpreisen. Sie fließen
+	// nicht in Grundpreise ein, weil die historische Staffel je Beobachtung
+	// unbekannt sein kann.
+	SkippedTiers int `json:"skipped_tiers"`
 }
 
 type bucket struct {
@@ -133,6 +137,13 @@ func Learn(evs []event.Event, table *Table) LearnResult {
 		if cur := attrString(e, "provider_cost_currency"); cur != "" && cur != res.Currency {
 			res.SkippedCurrency++
 			others[cur] = true
+			continue
+		}
+		// Ein großer Aufruf darf nicht als neuer Grundpreis erscheinen. Ohne
+		// die zu jedem Ereignis gehörende historische Staffel wäre das Raten;
+		// daher werden Staffelmodelle sichtbar übergangen statt falsch gelernt.
+		if table.hasTiers(model) {
+			res.SkippedTiers++
 			continue
 		}
 		for _, c := range classes {

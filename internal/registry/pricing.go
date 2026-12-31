@@ -50,7 +50,11 @@ func learnHuman(val any) string {
 	var b strings.Builder
 
 	if len(v.Proposals) == 0 {
-		b.WriteString("Keine Nutzungsereignisse mit gemeldeten Beträgen im Log.\n")
+		if v.SkippedTiers > 0 {
+			fmt.Fprintf(&b, "Keine Preisvorschläge: %d Aufrufe mit Staffelpreisen übergangen; pricing learn lernt derzeit keine Staffeln.\n", v.SkippedTiers)
+		} else {
+			b.WriteString("Keine Nutzungsereignisse mit gemeldeten Beträgen im Log.\n")
+		}
 		if v.Skipped > 0 {
 			fmt.Fprintf(&b, "%d Aufrufe ohne Betrag — der Adapter meldet keine Kosten.\n", v.Skipped)
 		}
@@ -86,6 +90,9 @@ func learnHuman(val any) string {
 	if v.SkippedCurrency > 0 {
 		fmt.Fprintf(&b, "%d Aufrufe in anderer Währung übergangen (%s); die Tabelle führt %s.\n",
 			v.SkippedCurrency, strings.Join(v.OtherCurrencies, ", "), v.Currency)
+	}
+	if v.SkippedTiers > 0 {
+		fmt.Fprintf(&b, "%d Aufrufe mit Staffelpreisen übergangen; pricing learn lernt derzeit keine Staffeln.\n", v.SkippedTiers)
 	}
 	if v.Written > 0 {
 		fmt.Fprintf(&b, "\n%d Sätze übernommen nach %s.\n", v.Written, v.Path)

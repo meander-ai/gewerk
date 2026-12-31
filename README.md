@@ -1006,6 +1006,18 @@ Sätzen später zu rechnen ist. Die Klassen stehen einzeln, weil sie einzeln
 kosten. `reasoning` ist dabei ein *Teil* von `output`, nicht zusätzlich dazu;
 Aufsummieren zählte doppelt.
 
+Staffelpreise stehen in `tiers`. `above_prompt` vergleicht die Summe aus
+`input`, `cache_read` und `cache_write`; `cache_write_1h` ist darin bereits
+enthalten. Erst ein größerer Prompt erreicht die Staffel. Erreichte Staffeln
+werden aufsteigend angewendet, und ihre Sätze gelten für den **gesamten
+Aufruf**, nicht nur für die Token oberhalb der Schwelle. Für Haiku 5.5 liegt
+die Schwelle bei 100 000 Token; darüber gelten 0,50/2,50 statt 0,10/0,50 USD
+je MTok für Input/Output, mit den entsprechenden Cache-Sätzen.
+
+`pricing learn` übergeht Modelle mit Staffeln ausdrücklich, statt aus großen
+Aufrufen einen falschen Grundpreis zu lernen. Die übergangenen Aufrufe werden
+in der Ausgabe gezählt.
+
 `compaction` ist ein eigener Ereignistyp mit Relation **nur zum Lauf** — sonst
 verzerrte Kontext-Management die Kosten der Aufgabe.
 
@@ -1263,10 +1275,6 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 **Aus §4.9 nicht gebaut:** das Gate auf disjunkte Scopes, das dort als
 billigere Alternative zu Worktrees genannt wird. Begründet in
 [ADR 0013](docs/adr/0013-worktrees-trennen-code-vom-zustand.md).
-
-**Claude Haiku 5.5 kostet über 100 000 Token Prompt mehr** (0,50/2,50 statt
-0,10/0,50 $ je MTok). Die Preistabelle kennt keine Staffel und führt den
-unteren Satz; ein Lauf mit größerem Prompt wird zu billig ausgewiesen.
 
 **Der Käfig hat nur einen Harness:** Pi. Ein Hook für Claude Code wäre eine
 weitere dünne Datei, die dieselbe Frage stellt.

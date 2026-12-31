@@ -35,6 +35,33 @@
           "cache_write_1h": { "type": ["number", "null"], "minimum": 0, "description": "Satz für den Anteil mit einstündiger Vorhaltung. Teilmenge von cache_write." }
         }
       }
+    },
+    "tiers": {
+      "type": "array",
+      "description": "Optionale Preisstaffeln. `above_prompt` vergleicht die Summe aus input, cache_read und cache_write; cache_write_1h ist darin bereits enthalten. Erreichte Staffeln werden aufsteigend angewendet und gelten für den gesamten Aufruf.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["model", "above_prompt", "rates"],
+        "properties": {
+          "model": { "type": "string", "minLength": 1, "description": "Modell aus models, für das diese Staffel gilt." },
+          "above_prompt": { "type": "integer", "minimum": 1, "description": "ausschließliche Promptschwelle; erst ein größerer Prompt erreicht die Staffel." },
+          "source": { "type": "string", "description": "Quelle der Staffel, falls sie getrennt von den Grundpreisen geprüft wurde." },
+          "checked": { "type": "string", "description": "Prüfdatum der Staffel (JJJJ-MM-TT), falls es vom Tabellendatum abweicht." },
+          "rates": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Gesetzte Sätze überschreiben die bisherige Stufe; null oder ein fehlender Satz bleibt unverändert.",
+            "properties": {
+              "input":          { "type": ["number", "null"], "minimum": 0 },
+              "output":         { "type": ["number", "null"], "minimum": 0 },
+              "cache_read":     { "type": ["number", "null"], "minimum": 0 },
+              "cache_write":    { "type": ["number", "null"], "minimum": 0 },
+              "cache_write_1h": { "type": ["number", "null"], "minimum": 0 }
+            }
+          }
+        }
+      }
     }
   }
 }

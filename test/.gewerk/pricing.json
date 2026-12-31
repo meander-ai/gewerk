@@ -1,6 +1,6 @@
 {
   "$schema": "./pricing.schema.json",
-  "version": "2026-11",
+  "version": "2026-11.1",
   "source": "https://platform.claude.com/docs/en/about-claude/pricing",
   "checked": "2026-11-28",
   "currency": "USD",
@@ -17,5 +17,20 @@
     "claude-sonnet-4-6": { "input": 3.0,  "output": 15.0, "cache_read": 0.30, "cache_write": 3.75,  "cache_write_1h": 6.0 },
     "claude-haiku-5-5":  { "input": 0.10, "output": 0.50, "cache_read": 0.01, "cache_write": 0.125, "cache_write_1h": 0.20 },
     "claude-haiku-4-5":  { "input": 1.0,  "output": 5.0,  "cache_read": 0.10, "cache_write": 1.25,  "cache_write_1h": 2.0 }
-  }
+  },
+  "tiers": [
+    {
+      "model": "claude-haiku-5-5",
+      "above_prompt": 100000,
+      "source": "https://docs.anthropic.com/en/docs/about-claude/pricing",
+      "checked": "2026-12-31",
+      "rates": {
+        "input": 0.50,
+        "output": 2.50,
+        "cache_read": 0.05,
+        "cache_write": 0.625,
+        "cache_write_1h": 1.00
+      }
+    }
+  ]
 }
