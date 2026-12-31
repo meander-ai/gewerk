@@ -395,13 +395,16 @@ nicht-migrierbare Version das Ende des Projekts.
 
 ## 9. Offene Fragen
 
-- Wie kommen KB-Verweise zuverlässig in Tasks, ohne dass es nervt? (`kb suggest`
-  ist eine Vermutung, kein Beweis)
-- Rotationsstrategie und Kompaktierung des Event-Logs bei langer Laufzeit
-- Rendering-Format: ein Markdown-Block oder strukturierte Message-Liste? Beeinflusst
-  Cache-Verhalten
-- Braucht `judge`-Gates ein eigenes Kostenbudget, damit ein teurer Reviewer nicht
-  unbemerkt das Task-Budget sprengt?
+Das Judge-Budget ist mit ADR 0024 entschieden und umgesetzt. Offen bleiben:
+
+- Wie kommen KB-Verweise zuverlässig in Tasks, ohne dass es nervt?
+  `taskRefs` rendert vorhandene Verweise; ein vorschlagendes `kb suggest`
+  gibt es bisher nicht.
+- Wie wird das monatlich rotierte Event-Log bei langer Laufzeit kompaktiert,
+  ohne die Append-only-Invariante zu verletzen?
+- Wann rechtfertigt eine Message-Liste als zweite Serialisierung über
+  `render.Blocks` ihre Golden-Files und Pflege? Markdown ist bisher die
+  einzige Serialisierung (ADR 0005).
 
 ## 10. Arbeitsanweisung für Claude Code
 
