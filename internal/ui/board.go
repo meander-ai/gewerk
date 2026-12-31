@@ -49,6 +49,7 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := boardData{chrome: s.chrome(r, "board", true), Moves: map[string][]string{}}
+	s.enableMobile(&d.chrome, "board")
 
 	cmd, ok := registry.Lookup("board.show")
 	if !ok {

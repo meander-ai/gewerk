@@ -43,9 +43,72 @@ async function anlegen(e) {
 
 {{define "detail"}}
 {{template "kopf" .}}
-{{if .Planen}}<p><a href="/sprint/">Sprint planen</a></p>{{end}}
+{{if .Planen}}<p class="legacy-start-planen"><a href="/sprint/">Sprint planen</a></p>{{end}}
 {{if .View}}
 <div id="sprint-seite" data-name="{{.View.Name}}">
+{{if .Mobile}}
+<div class="mobile-start">
+  <div class="mobile-title-row">
+    <h1>Sprints</h1>
+    <a class="button primary" href="/sprint/#anlegen">Sprint planen</a>
+  </div>
+  <p class="mobile-eyebrow">{{if .View.Running}}AKTUELLER SPRINT{{else}}LETZTER SPRINT{{end}}</p>
+  <section class="mobile-card mobile-sprint-card" aria-label="Sprint {{.View.Name}}">
+    <div class="mobile-card-header">
+      <h2>{{.View.Name}}</h2>
+      <span class="status-badge {{.MobileTone}}"><span class="status-dot" aria-hidden="true"></span>{{.MobileStatus}}</span>
+    </div>
+    <p class="mobile-meta">{{.MobileMeta}}</p>
+    <div class="mobile-progress" role="progressbar" aria-label="Sprintfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Progress}}">
+      <span style="width: {{.Progress}}%"></span>
+    </div>
+    <div class="mobile-summary">
+      <span>{{.Done}} / {{len .Rows}} fertig</span>
+      <span>{{if .View.CostKnown}}{{mobileGeld .View.Cost .View.Currency}}{{else}}Kosten unbekannt{{end}}{{if .View.BudgetSet}} von {{mobileGeld .View.Budget .View.Currency}}{{end}}</span>
+    </div>
+    <div class="mobile-card-actions">
+      {{if .View.Running}}<button type="button" class="button secondary" onclick="aktion('stop')">Anhalten</button>{{else if and (eq .View.Reason "kostenlimit") (not .View.Closed)}}<a class="button secondary" href="/sprint/{{.View.Name}}?planen=1#sprint-budget">Budget anpassen</a>{{else if and .View.Open (not .View.Running)}}<button type="button" class="button secondary" onclick="aktion('start')">Starten</button>{{end}}
+      <a class="button primary" href="/sprint/{{.View.Name}}">Öffnen</a>
+    </div>
+  </section>
+  {{if and .View.Open (not .View.Running)}}
+  <section class="mobile-card mobile-add-card" aria-label="Aufgaben hinzufügen">
+    <div class="mobile-card-header">
+      <h2>Aufgaben hinzufügen</h2>
+      <span class="mobile-meta">{{len .Free}} verfügbar</span>
+    </div>
+    {{if .Free}}
+    <form class="mobile-add-form" onsubmit="return hinzufügen(event)">
+      <div class="mobile-add-options">
+        {{range .Free}}
+        <label class="mobile-add-option" for="mobile-hinzu-{{.ID}}">
+          <input type="checkbox" id="mobile-hinzu-{{.ID}}" value="{{.ID}}">
+          <span>#{{.ID}} {{.Title}}</span>
+        </label>
+        {{end}}
+      </div>
+      <button type="submit" class="button secondary">Hinzufügen</button>
+    </form>
+    {{else}}
+    <p class="mobile-meta">Keine freien Aufgaben.</p>
+    {{end}}
+  </section>
+  <form class="mobile-card mobile-values-card" onsubmit="return werte(event)">
+    <div class="mobile-value-fields">
+      <label class="mobile-value-field"><span>Versuche</span><input name="retries" type="number" min="1" step="1" value="{{.View.Retries}}"></label>
+      <label class="mobile-value-field"><span>Budget</span><input name="budget" type="number" min="0" step="any" inputmode="decimal" value="{{if .View.BudgetSet}}{{.View.Budget}}{{end}}" placeholder="keins"></label>
+      <label class="mobile-value-field"><span>Parallel</span><input name="parallel" type="number" min="1" step="1" value="{{.View.Parallel}}"></label>
+    </div>
+    <button type="submit" class="button secondary">Werte speichern</button>
+  </form>
+  {{end}}
+  <a class="mobile-problems-link" href="/probleme">
+    <span>{{if .ProblemCountKnown}}{{if eq .ProblemCount 1}}1 Problem{{else}}{{.ProblemCount}} Probleme{{end}}{{else}}Probleme{{end}}</span>
+    <span aria-hidden="true">›</span>
+  </a>
+</div>
+{{end}}
+<div class="legacy-start">
 {{if and .Pilot .View.Running}}
 <header class="pilot-header running-header">
   <div>
@@ -266,6 +329,7 @@ async function anlegen(e) {
 </form>
 {{end}}
 {{end}}
+</div>
 </div>
 {{if and .Pilot (or .View.Running .Kostenlimit)}}
 <script>

@@ -9,6 +9,7 @@ package ui
 import (
 	_ "embed"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -69,6 +70,12 @@ type sprintDetailData struct {
 	StartedRelative string
 	RunningSince    string
 	Kostenlimit     bool
+
+	// MobileStatus, MobileTone und MobileMeta beschreiben denselben SprintView
+	// für die Startkarte, ohne eine zweite Projektion einzuführen.
+	MobileStatus string
+	MobileTone   string
+	MobileMeta   string
 }
 
 type sprintTaskRow struct {
@@ -92,6 +99,39 @@ func statusTone(status string) string {
 	default:
 		return "neutral"
 	}
+}
+
+// mobileSprintStatus verdichtet denselben SprintView für die mobile Startkarte.
+// Die Reihenfolge entspricht der Bestandsansicht: Lauf, Ergebnis, geschlossen,
+// offen; erst danach gilt „alle Aufgaben sind fertig“.
+func mobileSprintStatus(view *registry.SprintView, runs int) (status, tone, meta string) {
+	status, tone, meta = "offen", "neutral", "offen"
+	switch {
+	case view.Running:
+		status, tone, meta = "läuft", "info", "läuft"
+	case view.Finished != "":
+		status, tone = view.Reason, "neutral"
+		if status == "" {
+			status = "beendet"
+		}
+		if view.Reason == "fertig" {
+			tone = "success"
+		}
+		if view.Reason == "kostenlimit" {
+			status, tone = "Kostenlimit", "danger"
+		}
+		meta = "beendet: " + view.Reason
+	case view.Closed:
+		status, meta = "geschlossen", "geschlossen"
+	case !view.Open:
+		status, tone, meta = "fertig", "success", "alle Aufgaben sind fertig"
+	}
+	lauf := "Läufe"
+	if runs == 1 {
+		lauf = "Lauf"
+	}
+	meta += fmt.Sprintf(" · %d %s", runs, lauf)
+	return status, tone, meta
 }
 
 type freeTask struct {
@@ -223,6 +263,9 @@ func (s *Server) sprintListe(w http.ResponseWriter, r *http.Request) {
 func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name string, planen bool) {
 	d := sprintDetailData{chrome: s.chrome(r, "sprint", true), Planen: planen,
 		Rows: []sprintTaskRow{}, Free: []freeTask{}}
+	if r.URL.Path == "/" {
+		s.enableMobile(&d.chrome, "start")
+	}
 	data, _, err := s.run("sprint.show", registry.Args{"name": name})
 	if err != nil {
 		d.Err = err.Error()
@@ -257,6 +300,7 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 			d.Deferred++
 		}
 	}
+	d.MobileStatus, d.MobileTone, d.MobileMeta = mobileSprintStatus(view, d.Runs)
 	if len(d.Rows) > 0 {
 		d.Progress = d.Done * 100 / len(d.Rows)
 	}

@@ -1113,6 +1113,8 @@ func TestPilotStylesheetWirdEingebettet(t *testing.T) {
 		"body.pilot .budget-alert",
 		"body.pilot .budget-actions",
 		"body.pilot .budget-subtitle-mobile",
+		"body.pilot .budget-alert {\n    order: 0;",
+		"body.pilot .budget-card .running-progress { order: 1; }",
 		"@media (prefers-color-scheme: dark)",
 		"@media (max-width: 640px)",
 		".pilot-only { display: none; }",

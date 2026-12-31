@@ -1039,10 +1039,11 @@ body.pilot .budget-actions { justify-content: space-between; }
   body.pilot .budget-subtitle-desktop { display: none; }
   body.pilot .budget-subtitle-mobile { display: inline; }
   body.pilot .budget-alert {
-    order: 1;
+    order: 0;
     margin-bottom: var(--spacing-4);
     padding: var(--spacing-3) var(--spacing-3) var(--spacing-3) var(--spacing-4);
   }
+  body.pilot .budget-card .running-progress { order: 1; }
   body.pilot .budget-alert h2 { font-size: var(--font-size-sm); line-height: 24px; }
   body.pilot .budget-alert p { font-size: var(--font-size-xs); line-height: 20px; }
   body.pilot .budget-list-header { order: 2; }

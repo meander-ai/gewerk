@@ -1,12 +1,12 @@
-{{define "teil"}}{{if .Err}}<span id="probleme-zahl" hx-swap-oob="true"></span><div class="err">{{.Err}}</div>{{else}}
+{{define "teil"}}{{if .Err}}<span id="probleme-zahl" hx-swap-oob="true"></span><span id="mobile-probleme-zahl" class="mobile-problem-count" hx-swap-oob="true"></span><div class="err">{{.Err}}</div>{{else}}
 <h2 class="p-kopf">Probleme · {{len .Probleme}}</h2>
-{{if .Probleme}}<span id="probleme-zahl" hx-swap-oob="true">{{len .Probleme}}</span>
+{{if .Probleme}}<span id="probleme-zahl" hx-swap-oob="true">{{len .Probleme}}</span><span id="mobile-probleme-zahl" class="mobile-problem-count" hx-swap-oob="true">{{len .Probleme}}</span>
 {{range .Karten}}<a class="karte sev{{.Severity}}" href="{{problemLink .}}">
   <span class="sym" aria-hidden="true">{{problemSymbol .Kind}}</span>
   <span class="text">{{if .Task}}<b>#{{.Task}}</b> {{end}}{{.Summary}}{{if gt .Count 1}} <span class="n">{{.Count}}×</span>{{end}}</span>
 </a>
 {{end}}{{if gt (len .Probleme) (len .Karten)}}<a class="alle" href="/probleme">alle {{len .Probleme}} ansehen</a>{{end}}
-{{else}}<span id="probleme-zahl" hx-swap-oob="true"></span><p class="hint">Keine Probleme.<span class="pilot-only"> Neue Probleme erscheinen hier automatisch.</span></p>{{end}}{{end}}{{end}}
+{{else}}<span id="probleme-zahl" hx-swap-oob="true"></span><span id="mobile-probleme-zahl" class="mobile-problem-count" hx-swap-oob="true"></span><p class="hint">Keine Probleme.<span class="pilot-only"> Neue Probleme erscheinen hier automatisch.</span></p>{{end}}{{end}}{{end}}
 
 {{template "kopf" .}}
 <h1>Probleme</h1>

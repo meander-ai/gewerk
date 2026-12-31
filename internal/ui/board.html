@@ -35,14 +35,60 @@
   .stranded .why { padding: .6rem .8rem 0; font-size: .85rem; color: #777; }
 {{end}}
 
+{{if .Mobile}}
+<div class="mobile-board">
+  <details class="mobile-new-task">
+    <summary class="mobile-title-row">
+      <h1>Board</h1>
+      <span class="button primary">Aufgabe anlegen</span>
+    </summary>
+    <form class="mobile-card mobile-new-form" onsubmit="anlegen(event)">
+      <label for="mobile-neu-id">Kennung
+        <input id="mobile-neu-id" name="task" value="{{.NextID}}" required>
+      </label>
+      <label for="mobile-neu-titel">Titel
+        <input id="mobile-neu-titel" name="title" placeholder="worum es geht, in einer Zeile" required>
+      </label>
+      <button type="submit" class="button secondary">Anlegen</button>
+    </form>
+  </details>
+  {{range .Columns}}
+  {{$state := .State}}
+  <section class="mobile-column" aria-label="Spalte {{.State}}">
+    <header class="mobile-column-header">
+      <h2>{{.State}}</h2>
+      <span>({{len .Tasks}})</span>
+    </header>
+    {{if not .Tasks}}<div class="mobile-empty">—</div>{{end}}
+    {{range .Tasks}}
+    <article class="task mobile-task" data-task="{{.ID}}">
+      <div class="mobile-task-meta">
+        <span class="mobile-task-id">#<span class="id">{{.ID}}</span> · {{$state}}</span>
+        <div class="moves">
+          {{range index $.Moves .ID}}<button onclick="move('{{$.Brand}}', '{{$state}}', '{{.}}')">{{.}}</button>{{end}}
+          {{if ne $state $.End}}<button class="adv" title="fertig — Router und Gates suchen das Ziel" onclick="advance()">▸ weiter</button>{{end}}
+          <a class="lupe" href="/aufgabe/{{.ID}}?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
+        </div>
+      </div>
+      <a class="titel mobile-task-title" href="/aufgabe/{{.ID}}">{{.Title}}</a>
+      {{with index $.Fanout .ID}}
+      <div class="fanout">Perspektiven {{.Have}} von {{.Total}}{{if .Open}} — offen: {{range $i, $r := .Open}}{{if $i}}, {{end}}{{$r}}{{end}}{{end}}</div>
+      {{end}}
+    </article>
+    {{end}}
+  </section>
+  {{end}}
+</div>
+{{end}}
+<div class="legacy-board">
 <form class="neu" onsubmit="anlegen(event)">
   <div>
     <label for="neu-id">Kennung</label>
-    <input class="id" id="neu-id" value="{{.NextID}}" required>
+    <input class="id" id="neu-id" name="task" value="{{.NextID}}" required>
   </div>
   <div>
     <label for="neu-titel">Titel</label>
-    <input class="titel" id="neu-titel" placeholder="worum es geht, in einer Zeile" required>
+    <input class="titel" id="neu-titel" name="title" placeholder="worum es geht, in einer Zeile" required>
   </div>
   <button type="submit">Aufgabe anlegen</button>
 </form>
@@ -54,7 +100,7 @@
     {{if not .Tasks}}<div class="empty">—</div>{{end}}
     {{$state := .State}}
     {{range .Tasks}}
-      <div class="task">
+      <div class="task" data-task="{{.ID}}">
         <div><span class="id">{{.ID}}</span> <a class="titel" href="/aufgabe/{{.ID}}">{{.Title}}</a></div>
         {{with index $.Fanout .ID}}
           <div class="fanout">Perspektiven {{.Have}} von {{.Total}}{{if .Open}} — offen: {{range $i, $r := .Open}}{{if $i}}, {{end}}{{$r}}{{end}}{{end}}</div>
@@ -74,6 +120,7 @@
 </div>
 <p class="hint" style="margin-top:1rem">Spalten, Kanten und Gates stehen in den
   <a href="/einstellungen">Einstellungen</a>.</p>
+</div>
 
 {{if .Stranded}}
 <div class="stranded">
@@ -100,7 +147,10 @@
 <script>
 const STATES = {{.States}};
 
-function taskOf(el) { return el.closest('.task').querySelector('.id').textContent; }
+function taskOf(el) {
+  const row = el.closest('.task');
+  return row.dataset.task || row.querySelector('.id').textContent;
+}
 function move(_brand, from, to) {
   post('/api/task/move', {task: taskOf(event.target), to: to}).then(done);
 }
@@ -111,9 +161,10 @@ function advance() {
 }
 function anlegen(ev) {
   ev.preventDefault();
+  const form = ev.target;
   post('/api/task/create', {
-    task: document.getElementById('neu-id').value.trim(),
-    title: document.getElementById('neu-titel').value.trim()
+    task: form.elements.task.value.trim(),
+    title: form.elements.title.value.trim()
   }).then(done);
 }
 // Gestrandetes ist kein Einstellungsthema, sondern ein Schaden am Inhalt:

@@ -30,7 +30,21 @@ func page(name, body string) *template.Template {
 // funcs sind die Helfer, die jede Vorlage kennt.
 var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit,
 	"problemLink": problemLink, "problemSymbol": problemSymbol,
-	"offen": offen, "ohneEnde": ohneEnde}
+	"offen": offen, "ohneEnde": ohneEnde, "mobileGeld": mobileGeld}
+
+// mobileGeld formatiert die Beträge der mobilen Startkarte wie im Penpot-
+// Entwurf. Die übrigen Ansichten behalten ihre bisherige, technische
+// Schreibweise mit Dezimalpunkt und Währungscode.
+func mobileGeld(value float64, currency string) string {
+	number := strings.ReplaceAll(fmt.Sprintf("%.2f", value), ".", ",")
+	if currency == "EUR" {
+		return number + " €"
+	}
+	if currency != "" {
+		return number + " " + currency
+	}
+	return number
+}
 
 // offen sagt, ob ein Eintrag der Zeitleiste ein Lauf ohne Ende ist.
 func offen(summary string) bool { return strings.HasSuffix(summary, registry.LaufOhneEnde) }
@@ -111,9 +125,16 @@ type chrome struct {
 	// Stamp ist der Stand des Logs beim Rendern; der Strom meldet, was seither
 	// geschrieben wurde (ADR 0027).
 	Stamp int64
-	// Pilot schaltet ausschließlich den freigegebenen Penpot-Leerzustand frei.
-	// Alle anderen Seiten behalten ihr bisheriges Erscheinungsbild.
+	// Pilot schaltet die freigegebenen Penpot-Sprintansichten frei. Mobile ist
+	// bewusst ein eigener Scope für Startseite und Board: Die bisherigen
+	// Pilot-Seiten und ihre Scope-Regeln bleiben davon unberührt.
 	Pilot bool
+	// Mobile trägt den eigenen Scope "start" oder "board" als data-mobile.
+	Mobile string
+	// ProblemCount speist die mobile Startkarte und die mobile Navigation.
+	// Ein Fehler beim ergänzenden Zählen bleibt der Probleme-Spalte überlassen.
+	ProblemCount      int
+	ProblemCountKnown bool
 }
 
 // chrome baut Kopf und Navigation; live schaltet die Selbstaktualisierung
@@ -127,6 +148,22 @@ func (s *Server) chrome(r *http.Request, nav string, live bool) chrome {
 		c.Stamp, _ = store.Stamp()
 	}
 	return c
+}
+
+// enableMobile schaltet den eigenen Mobil-Scope für Startseite oder Board ein
+// und liest die ergänzende Problemezahl über dieselbe Registry wie die Spalte.
+// Schlägt nur diese Zusatzabfrage fehl, bleibt die Seite selbst lesbar; das
+// Probleme-Fragment zeigt den Fehler und leert seine Zähler wie bisher.
+func (s *Server) enableMobile(c *chrome, kind string) {
+	c.Mobile = kind
+	data, _, err := s.run("problems", registry.Args{})
+	if err != nil {
+		return
+	}
+	if view, ok := data.(*registry.ProblemsView); ok {
+		c.ProblemCount = len(view.Problems)
+		c.ProblemCountKnown = true
+	}
 }
 
 // run führt ein Kommando der Registry aus und gibt seine Antwort zurück.
