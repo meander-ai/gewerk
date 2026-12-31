@@ -479,6 +479,21 @@ Was deterministisch ist, ist die *Kontextzusammenstellung*, nicht die
 *Exploration*: welche Quelldateien relevant sind, findet der Agent selbst über
 `read` und `bash` heraus.
 
+### kb suggest
+`gewerk kb suggest <task> <role>` — der Offline-Gegenpart zum Verbot oben
+(§4.7, [ADR 0030](adr/0030-kb-verweise-offline-vorschlagen.md)). Das Kommando
+ist strikt lesend (kein `--write`, kein LLM, kein Netz) und schlägt einem
+**Menschen** Verweise für das `kb:`-Frontmatter vor; die Entscheidung landet im
+Dokument, nicht im Lauf. Vorgeschlagen wird nur, was die Rolle in der Spalte der
+Aufgabe über dieselbe Kaskade wie `context` lesen darf (inklusive `deny` und
+task `grant`). Das Ranking ist deterministisch: gemeinsame Begriffe aus
+Task-Titel/-Text und Dokumentpfad/-titel/-inhalt, stabil sortiert, jeder
+Treffer mit Begründung. Bereits in `kb:` referenzierte Dokumente werden nicht
+doppelt vorgeschlagen; Treffer, die die Rolle über ihre Layer ohnehin im
+Kontext hat, werden als solche gekennzeichnet statt als Mehrwert verkauft.
+Keine Treffer sind ein normaler leerer Bericht. `--json` liefert denselben
+Bericht über den normalen Envelope.
+
 ---
 
 ## Läufe und Agenten
@@ -704,5 +719,3 @@ Zustand.
 - **Gate-Typen `schema` und `judge`** (§4.3).
 - **Das Gate auf disjunkte Scopes** (§4.9) — die billigere Alternative zu
   Worktrees.
-- **`gewerk kb suggest`** (§4.7) — die Vermutung, wie KB-Verweise in Tasks
-  kommen, ohne dass es nervt.
