@@ -9,8 +9,10 @@ package ui
 import (
 	_ "embed"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/meander-ai/gewerk/internal/projection"
 	"github.com/meander-ai/gewerk/internal/registry"
@@ -57,11 +59,79 @@ type sprintDetailData struct {
 	Rows   []sprintTaskRow
 	Free   []freeTask
 	Planen bool // Startseite: Knopf „Sprint planen“ darüber
+
+	// Kennzahlen der Lauf- und Budgetansicht; sie werden aus derselben
+	// Sprint-View wie die Zeilen abgeleitet und nicht separat aus dem Log gelesen.
+	Done            int
+	Runs            int
+	Progress        int
+	Waiting         int
+	Deferred        int
+	StartedRelative string
+	RunningSince    string
+	Kostenlimit     bool
+
+	// MobileStatus, MobileTone und MobileMeta beschreiben denselben SprintView
+	// für die Startkarte, ohne eine zweite Projektion einzuführen.
+	MobileStatus string
+	MobileTone   string
+	MobileMeta   string
 }
 
 type sprintTaskRow struct {
 	registry.SprintTaskView
 	Symbol string
+	Tone   string
+}
+
+// statusTone ordnet den fachlichen Status einem semantischen Farbton zu.
+// Der Status selbst bleibt zusätzlich als Text in der Zeile stehen.
+func statusTone(status string) string {
+	switch status {
+	case "fertig":
+		return "success"
+	case "läuft":
+		return "info"
+	case "wartet", "wartet auf Mensch":
+		return "warning"
+	case "zurückgestellt":
+		return "danger"
+	default:
+		return "neutral"
+	}
+}
+
+// mobileSprintStatus verdichtet denselben SprintView für die mobile Startkarte.
+// Die Reihenfolge entspricht der Bestandsansicht: Lauf, Ergebnis, geschlossen,
+// offen; erst danach gilt „alle Aufgaben sind fertig“.
+func mobileSprintStatus(view *registry.SprintView, runs int) (status, tone, meta string) {
+	status, tone, meta = "offen", "neutral", "offen"
+	switch {
+	case view.Running:
+		status, tone, meta = "läuft", "info", "läuft"
+	case view.Finished != "":
+		status, tone = view.Reason, "neutral"
+		if status == "" {
+			status = "beendet"
+		}
+		if view.Reason == "fertig" {
+			tone = "success"
+		}
+		if view.Reason == "kostenlimit" {
+			status, tone = "Kostenlimit", "danger"
+		}
+		meta = "beendet: " + view.Reason
+	case view.Closed:
+		status, meta = "geschlossen", "geschlossen"
+	case !view.Open:
+		status, tone, meta = "fertig", "success", "alle Aufgaben sind fertig"
+	}
+	lauf := "Läufe"
+	if runs == 1 {
+		lauf = "Lauf"
+	}
+	meta += fmt.Sprintf(" · %d %s", runs, lauf)
+	return status, tone, meta
 }
 
 type freeTask struct {
@@ -86,12 +156,12 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 	}
 	data, _, err := s.run("sprint.list", registry.Args{})
 	if err != nil {
-		s.startHint(w, r, err, "")
+		s.startHint(w, r, err, "", false)
 		return
 	}
 	list, ok := data.(*registry.SprintListView)
 	if !ok {
-		s.startHint(w, r, errNoCommand("unerwartete Antwort von sprint.list"), "")
+		s.startHint(w, r, errNoCommand("unerwartete Antwort von sprint.list"), "", false)
 		return
 	}
 	for i := range list.Sprints {
@@ -118,7 +188,7 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 		for i := range list.Sprints {
 			if list.Sprints[i].Error != "" {
 				s.startHint(w, r, errors.New("Sprint "+list.Sprints[i].Name+
-					" ist nicht lesbar: "+list.Sprints[i].Error), "")
+					" ist nicht lesbar: "+list.Sprints[i].Error), "", false)
 				return
 			}
 		}
@@ -126,7 +196,7 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 		if len(list.Sprints) > 0 {
 			hinweis = "Es gibt Sprints, aber keiner wurde gestartet."
 		}
-		s.startHint(w, r, nil, hinweis)
+		s.startHint(w, r, nil, hinweis, len(list.Sprints) == 0)
 		return
 	}
 	s.sprintDetail(w, r, last.Name, true)
@@ -134,11 +204,13 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 
 // startHint rendert den Fall ohne Start: einen Fehler (über .Err) oder den
 // Hinweistext, der zwischen „keine Sprints“ und „nie gestartet“ unterscheidet.
-func (s *Server) startHint(w http.ResponseWriter, r *http.Request, err error, hinweis string) {
+// pilot wird ausschließlich bei einer leeren Sprintliste gesetzt.
+func (s *Server) startHint(w http.ResponseWriter, r *http.Request, err error, hinweis string, pilot bool) {
 	d := struct {
 		chrome
 		Hinweis string
 	}{chrome: s.chrome(r, "sprint", true), Hinweis: hinweis}
+	d.Pilot = err == nil && pilot
 	if err != nil {
 		d.Err = err.Error()
 	}
@@ -191,6 +263,9 @@ func (s *Server) sprintListe(w http.ResponseWriter, r *http.Request) {
 func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name string, planen bool) {
 	d := sprintDetailData{chrome: s.chrome(r, "sprint", true), Planen: planen,
 		Rows: []sprintTaskRow{}, Free: []freeTask{}}
+	if r.URL.Path == "/" {
+		s.enableMobile(&d.chrome, "start")
+	}
 	data, _, err := s.run("sprint.show", registry.Args{"name": name})
 	if err != nil {
 		d.Err = err.Error()
@@ -204,13 +279,42 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 		return
 	}
 	d.View = view
+	// Die Penpot-Screens gelten nur für direkt geöffnete Detailseiten. Ein
+	// Budget-Abschluss bleibt auch dann sichtbar, wenn alle Aufgaben inzwischen
+	// im Endzustand stehen. ?planen=1 öffnet trotz gespeichertem Abschlussgrund
+	// gezielt das Formular; ein laufender Sprint hat immer Vorrang.
+	budgetState := !view.Running && !view.Closed && view.Finished != "" && view.Reason == "kostenlimit"
+	direct := r.URL.Path != "/"
+	d.Pilot = direct && (view.Open || view.Running || budgetState)
+	d.Kostenlimit = d.Pilot && budgetState && r.URL.Query().Get("planen") != "1"
 	for _, t := range view.Tasks {
-		d.Rows = append(d.Rows, sprintTaskRow{SprintTaskView: t, Symbol: statusSymbole[t.Status]})
+		d.Rows = append(d.Rows, sprintTaskRow{SprintTaskView: t,
+			Symbol: statusSymbole[t.Status], Tone: statusTone(t.Status)})
+		d.Runs += t.Runs
+		switch t.Status {
+		case "fertig":
+			d.Done++
+		case "wartet", "wartet auf Mensch":
+			d.Waiting++
+		case "zurückgestellt":
+			d.Deferred++
+		}
 	}
-	// Das Planen (Hinzufügen, Entfernen, Werte) steht nur an, wenn der Sprint
-	// offen ist und keine Schleife läuft — ein geschlossener Sprint nimmt
-	// keine Hinzufügungen an.
-	if view.Open && !view.Running {
+	d.MobileStatus, d.MobileTone, d.MobileMeta = mobileSprintStatus(view, d.Runs)
+	if len(d.Rows) > 0 {
+		d.Progress = d.Done * 100 / len(d.Rows)
+	}
+	if view.Started != "" {
+		now := s.Now
+		if now == nil {
+			now = time.Now
+		}
+		d.StartedRelative = relativZeit(view.Started, now())
+		d.RunningSince = strings.TrimPrefix(d.StartedRelative, "vor ")
+	}
+	// Freie Aufgaben werden nur für die tatsächliche Planung gelesen, nicht
+	// für die Budget-Anzeige. Ein geschlossener Sprint nimmt keine Hinzufügungen an.
+	if view.Open && !view.Running && !d.Kostenlimit {
 		free, err := s.freeTasks(name, view)
 		if err != nil {
 			d.Err = err.Error()

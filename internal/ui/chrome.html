@@ -1,5 +1,6 @@
 {{define "kopf"}}<!doctype html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Brand}}</title>
 <style>
   :root { color-scheme: light dark; }
@@ -97,8 +98,28 @@
   #live { display: contents; }
 {{block "stil" .}}{{end}}
 </style>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/mobile.css">
 
-<body hx-ext="sse">
+<body{{if .Pilot}} class="pilot"{{end}}{{if .Mobile}} data-mobile="{{.Mobile}}"{{end}} hx-ext="sse">
+<header class="mobile-kopf">
+  <a class="mobile-marke" href="/" aria-label="Startseite">g</a>
+  <span class="mobile-titel">{{if eq .Nav "board"}}Board{{else}}{{.Brand}}{{end}}</span>
+  <details class="mobile-menu">
+    <summary aria-label="Weitere Navigation">☰</summary>
+    <div class="mobile-menu-panel">
+      <a href="/adr/">ADR</a>
+      <a href="/einstellungen">Einrichten</a>
+    </div>
+  </details>
+</header>
+<nav class="mobile-navigation" aria-label="Mobile Navigation">
+  <a class="mobile-nav-link{{if eq .Nav "sprint"}} on{{end}}" href="/" title="Sprint"><span class="mobile-nav-icon" aria-hidden="true">▶</span><span>Sprint</span></a>
+  <a class="mobile-nav-link{{if eq .Nav "board"}} on{{end}}" href="/board" title="Board"><span class="mobile-nav-icon" aria-hidden="true">B</span><span>Board</span></a>
+  <a class="mobile-nav-link{{if eq .Nav "aufgaben"}} on{{end}}" href="/aufgabe/" title="Aufgaben"><span class="mobile-nav-icon" aria-hidden="true">☰</span><span>Aufgaben</span></a>
+  <a class="mobile-nav-link{{if eq .Nav "laeufe"}} on{{end}}" href="/lauf/" title="Läufe"><span class="mobile-nav-icon" aria-hidden="true">⟳</span><span>Läufe</span></a>
+  <a class="mobile-nav-link{{if eq .Nav "probleme"}} on{{end}}" href="/probleme" title="Probleme"><span class="mobile-nav-icon" aria-hidden="true">!</span><span>Probleme</span><span id="mobile-probleme-zahl" class="mobile-problem-count">{{if .ProblemCountKnown}}{{.ProblemCount}}{{end}}</span></a>
+</nav>
 <nav class="leiste">
   <a class="projekt" href="/board" title="{{.Root}}">{{.Brand}}</a>
   <a class="punkt-nav{{if eq .Nav "sprint"}} on{{end}}" href="/" title="Sprint" aria-label="Sprint">▶</a>
@@ -111,7 +132,7 @@
   <a class="punkt-nav{{if eq .Nav "einstellungen"}} on{{end}}" href="/einstellungen" title="Einrichten" aria-label="Einrichten">⚙</a>
 </nav>
 <div id="live" sse-connect="/events?seit={{.Stamp}}">
-<main id="inhalt"{{if .Live}}
+<main id="inhalt" data-mobile-scope="{{.Mobile}}"{{if .Live}}
       hx-get="{{.Pfad}}" hx-select="#inhalt" hx-target="this" hx-swap="outerHTML"
       hx-trigger="sse:log[darfAktualisieren()]"{{end}}>
 {{if .Err}}<div class="err">{{.Err}}</div>{{end}}
@@ -150,6 +171,21 @@ function vorgewaehlt(sel) {
   for (const o of sel.options) if (o.defaultSelected) i = o.index;
   return i;
 }
+// SSE ersetzt nur main, der Scope steht aber am body. Nach jedem Swap wird
+// er aus dem neuen main übernommen; so kann auch eine zunächst leere
+// Startseite eine später gestartete mobile Sprintkarte anzeigen.
+function syncMobileScope() {
+  const main = document.getElementById('inhalt');
+  if (!main) return;
+  const scope = main.getAttribute('data-mobile-scope') || '';
+  if (scope) document.body.dataset.mobile = scope;
+  else document.body.removeAttribute('data-mobile');
+}
+syncMobileScope();
+document.addEventListener('htmx:afterSwap', function(e) {
+  if (!e.target || e.target.id !== 'inhalt') return;
+  syncMobileScope();
+});
 // Ein Tab hält eine Verbindung, und ein Browser erlaubt je Host nur sechs.
 // Deshalb ist der Strom zu, solange der Tab verborgen ist, und geht beim
 // Zurückkommen mit dem zuletzt gesehenen Stand wieder auf: der Server meldet

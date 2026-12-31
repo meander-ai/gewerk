@@ -1,0 +1,687 @@
+/* Mobile Startseite und Board nach Penpot "07 · Mobil Startseite" und
+   "08 · Mobil Board". Der eigene data-mobile-Scope lässt body.pilot und alle
+   Bestandsseiten unverändert. Außerhalb von 640 px bleibt nur das Legacy-
+   Markup sichtbar; die mobilen Elemente sind dann ausgeblendet. */
+
+.mobile-kopf,
+.mobile-navigation,
+.mobile-start,
+.mobile-board { display: none; }
+
+@media (max-width: 640px) {
+  body[data-mobile] {
+    display: block;
+    box-sizing: border-box;
+    min-height: 100vh;
+    padding-bottom: 80px;
+    background: var(--color-surface-base);
+    color: var(--color-text-default);
+    font-family: var(--font-family-sans);
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
+  }
+
+  body[data-mobile] * { box-sizing: border-box; }
+  body[data-mobile] nav.leiste,
+  body[data-mobile] aside#probleme { display: none; }
+
+  body[data-mobile] main#inhalt {
+    display: block;
+    max-width: none;
+    padding: 88px 20px 24px;
+  }
+
+  body[data-mobile] #out {
+    right: 0;
+    bottom: 64px;
+    left: 0;
+    z-index: 30;
+  }
+
+  body[data-mobile="start"] .legacy-start,
+  body[data-mobile="start"] .legacy-start-planen,
+  body[data-mobile="board"] .legacy-board { display: none; }
+
+  body[data-mobile="start"] .mobile-start,
+  body[data-mobile="board"] .mobile-board { display: flex; }
+
+  /* Fester Kopf und feste untere Navigation aus den Penpot-Boards. */
+  body[data-mobile] .mobile-kopf {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 20;
+    display: flex;
+    height: 64px;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding: 0 20px;
+    border-bottom: var(--border-width-thin) solid var(--color-border-default);
+    background: var(--color-surface-raised);
+  }
+
+  body[data-mobile] .mobile-marke {
+    flex: 0 0 32px;
+    color: var(--color-accent-default);
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-bold);
+    line-height: 36px;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  body[data-mobile] .mobile-titel {
+    min-width: 0;
+    flex: 1;
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    line-height: 30px;
+  }
+
+  body[data-mobile] .mobile-menu {
+    position: relative;
+    flex: 0 0 40px;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-lg);
+    line-height: 28px;
+    text-align: center;
+  }
+
+  body[data-mobile] .mobile-menu summary {
+    cursor: pointer;
+    list-style: none;
+  }
+
+  body[data-mobile] .mobile-menu summary::-webkit-details-marker,
+  body[data-mobile] .mobile-new-task summary::-webkit-details-marker { display: none; }
+
+  body[data-mobile] .mobile-menu-panel {
+    position: absolute;
+    top: 36px;
+    right: 0;
+    z-index: 25;
+    display: grid;
+    min-width: 160px;
+    padding: var(--spacing-2);
+    border: var(--border-width-thin) solid var(--color-border-default);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-overlay);
+  }
+
+  body[data-mobile] .mobile-menu-panel a {
+    padding: var(--spacing-2);
+    color: var(--color-text-default);
+    font-size: var(--font-size-sm);
+    text-decoration: none;
+  }
+
+  body[data-mobile] .mobile-navigation {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: grid;
+    height: 64px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    border-top: var(--border-width-thin) solid var(--color-border-default);
+    background: var(--color-surface-raised);
+  }
+
+  body[data-mobile] .mobile-nav-link {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: var(--spacing-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 18px;
+    text-decoration: none;
+  }
+
+  body[data-mobile] .mobile-nav-link.on { color: var(--color-accent-default); }
+
+  body[data-mobile] .mobile-nav-icon {
+    font-size: var(--font-size-lg);
+    line-height: 26px;
+  }
+
+  body[data-mobile] .mobile-problem-count {
+    position: absolute;
+    top: 6px;
+    right: 14px;
+    display: none;
+    min-width: 20px;
+    height: 20px;
+    place-items: center;
+    padding: 0 var(--spacing-1);
+    border-radius: var(--radius-pill);
+    background: var(--color-semantic-danger);
+    color: var(--color-text-inverse);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    line-height: 20px;
+  }
+
+  body[data-mobile] .mobile-problem-count:not(:empty) { display: grid; }
+
+  /* Gemeinsame mobile Komponenten. */
+  body[data-mobile] .mobile-start,
+  body[data-mobile] .mobile-board {
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  body[data-mobile="start"] .mobile-start { gap: var(--spacing-4); }
+  body[data-mobile="board"] .mobile-board { gap: var(--spacing-2); }
+
+  body[data-mobile] .mobile-title-row {
+    display: flex;
+    min-width: 0;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-3);
+    color: var(--color-text-default);
+    font-size: var(--font-size-sm);
+  }
+
+  body[data-mobile] .mobile-title-row h1 {
+    min-width: 0;
+    margin: 0;
+    font-size: var(--font-size-xl);
+    font-weight: var(--font-weight-bold);
+    line-height: 36px;
+  }
+
+  body[data-mobile] .button {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 10px var(--spacing-4);
+    border: var(--border-width-thin) solid transparent;
+    border-radius: var(--radius-md);
+    font-family: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    line-height: 20px;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  body[data-mobile] .button.primary {
+    border-color: var(--color-accent-default);
+    background: var(--color-accent-default);
+    color: var(--color-text-inverse);
+  }
+
+  body[data-mobile] .button.primary:hover { background: var(--color-accent-hover); }
+
+  body[data-mobile] .button.secondary {
+    border-color: var(--color-border-default);
+    background: var(--color-surface-raised);
+    color: var(--color-text-default);
+  }
+
+  body[data-mobile] .button.secondary:hover { background: var(--color-surface-sunken); }
+
+  body[data-mobile] .mobile-title-row .button { flex: 0 1 180px; }
+
+  body[data-mobile] a:focus-visible,
+  body[data-mobile] button:focus-visible,
+  body[data-mobile] summary:focus-visible,
+  body[data-mobile] input:focus-visible {
+    outline: var(--border-width-focus) solid var(--color-focus-default);
+    outline-offset: var(--spacing-1);
+  }
+
+  body[data-mobile] .mobile-eyebrow {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: .04em;
+    line-height: 20px;
+  }
+
+  body[data-mobile] .mobile-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--spacing-3);
+    padding: var(--spacing-4);
+    border: var(--border-width-thin) solid var(--color-border-default);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+  }
+
+  body[data-mobile] .mobile-card-header {
+    display: flex;
+    min-width: 0;
+    min-height: 32px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+  }
+
+  body[data-mobile] .mobile-card-header h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    line-height: 28px;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-mobile] .mobile-meta {
+    min-width: 0;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-mobile] .mobile-card-header .mobile-meta { flex: 0 0 auto; }
+
+  body[data-mobile] .status-badge {
+    display: inline-flex;
+    min-height: 32px;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: var(--spacing-2);
+    padding: 4px var(--spacing-3);
+    border-radius: var(--radius-pill);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    line-height: 20px;
+  }
+
+  body[data-mobile] .status-dot {
+    width: var(--spacing-2);
+    height: var(--spacing-2);
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  body[data-mobile] .status-badge.neutral { background: var(--color-surface-sunken); color: var(--color-text-muted); }
+  body[data-mobile] .status-badge.info { background: var(--color-semantic-info-surface); color: var(--color-semantic-info); }
+  body[data-mobile] .status-badge.success { background: var(--color-semantic-success-surface); color: var(--color-semantic-success); }
+  body[data-mobile] .status-badge.warning { background: var(--color-semantic-warning-surface); color: var(--color-semantic-warning); }
+  body[data-mobile] .status-badge.danger { background: var(--color-semantic-danger-surface); color: var(--color-semantic-danger); }
+
+  body[data-mobile] .mobile-sprint-card .status-badge {
+    min-width: 0;
+    flex: 0 1 178px;
+    justify-content: flex-start;
+  }
+
+  body[data-mobile] .mobile-progress {
+    height: var(--spacing-2);
+    flex: 0 0 auto;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--color-surface-sunken);
+  }
+
+  body[data-mobile] .mobile-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-accent-default);
+  }
+
+  body[data-mobile] .mobile-summary {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    line-height: 24px;
+  }
+
+  body[data-mobile] .mobile-summary span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-mobile] .mobile-summary span:last-child { text-align: right; }
+
+  body[data-mobile] .mobile-card-actions {
+    display: flex;
+    min-height: 44px;
+    gap: var(--spacing-2);
+  }
+
+  body[data-mobile] .mobile-card-actions .button {
+    min-width: 0;
+    flex: 1 1 0;
+    padding-right: var(--spacing-2);
+    padding-left: var(--spacing-2);
+  }
+
+  /* Startseite: hinzufügen und Werte. */
+  body[data-mobile] .mobile-add-card {
+    gap: var(--spacing-2);
+    padding: var(--spacing-3);
+  }
+
+  body[data-mobile] .mobile-add-card .mobile-card-header {
+    min-height: 24px;
+  }
+
+  body[data-mobile] .mobile-add-card .mobile-card-header h2 {
+    font-size: var(--font-size-sm);
+    line-height: 24px;
+  }
+
+  body[data-mobile] .mobile-add-form {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+
+  body[data-mobile] .mobile-add-options {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--spacing-1);
+  }
+
+  body[data-mobile] .mobile-add-option {
+    display: flex;
+    min-width: 0;
+    min-height: 44px;
+    align-items: center;
+    gap: var(--spacing-2);
+    font-size: var(--font-size-xs);
+    line-height: 16px;
+    cursor: pointer;
+  }
+
+  body[data-mobile] .mobile-add-option input {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+    margin: 0;
+  }
+
+  body[data-mobile] .mobile-add-option span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-mobile] .mobile-add-form > .button {
+    flex: 0 1 180px;
+    padding-right: var(--spacing-2);
+    padding-left: var(--spacing-2);
+  }
+
+  body[data-mobile] .mobile-value-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-2);
+  }
+
+  body[data-mobile] .mobile-value-field {
+    display: flex;
+    min-width: 0;
+    min-height: 64px;
+    flex-direction: column;
+    gap: var(--spacing-1);
+    padding: var(--spacing-2);
+    border: var(--border-width-thin) solid var(--color-border-default);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-base);
+  }
+
+  body[data-mobile] .mobile-value-field > span {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 16px;
+  }
+
+  body[data-mobile] .mobile-value-field input {
+    width: 100%;
+    min-width: 0;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text-default);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  body[data-mobile] .mobile-values-card > .button { width: 100%; }
+
+  body[data-mobile] .mobile-problems-link {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    padding: 10px var(--spacing-3);
+    border-radius: var(--radius-md);
+    background: var(--color-semantic-warning-surface);
+    color: var(--color-semantic-warning);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+  }
+
+  body[data-mobile] .mobile-problems-link span:last-child {
+    font-size: var(--font-size-lg);
+    line-height: 28px;
+  }
+
+  /* Board: aufklappbares Anlegen und vertikale Spalten. */
+  body[data-mobile] .mobile-new-task { min-width: 0; }
+
+  body[data-mobile] .mobile-new-task > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  body[data-mobile] .mobile-new-form { margin-top: var(--spacing-2); }
+
+  body[data-mobile] .mobile-new-form label {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--spacing-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  body[data-mobile] .mobile-new-form input {
+    width: 100%;
+    min-width: 0;
+    margin-top: var(--spacing-1);
+    padding: var(--spacing-2);
+    border: var(--border-width-thin) solid var(--color-border-default);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-base);
+    color: var(--color-text-default);
+    font-size: var(--font-size-sm);
+  }
+
+  body[data-mobile] .mobile-column {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--spacing-1);
+  }
+
+  body[data-mobile] .mobile-column-header {
+    display: flex;
+    min-height: 24px;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--spacing-2);
+    color: var(--color-text-muted);
+  }
+
+  body[data-mobile] .mobile-column-header h2 {
+    min-width: 0;
+    margin: 0;
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: .08em;
+    line-height: 20px;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-mobile] .mobile-column-header span {
+    flex: 0 0 auto;
+    font-size: var(--font-size-xs);
+    line-height: 20px;
+  }
+
+  body[data-mobile] .mobile-empty {
+    display: grid;
+    min-height: 28px;
+    place-items: center;
+    border: var(--border-width-thin) solid var(--color-border-default);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-base);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+  }
+
+  body[data-mobile] .mobile-task {
+    display: flex;
+    min-width: 0;
+    min-height: 60px;
+    flex-direction: column;
+    gap: var(--spacing-1);
+    padding: 6px;
+    border: var(--border-width-thin) solid var(--color-border-default);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+  }
+
+  body[data-mobile] .mobile-task-meta {
+    display: flex;
+    min-width: 0;
+    min-height: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-1);
+  }
+
+  body[data-mobile] .mobile-task-id {
+    min-width: 0;
+    flex: 1 1 120px;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-xs);
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body[data-mobile] .mobile-task-id .id {
+    color: inherit;
+    font: inherit;
+  }
+
+  body[data-mobile] .mobile-task .moves {
+    display: flex;
+    max-width: 100%;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: var(--spacing-1);
+    margin: 0;
+  }
+
+  body[data-mobile] .mobile-task .moves button {
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: var(--color-accent-default);
+    font-size: var(--font-size-xs);
+    line-height: 20px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-mobile] .mobile-task .moves .adv { font-weight: var(--font-weight-semibold); }
+
+  body[data-mobile] .mobile-task .lupe {
+    margin-left: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 20px;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  body[data-mobile] .mobile-task-title {
+    display: block;
+    min-width: 0;
+    color: var(--color-text-default);
+    font-size: var(--font-size-base);
+    font-weight: var(--font-weight-semibold);
+    line-height: 24px;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-mobile] .mobile-task .fanout {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 16px;
+  }
+
+  body[data-mobile="board"] .stranded { margin-top: var(--spacing-4); }
+  body[data-mobile="board"] .stranded .col { min-width: 0; margin-bottom: var(--spacing-2); }
+  body[data-mobile="board"] .stranded .task { padding: var(--spacing-2); }
+}
+
+/* Sehr schmale Displays dürfen umbrechen, aber keine Wörter mitten
+   auseinanderreißen. Das 390-px-Penpot-Layout bleibt davon unberührt. */
+@media (max-width: 360px) {
+  body[data-mobile] .mobile-sprint-card .status-badge { flex: 0 1 auto; }
+
+  body[data-mobile] .mobile-card-actions {
+    flex-direction: column;
+  }
+
+  body[data-mobile] .mobile-card-actions .button {
+    width: 100%;
+    flex: 0 0 44px;
+  }
+
+  body[data-mobile] .mobile-add-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  body[data-mobile] .mobile-add-form > .button {
+    width: 100%;
+    flex: 0 0 44px;
+  }
+
+  body[data-mobile] .mobile-add-option span { overflow-wrap: break-word; }
+}
