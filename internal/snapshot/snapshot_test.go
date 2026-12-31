@@ -754,6 +754,146 @@ func TestReadBoardAppendInVersiegelterDatei(t *testing.T) {
 	}
 }
 
+// TestReadBoardKeinGemischterStandUeberDateien deckt die Review-Reihenfolge
+// ab: Cursor [A, B], dazu eine neue Datei C. Während der Leser A bereits
+// gelesen hat, kommen späte Appends in A (Uhr zurück), B und C an. Der
+// überlappende Read darf nur einen global alten oder global neuen Stand
+// liefern — niemals B/C neu ohne den bereits abgeschlossenen späten
+// A-Append. Der nächste Read nach allen Appends muss der vollen Projektion
+// exakt entsprechen, jedes Event genau einmal.
+func TestReadBoardKeinGemischterStandUeberDateien(t *testing.T) {
+	root, dir, s, clk := setup(t, "2026-08-31T23:59:50Z")
+	seedEvents(t, s) // August → A
+	clk.set(mustTime(t, "2026-09-01T00:00:10Z"))
+	mustAppend(t, s, event.TypeTaskMoved, map[string]any{"from": "review", "to": "done"}, taskRel("104")) // September → B
+	if _, err := Compact(root, s, true); err != nil {
+		t.Fatal(err)
+	}
+	clk.set(mustTime(t, "2026-10-01T00:00:10Z"))
+	mustAppend(t, s, event.TypeTaskMoved, map[string]any{"from": "doing", "to": "review"}, taskRel("105")) // Oktober → C
+	requireSameBoard(t, s)
+	oldJSON := boardJSON(t, fullBoard(t, s))
+
+	// Eigene Stores mit eigener Uhr je Zieldatei: Der Append-Ort hängt an
+	// der Uhr, nicht am Store.
+	sAug := event.NewStore(dir, func() time.Time { return mustTime(t, "2026-08-15T12:00:00Z") })
+	sSep := event.NewStore(dir, func() time.Time { return mustTime(t, "2026-09-15T12:00:00Z") })
+	sOkt := event.NewStore(dir, func() time.Time { return mustTime(t, "2026-10-15T12:00:00Z") })
+
+	done := make(chan error, 3)
+	landed := make(chan struct{}, 2)
+	var once sync.Once
+	BeforeTailRead = func(path string) {
+		once.Do(func() {
+			go func() { // später Append in die versiegelte Datei A
+				_, err := sAug.Append(event.TypeTaskMoved,
+					map[string]any{"from": "done", "to": "review"}, taskRel("104"))
+				done <- err
+			}()
+			go func() { // Append in B
+				_, err := sSep.Append(event.TypeTaskMoved,
+					map[string]any{"from": "doing", "to": "review"}, taskRel("105"))
+				done <- err
+				landed <- struct{}{}
+			}()
+			go func() { // Append in die neue Datei C
+				_, err := sOkt.Append(event.TypeTaskMoved,
+					map[string]any{"from": "review", "to": "done"}, taskRel("105"))
+				done <- err
+				landed <- struct{}{}
+			}()
+			// Auf das Ankommen von G2/G3 warten (mit Timeout): Ohne
+			// gemeinsame Sperre sind sie sofort da — dann muss der Test am
+			// gemischten Stand scheitern. Mit Sperre warten sie auf die
+			// Freigabe, und der Timeout lässt den Leser weiterlaufen.
+			for i := 0; i < 2; i++ {
+				select {
+				case <-landed:
+				case <-time.After(100 * time.Millisecond):
+					return
+				}
+			}
+		})
+	}
+	defer func() { BeforeTailRead = nil }()
+
+	b, err := ReadBoard(s)
+	if err != nil {
+		t.Fatalf("ReadBoard während später Appends: %v", err)
+	}
+	gotJSON := boardJSON(t, b)
+	for i := 0; i < 3; i++ {
+		if err := <-done; err != nil {
+			t.Fatalf("später Append: %v", err)
+		}
+	}
+	newJSON := boardJSON(t, fullBoard(t, s))
+	if gotJSON != oldJSON && gotJSON != newJSON {
+		t.Fatalf("gemischter Stand über Monatsdateien (B/C neu, A alt):\n got: %s\n alt: %s\n neu: %s",
+			gotJSON, oldJSON, newJSON)
+	}
+
+	// Nach allen Appends muss der nächste Read der vollen Projektion exakt
+	// entsprechen, jedes Event genau einmal.
+	b2 := requireSameBoard(t, s)
+	t104, ok := b2.Task("104")
+	if !ok {
+		t.Fatal("task 104 fehlt")
+	}
+	t105, ok := b2.Task("105")
+	if !ok {
+		t.Fatal("task 105 fehlt")
+	}
+	if t104.Moves != 4 || t105.Moves != 4 {
+		t.Fatalf("moves: 104=%d 105=%d, erwartet je 4 (jedes Event genau einmal)", t104.Moves, t105.Moves)
+	}
+}
+
+// TestReadBoardWiederholtBeiInstabilerDateiliste: Entsteht zwischen dem
+// Sperren aller Dateien und der erneuten Listenprüfung eine neue
+// Monatsdatei, muss der Leser alle Sperren freigeben und erneut versuchen —
+// statt die neue Datei unbemerkt zu überspringen oder eine ungesperrte
+// mitzulesen. Der zweite Versuch liest sie unter Sperre voll.
+func TestReadBoardWiederholtBeiInstabilerDateiliste(t *testing.T) {
+	root, dir, s, _ := setup(t, "2026-08-15T10:00:00Z")
+	seedEvents(t, s)
+	if _, err := Compact(root, s, true); err != nil {
+		t.Fatal(err)
+	}
+
+	// Store mit Dezember-Uhr für die neue Monatsdatei.
+	sDez := event.NewStore(dir, func() time.Time { return mustTime(t, "2026-12-15T12:00:00Z") })
+	var attempts int
+	var once sync.Once
+	AfterLockAll = func() {
+		attempts++
+		once.Do(func() {
+			// Neue Monatsdatei zwischen Sperren und Listenprüfung.
+			if _, err := sDez.Append(event.TypeTaskMoved,
+				map[string]any{"from": "review", "to": "done"}, taskRel("104")); err != nil {
+				t.Errorf("Dezember-Append: %v", err)
+			}
+		})
+	}
+	defer func() { AfterLockAll = nil }()
+
+	b := requireSameBoard(t, s)
+	if attempts < 2 {
+		t.Fatalf("instabile Dateiliste wurde nicht wiederholt: %d Versuche", attempts)
+	}
+	t104, ok := b.Task("104")
+	if !ok {
+		t.Fatal("task 104 fehlt")
+	}
+	// Seed 2 Züge + Dezember-Append = 3, genau einmal.
+	if t104.State != "done" || t104.Moves != 3 {
+		t.Fatalf("task 104: state=%q moves=%d, erwartet done/3", t104.State, t104.Moves)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "2026-12.jsonl")); err != nil {
+		t.Fatalf("neue Monatsdatei fehlt: %v", err)
+	}
+}
+
 // TestInstrumentiertPraefixWirdNichtErneutGelesen belegt mit gezählten
 // Lesezugriffen, dass der Snapshot-Lesepfad den alten Präfix nicht noch
 // einmal komplett liest — nur die Cursor-Grenze und den Tail.

@@ -27,11 +27,21 @@ func observe(path string, offset int64, n int) {
 
 // BeforeTailRead ist eine Testnaht: Sie läuft je Monatsdatei nach den
 // Größen- und Grenzprüfungen und vor dem Lesen des Dateiendes, während die
-// Lesesperre auf derselben Datei noch hält. Produktionscode setzt sie nicht.
-// Testcode, der hier einen Append auslöst, muss ihn in eine Goroutine legen:
-// Der Append wartet auf die exklusive Sperre, bis der Leser die Datei
-// freigibt — genau dieses Warten ist der geprüfte Fall.
+// Lesesperren noch halten. Produktionscode setzt sie nicht. Testcode, der
+// hier Appends auslöst, muss sie in Goroutinen legen: Die Appends warten auf
+// die exklusiven Sperren, bis der Leser alle Dateien freigibt — genau dieses
+// Warten ist der geprüfte Fall.
 var BeforeTailRead func(path string)
+
+// AfterLockAll ist eine Testnaht: Sie läuft nach dem Sperren aller
+// Monatsdateien und vor der erneuten Prüfung der Dateiliste.
+// Produktionscode setzt sie nicht.
+var AfterLockAll func()
+
+// maxReadAttempts begrenzt die Wiederholungen bei instabiler Dateiliste
+// (Monatsrotation mitten im Lesen). Danach fällt der Pfad auf die volle
+// Projektion zurück — sicher, nur langsamer.
+const maxReadAttempts = 3
 
 // ReadBoard projiziert den Board-Zustand über dem Log des Store.
 //
@@ -42,14 +52,19 @@ var BeforeTailRead func(path string)
 // Events.All() zurück — bei intaktem append-only Log ist das Ergebnis in
 // beiden Fällen exakt projection.Project(Events.All()).
 //
-// Der Lesepfad sperrt pro Monatsdatei mit flock LOCK_SH (Öffnen, Stat,
-// Cursor-Grenze und Tail am selben Deskriptor), in lexikografischer
-// Reihenfolge wie Compact und ohne Zustandssperre. Append schreibt unter
-// LOCK_EX auf derselben Datei und kommt so nicht mitten in eine Prüfung;
-// ein überlappender Lauf liefert den kompletten alten oder den kompletten
-// neuen Stand, niemals ein halbes Event. Ein fragwürdiger Snapshot wird
-// niemals still als Wahrheit akzeptiert; die Reparatur ist, die abgeleitete
-// Datei zu löschen oder mit `gewerk event compact --write` neu zu bauen.
+// Der Lesepfad sperrt ALLE aktuellen Monatsdateien gleichzeitig mit flock
+// LOCK_SH, in lexikografischer Reihenfolge wie Compact und ohne
+// Zustandssperre, und hält die Sperren, bis Cursor und Tails vollständig
+// gelesen sind. Die Dateiliste wird nach dem Sperren erneut geprüft; hat
+// sie sich geändert (neue oder verschwundene Monatsdatei), werden alle
+// Sperren freigegeben und der Versuch wiederholt. So kann keine vorhandene
+// Datei nach ihrer Sperrung unbemerkt wachsen, und der gelesene Stand ist
+// über alle Dateien hinweg konsistent: ein global alter oder global neuer
+// Stand, niemals ein Gemisch. Dateien, die erst nach dem stabilen
+// Listenzeitpunkt entstehen, gelten als gleichzeitiger später Stand und
+// werden ausgeschlossen. Ein fragwürdiger Snapshot wird niemals still als
+// Wahrheit akzeptiert; die Reparatur ist, die abgeleitete Datei zu löschen
+// oder mit `gewerk event compact --write` neu zu bauen.
 func ReadBoard(store *event.Store) (*projection.Board, error) {
 	if b, ok := readFromSnapshot(store); ok {
 		return b, nil
@@ -72,66 +87,139 @@ func readFromSnapshot(store *event.Store) (*projection.Board, bool) {
 	if !p.consistent() {
 		return nil, false
 	}
-	files, err := store.Files()
-	if err != nil {
-		return nil, false
-	}
-	cur := p.Cursor
-	// Die Cursor-Dateien müssen genau das Präfix der aktuellen Dateiliste
-	// sein. Fehlt eine, ist eine dazwischen gerutscht oder hat sich die
-	// Reihenfolge geändert, stimmt die Faltungsreihenfolge nicht mehr.
-	if len(cur.Files) > len(files) {
-		return nil, false
-	}
-	for i, fc := range cur.Files {
-		if fc.Name != files[i] {
+	for attempt := 0; attempt < maxReadAttempts; attempt++ {
+		board, retry, ok := readAttempt(dir, store, p)
+		if ok {
+			return board, true
+		}
+		if !retry {
 			return nil, false
 		}
 	}
-	board, err := projection.FromTasks(p.Tasks)
+	return nil, false
+}
+
+// readAttempt ist ein Leseversuch unter gemeinsamer Sperre aller aktuellen
+// Monatsdateien. retry=true heißt: Die Dateiliste war instabil, alle Sperren
+// sind bereits freigegeben, und ein neuer Versuch ist sinnvoll.
+func readAttempt(dir string, store *event.Store, p *Payload) (board *projection.Board, retry, ok bool) {
+	files, err := store.Files()
 	if err != nil {
-		return nil, false
+		return nil, false, false
+	}
+	handles, err := lockAll(dir, files)
+	if err != nil {
+		return nil, false, false
+	}
+	defer releaseAll(handles)
+	if AfterLockAll != nil {
+		AfterLockAll()
+	}
+
+	// Stabile Dateiliste: Hat sich die Liste seit dem Sperren geändert,
+	// geben wir alle Sperren frei und versuchen es erneut. Sonst könnten
+	// wir eine neue Datei unbemerkt überspringen oder eine inzwischen
+	// verschwundene mitlesen.
+	filesNow, err := store.Files()
+	if err != nil || !sameStrings(files, filesNow) {
+		return nil, true, false
+	}
+
+	cur := p.Cursor
+	// Die Cursor-Dateien müssen genau das Präfix der stabilen Dateiliste
+	// sein. Fehlt eine, ist eine dazwischen gerutscht oder hat sich die
+	// Reihenfolge geändert, stimmt die Faltungsreihenfolge nicht mehr.
+	if len(cur.Files) > len(filesNow) {
+		return nil, false, false
+	}
+	for i, fc := range cur.Files {
+		if fc.Name != filesNow[i] {
+			return nil, false, false
+		}
+	}
+	board, err = projection.FromTasks(p.Tasks)
+	if err != nil {
+		return nil, false, false
 	}
 
 	var tail []event.Event
 	for i, fc := range cur.Files {
-		evs, ok := readCursorFile(dir, fc, i == len(cur.Files)-1)
+		evs, ok := readCursorFile(handles[i], fc, i == len(cur.Files)-1)
 		if !ok {
-			return nil, false
+			return nil, false, false
 		}
 		tail = append(tail, evs...)
 	}
-	// Monatsdateien nach dem Cursor sind neu und werden ganz gelesen.
-	for _, name := range files[len(cur.Files):] {
-		evs, ok := readNewFile(dir, name)
+	// Monatsdateien nach dem Cursor sind neu und werden ganz gelesen —
+	// ebenfalls unter der gemeinsamen Sperre.
+	for j := range filesNow[len(cur.Files):] {
+		evs, ok := readNewFile(handles[len(cur.Files)+j])
 		if !ok {
-			return nil, false
+			return nil, false, false
 		}
 		tail = append(tail, evs...)
 	}
 	board.Apply(tail)
-	return board, true
+	return board, false, true
 }
 
-// readCursorFile liest eine Cursor-Datei als eine konsistente Einheit:
-// Öffnen, Lesesperre, Größenprüfung, Grenzprüfung und Tail laufen am selben
-// gesperrten Deskriptor. Solange die Sperre hält, kann kein Append
-// dazwischen schreiben — Größe und gelesene Bytes gehören zusammen.
+// fileHandle ist eine geöffnete, mit LOCK_SH gesperrte Monatsdatei.
+type fileHandle struct {
+	f    *os.File
+	name string
+}
+
+// lockAll öffnet und sperrt alle Monatsdateien in lexikografischer
+// Reihenfolge — dieselbe Reihenfolge wie Compact. Schlägt das Öffnen oder
+// Sperren einer Datei fehl, werden die bereits gehaltenen Sperren
+// freigegeben.
+func lockAll(dir string, files []string) ([]fileHandle, error) {
+	handles := make([]fileHandle, 0, len(files))
+	for _, name := range files {
+		f, err := os.Open(filepath.Join(dir, name))
+		if err != nil {
+			releaseAll(handles)
+			return nil, err
+		}
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_SH); err != nil {
+			f.Close()
+			releaseAll(handles)
+			return nil, err
+		}
+		handles = append(handles, fileHandle{f: f, name: name})
+	}
+	return handles, nil
+}
+
+// releaseAll gibt alle Sperren frei; das Schließen des Deskriptors löst
+// die flock-Sperre auf.
+func releaseAll(handles []fileHandle) {
+	for _, h := range handles {
+		_ = h.f.Close()
+	}
+}
+
+func sameStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// readCursorFile liest eine Cursor-Datei an ihrem bereits gesperrten
+// Deskriptor: Größenprüfung, Grenzprüfung und Tail bilden mit der Sperre
+// eine konsistente Einheit. Solange die gemeinsame Sperre hält, kann kein
+// Append in diese Datei schreiben.
 //
 // ok=false heißt: Die Datei passt nicht zum Cursor, der Aufrufer fällt auf
 // die volle Projektion zurück.
-func readCursorFile(dir string, fc FileCursor, last bool) ([]event.Event, bool) {
-	path := filepath.Join(dir, fc.Name)
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, false
-	}
-	defer f.Close() // Das Schließen gibt auch die flock-Sperre frei.
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_SH); err != nil {
-		return nil, false
-	}
-
-	st, err := f.Stat()
+func readCursorFile(h fileHandle, fc FileCursor, last bool) ([]event.Event, bool) {
+	st, err := h.f.Stat()
 	if err != nil {
 		return nil, false
 	}
@@ -149,7 +237,7 @@ func readCursorFile(dir string, fc FileCursor, last bool) ([]event.Event, bool) 
 	}
 	if fc.Offset > 0 {
 		// Integritätsprüfung an der Cursor-Grenze am gesperrten Deskriptor.
-		ok, err := boundaryOK(f, fc.Offset, fc.LastID)
+		ok, err := boundaryOK(h.f, fc.Offset, fc.LastID)
 		if err != nil || !ok {
 			return nil, false
 		}
@@ -158,11 +246,11 @@ func readCursorFile(dir string, fc FileCursor, last bool) ([]event.Event, bool) 
 	}
 
 	if BeforeTailRead != nil {
-		BeforeTailRead(path)
+		BeforeTailRead(h.name)
 	}
 
 	if last && st.Size() > fc.Offset {
-		evs, err := readRange(f, fc.Offset)
+		evs, err := readRange(h.f, fc.Offset)
 		if err != nil {
 			return nil, false
 		}
@@ -171,23 +259,13 @@ func readCursorFile(dir string, fc FileCursor, last bool) ([]event.Event, bool) 
 	return nil, true
 }
 
-// readNewFile liest eine Monatsdatei nach dem Cursor vollständig — ebenfalls
-// unter eigener Lesesperre, damit ein paralleler Append nicht mitten in den
-// Lesezugriff schreiben kann.
-func readNewFile(dir, name string) ([]event.Event, bool) {
-	path := filepath.Join(dir, name)
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, false
-	}
-	defer f.Close()
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_SH); err != nil {
-		return nil, false
-	}
+// readNewFile liest eine Monatsdatei nach dem Cursor vollständig an ihrem
+// bereits gesperrten Deskriptor.
+func readNewFile(h fileHandle) ([]event.Event, bool) {
 	if BeforeTailRead != nil {
-		BeforeTailRead(path)
+		BeforeTailRead(h.name)
 	}
-	evs, err := readRange(f, 0)
+	evs, err := readRange(h.f, 0)
 	if err != nil {
 		return nil, false
 	}

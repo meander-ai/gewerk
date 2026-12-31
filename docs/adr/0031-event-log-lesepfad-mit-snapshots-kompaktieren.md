@@ -127,19 +127,23 @@ vorhandenen Mustern, nicht mit einer unsicheren Lese-Prüf-Schreib-Sequenz:
   (`flock LOCK_SH`), während `Append` dort mit `LOCK_EX` schreibt.
 - Alle Rohdaten werden **vor dem ersten Snapshot-Schreibzugriff vollständig
   gelesen und validiert** (parsebar, Zeilenenden intakt).
-- Der **Lesepfad** (`ReadBoard`) sperrt pro Monatsdatei ebenfalls mit
-  `flock LOCK_SH`: Öffnen, `Stat`, Cursor-Grenzprüfung und Tail laufen am
-  selben gesperrten Deskriptor als eine konsistente Einheit, in
-  lexikografischer Reihenfolge wie Compact und **ohne Zustandssperre**.
-  Neue Monatsdateien werden ebenso unter eigener Lesesperre ganz gelesen.
-  Ein Append kommt so nicht mitten in eine Prüfung: Ein überlappender
-  Lesezugriff liefert den kompletten alten oder den kompletten neuen Stand,
-  niemals ein halbes Event; der nächste Lesezugriff nach Append-Abschluss
-  enthält das Event genau einmal.
+- Der **Lesepfad** (`ReadBoard`) sperrt **alle aktuellen Monatsdateien
+  gleichzeitig** mit `flock LOCK_SH`, in lexikografischer Reihenfolge wie
+  Compact und **ohne Zustandssperre**, und hält die Sperren, bis Cursor und
+  Tails vollständig gelesen sind. Öffnen, `Stat`, Cursor-Grenzprüfung und
+  Tail laufen je Datei am selben gesperrten Deskriptor. Die Dateiliste wird
+  nach dem Sperren erneut geprüft; hat sie sich geändert (neue oder
+  verschwundene Monatsdatei), werden alle Sperren freigegeben und der
+  Versuch wiederholt (begrenzt, danach volle Projektion). So kann keine
+  vorhandene Datei nach ihrer Sperrung unbemerkt wachsen, und der gelesene
+  Stand ist über alle Dateien hinweg konsistent: ein global alter oder
+  global neuer Stand, niemals ein Gemisch aus altem A und neuem B/C.
+  Dateien, die erst nach dem stabilen Listenzeitpunkt entstehen, gelten als
+  gleichzeitiger später Stand und werden ausgeschlossen.
 - Die Sperrreihenfolge ist überall gleich (Zustandssperre → Monatsdateien,
-  lexikografisch); der Leser hält höchstens eine Dateisperre zugleich und
-  wartet niemals auf die Zustandssperre. Ein Deadlock mit Move
-  (Zustand → Datei) ist damit ausgeschlossen.
+  lexikografisch); der Leser wartet niemals auf die Zustandssperre, und
+  SHARED/SHARED zwischen Leser und Compact ist kompatibel. Ein Deadlock mit
+  Move (Zustand → Datei) ist damit ausgeschlossen.
 - Ein Event, das während des Laufs ankommt, landet hinter dem
   protokollierten Cursor oder in einer neuen Monatsdatei und wird vom
   Lesepfad genau einmal nachgelesen. Monatsrotation während des Laufs ist
