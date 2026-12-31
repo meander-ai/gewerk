@@ -72,6 +72,10 @@ func Load(root string) (*Table, error) {
 		}
 		return nil, fmt.Errorf("preistabelle lesen: %w", err)
 	}
+	return parseTable(raw)
+}
+
+func parseTable(raw []byte) (*Table, error) {
 	var t Table
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()

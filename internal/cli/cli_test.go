@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/pricing"
 	"github.com/meander-ai/gewerk/internal/registry"
+	"github.com/meander-ai/gewerk/internal/scaffold"
 )
 
 // run führt einen Aufruf in root aus und liefert Exitcode, stdout, stderr.
@@ -1859,6 +1861,137 @@ func TestPermitEigeneErgebnisdatei(t *testing.T) {
 	t.Setenv("GEWERK_ARTIFACT", gesperrt)
 	if c, _, _ := run(t, root, "permit", "--tool", "write", "--path", gesperrt); c == 0 {
 		t.Error("eine Ergebnisdatei unter deny war beschreibbar")
+	}
+}
+
+func TestPricingUpdate(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	dir := filepath.Join(root, brand.Dir)
+	tablePath := filepath.Join(dir, "pricing.json")
+	schemaPath := filepath.Join(dir, "pricing.schema.json")
+	eigen := `{
+  "version": "eigene",
+  "source": "eigene-quelle",
+  "checked": "2020-01-01",
+  "currency": "USD",
+  "per": 1000000,
+  "models": {
+    "claude-haiku-5-5": {"input": 0.2, "output": 0.7, "cache_read": 0.02, "cache_write": 0.25, "cache_write_1h": 0.4},
+    "custom": {"input": 9}
+  }
+}` + "\n"
+	altSchema := "{\"alt\":true}\n"
+	if err := os.WriteFile(tablePath, []byte(eigen), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(schemaPath, []byte(altSchema), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	c, out, e := run(t, root, "pricing", "update")
+	if c != 0 {
+		t.Fatalf("pricing update: %s", e)
+	}
+	for _, want := range []string{"ergänzen", "abweichend", ".gewerk/pricing.json",
+		"claude-haiku-5-5 über 100000 Prompt-Token", "pricing update --write"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("%q fehlt in\n%s", want, out)
+		}
+	}
+	if raw, _ := os.ReadFile(tablePath); string(raw) != eigen {
+		t.Fatal("Dry-run hat die Preistabelle geschrieben")
+	}
+	if raw, _ := os.ReadFile(schemaPath); string(raw) != altSchema {
+		t.Fatal("Dry-run hat das Schema geschrieben")
+	}
+	if _, err := os.Stat(tablePath + ".alt"); !os.IsNotExist(err) {
+		t.Fatalf("Dry-run hat ein Backup angelegt: %v", err)
+	}
+
+	c, out, e = run(t, root, "pricing", "update", "--write")
+	if c != 0 {
+		t.Fatalf("pricing update --write: %s", e)
+	}
+	if !strings.Contains(out, ".gewerk/pricing.json.alt") || !strings.Contains(out, ".gewerk/pricing.schema.json.alt") {
+		t.Errorf("Backups fehlen in der Ausgabe:\n%s", out)
+	}
+	if raw, _ := os.ReadFile(tablePath + ".alt"); string(raw) != eigen {
+		t.Error("alte Preistabelle ist nicht als .alt erhalten")
+	}
+	if raw, _ := os.ReadFile(schemaPath + ".alt"); string(raw) != altSchema {
+		t.Error("altes Schema ist nicht als .alt erhalten")
+	}
+	if raw, _ := os.ReadFile(schemaPath); !bytes.Equal(raw, scaffold.PricingSchema()) {
+		t.Error("Schema wurde nicht auf die ausgelieferte Fassung aktualisiert")
+	}
+
+	tab, err := pricing.Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tab.Version != "eigene" || tab.Source != "eigene-quelle" || tab.Checked != "2020-01-01" {
+		t.Errorf("Metadaten verändert: %+v", tab)
+	}
+	if len(tab.Models) != 2 || *tab.Models["claude-haiku-5-5"].Input != 0.2 || *tab.Models["custom"].Input != 9 {
+		t.Errorf("Modelle oder eigene Sätze verändert: %+v", tab.Models)
+	}
+	if len(tab.Tiers) != 1 {
+		t.Fatalf("Staffeln = %+v", tab.Tiers)
+	}
+	tier := tab.Tiers[0]
+	if tier.Model != "claude-haiku-5-5" || tier.AbovePrompt != 100000 ||
+		*tier.Rates.Input != 0.5 || *tier.Rates.Output != 2.5 || *tier.Rates.CacheRead != 0.05 ||
+		*tier.Rates.CacheWrite != 0.625 || *tier.Rates.CacheWrite1h != 1 {
+		t.Errorf("ergänzte Staffel = %+v", tier)
+	}
+
+	before, _ := os.ReadFile(tablePath)
+	_, out, _ = run(t, root, "pricing", "update")
+	after, _ := os.ReadFile(tablePath)
+	if !bytes.Equal(before, after) {
+		t.Error("zweiter Lauf hat die Tabelle verändert")
+	}
+	if strings.Count(out, "aktuell") != 2 {
+		t.Errorf("nach --write nicht alles aktuell:\n%s", out)
+	}
+}
+
+func TestPricingUpdateBeiKaputterTabelleSchreibtNicht(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv(brand.EnvRoot, root)
+	if c, _, e := run(t, root, "init"); c != 0 {
+		t.Fatalf("init: %s", e)
+	}
+	dir := filepath.Join(root, brand.Dir)
+	tablePath := filepath.Join(dir, "pricing.json")
+	schemaPath := filepath.Join(dir, "pricing.schema.json")
+	if err := os.WriteFile(tablePath, []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	altSchema := "{\"alt\":true}\n"
+	if err := os.WriteFile(schemaPath, []byte(altSchema), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, _ := run(t, root, "pricing", "update", "--write"); c == 0 {
+		t.Fatal("kaputte Bestandsdatei wurde akzeptiert")
+	}
+	if raw, _ := os.ReadFile(schemaPath); string(raw) != altSchema {
+		t.Error("trotz kaputter Tabelle wurde das Schema geschrieben")
+	}
+	if _, err := os.Stat(schemaPath + ".alt"); !os.IsNotExist(err) {
+		t.Fatalf("trotz kaputter Tabelle wurde ein Backup angelegt: %v", err)
+	}
+}
+
+func TestPricingUpdateIstNichtAgentensichtbar(t *testing.T) {
+	for _, c := range registry.All() {
+		if c.Name == "pricing.update" && c.AgentVisible {
+			t.Fatal("pricing.update steht auf der Agentenfläche")
+		}
 	}
 }
 

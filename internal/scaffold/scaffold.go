@@ -166,6 +166,13 @@ func appendGitignore(root, entry string) error {
 	return os.WriteFile(path, []byte(body+entry+"\n"), 0o644)
 }
 
+// DefaultPricing liefert eine Kopie der ausgelieferten Preistabelle für
+// `pricing update`; die eingebettete Vorlage bleibt unveränderlich.
+func DefaultPricing() []byte { return append([]byte(nil), defaultPricing...) }
+
+// PricingSchema liefert eine Kopie des framework-eigenen Preisschemas.
+func PricingSchema() []byte { return append([]byte(nil), pricingSchema...) }
+
 // RunnerFile ist eine ausgelieferte Datei unter .gewerk/runners/.
 type RunnerFile struct {
 	Name string

@@ -1014,6 +1014,20 @@ Aufruf**, nicht nur für die Token oberhalb der Schwelle. Für Haiku 5.5 liegt
 die Schwelle bei 100 000 Token; darüber gelten 0,50/2,50 statt 0,10/0,50 USD
 je MTok für Input/Output, mit den entsprechenden Cache-Sätzen.
 
+Bestehende Projekte holen neue Standard-Staffeln mit einem ausdrücklichen
+Update nach. Ohne Flag bleibt es bei Bericht und Diff:
+
+```sh
+gewerk pricing update          # nichts schreiben
+gewerk pricing update --write  # fehlende Staffeln und Schema ergänzen
+```
+
+Vorhandene Modelle, Sätze, Staffeln und die Tabellenversion bleiben
+unverändert. Fehlt ein Modell oder weicht eine vorhandene Staffel ab, meldet
+das Kommando das, statt zu überschreiben oder das Modell zu erfinden. Das
+framework-eigene `pricing.schema.json` wird aktualisiert; alte Dateien liegen
+nach `--write` als `.alt` daneben.
+
 `pricing learn` übergeht Modelle mit Staffeln ausdrücklich, statt aus großen
 Aufrufen einen falschen Grundpreis zu lernen. Die übergangenen Aufrufe werden
 in der Ausgabe gezählt.

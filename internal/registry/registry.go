@@ -451,6 +451,19 @@ var commands = []Command{
 		Human:        learnHuman,
 	},
 	{
+		Name:    "pricing.update",
+		Summary: "ergänzt fehlende Preisstaffeln und aktualisiert das Preisschema; --write schreibt",
+		Args: []Arg{
+			{Name: "write", Type: TypeFlag, Desc: "fehlende Staffeln und das Schema schreiben; alte Dateien bleiben als .alt liegen"},
+		},
+		NeedsProject: true,
+		// Die Preistabelle gehört dem Projekt. Ein Lauf darf sie nicht still
+		// verändern, auch nicht über ein vermeintlich hilfsbereites Update.
+		AgentVisible: false,
+		Effect:       doPricingUpdate,
+		Human:        pricingUpdateHuman,
+	},
+	{
 		Name:    "migrate",
 		Summary: "führt Task-Dateien und Config auf die aktuelle Schemaversion",
 		Args: []Arg{
