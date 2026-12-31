@@ -114,3 +114,71 @@ func TestByState(t *testing.T) {
 		t.Fatalf("done = %v", ids(cols["done"]))
 	}
 }
+
+// TestApplyAufBestehendemZustand: das Falten weiterer Events auf einen
+// bestehenden Zustand (Snapshot-Lesepfad) entspricht der Gesamtfaltung.
+func TestApplyAufBestehendemZustand(t *testing.T) {
+	a := []event.Event{
+		{Type: event.TypeTaskCreated, Time: "t1", Attrs: map[string]any{"title": "A", "state": "backlog"}, Rel: sub("1")},
+		{Type: event.TypeTaskMoved, Time: "t2", Attrs: map[string]any{"to": "doing"}, Rel: sub("1")},
+	}
+	b := []event.Event{
+		{Type: event.TypeTaskMoved, Time: "t3", Attrs: map[string]any{"to": "review"}, Rel: sub("1")},
+		{Type: event.TypeTaskCreated, Time: "t4", Attrs: map[string]any{"title": "B", "state": "backlog"}, Rel: sub("2")},
+	}
+	got := Project(a)
+	got.Apply(b)
+	want := Project(append(append([]event.Event{}, a...), b...))
+	if len(got.Tasks()) != len(want.Tasks()) {
+		t.Fatalf("Apply: %d Aufgaben, Gesamtfaltung: %d", len(got.Tasks()), len(want.Tasks()))
+	}
+	for i, task := range got.Tasks() {
+		if *task != *want.Tasks()[i] {
+			t.Fatalf("Apply Aufgabe %d = %+v, Gesamtfaltung = %+v", i, task, want.Tasks()[i])
+		}
+	}
+}
+
+// TestFromTasks: der serialisierte Zustand baut sich verlustfrei wieder auf;
+// doppelte Kennungen sind ein Fehler.
+func TestFromTasks(t *testing.T) {
+	b := Project([]event.Event{
+		{Type: event.TypeTaskCreated, Time: "t1", Attrs: map[string]any{"title": "A", "state": "backlog"}, Rel: sub("1")},
+		{Type: event.TypeTaskMoved, Time: "t2", Attrs: map[string]any{"to": "done"}, Rel: sub("1")},
+	})
+	restored, err := FromTasks(b.Tasks())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, task := range restored.Tasks() {
+		if *task != *b.Tasks()[i] {
+			t.Fatalf("FromTasks Aufgabe %d = %+v, Original = %+v", i, task, b.Tasks()[i])
+		}
+	}
+	if _, err := FromTasks([]*Task{{ID: "1"}, {ID: "1"}}); err == nil {
+		t.Fatal("doppelte Kennung wurde ohne Fehler akzeptiert")
+	}
+	if _, err := FromTasks([]*Task{{}}); err == nil {
+		t.Fatal("kennunglose Aufgabe wurde ohne Fehler akzeptiert")
+	}
+}
+
+// TestApplyAufNullwert: Apply ist exportiert und muss auch auf dem Nullwert
+// eines Board funktionieren, statt an der nil-Map zu scheitern.
+func TestApplyAufNullwert(t *testing.T) {
+	var b Board
+	b.Apply([]event.Event{
+		{Type: event.TypeTaskCreated, Time: "t1", Attrs: map[string]any{"title": "A", "state": "backlog"}, Rel: sub("1")},
+		{Type: event.TypeTaskMoved, Time: "t2", Attrs: map[string]any{"to": "done"}, Rel: sub("1")},
+	})
+	task, ok := b.Task("1")
+	if !ok {
+		t.Fatal("Apply auf Nullwert: task 1 fehlt")
+	}
+	if task.State != "done" || task.Moves != 1 || task.Title != "A" {
+		t.Fatalf("Apply auf Nullwert: %+v", task)
+	}
+	if len(b.Tasks()) != 1 {
+		t.Fatalf("Apply auf Nullwert: %d Aufgaben", len(b.Tasks()))
+	}
+}

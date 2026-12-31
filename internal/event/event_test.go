@@ -183,3 +183,79 @@ func TestStampKenntDenMonatswechsel(t *testing.T) {
 		t.Fatal(a, b)
 	}
 }
+
+// TestParse: der Byte-Parser für Lesepfade verhält sich wie das Dateienlesen.
+func TestParse(t *testing.T) {
+	dir := t.TempDir()
+	s := NewStore(dir, clock("2026-08-23T10:00:00Z", time.Second))
+	if _, err := s.Append(TypeTaskCreated, map[string]any{"state": "backlog"},
+		[]Rel{{Object: TaskObj("104"), Qualifier: "subject"}}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "2026-08.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	evs, err := Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].Type != TypeTaskCreated {
+		t.Fatalf("Parse = %+v", evs)
+	}
+	// Leere Zeilen werden wie beim Dateienlesen übersprungen.
+	if _, err := Parse(append(raw, '\n', '\n')); err != nil {
+		t.Fatal(err)
+	}
+	// Eine beschädigte Zeile ist ein Fehler, kein stilles Überspringen.
+	if _, err := Parse([]byte("{kaputt\n")); err == nil {
+		t.Fatal("beschädigte Zeile wurde ohne Fehler geparst")
+	}
+}
+
+// TestFiles: nur Monatsdateien im obersten Verzeichnis, sortiert; abgeleitete
+// Unterverzeichnisse (compact/) und Sperrdateien bleiben draußen.
+func TestFiles(t *testing.T) {
+	dir := t.TempDir()
+	s := NewStore(dir, clock("2026-08-23T10:00:00Z", time.Second))
+	s.Append("b", nil, nil)
+	if err := os.WriteFile(filepath.Join(dir, ".state.lock"), []byte(""), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "compact"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "compact", "board.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	files, err := s.Files()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || files[0] != "2026-08.jsonl" {
+		t.Fatalf("Files = %v", files)
+	}
+}
+
+// TestVerifyID: die inhaltsadressierte ID prüft Inhalt und Versatz — die
+// Grundlage der Cursor-Grenzprüfung im Snapshot-Lesepfad.
+func TestVerifyID(t *testing.T) {
+	dir := t.TempDir()
+	s := NewStore(dir, clock("2026-08-23T10:00:00Z", time.Second))
+	ev, err := s.Append(TypeTaskMoved, map[string]any{"from": "a", "to": "b"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !VerifyID(ev, 0) {
+		t.Fatal("ID des ersten Events verifiziert nicht bei Offset 0")
+	}
+	if VerifyID(ev, 1) {
+		t.Fatal("ID verifiziert bei falschem Offset")
+	}
+	// Veränderter Inhalt bei gleicher ID wird erkannt.
+	ev.Attrs["to"] = "c"
+	if VerifyID(ev, 0) {
+		t.Fatal("ID verifiziert trotz veränderten Inhalts")
+	}
+}

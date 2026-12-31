@@ -10,10 +10,18 @@
 package projection
 
 import (
+	"fmt"
 	"sort"
 
 	"github.com/meander-ai/gewerk/internal/event"
 )
+
+// Version ist die Semantikversion dieser Projektion. Sie steht in jedem
+// Board-Snapshot (internal/snapshot, ADR 0031): ändert sich die Faltung
+// unten, wird die Version erhöht, und Snapshots älterer Semantik fallen auf
+// die volle Rohlog-Projektion zurück, statt still falsche Zustände zu
+// liefern.
+const Version = 1
 
 // Task ist der projizierte Zustand einer Aufgabe.
 type Task struct {
@@ -36,6 +44,19 @@ type Board struct {
 // Client ein neueres Log lesen kann, ohne zu scheitern.
 func Project(events []event.Event) *Board {
 	b := &Board{tasks: map[string]*Task{}}
+	b.Apply(events)
+	return b
+}
+
+// Apply faltet weitere Events auf einen bestehenden Board-Zustand. Der
+// Snapshot-Lesepfad (ADR 0031) baut damit auf dem serialisierten Zustand
+// auf, statt den gelesenen Präfix erneut zu falten; die Faltungsregeln
+// selbst stehen genau einmal hier. Apply funktioniert auch auf dem Nullwert
+// eines Board.
+func (b *Board) Apply(events []event.Event) {
+	if b.tasks == nil {
+		b.tasks = map[string]*Task{}
+	}
 	for _, ev := range events {
 		id := subjectTask(ev)
 		if id == "" {
@@ -54,7 +75,25 @@ func Project(events []event.Event) *Board {
 			t.Moves++
 		}
 	}
-	return b
+}
+
+// FromTasks baut einen Board-Zustand aus serialisierten Aufgaben wieder auf,
+// wie sie ein Snapshot ablegt. Doppelte oder kennungslose Einträge sind ein
+// Fehler: ein solcher Snapshot wird vom Leser verworfen, statt still
+// akzeptiert zu werden.
+func FromTasks(tasks []*Task) (*Board, error) {
+	b := &Board{tasks: map[string]*Task{}}
+	for _, t := range tasks {
+		if t == nil || t.ID == "" {
+			return nil, fmt.Errorf("aufgabe ohne kennung im snapshot")
+		}
+		if _, ok := b.tasks[t.ID]; ok {
+			return nil, fmt.Errorf("task %s ist im snapshot doppelt", t.ID)
+		}
+		cp := *t
+		b.tasks[t.ID] = &cp
+	}
+	return b, nil
 }
 
 func (b *Board) ensure(id string) *Task {
