@@ -565,13 +565,12 @@ func TestKBSuggestLayerTrefferTaskRefsVorKb(t *testing.T) {
 	}
 }
 
-// TestKBSuggestTakeOverBlock (Review-Befund 3, nachgeschärft): Der
-// Übernehmen-Block nennt nur die neuen Vorschlagspfade. Bei vorhandenem
-// `kb:`-Schlüssel ist das eine Ergänzungsliste unter dem bestehenden
-// Schlüssel ("append") — Original-Einträge werden nicht wiederholt, damit
-// kein gesperrter Verweis in der Ausgabe erscheint und beim Copy&Paste
-// nichts verloren geht. Ohne Schlüssel wird ein vollständiger neuer Block
-// ausgegeben ("create").
+// TestKBSuggestTakeOverBlock (Review-Befund 3, nachgeschärft): Die
+// Übernahmestruktur nennt nur die neuen Vorschlagspfade. Bei vorhandenem
+// `kb:`-Schlüssel ist der Modus "append" und die Human-Ausgabe verweist auf
+// die manuelle Übernahme — Original-Einträge und ihr YAML-Stil bleiben
+// unangetastet, kein gesperrter Verweis erscheint. Ohne Schlüssel wird ein
+// vollständiger neuer Block ausgegeben ("create").
 func TestKBSuggestTakeOverBlock(t *testing.T) {
 	c := kbOpen(t, kbTestCfg, kbTestDocs)
 
@@ -586,8 +585,8 @@ func TestKBSuggestTakeOverBlock(t *testing.T) {
 		t.Fatalf("entries = %v, erwartet %v (nur neue vorschläge)", v.TakeOver.Entries, want)
 	}
 	h := kbSuggestHuman(v)
-	if !strings.Contains(h, "unter dem vorhandenen `kb:`-schlüssel ergänzen") {
-		t.Fatalf("ausgabe ohne ergänzungs-hinweis:\n%s", h)
+	if !strings.Contains(h, "manuell in die vorhandene `kb:`-liste übernehmen") {
+		t.Fatalf("ausgabe ohne hinweis auf manuelle übernahme:\n%s", h)
 	}
 	if strings.Contains(h, "\nkb:\n") {
 		t.Fatalf("zweiter kb:-schlüssel in ausgabe:\n%s", h)
@@ -595,8 +594,8 @@ func TestKBSuggestTakeOverBlock(t *testing.T) {
 	if strings.Contains(h, "docs/adr/**") || strings.Contains(h, "docs/glossary/refresh-token\n") {
 		t.Fatalf("original-einträge wurden wiederholt:\n%s", h)
 	}
-	if !strings.Contains(h, "  - docs/eng/onboarding.md\n") {
-		t.Fatalf("ergänzungsliste fehlt:\n%s", h)
+	if strings.Contains(h, "\n  - docs/eng/onboarding.md\n") {
+		t.Fatalf("append ausgabe enthält eine feste YAML-liste:\n%s", h)
 	}
 
 	// Explizit denied Originalverweis plus neue Treffer: der gesperrte Pfad
@@ -655,6 +654,68 @@ func TestKBSuggestTakeOverBlock(t *testing.T) {
 	}
 	if h := kbSuggestHuman(v); strings.Contains(h, "\nkb:\n") {
 		t.Fatalf("übernehmen-block ohne vorschläge:\n%s", h)
+	}
+}
+
+// TestKBSuggestAppendBeruecksichtigtVorhandeneYAMLStile verhindert, dass die
+// Human-Ausgabe bei Flow-Stil oder abweichender Einrückung eine scheinbar
+// direkt einfügefertige, aber ungültige YAML-Ergänzung ausgibt.
+func TestKBSuggestAppendBeruecksichtigtVorhandeneYAMLStile(t *testing.T) {
+	tests := []struct {
+		name  string
+		id    string
+		front string
+	}{
+		{name: "flow", id: "109", front: `kb: ["docs/adr/**"]`},
+		{name: "einrueckung", id: "110", front: "kb:\n    - docs/adr/0009-anbieterkosten.md"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			c := kbOpen(t, kbTestCfg, kbTestDocs)
+			kbTaskMitRohemKB(t, c, tc.id, "OAuth Refresh", kbTestBody, tc.front)
+			v := kbSuggestOf(t, c, tc.id, "dev")
+			if v.TakeOver == nil || v.TakeOver.Mode != kbModeAppend {
+				t.Fatalf("take_over = %+v, erwartet mode=append", v.TakeOver)
+			}
+			h := kbSuggestHuman(v)
+			if !strings.Contains(h, "manuell in die vorhandene `kb:`-liste übernehmen") {
+				t.Fatalf("ausgabe ohne manuellen Übernahmehinweis:\n%s", h)
+			}
+			if strings.Contains(h, "\nkb:\n") {
+				t.Fatalf("append ausgabe enthält einen neuen kb:-Block:\n%s", h)
+			}
+			for _, path := range v.TakeOver.Entries {
+				if strings.Contains(h, "\n  - "+path+"\n") {
+					t.Fatalf("append ausgabe enthält eine feste YAML-Zeile für %s:\n%s", path, h)
+				}
+			}
+		})
+	}
+}
+
+// kbTaskMitRohemKB ergänzt eine Task-Datei um einen bestimmten, zuvor mit
+// task.Load validierten kb-Block. So testen Flow-Stil und Einrückung die
+// tatsächliche Datei und nicht nur eine nachgebaute View.
+func kbTaskMitRohemKB(t *testing.T, c *Ctx, id, title, body, front string) {
+	t.Helper()
+	kbTask(t, c, id, title, body, nil, nil)
+	tk, err := task.Find(c.Project.TasksDir(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(tk.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := strings.Replace(string(raw), "schema:", front+"\nschema:", 1)
+	if out == string(raw) {
+		t.Fatal("schema:-zeile nicht gefunden")
+	}
+	if err := os.WriteFile(tk.Path, []byte(out), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := task.Load(tk.Path); err != nil {
+		t.Fatalf("test-frontmatter ist ungültig: %v", err)
 	}
 }
 

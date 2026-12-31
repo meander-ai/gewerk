@@ -362,8 +362,8 @@ func TestKBSuggestCLIVorhandeneReferenzenSichtbar(t *testing.T) {
 		t.Fatalf("human-ausgabe listet deny-ausgeschlossenen pfad:\n%s", out)
 	}
 
-	// Glob nur über docs/adr/**: append-Modus, nur die neuen Pfade; das
-	// Original wird nicht wiederholt.
+	// Glob nur über docs/adr/**: append-Modus mit manueller Übernahme;
+	// das Original und sein YAML-Stil werden nicht wiederholt oder verändert.
 	kbCliSetKB(t, root, "104", []string{"docs/adr/**"})
 	c, _, env = kbCliJSON(t, root, "kb", "suggest", "104", "dev")
 	if c != 0 || !env.OK {
@@ -383,8 +383,8 @@ func TestKBSuggestCLIVorhandeneReferenzenSichtbar(t *testing.T) {
 	if c != 0 {
 		t.Fatalf("exit = %d", c)
 	}
-	if !strings.Contains(out, "unter dem vorhandenen `kb:`-schlüssel ergänzen") {
-		t.Fatalf("ausgabe ohne ergänzungs-hinweis:\n%s", out)
+	if !strings.Contains(out, "manuell in die vorhandene `kb:`-liste übernehmen") {
+		t.Fatalf("ausgabe ohne hinweis auf manuelle übernahme:\n%s", out)
 	}
 	if strings.Contains(out, "\nkb:\n") {
 		t.Fatalf("zweiter kb:-schlüssel:\n%s", out)
@@ -392,8 +392,8 @@ func TestKBSuggestCLIVorhandeneReferenzenSichtbar(t *testing.T) {
 	if strings.Contains(out, "docs/adr/**") {
 		t.Fatalf("original-eintrag wurde wiederholt:\n%s", out)
 	}
-	if !strings.Contains(out, "  - docs/glossary/refresh-token.md\n") {
-		t.Fatalf("ergänzungsliste fehlt:\n%s", out)
+	if strings.Contains(out, "\n  - docs/glossary/refresh-token.md\n") {
+		t.Fatalf("append ausgabe enthält eine feste YAML-liste:\n%s", out)
 	}
 
 	// Explizit denied Originalverweis plus neue Treffer: der gesperrte Pfad

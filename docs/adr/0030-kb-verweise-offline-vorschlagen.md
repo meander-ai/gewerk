@@ -24,9 +24,11 @@ Kommando, das im Lauf selbst söge, wäre §4.7 dagegen nur ein Versprechen.
 **`gewerk kb suggest <task> <role>` schlägt vor, es entscheidet nicht.** Das
 Kommando ist strikt lesend: kein `--write`, keine Änderung an Task-, Config-
 oder anderen Projektdateien, kein LLM, kein Netz. Es lädt Task und
-Board-Zustand und gibt eine rangierte Liste mit Begründung aus — plus einen
-direkt übernehmbaren `kb:`-Block, den ein Mensch in das Frontmatter kopiert.
-Die Entscheidung über jeden Verweis bleibt beim Menschen; `AgentVisible` ist
+Board-Zustand und gibt eine rangierte Liste mit Begründung aus. Fehlt ein
+`kb:`-Schlüssel noch, kommt ein direkt übernehmbarer Block hinzu; bei einem
+vorhandenen Schlüssel erfolgt die Übernahme manuell in der vorhandenen
+Schreibweise. Die Entscheidung über jeden Verweis bleibt beim Menschen;
+`AgentVisible` ist
 false, damit die Vorschlagsliste nicht zur Arbeitsanweisung eines Agenten wird.
 
 **Offline und deterministisch.** Das Ranking ist eine reine Funktion aus
@@ -69,18 +71,19 @@ bewusste Scope-Entscheidungen, keine neuen Rechte:
    die eigene Task-Datei sind keine Wissensbasis (§3) und keine Kandidaten.
    Symlinks verfolgt der Baum nicht, und das Größenlimit des Kontexts
    (`assemble.MaxDocBytes`) gilt für Kandidaten ebenso.
-4. **Der Übernehmen-Block nennt nur die neuen Vorschlagspfade und ist
+4. **Die Übernahme nennt nur die neuen Vorschlagspfade und ist
    sichtbarkeitstreu.** Bei vorhandenem `kb:`-Schlüssel — erkannt am
    Frontmatter selbst (`task.LoadFront`/`Front.Has`, also auch bei leerem
-   `kb:` oder `kb: []`) — gibt das Kommando eine Ergänzungsliste unter dem
-   bestehenden Schlüssel aus (`take_over.mode: "append"`), ohne die
-   Original-Einträge zu wiederholen: So erscheint kein gesperrter
-   Originalverweis in Human- oder JSON-Ausgabe, und beim Copy&Paste unter
-   den vorhandenen Schlüssel geht kein Original verloren und es entsteht
-   kein doppelter YAML-Schlüssel. Ohne vorhandenen Schlüssel wird ein
-   vollständiger neuer `kb:`-Block ausgegeben (`mode: "create"`). Dieselbe
-   Struktur liegt als `take_over` (`mode`, `entries`) im JSON, damit
-   Human- und Maschinenausgabe nicht auseinanderlaufen.
+   `kb:` oder `kb: []`) — ist der Modus `take_over.mode: "append"`. Die
+   Human-Ausgabe verweist dann auf die manuelle Übernahme der rangierten
+   Pfade in die vorhandene Liste; sie gibt keine vermeintlich direkt
+   einfügefertige YAML-Ergänzung aus. Das ist notwendig, weil Flow-Stil und
+   Einrückung des Bestandsblocks variieren und eine feste Liste darin
+   ungültig wäre. Original-Einträge werden nicht wiederholt, daher erscheint
+   auch kein gesperrter Originalverweis in Human- oder JSON-Ausgabe. Ohne
+   vorhandenen Schlüssel wird ein vollständiger neuer `kb:`-Block
+   ausgegeben (`mode: "create"`). Dieselbe Struktur liegt als `take_over`
+   (`mode`, `entries`) im JSON.
 
 **Fehlende Treffer sind ein normaler leerer Bericht** (`ok: true` mit leerer
 Liste), kein Fehler und kein erfundener Vorschlag. `--json` liefert dieselben

@@ -497,12 +497,12 @@ Kind/Stable/Reihenfolge und Markdown). Byte-gleicher Kontext bleibt als
 `already_in_context` gekennzeichnet; eine echte Änderung — etwa eine
 Verschiebung in ein früher stehendes `taskRefs` — wird ein Vorschlag mit
 Begründung, deren Stable-/Cache-Präfix-Aussagen aus dem Vergleich stammen.
-Schlägt der Vergleich fehl, bricht das Kommando mit Fehler ab. Der
-übernehmbare Block nennt nur die neuen Pfade: Bei vorhandenem `kb:`-Schlüssel
-(auch leerem, erkannt am Frontmatter) als Ergänzungsliste unter dem
-bestehenden Schlüssel (`take_over.mode: "append"`, Originale werden nicht
-wiederholt — so bleiben gesperrte Verweise unsichtbar und nichts geht
-verloren), ohne Schlüssel als vollständiger neuer Block (`mode: "create"`).
+Schlägt der Vergleich fehl, bricht das Kommando mit Fehler ab. Die Übernahme
+nennt nur die neuen Pfade: Bei vorhandenem `kb:`-Schlüssel (auch leerem,
+erkannt am Frontmatter) verweist `take_over.mode: "append"` auf die manuelle
+Übernahme in die vorhandene Liste, ohne Originale zu wiederholen oder einen
+für Flow-Stil beziehungsweise Einrückung ungültigen YAML-Block vorzugeben.
+Ohne Schlüssel gibt es einen vollständigen neuen Block (`mode: "create"`).
 Dieselbe Struktur liegt als `take_over` im JSON.
 Keine Treffer sind ein normaler leerer Bericht. `--json`
 liefert denselben Bericht über den normalen Envelope.

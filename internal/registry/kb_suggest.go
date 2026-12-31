@@ -104,9 +104,9 @@ type KBTakeOver struct {
 	Mode string `json:"mode"` // kbModeCreate | kbModeAppend
 	// Entries sind in beiden Modi nur die neuen Vorschlagspfade. Bei
 	// "append" werden die Original-Einträge bewusst nicht wiederholt: So
-	// erscheint kein gesperrter Originalverweis in der Ausgabe, und beim
-	// Copy&Paste unter den vorhandenen Schlüssel geht kein Original
-	// verloren.
+	// erscheint kein gesperrter Originalverweis in der Ausgabe. Die
+	// Human-Ausgabe verlangt dann eine manuelle Übernahme, weil vorhandene
+	// Blöcke unterschiedliche YAML-Stile und Einrückungen haben können.
 	Entries []string `json:"entries"`
 }
 
@@ -313,13 +313,13 @@ func kbSuggest(c *Ctx, a Args) (*KBSuggestView, error) {
 		v.AlreadyInContext = v.AlreadyInContext[:kbSuggestLimit]
 	}
 
-	// Der Übernehmen-Block nennt nur die neuen Vorschlagspfade. Bei
-	// vorhandenem `kb:`-Schlüssel (auch leerem) ist das eine
-	// Ergänzungsliste unter dem bestehenden Schlüssel ("append"); die
-	// Original-Einträge werden bewusst nicht wiederholt — so erscheint
-	// kein gesperrter Originalverweis in der Ausgabe, und beim
-	// Copy&Paste geht kein Original verloren. Ohne Schlüssel wird ein
-	// vollständiger neuer Block ausgegeben ("create").
+	// Die Übernahmestruktur nennt nur die neuen Vorschlagspfade. Bei
+	// vorhandenem `kb:`-Schlüssel (auch leerem) ist der Modus "append":
+	// Die Original-Einträge werden nicht wiederholt, und die Human-Ausgabe
+	// verweist auf die manuelle Übernahme in die rangierte Liste. So bleibt
+	// jeder vorhandene YAML-Stil unangetastet und kein gesperrter
+	// Originalverweis erscheint. Ohne Schlüssel wird ein vollständiger
+	// neuer Block ausgegeben ("create").
 	if len(v.Suggestions) > 0 {
 		to := &KBTakeOver{Mode: kbModeCreate}
 		if hasKBKey {
@@ -592,10 +592,11 @@ func kbSuggestHuman(val any) string {
 		}
 		if v.TakeOver != nil {
 			if v.TakeOver.Mode == kbModeAppend {
-				b.WriteString("\nunter dem vorhandenen `kb:`-schlüssel ergänzen; vorhandene einträge bleiben unverändert:\n\n")
-				for _, e := range v.TakeOver.Entries {
-					fmt.Fprintf(&b, "  - %s\n", kbYAMLScalar(e))
-				}
+				// Vorhandene kb-Blöcke können Flow-Stil oder eine andere
+				// Einrückung haben. Eine feste YAML-Ergänzungsliste wäre
+				// darin nicht allgemein parsebar; die Übernahme bleibt
+				// deshalb ausdrücklich Handarbeit an der rangierten Liste.
+				b.WriteString("\ndie vorschläge oben manuell in die vorhandene `kb:`-liste übernehmen; deren YAML-schreibweise und vorhandene einträge bleiben unverändert.\n")
 			} else {
 				b.WriteString("\ndirekt übernehmbar in das frontmatter der task-datei:\n\n")
 				b.WriteString("kb:\n")
