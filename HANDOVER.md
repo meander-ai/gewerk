@@ -48,6 +48,8 @@ gemacht" und nicht durch Konfiguration aufweichbar.
       review.a11y.md
   events/
     2026-08.jsonl        # append-only, monatlich rotiert
+    compact/
+      board.json         # abgeleiteter Board-Snapshot, jederzeit löschbar (ADR 0031)
   gates/
     npm-test.sh
   views/
@@ -232,9 +234,10 @@ KB-Auswahl in dieser Priorität:
 3. Zustands-Scope
 
 **Kein Agent durchsucht die KB zur Prompt-Bauzeit** — das würde die
-Nicht-Determiniertheit durch die Hintertür wieder einführen. Falls manuelle
-Pflege zu mühsam wird: `gewerk kb suggest` läuft *offline* und schlägt einem
-Menschen Verweise vor. Die Entscheidung landet im Dokument, nicht im Lauf.
+Nicht-Determiniertheit durch die Hintertür wieder einführen.
+`gewerk kb suggest <task> <role>` läuft stattdessen *offline*, strikt lesend
+und deterministisch und schlägt einem Menschen Verweise vor (ADR 0030). Die
+Entscheidung landet im Dokument, nicht im Lauf.
 
 Grenze: Deterministisch ist die **Kontextzusammenstellung**, nicht die
 **Exploration**. Welche Quelldateien relevant sind, findet der Agent selbst über
@@ -395,16 +398,23 @@ nicht-migrierbare Version das Ende des Projekts.
 
 ## 9. Offene Fragen
 
-Das Judge-Budget ist mit ADR 0024 entschieden und umgesetzt. Offen bleiben:
+Die zuvor hier geführten Fragen zu Judge-Budget, KB-Verweisen, Event-Log und
+Rendering sind mit ADR 0024 und ADR 0030–0032 entschieden und umgesetzt.
+Ihre bewussten Grenzen bleiben sichtbar:
 
-- Wie kommen KB-Verweise zuverlässig in Tasks, ohne dass es nervt?
-  `taskRefs` rendert vorhandene Verweise; ein vorschlagendes `kb suggest`
-  gibt es bisher nicht.
-- Wie wird das monatlich rotierte Event-Log bei langer Laufzeit kompaktiert,
-  ohne die Append-only-Invariante zu verletzen?
-- Wann rechtfertigt eine Message-Liste als zweite Serialisierung über
-  `render.Blocks` ihre Golden-Files und Pflege? Markdown ist bisher die
-  einzige Serialisierung (ADR 0005).
+- `kb suggest` schlägt Verweise offline und lesend vor; das Ranking ist
+  lexikalisch, nicht semantisch, und die Übernahme entscheidet ein Mensch.
+- `event compact` baut einen abgeleiteten Board-Snapshot, während die
+  monatlichen JSONL-Dateien byte-identisch bleiben. Kompaktiert wird nur der
+  Board-Lesepfad, nicht der Speicher; Stats, Export und Historie lesen weiter
+  jedes Rohereignis (ADR 0031).
+- `render.Messages` und `context --format messages` serialisieren dieselbe
+  Blockliste wie Markdown (ADR 0032). Markdown bleibt Standard und
+  Ausführungspfad; eine Runner-/Provider-Integration ist nicht Teil der
+  bisherigen Umsetzung.
+
+Offen bleibt die in ADR 0013 zurückgestellte Frage, ab welchem konkreten
+Worktree-Kostenproblem ein Gate auf disjunkte Scopes gerechtfertigt ist.
 
 ## 10. Arbeitsanweisung für Claude Code
 

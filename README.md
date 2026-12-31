@@ -70,6 +70,10 @@ gewerk board show
 ```sh
 gewerk context --task 104 --role frontend-dev            # der gerenderte Kontext
 gewerk context --task 104 --role frontend-dev --explain  # welche Regel was entschieden hat
+gewerk context --task 104 --role frontend-dev --format messages  # dieselbe Blockliste als Message-Liste
+gewerk kb suggest 104 frontend-dev                       # offline KB-Verweise vorschlagen, strikt lesend
+gewerk event compact                                     # Board-Snapshot prüfen, nichts schreiben
+gewerk event compact --write                             # abgeleiteten Board-Snapshot schreiben
 gewerk team                                              # wer ist da, was darf er, womit läuft er
 
 gewerk role set dev --spec '{"grant":["code"],"commands":["next","task.advance"]}'
@@ -86,6 +90,12 @@ gewerk config set scopes code --spec '{"read":["src/**"],"write":["src/**"]}'
 gewerk config set states review --spec '{"readonly": true}'
 gewerk config remove runners pi
 ```
+
+Die zusätzlichen Aufrufe ändern den Ausführungspfad nicht: `kb suggest`
+ist strikt lesend, `event compact` schreibt höchstens den abgeleiteten
+Snapshot und lässt die monatlichen JSONL-Dateien byte-identisch (nur
+Board-Lesepfad, keine Speicherersparnis), und `--format messages` verändert
+nur die `context`-Ausgabe — Läufe nutzen weiterhin Markdown.
 
 `config set` bedient `scopes`, `bundles`, `states`, `runners` und `routers` —
 fünf Abschnitte derselben Form, deshalb ein Kommando statt fünf fast gleicher.
@@ -120,6 +130,7 @@ Das Einstiegskommando dafür, `gewerk next`, kommt mit M3.
 | `.gewerk/config.schema.json` | JSON Schema dazu — liefert Vervollständigung im Editor |
 | `.gewerk/schema.json` | der Frontmatter-Vertrag |
 | `.gewerk/events/YYYY-MM.jsonl` | das Log. Append-only, git-diffbar |
+| `.gewerk/events/compact/board.json` | abgeleiteter Board-Snapshot; kein Rohlog, jederzeit löschbar |
 | `.gewerk/tasks/104-*.md` | Prosa plus Systemfelder im Frontmatter |
 
 Ein Gate hängt an einer Kante:
@@ -1226,6 +1237,7 @@ internal/
   task/              Frontmatter und Abschnitte; setzt Invariante 1 durch
   event/             append-only JSONL
   projection/        events -> Board-Zustand (die Wahrheit)
+  snapshot/          abgeleiteter Board-Lesecache; Rohlog bleibt Wahrheit (ADR 0031)
   proc/              Prozessaufrufe, gemeinsam für Gates und Runner
   gate/              Gate-Protokoll §4.3, Typen `cmd`, `artifact`, `quorum`; Router
   runner/            Agenten-Adapter; hier und nur hier steht Pi-Wissen
@@ -1253,7 +1265,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 
 ## Nachschlagen
 
-- **[Glossar](docs/GLOSSAR.md)** — 79 Begriffe: was sie bedeuten, wo sie im
+- **[Glossar](docs/GLOSSAR.md)** — 81 Begriffe: was sie bedeuten, wo sie im
   HANDOVER.md herkommen, und warum sie so geschnitten sind. Samt einer Liste
   der Begriffe, die es bewusst *nicht* gibt.
 

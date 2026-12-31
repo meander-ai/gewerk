@@ -238,6 +238,15 @@ Ereignisse in derselben Millisekunde bekämen sonst dieselbe.
 §2, Invariante 2: **das Log ist die Wahrheit.** Nicht ein Protokoll neben dem
 Zustand, sondern der Zustand selbst.
 
+### Board-Snapshot
+`.gewerk/events/compact/board.json` ist ein abgeleiteter, jederzeit löschbarer
+Cache der Board-Projektion. `gewerk event compact` berichtet nur; `--write`
+schreibt ihn atomar. Die monatlichen Rohdateien bleiben byte-identisch und
+`Stamp` unverändert. Kompaktiert wird nur der Board-Lesepfad, nicht der
+Speicher; Stats, Export und Historie lesen weiter das volle Rohlog. Bei einem
+unbrauchbaren Snapshot fällt der Leser auf die volle Projektion zurück
+([ADR 0031](adr/0031-event-log-lesepfad-mit-snapshots-kompaktieren.md)).
+
 ### Projektion
 Die reine Funktion, die das Log zum Board-Zustand faltet. Keine Dateien, keine
 Uhr, kein Zufall: dieselben Ereignisse ergeben immer dasselbe Board.
@@ -460,11 +469,12 @@ Der zusammenhängende stabile Teil am Anfang. `context --explain` weist aus, wie
 groß er tatsächlich ist.
 
 ### Block
-Ein gerenderter Abschnitt. Die Blockliste ist die stabile Schnittstelle,
-Markdown eine Serialisierung davon — §9 lässt offen, ob am Ende Markdown oder
-eine Message-Liste steht, und
-[ADR 0005](adr/0005-rendering-format.md) verlagert die Frage, statt sie zu
-entscheiden.
+Ein gerenderter Abschnitt. Die Blockliste ist die stabile Schnittstelle;
+Markdown und die Message-Liste sind zwei Serialisierungen davon
+([ADR 0005](adr/0005-rendering-format.md),
+[ADR 0032](adr/0032-message-liste-als-zweite-serialisierung.md)).
+`context --format messages` gibt die zweite Form aus; Markdown bleibt
+Standard und Ausführungspfad, eine Runner-Integration ist nicht eingebaut.
 
 ### Wissensbasis (kb)
 Dokumente, die in den Kontext wandern. Auswahl in dieser Priorität (§4.7):

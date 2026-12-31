@@ -15,8 +15,7 @@ oder eine strukturierte Message-Liste steht, weil manche Anbieter feineres
 Cachen erlauben und welche Variante billiger ist, am Anbieter hängt.
 
 Die zweite Serialisierung wird jetzt gebaut, damit die Wahl des Formats nicht
-mehr am Renderer, sondern am Aufruf hängt. ADR 0030 und 0031 sind für andere
-parallele Features reserviert; diese Entscheidung erhält die Nummer 0032.
+mehr am Renderer, sondern am Aufruf hängt.
 
 ## Entscheidung
 
