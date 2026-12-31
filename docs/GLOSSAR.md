@@ -479,6 +479,34 @@ Was deterministisch ist, ist die *Kontextzusammenstellung*, nicht die
 *Exploration*: welche Quelldateien relevant sind, findet der Agent selbst über
 `read` und `bash` heraus.
 
+### kb suggest
+`gewerk kb suggest <task> <role>` — der Offline-Gegenpart zum Verbot oben
+(§4.7, [ADR 0030](adr/0030-kb-verweise-offline-vorschlagen.md)). Das Kommando
+ist strikt lesend (kein `--write`, kein LLM, kein Netz) und schlägt einem
+**Menschen** Verweise für das `kb:`-Frontmatter vor; die Entscheidung landet im
+Dokument, nicht im Lauf. Vorgeschlagen wird nur, was die Rolle in der Spalte der
+Aufgabe über dieselbe Kaskade wie `context` lesen darf (inklusive `deny` und
+task `grant`). Das Ranking ist deterministisch: gemeinsame Begriffe aus
+Task-Titel/-Text und Dokumentpfad/-titel/-inhalt, stabil sortiert, jeder
+Treffer mit Begründung. Bereits in `kb:` referenzierte Dokumente werden nicht
+doppelt vorgeschlagen; die sichtbare Referenzliste nennt nur für die Rolle
+lesbare Pfade. Treffer, die die Rolle über ihre Layer ohnehin im Kontext hat,
+werden nicht pauschal als wertlos einsortiert: Der Kontext wird mit und ohne
+den zusätzlichen Verweis gerendert und verglichen (Blöcke inkl.
+Kind/Stable/Reihenfolge und Markdown). Byte-gleicher Kontext bleibt als
+`already_in_context` gekennzeichnet; eine echte Änderung — etwa eine
+Verschiebung in ein früher stehendes `taskRefs` — wird ein Vorschlag mit
+Begründung, deren Stable-/Cache-Präfix-Aussagen aus dem Vergleich stammen.
+Schlägt der Vergleich fehl, bricht das Kommando mit Fehler ab. Der
+übernehmbare Block nennt nur die neuen Pfade: Bei vorhandenem `kb:`-Schlüssel
+(auch leerem, erkannt am Frontmatter) als Ergänzungsliste unter dem
+bestehenden Schlüssel (`take_over.mode: "append"`, Originale werden nicht
+wiederholt — so bleiben gesperrte Verweise unsichtbar und nichts geht
+verloren), ohne Schlüssel als vollständiger neuer Block (`mode: "create"`).
+Dieselbe Struktur liegt als `take_over` im JSON.
+Keine Treffer sind ein normaler leerer Bericht. `--json`
+liefert denselben Bericht über den normalen Envelope.
+
 ---
 
 ## Läufe und Agenten
@@ -704,5 +732,3 @@ Zustand.
 - **Gate-Typen `schema` und `judge`** (§4.3).
 - **Das Gate auf disjunkte Scopes** (§4.9) — die billigere Alternative zu
   Worktrees.
-- **`gewerk kb suggest`** (§4.7) — die Vermutung, wie KB-Verweise in Tasks
-  kommen, ohne dass es nervt.
