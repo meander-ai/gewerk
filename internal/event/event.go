@@ -132,6 +132,9 @@ func NewStore(dir string, now func() time.Time) *Store {
 	return &Store{dir: dir, now: now}
 }
 
+// Dir ist das Verzeichnis des Logs.
+func (s *Store) Dir() string { return s.dir }
+
 // fileFor liefert den monatlich rotierten Dateinamen (§3: `2026-08.jsonl`).
 func (s *Store) fileFor(t time.Time) string {
 	return filepath.Join(s.dir, t.UTC().Format("2006-01")+".jsonl")
@@ -199,6 +202,14 @@ func mintID(ev Event, offset int64) string {
 	return "e-" + hex.EncodeToString(sum[:])[:8]
 }
 
+// VerifyID prüft, ob die ID eines Events zu seinem Inhalt und seinem
+// Schreibversatz passt. Die ID ist inhaltsadressiert (mintID); der
+// Snapshot-Lesepfad (internal/snapshot) nutzt das, um die Cursor-Grenze
+// kryptografisch zu prüfen, ohne den gelesenen Präfix erneut zu lesen.
+func VerifyID(ev Event, offset int64) bool {
+	return mintID(ev, offset) == ev.ID
+}
+
 // marshal serialisiert ein Event ohne HTML-Escaping.
 //
 // json.Marshal ersetzt <, > und & durch \u003c und Verwandte. Das Log soll in
@@ -216,9 +227,11 @@ func marshal(v any) ([]byte, error) {
 	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }
 
-// All liest das gesamte Log in Dateireihenfolge. Monatsdateien werden
-// lexikografisch sortiert, was bei `YYYY-MM` der Chronologie entspricht.
-func (s *Store) All() ([]Event, error) {
+// Files liefert die Namen der Monatsdateien, lexikografisch sortiert — bei
+// `YYYY-MM` entspricht das der Chronologie. Unterverzeichnisse und Dateien
+// ohne die Endung `.jsonl` gehören nicht dazu: abgeleitete Ablagen wie
+// `compact/` (ADR 0031) werden so weder von All noch von Stamp erfasst.
+func (s *Store) Files() ([]string, error) {
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -233,7 +246,16 @@ func (s *Store) All() ([]Event, error) {
 		}
 	}
 	sort.Strings(files)
+	return files, nil
+}
 
+// All liest das gesamte Log in Dateireihenfolge. Monatsdateien werden
+// lexikografisch sortiert, was bei `YYYY-MM` der Chronologie entspricht.
+func (s *Store) All() ([]Event, error) {
+	files, err := s.Files()
+	if err != nil {
+		return nil, err
+	}
 	var out []Event
 	for _, name := range files {
 		evs, err := readFile(filepath.Join(s.dir, name))
@@ -263,9 +285,30 @@ func readFile(path string) ([]Event, error) {
 		return nil, fmt.Errorf("log lesen: %w", err)
 	}
 	defer f.Close()
+	out, err := scan(f)
+	if err != nil {
+		// Dasselbe Format wie bisher: "datei:zeile: beschädigte Logzeile".
+		return nil, fmt.Errorf("%s:%s", filepath.Base(path), err)
+	}
+	return out, nil
+}
 
+// Parse liest Events aus JSONL-Zeilen in data. Leere Zeilen werden wie beim
+// Lesen einer Datei übersprungen; eine beschädigte Zeile ist ein Fehler und
+// wird nicht still übergangen. Daten, die nicht mit einem Zeilenumbruch
+// enden, werden wie von readFile behandelt: die letzte unvollständige Zeile
+// wird geparst und schlägt dabei fehl, solange sie kein gültiges Event ist.
+//
+// Parse steht Lesern zur Verfügung, die einen Byte-Bereich einer Monatsdatei
+// auswerten (etwa den Snapshot-Lesepfad in internal/snapshot), statt die
+// Datei ganz zu öffnen.
+func Parse(data []byte) ([]Event, error) {
+	return scan(bytes.NewReader(data))
+}
+
+func scan(r io.Reader) ([]Event, error) {
 	var out []Event
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(r)
 	// Ein Event kann durch Attribute deutlich über die Standardgrenze
 	// wachsen (Gate-Ausgaben, später Prompt-Metadaten).
 	sc.Buffer(make([]byte, 0, 64*1024), 8*1024*1024)
@@ -276,7 +319,7 @@ func readFile(path string) ([]Event, error) {
 		}
 		var ev Event
 		if err := json.Unmarshal([]byte(raw), &ev); err != nil {
-			return nil, fmt.Errorf("%s:%d: beschädigte Logzeile: %w", filepath.Base(path), line, err)
+			return nil, fmt.Errorf("%d: beschädigte Logzeile: %w", line, err)
 		}
 		out = append(out, ev)
 	}
@@ -289,21 +332,17 @@ func readFile(path string) ([]Event, error) {
 // Stamp ist die Summe der Größen aller Monatsdateien. Das Log wächst nur, die
 // Zahl steigt also mit jedem Ereignis und mit jeder neuen Monatsdatei; wer sie
 // zweimal liest und einen Unterschied sieht, weiß, dass etwas geschrieben
-// wurde. Ein fehlendes Verzeichnis ist ein leeres Log.
+// wurde. Ein fehlendes Verzeichnis ist ein leeres Log. Abgeleitete Ablagen in
+// Unterverzeichnissen (etwa `compact/`, ADR 0031) ändern die Zahl nicht —
+// ein Snapshot ist kein fachliches Ereignis und löst keinen SSE-Weckruf aus.
 func (s *Store) Stamp() (int64, error) {
-	entries, err := os.ReadDir(s.dir)
+	files, err := s.Files()
 	if err != nil {
-		if os.IsNotExist(err) {
-			return 0, nil
-		}
-		return 0, fmt.Errorf("logverzeichnis lesen: %w", err)
+		return 0, err
 	}
 	var sum int64
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".jsonl") {
-			continue
-		}
-		info, err := e.Info()
+	for _, name := range files {
+		info, err := os.Stat(filepath.Join(s.dir, name))
 		if err != nil {
 			if os.IsNotExist(err) {
 				continue
