@@ -77,8 +77,7 @@ type KBSuggestView struct {
 	AlreadyReferenced []string `json:"already_referenced,omitempty"`
 
 	// TakeOver bildet den Übernehmen-Block ab, den die Human-Ausgabe
-	// ausgibt: vorhandene `kb:`-Einträge unverändert plus die neuen
-	// Vorschlagspfade. Nil, wenn es nichts zu übernehmen gibt.
+	// ausgibt. Nil, wenn es nichts zu übernehmen gibt.
 	TakeOver *KBTakeOver `json:"take_over,omitempty"`
 }
 
@@ -99,14 +98,22 @@ type KBSuggestion struct {
 // KBTakeOver ist die Übernahmestruktur des Human-Blocks und seines
 // JSON-Abbilds.
 type KBTakeOver struct {
-	// Replace sagt, ob der Block einen vorhandenen `kb:`-Schlüssel ersetzt
-	// (dann stehen die Original-Einträge unverändert mit drin) oder neu
-	// angelegt wird. So entsteht nie ein doppelter YAML-Schlüssel.
-	Replace bool `json:"replace"`
-	// Entries ist die vollständige Liste in Ausgabereihenfolge: vorhandene
-	// Original-Einträge unverändert, danach die neuen Vorschlagspfade.
+	// Mode sagt, wie übernommen wird: "create" legt einen neuen
+	// `kb:`-Schlüssel mit vollständigem Block an, "append" ergänzt unter
+	// einem vorhandenen Schlüssel nur die neuen Einträge.
+	Mode string `json:"mode"` // kbModeCreate | kbModeAppend
+	// Entries sind in beiden Modi nur die neuen Vorschlagspfade. Bei
+	// "append" werden die Original-Einträge bewusst nicht wiederholt: So
+	// erscheint kein gesperrter Originalverweis in der Ausgabe, und beim
+	// Copy&Paste unter den vorhandenen Schlüssel geht kein Original
+	// verloren.
 	Entries []string `json:"entries"`
 }
+
+const (
+	kbModeCreate = "create"
+	kbModeAppend = "append"
+)
 
 // Die Bewertung ist bewusst einfach und nachzählbar: jeder Begriff aus Titel
 // oder Text der Aufgabe, der im Dokument vorkommt, zählt — je nachdem, wo.
@@ -225,6 +232,16 @@ func kbSuggest(c *Ctx, a Args) (*KBSuggestView, error) {
 		ownFile = filepath.ToSlash(rel)
 	}
 
+	// Ob ein `kb:`-Schlüssel existiert, entscheidet das Frontmatter selbst
+	// (task.LoadFront/Front.Has), nicht len(tk.KB): auch ein leerer
+	// Schlüssel (`kb:` oder `kb: []`) zählt als vorhanden. Schlägt das
+	// Lesen fehl — die Datei lud vorhin über task.Find bereits —, gilt die
+	// konservative Lesart über die geparste Liste.
+	hasKBKey := len(tk.KB) > 0
+	if front, _, err := task.LoadFront(tk.Path); err == nil {
+		hasKBKey = front.Has("kb")
+	}
+
 	v := &KBSuggestView{
 		Task: id, Role: roleName, State: pt.State,
 		Suggestions:       []KBSuggestion{},
@@ -264,12 +281,18 @@ func kbSuggest(c *Ctx, a Args) (*KBSuggestView, error) {
 			// Nicht pauschal als wertlos einsortieren: Steht taskRefs vor
 			// dem bisherigen Layer, verschiebt ein zusätzlicher Verweis das
 			// Dokument nach vorn — Kind/Stable und damit das Cache-Präfix
-			// ändern sich. Darum wird der Kontext mit und ohne den Verweis
-			// gerendert und verglichen (ADR 0030). Nur nachweislich
+			// können sich ändern. Darum wird der Kontext mit und ohne den
+			// Verweis gerendert und verglichen (ADR 0030). Nur nachweislich
 			// unveränderte Treffer bleiben als already_in_context
 			// gekennzeichnet; jede echte Änderung wird ein Vorschlag mit
-			// Begründung.
-			if changed, note := kbRefWirkung(c, tree, res, tk, pt.State, roleName, evs, f, via); changed {
+			// Begründung. Ein Fehler des Vergleichs wird nach oben
+			// propagiert, nie als Gleichheit behandelt.
+			changed, note, err := kbRefWirkung(c, tree, res, tk, pt.State, roleName, evs, f, via)
+			if err != nil {
+				return nil, &engine.Error{Code: engine.CodeConfigInvalid,
+					Message: fmt.Sprintf("kontextvergleich für %s fehlgeschlagen: %s", f, err)}
+			}
+			if changed {
 				s.Reason = reason + "; " + note
 				v.Suggestions = append(v.Suggestions, s)
 				continue
@@ -290,20 +313,18 @@ func kbSuggest(c *Ctx, a Args) (*KBSuggestView, error) {
 		v.AlreadyInContext = v.AlreadyInContext[:kbSuggestLimit]
 	}
 
-	// Der Übernehmen-Block ist vollständig und verlustfrei: vorhandene
-	// `kb:`-Einträge stehen unverändert und in Originalreihenfolge vor den
-	// neuen Pfaden. Es sind die eigenen Frontmatter-Werte des Menschen —
-	// sie fallen zu lassen wäre ein stummer Verlust, und ein Glob wie
-	// `docs/**` ist ohnehin kein aufgelöster Pfad. Ein vorhandener
-	// Schlüssel wird ersetzt statt doppelt ausgegeben.
+	// Der Übernehmen-Block nennt nur die neuen Vorschlagspfade. Bei
+	// vorhandenem `kb:`-Schlüssel (auch leerem) ist das eine
+	// Ergänzungsliste unter dem bestehenden Schlüssel ("append"); die
+	// Original-Einträge werden bewusst nicht wiederholt — so erscheint
+	// kein gesperrter Originalverweis in der Ausgabe, und beim
+	// Copy&Paste geht kein Original verloren. Ohne Schlüssel wird ein
+	// vollständiger neuer Block ausgegeben ("create").
 	if len(v.Suggestions) > 0 {
-		to := &KBTakeOver{}
-		for _, r := range tk.KB {
-			if r = strings.TrimSpace(r); r != "" {
-				to.Entries = append(to.Entries, r)
-			}
+		to := &KBTakeOver{Mode: kbModeCreate}
+		if hasKBKey {
+			to.Mode = kbModeAppend
 		}
-		to.Replace = len(to.Entries) > 0
 		for _, s := range v.Suggestions {
 			to.Entries = append(to.Entries, s.Path)
 		}
@@ -318,8 +339,9 @@ func kbSuggest(c *Ctx, a Args) (*KBSuggestView, error) {
 // verglichen: die Blöcke (Kind, Stable, Reihenfolge, Inhalt) und das
 // Markdown. Nur ein byte- und inhaltsgleicher Kontext rechtfertigt die
 // Einstufung als "bereits im Kontext"; jede echte Änderung ist ein
-// Vorschlag mit Begründung.
-func kbRefWirkung(c *Ctx, tree *assemble.Tree, res *assemble.Result, tk *task.Task, state, roleName string, evs []event.Event, path, via string) (bool, string) {
+// Vorschlag mit Begründung. Ein Fehler des zweiten Builds wird als error
+// zurückgegeben und nie als nachweisliche Gleichheit behandelt.
+func kbRefWirkung(c *Ctx, tree *assemble.Tree, res *assemble.Result, tk *task.Task, state, roleName string, evs []event.Event, path, via string) (bool, string, error) {
 	clone := *tk
 	clone.KB = append(append([]string(nil), tk.KB...), path)
 	res2, err := assemble.Build(assemble.Request{
@@ -327,14 +349,13 @@ func kbRefWirkung(c *Ctx, tree *assemble.Tree, res *assemble.Result, tk *task.Ta
 		State: state, Role: roleName, Events: evs,
 	})
 	if err != nil {
-		// Derselbe Config- und Baum-Aufbau wie der erste Build, der
-		// erfolgreich war; scheitert er hier trotzdem, bleibt die
-		// vorsichtige Einstufung bestehen.
-		return false, ""
+		return false, "", err
 	}
+	blocksBefore := render.Blocks(res.Input)
+	blocksAfter := render.Blocks(res2.Input)
 	if render.Markdown(res.Input) == render.Markdown(res2.Input) &&
-		reflect.DeepEqual(render.Blocks(res.Input), render.Blocks(res2.Input)) {
-		return false, ""
+		reflect.DeepEqual(blocksBefore, blocksAfter) {
+		return false, "", nil
 	}
 	// Wo steht das Dokument nach dem Verweis?
 	newVia := via
@@ -345,10 +366,40 @@ func kbRefWirkung(c *Ctx, tree *assemble.Tree, res *assemble.Result, tk *task.Ta
 			}
 		}
 	}
-	if newVia != via {
-		return true, fmt.Sprintf("würde das dokument von layer %q nach %q verschieben — kind/stable und damit das cache-präfix ändern sich", via, newVia)
+	if newVia == via {
+		return true, "würde den gerenderten kontext ändern (blöcke oder markdown)", nil
 	}
-	return true, "würde den gerenderten kontext ändern (blöcke oder markdown)"
+	// Die Begründung nennt nur, was der Vergleich tatsächlich gesehen hat:
+	// nicht jeder Layerwechsel ändert Stable oder die Präfixlänge, darum
+	// werden beide aus den Blöcken abgeleitet statt pauschal behauptet.
+	note := fmt.Sprintf("würde das dokument von layer %q nach %q verschieben", via, newVia)
+	var facts []string
+	if sb, sa, ok := kbBlockStable(blocksBefore, blocksAfter, path); ok && sb != sa {
+		facts = append(facts, fmt.Sprintf("stable %t→%t", sb, sa))
+	}
+	if pb, pa := render.StablePrefix(blocksBefore), render.StablePrefix(blocksAfter); pb != pa {
+		facts = append(facts, fmt.Sprintf("cache-präfix %d→%d blöcke", pb, pa))
+	}
+	if len(facts) > 0 {
+		note += " (" + strings.Join(facts, ", ") + ")"
+	}
+	return true, note, nil
+}
+
+// kbBlockStable sucht den Block des Dokuments in beiden Blocklisten und
+// liefert dessen Stable-Flag vorher und nachher.
+func kbBlockStable(before, after []render.Block, path string) (bool, bool, bool) {
+	find := func(blocks []render.Block) (bool, bool) {
+		for _, b := range blocks {
+			if b.Title == path {
+				return b.Stable, true
+			}
+		}
+		return false, false
+	}
+	sb, okBefore := find(before)
+	sa, okAfter := find(after)
+	return sb, sa, okBefore && okAfter
 }
 
 // kbRank sortiert stabil: Score absteigend, bei Gleichstand der Pfad
@@ -540,14 +591,17 @@ func kbSuggestHuman(val any) string {
 			fmt.Fprintf(&b, "     %s\n", s.Reason)
 		}
 		if v.TakeOver != nil {
-			if v.TakeOver.Replace {
-				b.WriteString("\ndirekt übernehmbar — ersetzt den vorhandenen `kb:`-schlüssel; die original-einträge bleiben unverändert erhalten:\n\n")
+			if v.TakeOver.Mode == kbModeAppend {
+				b.WriteString("\nunter dem vorhandenen `kb:`-schlüssel ergänzen; vorhandene einträge bleiben unverändert:\n\n")
+				for _, e := range v.TakeOver.Entries {
+					fmt.Fprintf(&b, "  - %s\n", kbYAMLScalar(e))
+				}
 			} else {
 				b.WriteString("\ndirekt übernehmbar in das frontmatter der task-datei:\n\n")
-			}
-			b.WriteString("kb:\n")
-			for _, e := range v.TakeOver.Entries {
-				fmt.Fprintf(&b, "  - %s\n", kbYAMLScalar(e))
+				b.WriteString("kb:\n")
+				for _, e := range v.TakeOver.Entries {
+					fmt.Fprintf(&b, "  - %s\n", kbYAMLScalar(e))
+				}
 			}
 		}
 	}

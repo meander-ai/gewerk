@@ -171,7 +171,7 @@ type kbCliEnvelope struct {
 		} `json:"already_in_context"`
 		AlreadyReferenced []string `json:"already_referenced"`
 		TakeOver          *struct {
-			Replace bool     `json:"replace"`
+			Mode    string   `json:"mode"`
 			Entries []string `json:"entries"`
 		} `json:"take_over"`
 	} `json:"data"`
@@ -219,9 +219,9 @@ func TestKBSuggestCLIJSON(t *testing.T) {
 	}
 
 	// Der Übernehmen-Block bildet sich im JSON ab: ohne vorhandenes kb neu
-	// angelegt (replace=false), Einträge in Rangfolge.
-	if env.Data.TakeOver == nil || env.Data.TakeOver.Replace {
-		t.Fatalf("take_over = %+v, erwartet replace=false", env.Data.TakeOver)
+	// angelegt (mode=create), Einträge in Rangfolge.
+	if env.Data.TakeOver == nil || env.Data.TakeOver.Mode != "create" {
+		t.Fatalf("take_over = %+v, erwartet mode=create", env.Data.TakeOver)
 	}
 	wantEntries := []string{"docs/glossary/refresh-token.md", "docs/adr/0009-anbieterkosten.md"}
 	if !reflect.DeepEqual(env.Data.TakeOver.Entries, wantEntries) {
@@ -324,10 +324,13 @@ func kbCliSetKB(t *testing.T, root, id string, kb []string) {
 }
 
 // TestKBSuggestCLIVorhandeneReferenzenSichtbar (Review-Befunde 1 und 3 auf
-// CLI-Ebene): Ein Glob, der lesbare und denied Dateien trifft, listet in
-// Human und JSON nur lesbare Pfade. Der Übernehmen-Block erhält vorhandene
-// Original-Einträge unverändert und ergänzt die neuen Pfade — ein einziger
-// `kb:`-Schlüssel.
+// CLI-Ebene, nachgeschärft): Ein Glob, der lesbare und denied Dateien
+// trifft, listet in Human und JSON nur lesbare Pfade. Bei vorhandenem
+// `kb:`-Schlüssel ist die Ausgabe eine Ergänzungsliste der neuen Pfade
+// (mode=append) — Original-Einträge werden nicht wiederholt, darum erscheint
+// auch ein explizit denied Originalverweis nirgends. Ein leerer Schlüssel
+// zählt als vorhanden; ohne Schlüssel wird ein neuer Block ausgegeben
+// (mode=create).
 func TestKBSuggestCLIVorhandeneReferenzenSichtbar(t *testing.T) {
 	root := kbCliProject(t)
 
@@ -359,8 +362,8 @@ func TestKBSuggestCLIVorhandeneReferenzenSichtbar(t *testing.T) {
 		t.Fatalf("human-ausgabe listet deny-ausgeschlossenen pfad:\n%s", out)
 	}
 
-	// Glob nur über docs/adr/**: das Original bleibt im Block erhalten, die
-	// neuen Pfade kommen danach; genau ein `kb:`-Schlüssel.
+	// Glob nur über docs/adr/**: append-Modus, nur die neuen Pfade; das
+	// Original wird nicht wiederholt.
 	kbCliSetKB(t, root, "104", []string{"docs/adr/**"})
 	c, _, env = kbCliJSON(t, root, "kb", "suggest", "104", "dev")
 	if c != 0 || !env.OK {
@@ -369,10 +372,10 @@ func TestKBSuggestCLIVorhandeneReferenzenSichtbar(t *testing.T) {
 	if !reflect.DeepEqual(env.Data.AlreadyReferenced, []string{"docs/adr/0009-anbieterkosten.md"}) {
 		t.Fatalf("already_referenced = %v", env.Data.AlreadyReferenced)
 	}
-	if env.Data.TakeOver == nil || !env.Data.TakeOver.Replace {
-		t.Fatalf("take_over = %+v, erwartet replace=true", env.Data.TakeOver)
+	if env.Data.TakeOver == nil || env.Data.TakeOver.Mode != "append" {
+		t.Fatalf("take_over = %+v, erwartet mode=append", env.Data.TakeOver)
 	}
-	wantEntries := []string{"docs/adr/**", "docs/glossary/refresh-token.md"}
+	wantEntries := []string{"docs/glossary/refresh-token.md"}
 	if !reflect.DeepEqual(env.Data.TakeOver.Entries, wantEntries) {
 		t.Fatalf("take_over.entries = %v, erwartet %v", env.Data.TakeOver.Entries, wantEntries)
 	}
@@ -380,13 +383,81 @@ func TestKBSuggestCLIVorhandeneReferenzenSichtbar(t *testing.T) {
 	if c != 0 {
 		t.Fatalf("exit = %d", c)
 	}
-	if !strings.Contains(out, "ersetzt den vorhandenen `kb:`-schlüssel") {
-		t.Fatalf("ausgabe ohne ersetzt-hinweis:\n%s", out)
+	if !strings.Contains(out, "unter dem vorhandenen `kb:`-schlüssel ergänzen") {
+		t.Fatalf("ausgabe ohne ergänzungs-hinweis:\n%s", out)
 	}
-	if strings.Count(out, "\nkb:\n") != 1 {
-		t.Fatalf("doppelter kb:-schlüssel:\n%s", out)
+	if strings.Contains(out, "\nkb:\n") {
+		t.Fatalf("zweiter kb:-schlüssel:\n%s", out)
 	}
-	if !strings.Contains(out, "  - \"docs/adr/**\"\n  - docs/glossary/refresh-token.md\n") {
-		t.Fatalf("block erhält original nicht unverändert:\n%s", out)
+	if strings.Contains(out, "docs/adr/**") {
+		t.Fatalf("original-eintrag wurde wiederholt:\n%s", out)
+	}
+	if !strings.Contains(out, "  - docs/glossary/refresh-token.md\n") {
+		t.Fatalf("ergänzungsliste fehlt:\n%s", out)
+	}
+
+	// Explizit denied Originalverweis plus neue Treffer: der gesperrte Pfad
+	// darf in Human und JSON nirgends auftauchen.
+	kbCliSetKB(t, root, "104", []string{"docs/intern/geheim.md"})
+	c, raw, env := kbCliJSON(t, root, "kb", "suggest", "104", "dev")
+	if c != 0 || !env.OK {
+		t.Fatalf("exit = %d, envelope = %+v", c, env)
+	}
+	if env.Data.TakeOver == nil || env.Data.TakeOver.Mode != "append" {
+		t.Fatalf("take_over = %+v, erwartet mode=append", env.Data.TakeOver)
+	}
+	if len(env.Data.TakeOver.Entries) == 0 {
+		t.Fatal("erwartet neue vorschläge trotz denied originalverweis")
+	}
+	if strings.Contains(raw, "docs/intern") {
+		t.Fatalf("json enthält denied originalverweis:\n%s", raw)
+	}
+	c, out, _ = run(t, root, "kb", "suggest", "104", "dev")
+	if c != 0 {
+		t.Fatalf("exit = %d", c)
+	}
+	if strings.Contains(out, "docs/intern") {
+		t.Fatalf("human-ausgabe enthält denied originalverweis:\n%s", out)
+	}
+
+	// Vorhandener, aber leerer `kb:`-Schlüssel zählt als vorhanden
+	// (Front.Has, nicht len(tk.KB)).
+	kbCliSetKB(t, root, "104", nil)
+	p := filepath.Join(root, brand.Dir, "tasks", "104-oauth-refresh.md")
+	rawFile, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withEmpty := strings.Replace(string(rawFile), "schema:", "kb: []\nschema:", 1)
+	if withEmpty == string(rawFile) {
+		t.Fatal("schema:-zeile nicht gefunden")
+	}
+	if err := os.WriteFile(p, []byte(withEmpty), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, _, env = kbCliJSON(t, root, "kb", "suggest", "104", "dev")
+	if c != 0 || !env.OK {
+		t.Fatalf("exit = %d, envelope = %+v", c, env)
+	}
+	if env.Data.TakeOver == nil || env.Data.TakeOver.Mode != "append" {
+		t.Fatalf("leerer schlüssel: take_over = %+v, erwartet mode=append", env.Data.TakeOver)
+	}
+
+	// Ohne Schlüssel: vollständiger neuer Block (create).
+	kbCliSetKB(t, root, "104", nil)
+	c, out, env = kbCliJSON(t, root, "kb", "suggest", "104", "dev")
+	if c != 0 || !env.OK {
+		t.Fatalf("exit = %d, envelope = %+v", c, env)
+	}
+	if env.Data.TakeOver == nil || env.Data.TakeOver.Mode != "create" {
+		t.Fatalf("take_over = %+v, erwartet mode=create", env.Data.TakeOver)
+	}
+	c, out, _ = run(t, root, "kb", "suggest", "104", "dev")
+	if c != 0 {
+		t.Fatalf("exit = %d", c)
+	}
+	if !strings.Contains(out, "direkt übernehmbar in das frontmatter") ||
+		!strings.Contains(out, "\nkb:\n  - docs/glossary/refresh-token.md\n") {
+		t.Fatalf("ausgabe ohne vollständigen neuen block:\n%s", out)
 	}
 }

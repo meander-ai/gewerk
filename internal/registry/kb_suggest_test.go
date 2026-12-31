@@ -12,6 +12,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/assemble"
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/render"
 	"github.com/meander-ai/gewerk/internal/scaffold"
 	"github.com/meander-ai/gewerk/internal/task"
 )
@@ -541,6 +542,15 @@ func TestKBSuggestLayerTrefferTaskRefsVorKb(t *testing.T) {
 	if !strings.Contains(found.Reason, `von layer "kb" nach "taskRefs"`) {
 		t.Fatalf("begründung ohne verschiebung: %q", found.Reason)
 	}
+	// Die Stable-/Präfix-Aussage muss aus dem Vergleich stammen, nicht aus
+	// einer Pauschale: hier wechselt das Dokument von stable (kb) zu
+	// nicht-stabil (taskRefs) und das Präfix von 1 auf 0 Blöcke.
+	if !strings.Contains(found.Reason, "stable true→false") {
+		t.Fatalf("begründung ohne abgeleiteten stable-fakt: %q", found.Reason)
+	}
+	if !strings.Contains(found.Reason, "cache-präfix 1→0") {
+		t.Fatalf("begründung ohne abgeleiteten präfix-fakt: %q", found.Reason)
+	}
 	for _, s := range v.AlreadyInContext {
 		if s.Path == "docs/conventions/api.md" {
 			t.Fatalf("echte änderung als unverändert einsortiert: %+v", s)
@@ -555,56 +565,88 @@ func TestKBSuggestLayerTrefferTaskRefsVorKb(t *testing.T) {
 	}
 }
 
-// TestKBSuggestTakeOverBlock (Review-Befund 3): Der Übernehmen-Block erhält
-// vorhandene Original-Einträge unverändert (Glob und Eintrag ohne Endung) und
-// ergänzt die neuen Pfade danach — ein einziger `kb:`-Schlüssel, kein
-// stiller Verlust. Ohne vorhandenes kb wird neu angelegt; ohne Vorschläge
-// gibt es keinen Block.
+// TestKBSuggestTakeOverBlock (Review-Befund 3, nachgeschärft): Der
+// Übernehmen-Block nennt nur die neuen Vorschlagspfade. Bei vorhandenem
+// `kb:`-Schlüssel ist das eine Ergänzungsliste unter dem bestehenden
+// Schlüssel ("append") — Original-Einträge werden nicht wiederholt, damit
+// kein gesperrter Verweis in der Ausgabe erscheint und beim Copy&Paste
+// nichts verloren geht. Ohne Schlüssel wird ein vollständiger neuer Block
+// ausgegeben ("create").
 func TestKBSuggestTakeOverBlock(t *testing.T) {
 	c := kbOpen(t, kbTestCfg, kbTestDocs)
 
-	// Vorhandene Einträge plus neue Vorschläge.
+	// Vorhandene Einträge (Glob + Eintrag ohne Endung): append-Modus, nur
+	// die neuen Pfade in der Ausgabe, Originale nicht wiederholt.
 	kbTask(t, c, "104", "OAuth Refresh", kbTestBody, []string{"docs/adr/**", "docs/glossary/refresh-token"}, nil)
 	v := kbSuggestOf(t, c, "104", "dev")
-	if v.TakeOver == nil || !v.TakeOver.Replace {
-		t.Fatalf("take_over = %+v, erwartet replace=true", v.TakeOver)
+	if v.TakeOver == nil || v.TakeOver.Mode != kbModeAppend {
+		t.Fatalf("take_over = %+v, erwartet mode=append", v.TakeOver)
 	}
-	want := []string{"docs/adr/**", "docs/glossary/refresh-token", "docs/eng/onboarding.md"}
-	if !reflect.DeepEqual(v.TakeOver.Entries, want) {
-		t.Fatalf("entries = %v, erwartet %v", v.TakeOver.Entries, want)
+	if want := []string{"docs/eng/onboarding.md"}; !reflect.DeepEqual(v.TakeOver.Entries, want) {
+		t.Fatalf("entries = %v, erwartet %v (nur neue vorschläge)", v.TakeOver.Entries, want)
 	}
 	h := kbSuggestHuman(v)
-	if !strings.Contains(h, "ersetzt den vorhandenen `kb:`-schlüssel") {
-		t.Fatalf("ausgabe ohne ersetzt-hinweis:\n%s", h)
+	if !strings.Contains(h, "unter dem vorhandenen `kb:`-schlüssel ergänzen") {
+		t.Fatalf("ausgabe ohne ergänzungs-hinweis:\n%s", h)
 	}
-	if strings.Count(h, "\nkb:\n") != 1 {
-		t.Fatalf("doppelter kb:-schlüssel:\n%s", h)
+	if strings.Contains(h, "\nkb:\n") {
+		t.Fatalf("zweiter kb:-schlüssel in ausgabe:\n%s", h)
 	}
-	// Original vor Neuem; der Glob wird quotiert, der Endung-lose Eintrag
-	// bleibt plain.
-	block := h[strings.Index(h, "\nkb:\n"):]
-	iOrig, iGlob, iNeu := strings.Index(block, "docs/glossary/refresh-token"), strings.Index(block, `"docs/adr/**"`), strings.Index(block, "docs/eng/onboarding.md")
-	if iGlob < 0 || iOrig < 0 || iNeu < 0 || !(iGlob < iOrig && iOrig < iNeu) {
-		t.Fatalf("reihenfolge im block stimmt nicht:\n%s", block)
+	if strings.Contains(h, "docs/adr/**") || strings.Contains(h, "docs/glossary/refresh-token\n") {
+		t.Fatalf("original-einträge wurden wiederholt:\n%s", h)
+	}
+	if !strings.Contains(h, "  - docs/eng/onboarding.md\n") {
+		t.Fatalf("ergänzungsliste fehlt:\n%s", h)
 	}
 
-	// Ohne vorhandenes kb: neuer Schlüssel, keine Original-Einträge.
-	kbTask(t, c, "105", "OAuth Refresh", kbTestBody, nil, nil)
+	// Explizit denied Originalverweis plus neue Treffer: der gesperrte Pfad
+	// darf weder in Human noch in JSON auftauchen.
+	kbTask(t, c, "105", "OAuth Refresh", kbTestBody, []string{"docs/intern/geheim.md"}, nil)
 	v = kbSuggestOf(t, c, "105", "dev")
-	if v.TakeOver == nil || v.TakeOver.Replace {
-		t.Fatalf("take_over = %+v, erwartet replace=false", v.TakeOver)
+	if v.TakeOver == nil || v.TakeOver.Mode != kbModeAppend {
+		t.Fatalf("take_over = %+v, erwartet mode=append", v.TakeOver)
+	}
+	if len(v.TakeOver.Entries) == 0 {
+		t.Fatal("erwartet neue vorschläge trotz denied originalverweis")
+	}
+	h = kbSuggestHuman(v)
+	if strings.Contains(h, "docs/intern") {
+		t.Fatalf("human-ausgabe enthält denied originalverweis:\n%s", h)
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "docs/intern") {
+		t.Fatalf("json enthält denied originalverweis: %s", raw)
+	}
+
+	// Vorhandener, aber leerer `kb:`-Schlüssel zählt als vorhanden —
+	// erkannt am Frontmatter, nicht an len(tk.KB).
+	kbTaskMitLeeremKB(t, c, "106", "OAuth Refresh", kbTestBody)
+	v = kbSuggestOf(t, c, "106", "dev")
+	if v.TakeOver == nil || v.TakeOver.Mode != kbModeAppend {
+		t.Fatalf("leerer schlüssel: take_over = %+v, erwartet mode=append", v.TakeOver)
+	}
+
+	// Ohne vorhandenen Schlüssel: vollständiger neuer Block (create).
+	kbTask(t, c, "107", "OAuth Refresh", kbTestBody, nil, nil)
+	v = kbSuggestOf(t, c, "107", "dev")
+	if v.TakeOver == nil || v.TakeOver.Mode != kbModeCreate {
+		t.Fatalf("take_over = %+v, erwartet mode=create", v.TakeOver)
 	}
 	if len(v.TakeOver.Entries) == 0 || v.TakeOver.Entries[0] != "docs/glossary/refresh-token.md" {
 		t.Fatalf("entries = %v", v.TakeOver.Entries)
 	}
-	if h := kbSuggestHuman(v); !strings.Contains(h, "direkt übernehmbar in das frontmatter") {
-		t.Fatalf("ausgabe ohne neu-hinweis:\n%s", h)
+	h = kbSuggestHuman(v)
+	if !strings.Contains(h, "direkt übernehmbar in das frontmatter") ||
+		!strings.Contains(h, "\nkb:\n  - docs/glossary/refresh-token.md\n") {
+		t.Fatalf("ausgabe ohne vollständigen neuen block:\n%s", h)
 	}
 
-	// Vorhandenes kb, aber keine neuen Vorschläge: kein Block — und die
-	// Originale gehen nirgends verloren, sie stehen als referenziert da.
-	kbTask(t, c, "106", "Quantencomputing", "## Beschreibung\n\nVerschränkung und Superposition.\n", []string{"docs/**"}, nil)
-	v = kbSuggestOf(t, c, "106", "dev")
+	// Vorhandenes kb, aber keine neuen Vorschläge: kein Block.
+	kbTask(t, c, "108", "Quantencomputing", "## Beschreibung\n\nVerschränkung und Superposition.\n", []string{"docs/**"}, nil)
+	v = kbSuggestOf(t, c, "108", "dev")
 	if v.TakeOver != nil {
 		t.Fatalf("take_over ohne vorschläge = %+v", v.TakeOver)
 	}
@@ -613,5 +655,62 @@ func TestKBSuggestTakeOverBlock(t *testing.T) {
 	}
 	if h := kbSuggestHuman(v); strings.Contains(h, "\nkb:\n") {
 		t.Fatalf("übernehmen-block ohne vorschläge:\n%s", h)
+	}
+}
+
+// kbTaskMitLeeremKB legt eine Aufgabe mit vorhandenem, aber leerem
+// `kb:`-Schlüssel an (`kb: []` im Frontmatter). Save() lässt leere Listen
+// weg (omitempty), darum wird die Zeile von Hand ergänzt.
+func kbTaskMitLeeremKB(t *testing.T, c *Ctx, id, title, body string) {
+	t.Helper()
+	kbTask(t, c, id, title, body, nil, nil)
+	tk, err := task.Find(c.Project.TasksDir(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(tk.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := strings.Replace(string(raw), "schema:", "kb: []\nschema:", 1)
+	if out == string(raw) {
+		t.Fatal("schema:-zeile nicht gefunden")
+	}
+	if err := os.WriteFile(tk.Path, []byte(out), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Gegenprobe: die Datei muss weiter laden und der Schlüssel muss da sein.
+	if _, err := task.Load(tk.Path); err != nil {
+		t.Fatalf("datei mit leerem kb: lädt nicht: %s", err)
+	}
+	front, _, err := task.LoadFront(tk.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !front.Has("kb") {
+		t.Fatal("front.Has(\"kb\") ist false trotz kb: []")
+	}
+}
+
+// TestKBSuggestRefWirkungFehlerPfad (Review-Befund 2): Schlägt der zweite
+// assemble.Build fehl, darf der Treffer niemals als nachweislich unverändert
+// gelten — der Fehler wird zurückgegeben, nicht verschluckt. Über die
+// öffentliche Schnittstelle ist der Zweig nicht auslösbar (der zweite Build
+// hat denselben Config- und Grant-Aufbau wie der erste, erfolgreiche), darum
+// wird der Helper direkt mit einer Config getestet, in der die Rolle fehlt.
+func TestKBSuggestRefWirkungFehlerPfad(t *testing.T) {
+	c := kbOpen(t, kbTestCfg, kbTestDocs)
+	tree, err := assemble.Walk(c.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := &assemble.Result{Input: render.Input{}}
+	tk := &task.Task{ID: "1", Title: "Probe"}
+	changed, _, err := kbRefWirkung(c, tree, res, tk, "backlog", "gibtsnicht", nil, "docs/x.md", "kb")
+	if err == nil {
+		t.Fatal("fehler des zweiten builds wurde verschluckt — wäre als gleichheit gewertet worden")
+	}
+	if changed {
+		t.Fatal("fehlerhafter vergleich als änderung gemeldet")
 	}
 }

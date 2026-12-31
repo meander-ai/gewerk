@@ -53,24 +53,34 @@ bewusste Scope-Entscheidungen, keine neuen Rechte:
 2. **Treffer, die die Rolle über ihre Layer ohnehin im Kontext hat**, werden
    nicht pauschal als wertlos einsortiert. Ein zusätzlicher Verweis *kann* den
    Kontext ändern: Steht `taskRefs` vor dem bisherigen Layer, verschiebt er
-   das Dokument nach vorn — Kind/Stable und damit das Cache-Präfix ändern
-   sich (§4.7). Darum rendert das Kommando den Kontext ein zweites Mal mit
-   dem Verweis in der `kb:`-Liste und vergleicht Blöcke (Kind, Stable,
-   Reihenfolge, Inhalt) und Markdown. Nur ein byte- und inhaltsgleicher
-   Kontext bleibt als `already_in_context` gekennzeichnet; jede echte
-   Änderung wird ein Suggestion mit der Verschiebung als Begründung (etwa
-   `von layer "kb" nach "taskRefs"`).
+   das Dokument nach vorn — Kind/Stable und damit das Cache-Präfix können
+   sich ändern (§4.7). Darum rendert das Kommando den Kontext ein zweites
+   Mal mit dem Verweis in der `kb:`-Liste und vergleicht Blöcke (Kind,
+   Stable, Reihenfolge, Inhalt) und Markdown. Nur ein byte- und
+   inhaltsgleicher Kontext bleibt als `already_in_context` gekennzeichnet;
+   jede echte Änderung wird ein Suggestion mit der Verschiebung als
+   Begründung (etwa `von layer "kb" nach "taskRefs"`). Stable- und
+   Cache-Präfix-Aussagen in der Begründung stammen dabei aus dem
+   tatsächlichen Vergleich (gemessene Block-Flags und Präfixlängen), nicht
+   aus einer Pauschale — nicht jeder Layerwechsel ändert beides. Schlägt
+   der zweite Build fehl, bricht das Kommando mit Fehler ab, statt den
+   Treffer als nachweislich unverändert auszugeben.
 3. **Der Framework-eigene Zustand unter `.gewerk/`** (Log, Läufe, Config) und
    die eigene Task-Datei sind keine Wissensbasis (§3) und keine Kandidaten.
    Symlinks verfolgt der Baum nicht, und das Größenlimit des Kontexts
    (`assemble.MaxDocBytes`) gilt für Kandidaten ebenso.
-4. **Der Übernehmen-Block ist vollständig und verlustfrei.** Vorhandene
-   `kb:`-Einträge stehen unverändert und in Originalreihenfolge vor den neuen
-   Pfaden; bei vorhandenem Schlüssel ersetzt der Block ihn ausdrücklich
-   (ein einziger YAML-Schlüssel, keine stillen Verluste, keine doppelten
-   Schlüssel). Dieselbe Struktur liegt als `take_over` (`replace`,
-   `entries`) im JSON, damit Human- und Maschinenausgabe nicht
-   auseinanderlaufen.
+4. **Der Übernehmen-Block nennt nur die neuen Vorschlagspfade und ist
+   sichtbarkeitstreu.** Bei vorhandenem `kb:`-Schlüssel — erkannt am
+   Frontmatter selbst (`task.LoadFront`/`Front.Has`, also auch bei leerem
+   `kb:` oder `kb: []`) — gibt das Kommando eine Ergänzungsliste unter dem
+   bestehenden Schlüssel aus (`take_over.mode: "append"`), ohne die
+   Original-Einträge zu wiederholen: So erscheint kein gesperrter
+   Originalverweis in Human- oder JSON-Ausgabe, und beim Copy&Paste unter
+   den vorhandenen Schlüssel geht kein Original verloren und es entsteht
+   kein doppelter YAML-Schlüssel. Ohne vorhandenen Schlüssel wird ein
+   vollständiger neuer `kb:`-Block ausgegeben (`mode: "create"`). Dieselbe
+   Struktur liegt als `take_over` (`mode`, `entries`) im JSON, damit
+   Human- und Maschinenausgabe nicht auseinanderlaufen.
 
 **Fehlende Treffer sind ein normaler leerer Bericht** (`ok: true` mit leerer
 Liste), kein Fehler und kein erfundener Vorschlag. `--json` liefert dieselben
@@ -88,7 +98,9 @@ Daten strukturiert über den normalen Registry-Envelope.
   `assemble.Build` pro Treffer; bei vielen Layer-Dokumenten mit
   Begriffsübereinstimmung summiert sich das. Bewusst in Kauf genommen, weil
   die Alternative — eine pauschale "ändert nichts"-Behauptung — nachweislich
-  falsch ist, sobald `taskRefs` vor dem bisherigen Layer steht.
+  falsch ist, sobald `taskRefs` vor dem bisherigen Layer steht. Ein
+  Fehlschlag des Vergleichs ist ein Abbruch mit Fehler, keine stille
+  Gleichheit.
 - Bewusste Grenzen: keine semantische Ähnlichkeit (nur Begriffsübereinstimmung,
   kein Stemming), keine Bewertung über die Lesbarkeit hinaus, keine
   Berücksichtigung von Dokumenten, die die Rolle nicht lesen darf — auch dann
