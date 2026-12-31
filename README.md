@@ -1236,7 +1236,7 @@ internal/
   worktree/          Isolation als Eigenschaft der Ausführungsschicht
   ui/                das Board; kennt keinen Kommandonamen
   scope/             Rechte: Schnittmenge und Sperrliste, getrennt
-  render/            reine Funktion: Eingabe -> Blöcke -> Markdown
+  render/            reine Funktion: Eingabe -> Blöcke -> Markdown und Messages (ADR 0032)
   assemble/          sammelt ein, was render braucht; hier lebt jede Unreinheit
   engine/            Zustandsmaschine
   migrate/           Schemaversionen: Schritte als Daten, Dokumente statt Strukturen

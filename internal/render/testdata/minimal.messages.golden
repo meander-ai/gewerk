@@ -1,0 +1,20 @@
+[
+  {
+    "role": "system",
+    "content": "Rolle: reviewer",
+    "kind": "role",
+    "stable": true
+  },
+  {
+    "role": "system",
+    "content": "Spalten: a -> b\nAktuelle Spalte: a\nErlaubte nächste Spalten: b",
+    "kind": "workflow",
+    "title": "Workflow",
+    "stable": true
+  },
+  {
+    "role": "user",
+    "content": "Aufgabe 7 — Kleinigkeit",
+    "kind": "auftrag"
+  }
+]

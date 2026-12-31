@@ -437,6 +437,144 @@ func TestSchalterNimmtKeinenWert(t *testing.T) {
 	}
 }
 
+// --- M2: context --format messages (ADR 0032) ---
+
+// TestContextFormatMessages prüft die zweite Serialisierung über das
+// vorhandene Kommando: eingerücktes JSON der Message-Liste, stabiler
+// System-Kopf, genau eine Message pro Block, flüchtiger User-Auftrag am Ende.
+func TestContextFormatMessages(t *testing.T) {
+	root := m2project(t)
+	c, out, errb := run(t, root, "context", "--task", "104", "--role", "fe", "--format", "messages")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	var msgs []struct {
+		Role    string `json:"role"`
+		Content string `json:"content"`
+		Kind    string `json:"kind"`
+		Title   string `json:"title"`
+		Stable  bool   `json:"stable"`
+	}
+	if err := json.Unmarshal([]byte(out), &msgs); err != nil {
+		t.Fatalf("keine Message-Liste: %v\n%s", err, out)
+	}
+	if len(msgs) < 3 {
+		t.Fatalf("zu wenige Messages: %d\n%s", len(msgs), out)
+	}
+	kopf := msgs[0]
+	if kopf.Role != "system" || kopf.Kind != "role" || !kopf.Stable {
+		t.Fatalf("Kopf = %+v", kopf)
+	}
+	auftrag := msgs[len(msgs)-1]
+	if auftrag.Role != "user" || auftrag.Kind != "auftrag" || auftrag.Stable {
+		t.Fatalf("Auftrag = %+v", auftrag)
+	}
+	if !strings.Contains(auftrag.Content, "104") || !strings.Contains(auftrag.Content, "OAuth Refresh") {
+		t.Fatalf("Auftrag ohne Kennung: %q", auftrag.Content)
+	}
+	// Dazwischen: ein zusammenhängendes führendes System-Präfix, danach nur
+	// noch user — kein Rollenwechsel zurück.
+	seenUser := false
+	for i, m := range msgs[1 : len(msgs)-1] {
+		if m.Role == "user" {
+			seenUser = true
+		}
+		if seenUser && m.Role == "system" {
+			t.Fatalf("Message %d (%s) ist system nach einem user", i+1, m.Kind)
+		}
+		if m.Role == "system" && !m.Stable {
+			t.Fatalf("Message %d (%s): system ohne stable", i+1, m.Kind)
+		}
+		if m.Kind == "" || m.Content == "" {
+			t.Fatalf("Message %d verlor Metadaten: %+v", i+1, m)
+		}
+	}
+	// Wiederholbar: byte-identisch (Invariante 4).
+	_, out2, _ := run(t, root, "context", "--task", "104", "--role", "fe", "--format", "messages")
+	if out != out2 {
+		t.Fatal("messages-Ausgabe ist nicht wiederholbar")
+	}
+}
+
+// TestContextFormatMarkdownIstStandard: Standard und --format markdown
+// bleiben byte-identisch zur bisherigen Human-Ausgabe.
+func TestContextFormatMarkdownIstStandard(t *testing.T) {
+	root := m2project(t)
+	_, def, _ := run(t, root, "context", "--task", "104", "--role", "fe")
+	_, explicit, _ := run(t, root, "context", "--task", "104", "--role", "fe", "--format", "markdown")
+	if def != explicit {
+		t.Fatal("--format markdown weicht vom Standard ab")
+	}
+	if !strings.Contains(def, "# Rolle: fe") {
+		t.Fatalf("Standard ist kein Markdown mehr:\n%s", def)
+	}
+}
+
+// TestContextFormatUnbekannt: unbekannte Formate werden abgelehnt — als
+// Fehler auf stderr und als Envelope mit --json.
+func TestContextFormatUnbekannt(t *testing.T) {
+	root := m2project(t)
+	c, _, errb := run(t, root, "context", "104", "fe", "--format", "yaml")
+	if c == 0 || !strings.Contains(errb, `unbekanntes Format "yaml"`) {
+		t.Fatalf("exit=%d stderr=%q", c, errb)
+	}
+	c, out, _ := run(t, root, "--json", "context", "104", "fe", "--format", "yaml")
+	if c == 0 {
+		t.Fatal("unbekanntes Format mit --json akzeptiert")
+	}
+	var env Envelope
+	if err := json.Unmarshal([]byte(out), &env); err != nil || env.OK || env.Error == nil {
+		t.Fatalf("kein Fehler-Envelope: %v\n%s", err, out)
+	}
+	if !strings.Contains(env.Error.Message, "unbekanntes Format") {
+		t.Fatalf("Message = %q", env.Error.Message)
+	}
+}
+
+// TestContextFormatMessagesMitExplain: --explain ersetzt den Kontext durch
+// den Bericht; ein Kontext-Format dazu ist unsinniger Aufruf und wird
+// abgelehnt.
+func TestContextFormatMessagesMitExplain(t *testing.T) {
+	root := m2project(t)
+	c, _, errb := run(t, root, "context", "104", "fe", "--format", "messages", "--explain")
+	if c == 0 || !strings.Contains(errb, "--explain") {
+		t.Fatalf("exit=%d stderr=%q", c, errb)
+	}
+}
+
+// TestContextJSONMessagesAdditiv: die --json-Envelope enthält messages
+// additiv, bestehende Felder bleiben; ohne --format messages bleibt sie wie
+// bisher.
+func TestContextJSONMessagesAdditiv(t *testing.T) {
+	root := m2project(t)
+	_, out, _ := run(t, root, "--json", "context", "104", "fe", "--format", "messages")
+	var env struct {
+		OK   bool `json:"ok"`
+		Data struct {
+			Markdown string            `json:"markdown"`
+			Messages []json.RawMessage `json:"messages"`
+			Blocks   []json.RawMessage `json:"blocks"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil {
+		t.Fatalf("kein Envelope: %v\n%s", err, out)
+	}
+	if !env.OK || env.Data.Markdown == "" || len(env.Data.Blocks) == 0 {
+		t.Fatalf("bestehende Felder fehlen: %+v", env.Data)
+	}
+	if len(env.Data.Messages) != len(env.Data.Blocks)+2 {
+		t.Fatalf("%d Messages zu %d Blöcken", len(env.Data.Messages), len(env.Data.Blocks))
+	}
+
+	_, out2, _ := run(t, root, "--json", "context", "104", "fe")
+	if strings.Contains(out2, `"messages"`) {
+		t.Fatal("messages ohne --format messages im JSON")
+	}
+	if !strings.Contains(out2, `"markdown"`) || !strings.Contains(out2, `"blocks"`) {
+		t.Fatal("bestehende Felder fehlen im Standard-JSON")
+	}
+}
+
 // --- M3: next, run, Kommandobeschränkung ---
 
 const m3cfg = `{

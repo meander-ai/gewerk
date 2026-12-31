@@ -70,15 +70,20 @@ func full() Input {
 // byte-identische Ausgabe.
 func TestGoldenVoll(t *testing.T) { golden(t, "voll", Markdown(full())) }
 
-// TestGoldenMinimal: eine Rolle mit nur einem Layer.
-func TestGoldenMinimal(t *testing.T) {
-	in := Input{
+// minimal ist die Eingabe mit nur einem Layer — für Golden-Files, die den
+// kleinen Fall prüfen wollen.
+func minimal() Input {
+	return Input{
 		Role:     "reviewer",
 		Task:     Task{ID: "7", Title: "Kleinigkeit"},
 		Workflow: Workflow{States: []string{"a", "b"}, Current: "a", AllowedNext: []string{"b"}},
 		Layers:   []Layer{{Type: "workflow"}},
 	}
-	golden(t, "minimal", Markdown(in))
+}
+
+// TestGoldenMinimal: eine Rolle mit nur einem Layer.
+func TestGoldenMinimal(t *testing.T) {
+	golden(t, "minimal", Markdown(minimal()))
 }
 
 // TestGoldenOhneRueckweisung: `lastRejection` ohne Rückweisung erzeugt keinen

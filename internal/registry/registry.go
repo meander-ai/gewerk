@@ -381,6 +381,7 @@ var commands = []Command{
 			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
 			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, für die gerendert wird"},
 			{Name: "explain", Type: TypeFlag, Desc: "statt des Kontexts zeigen, welche Regel was entschieden hat"},
+			{Name: "format", Type: TypeStr, Desc: "Serialisierung des Kontexts: markdown (Standard) oder messages (ADR 0032)"},
 		},
 		NeedsProject: true,
 		// §5.2 lässt Agenten eine Arbeitsanweisung bekommen, keine Auswahl.

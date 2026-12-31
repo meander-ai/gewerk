@@ -11,6 +11,13 @@ import (
 	"github.com/meander-ai/gewerk/internal/task"
 )
 
+// Die Ausgabeformate von `context` (ADR 0032). Markdown ist die erste
+// Serialisierung der Blockliste (ADR 0005), messages die zweite.
+const (
+	FormatMarkdown = "markdown"
+	FormatMessages = "messages"
+)
+
 // taskModelOf liest `model` aus der Task-Datei. Fehlt die Datei oder lässt
 // sie sich nicht lesen, sagt die Aufgabe nichts: "".
 func taskModelOf(c *Ctx, id string) string {
@@ -27,17 +34,21 @@ type ContextView struct {
 	Role  string `json:"role"`
 	State string `json:"state"`
 
-	Markdown string         `json:"markdown"`
-	Blocks   []render.Block `json:"blocks"`
+	Markdown string           `json:"markdown"`
+	Messages []render.Message `json:"messages,omitempty"`
+	Blocks   []render.Block   `json:"blocks"`
 
 	Tokens       int `json:"tokens"`
 	StableTokens int `json:"stable_tokens"`
 
 	Explain *assemble.Report `json:"explain,omitempty"`
 
-	// explain steuert nur die Textausgabe; im JSON entscheidet die Anwesenheit
-	// des Berichts.
+	// explain und format steuern nur die Textausgabe; im JSON entscheidet
+	// die Anwesenheit der Felder. Messages ist nur gefüllt, wenn
+	// --format messages gefragt war — die Envelope bleibt sonst
+	// byte-identisch zu vorher.
 	explain bool
+	format  string
 }
 
 // bundle ist der aufgebaute Kontext einer Aufgabe für eine Rolle. `context`,
@@ -45,6 +56,7 @@ type ContextView struct {
 type bundle struct {
 	Task     *task.Task
 	State    string
+	Input    render.Input
 	Markdown string
 	Blocks   []render.Block
 	Explain  *assemble.Report
@@ -98,6 +110,7 @@ func buildBundle(c *Ctx, id, roleName string) (*bundle, error) {
 
 	b := &bundle{
 		Task: tk, State: pt.State,
+		Input:    res.Input,
 		Markdown: render.Markdown(res.Input),
 		Blocks:   render.Blocks(res.Input),
 		Explain:  res.Explain,
@@ -109,6 +122,26 @@ func buildBundle(c *Ctx, id, roleName string) (*bundle, error) {
 }
 
 func showContext(c *Ctx, a Args) (*ContextView, error) {
+	format := a.Str("format")
+	if format == "" {
+		format = FormatMarkdown
+	}
+	if format != FormatMarkdown && format != FormatMessages {
+		return nil, &engine.Error{
+			Code:    engine.CodeInternal,
+			Message: fmt.Sprintf("unbekanntes Format %q", format),
+			Hint:    "bekannt: " + FormatMarkdown + ", " + FormatMessages,
+		}
+	}
+	if format == FormatMessages && a.Flag("explain") {
+		// --explain zeigt den Entscheidungsbericht statt des Kontexts; ein
+		// Format für den Kontext dazu wäre eine Ausgabe, die es nicht gibt.
+		return nil, &engine.Error{
+			Code:    engine.CodeInternal,
+			Message: "--explain und --format messages schließen sich aus",
+			Hint:    "--explain ersetzt den Kontext durch den Bericht; das Format wählt nur die Serialisierung des Kontexts",
+		}
+	}
 	b, err := buildBundle(c, a.Str("task"), a.Str("role"))
 	if err != nil {
 		return nil, err
@@ -118,6 +151,10 @@ func showContext(c *Ctx, a Args) (*ContextView, error) {
 		Markdown: b.Markdown, Blocks: b.Blocks,
 		Tokens: b.Tokens, StableTokens: b.Explain.StableTokens,
 		explain: a.Flag("explain"),
+		format:  format,
+	}
+	if format == FormatMessages {
+		v.Messages = render.Messages(b.Input)
 	}
 	if v.explain {
 		v.Explain = b.Explain
@@ -127,11 +164,14 @@ func showContext(c *Ctx, a Args) (*ContextView, error) {
 
 func contextHuman(val any) string {
 	v := val.(*ContextView)
-	if !v.explain {
-		return v.Markdown
+	if v.explain {
+		var b strings.Builder
+		fmt.Fprintf(&b, "task %s · rolle %s · spalte %s\n\n", v.Task, v.Role, v.State)
+		b.WriteString(v.Explain.Text())
+		return b.String()
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "task %s · rolle %s · spalte %s\n\n", v.Task, v.Role, v.State)
-	b.WriteString(v.Explain.Text())
-	return b.String()
+	if v.format == FormatMessages {
+		return render.MessagesJSON(v.Messages)
+	}
+	return v.Markdown
 }

@@ -1,0 +1,71 @@
+[
+  {
+    "role": "system",
+    "content": "Rolle: frontend-dev",
+    "kind": "role",
+    "stable": true
+  },
+  {
+    "role": "system",
+    "content": "# Benennung\n\nDeutsche Bezeichner in der Domäne.",
+    "kind": "kb",
+    "title": "docs/conventions/naming.md",
+    "stable": true
+  },
+  {
+    "role": "system",
+    "content": "# Refresh-Token\n\nLanglebiges Token.",
+    "kind": "kb",
+    "title": "docs/glossary/Refresh-Token.md",
+    "stable": true
+  },
+  {
+    "role": "system",
+    "content": "Spalten: backlog -> ready -> doing -> review -> done\nAktuelle Spalte: doing\nErlaubte nächste Spalten: review\nBedingungen für den Übergang: review: tests",
+    "kind": "workflow",
+    "title": "Workflow",
+    "stable": true
+  },
+  {
+    "role": "system",
+    "content": "Du baust die Weboberfläche.",
+    "kind": "roleBrief",
+    "title": "roles/frontend-dev.md",
+    "stable": true
+  },
+  {
+    "role": "user",
+    "content": "Refresh-Token laufen nach 30 Tagen ab.",
+    "kind": "taskSections",
+    "title": "Beschreibung"
+  },
+  {
+    "role": "user",
+    "content": "- [ ] Ablauf wird erneuert\n- [ ] Fehlerfall geloggt",
+    "kind": "taskSections",
+    "title": "Akzeptanzkriterien"
+  },
+  {
+    "role": "user",
+    "content": "(noch nicht geschrieben)",
+    "kind": "taskSections",
+    "title": "Architektur-Notiz"
+  },
+  {
+    "role": "user",
+    "content": "# Auth\n\nEntscheidung.",
+    "kind": "taskRefs",
+    "title": "docs/adr/0012-auth.md"
+  },
+  {
+    "role": "user",
+    "content": "Zurückgesetzt von review nach doing.\nBegründung: Fehlerfall fehlt",
+    "kind": "lastRejection",
+    "title": "Letzte Rückweisung"
+  },
+  {
+    "role": "user",
+    "content": "Aufgabe 104 — OAuth Refresh",
+    "kind": "auftrag"
+  }
+]
