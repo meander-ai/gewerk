@@ -489,10 +489,19 @@ Aufgabe über dieselbe Kaskade wie `context` lesen darf (inklusive `deny` und
 task `grant`). Das Ranking ist deterministisch: gemeinsame Begriffe aus
 Task-Titel/-Text und Dokumentpfad/-titel/-inhalt, stabil sortiert, jeder
 Treffer mit Begründung. Bereits in `kb:` referenzierte Dokumente werden nicht
-doppelt vorgeschlagen; Treffer, die die Rolle über ihre Layer ohnehin im
-Kontext hat, werden als solche gekennzeichnet statt als Mehrwert verkauft.
-Keine Treffer sind ein normaler leerer Bericht. `--json` liefert denselben
-Bericht über den normalen Envelope.
+doppelt vorgeschlagen; die sichtbare Referenzliste nennt nur für die Rolle
+lesbare Pfade. Treffer, die die Rolle über ihre Layer ohnehin im Kontext hat,
+werden nicht pauschal als wertlos einsortiert: Der Kontext wird mit und ohne
+den zusätzlichen Verweis gerendert und verglichen (Blöcke inkl.
+Kind/Stable/Reihenfolge und Markdown). Byte-gleicher Kontext bleibt als
+`already_in_context` gekennzeichnet; eine echte Änderung — etwa eine
+Verschiebung in ein früher stehendes `taskRefs`, womit Kind/Stable und das
+Cache-Präfix sich ändern — wird ein Vorschlag mit Begründung. Der
+übernehmbare `kb:`-Block erhält vorhandene Einträge unverändert und ergänzt
+die neuen Pfade danach; bei vorhandenem Schlüssel ersetzt er ihn ausdrücklich
+(keine doppelten Schlüssel, keine stillen Verluste) und liegt als `take_over`
+auch im JSON. Keine Treffer sind ein normaler leerer Bericht. `--json`
+liefert denselben Bericht über den normalen Envelope.
 
 ---
 

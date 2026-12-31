@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -417,5 +418,200 @@ func TestKBSuggestHumanForm(t *testing.T) {
 	// Rangfolge im Block entspricht der Rangfolge der Liste.
 	if strings.Index(h, "1. docs/glossary") > strings.Index(h, "2. docs/adr") {
 		t.Fatalf("rangfolge in der ausgabe stimmt nicht:\n%s", h)
+	}
+}
+
+// kbTestCfgLayers ist kbTestCfg mit taskRefs-Layer in beiden Reihenfolgen:
+// dev hat kb vor taskRefs, devfront taskRefs vor kb.
+const kbTestCfgLayers = `{
+ "version":1,
+ "board":{"states":["backlog","doing","done"]},
+ "transitions":[{"from":"backlog","to":"doing"},{"from":"doing","to":"done"}],
+ "scopes":{"docs":{"read":["docs/**"]}},
+ "roles":{
+   "dev":{"grant":["docs"],"deny":["docs/intern/**"],
+     "layers":[{"type":"kb","paths":["docs/conventions/**"]},{"type":"taskRefs"}]},
+   "devfront":{"grant":["docs"],"deny":["docs/intern/**"],
+     "layers":[{"type":"taskRefs"},{"type":"kb","paths":["docs/conventions/**"]}]}
+ }}`
+
+func kbContains(list []string, want string) bool {
+	for _, s := range list {
+		if s == want {
+			return true
+		}
+	}
+	return false
+}
+
+// TestKBSuggestAlreadyReferencedNurLesbare (Review-Befund 1): Ein Glob wie
+// docs/** trifft lesbare und denied Dateien. Zur Entdopplung zählt jeder
+// Treffer — sichtbar in Human und JSON werden aber nur Pfade, die die Rolle
+// lesen darf.
+func TestKBSuggestAlreadyReferencedNurLesbare(t *testing.T) {
+	c := kbOpen(t, kbTestCfg, kbTestDocs)
+	kbTask(t, c, "104", "OAuth Refresh", kbTestBody, []string{"docs/**"}, nil)
+
+	v := kbSuggestOf(t, c, "104", "dev")
+	if len(v.Suggestions) != 0 || len(v.AlreadyInContext) != 0 {
+		t.Fatalf("alles referenziert, erwartet leere listen: %+v", v)
+	}
+	if len(v.AlreadyReferenced) == 0 {
+		t.Fatal("already_referenced leer trotz kb: docs/**")
+	}
+	for _, p := range v.AlreadyReferenced {
+		if strings.HasPrefix(p, "docs/intern/") {
+			t.Fatalf("deny-ausgeschlossener pfad in already_referenced: %s", p)
+		}
+	}
+	for _, want := range []string{"docs/adr/0009-anbieterkosten.md", "docs/garten/pflanzen.md", "docs/glossary/refresh-token.md"} {
+		if !kbContains(v.AlreadyReferenced, want) {
+			t.Fatalf("lesbare referenz %s fehlt: %v", want, v.AlreadyReferenced)
+		}
+	}
+	if h := kbSuggestHuman(v); strings.Contains(h, "docs/intern") {
+		t.Fatalf("human-ausgabe listet denied pfad:\n%s", h)
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "docs/intern") {
+		t.Fatalf("json listet denied pfad: %s", raw)
+	}
+
+	// adrleser darf nur docs/adr/** lesen — auch die Referenzliste folgt dem.
+	v = kbSuggestOf(t, c, "104", "adrleser")
+	if !reflect.DeepEqual(v.AlreadyReferenced, []string{"docs/adr/0009-anbieterkosten.md"}) {
+		t.Fatalf("adrleser: already_referenced = %v", v.AlreadyReferenced)
+	}
+}
+
+// TestKBSuggestLayerTrefferKbVorTaskRefs (Review-Befund 2, Fall kb vor
+// taskRefs): Steht der kb-Layer vor taskRefs, ändert ein zusätzlicher Verweis
+// auf ein bereits enthaltenes Dokument den Kontext nicht. Der Vergleich von
+// Blöcken und Markdown muss das zeigen — der Treffer bleibt
+// already_in_context.
+func TestKBSuggestLayerTrefferKbVorTaskRefs(t *testing.T) {
+	c := kbOpen(t, kbTestCfgLayers, kbTestDocs)
+	kbTask(t, c, "104", "OAuth Refresh", kbTestBody, nil, nil)
+
+	v := kbSuggestOf(t, c, "104", "dev")
+	var found *KBSuggestion
+	for i := range v.AlreadyInContext {
+		if v.AlreadyInContext[i].Path == "docs/conventions/api.md" {
+			found = &v.AlreadyInContext[i]
+		}
+	}
+	if found == nil || found.ContextVia != "kb" {
+		t.Fatalf("erwartet already_in_context über layer kb: %+v", v.AlreadyInContext)
+	}
+	for _, s := range v.Suggestions {
+		if s.Path == "docs/conventions/api.md" {
+			t.Fatalf("unveränderter treffer als vorschlag einsortiert: %+v", s)
+		}
+	}
+	if v.TakeOver != nil && kbContains(v.TakeOver.Entries, "docs/conventions/api.md") {
+		t.Fatalf("unveränderter treffer im übernehmen-block: %+v", v.TakeOver)
+	}
+	if h := kbSuggestHuman(v); !strings.Contains(h, "unverändert gerendert") {
+		t.Fatalf("ausgabe ohne geprüft-hinweis:\n%s", h)
+	}
+}
+
+// TestKBSuggestLayerTrefferTaskRefsVorKb (Review-Befund 2, Fall taskRefs vor
+// kb): Steht taskRefs vor dem kb-Layer, verschiebt der zusätzliche Verweis
+// das Dokument nach vorn — Kind/Stable und damit das Cache-Präfix ändern
+// sich. Das ist eine echte Änderung und muss als Vorschlag mit Begründung
+// erscheinen, nicht still als wertlos einsortiert werden.
+func TestKBSuggestLayerTrefferTaskRefsVorKb(t *testing.T) {
+	c := kbOpen(t, kbTestCfgLayers, kbTestDocs)
+	kbTask(t, c, "104", "OAuth Refresh", kbTestBody, nil, nil)
+
+	v := kbSuggestOf(t, c, "104", "devfront")
+	var found *KBSuggestion
+	for i := range v.Suggestions {
+		if v.Suggestions[i].Path == "docs/conventions/api.md" {
+			found = &v.Suggestions[i]
+		}
+	}
+	if found == nil {
+		t.Fatalf("verschiebender treffer fehlt in den vorschlägen: %+v", v)
+	}
+	if !strings.Contains(found.Reason, `von layer "kb" nach "taskRefs"`) {
+		t.Fatalf("begründung ohne verschiebung: %q", found.Reason)
+	}
+	for _, s := range v.AlreadyInContext {
+		if s.Path == "docs/conventions/api.md" {
+			t.Fatalf("echte änderung als unverändert einsortiert: %+v", s)
+		}
+	}
+	// Als Vorschlag gehört er auch in den Übernehmen-Block.
+	if v.TakeOver == nil || !kbContains(v.TakeOver.Entries, "docs/conventions/api.md") {
+		t.Fatalf("verschiebender treffer fehlt im übernehmen-block: %+v", v.TakeOver)
+	}
+	if h := kbSuggestHuman(v); !strings.Contains(h, `von layer "kb" nach "taskRefs"`) {
+		t.Fatalf("human-ausgabe ohne verschiebungs-begründung:\n%s", h)
+	}
+}
+
+// TestKBSuggestTakeOverBlock (Review-Befund 3): Der Übernehmen-Block erhält
+// vorhandene Original-Einträge unverändert (Glob und Eintrag ohne Endung) und
+// ergänzt die neuen Pfade danach — ein einziger `kb:`-Schlüssel, kein
+// stiller Verlust. Ohne vorhandenes kb wird neu angelegt; ohne Vorschläge
+// gibt es keinen Block.
+func TestKBSuggestTakeOverBlock(t *testing.T) {
+	c := kbOpen(t, kbTestCfg, kbTestDocs)
+
+	// Vorhandene Einträge plus neue Vorschläge.
+	kbTask(t, c, "104", "OAuth Refresh", kbTestBody, []string{"docs/adr/**", "docs/glossary/refresh-token"}, nil)
+	v := kbSuggestOf(t, c, "104", "dev")
+	if v.TakeOver == nil || !v.TakeOver.Replace {
+		t.Fatalf("take_over = %+v, erwartet replace=true", v.TakeOver)
+	}
+	want := []string{"docs/adr/**", "docs/glossary/refresh-token", "docs/eng/onboarding.md"}
+	if !reflect.DeepEqual(v.TakeOver.Entries, want) {
+		t.Fatalf("entries = %v, erwartet %v", v.TakeOver.Entries, want)
+	}
+	h := kbSuggestHuman(v)
+	if !strings.Contains(h, "ersetzt den vorhandenen `kb:`-schlüssel") {
+		t.Fatalf("ausgabe ohne ersetzt-hinweis:\n%s", h)
+	}
+	if strings.Count(h, "\nkb:\n") != 1 {
+		t.Fatalf("doppelter kb:-schlüssel:\n%s", h)
+	}
+	// Original vor Neuem; der Glob wird quotiert, der Endung-lose Eintrag
+	// bleibt plain.
+	block := h[strings.Index(h, "\nkb:\n"):]
+	iOrig, iGlob, iNeu := strings.Index(block, "docs/glossary/refresh-token"), strings.Index(block, `"docs/adr/**"`), strings.Index(block, "docs/eng/onboarding.md")
+	if iGlob < 0 || iOrig < 0 || iNeu < 0 || !(iGlob < iOrig && iOrig < iNeu) {
+		t.Fatalf("reihenfolge im block stimmt nicht:\n%s", block)
+	}
+
+	// Ohne vorhandenes kb: neuer Schlüssel, keine Original-Einträge.
+	kbTask(t, c, "105", "OAuth Refresh", kbTestBody, nil, nil)
+	v = kbSuggestOf(t, c, "105", "dev")
+	if v.TakeOver == nil || v.TakeOver.Replace {
+		t.Fatalf("take_over = %+v, erwartet replace=false", v.TakeOver)
+	}
+	if len(v.TakeOver.Entries) == 0 || v.TakeOver.Entries[0] != "docs/glossary/refresh-token.md" {
+		t.Fatalf("entries = %v", v.TakeOver.Entries)
+	}
+	if h := kbSuggestHuman(v); !strings.Contains(h, "direkt übernehmbar in das frontmatter") {
+		t.Fatalf("ausgabe ohne neu-hinweis:\n%s", h)
+	}
+
+	// Vorhandenes kb, aber keine neuen Vorschläge: kein Block — und die
+	// Originale gehen nirgends verloren, sie stehen als referenziert da.
+	kbTask(t, c, "106", "Quantencomputing", "## Beschreibung\n\nVerschränkung und Superposition.\n", []string{"docs/**"}, nil)
+	v = kbSuggestOf(t, c, "106", "dev")
+	if v.TakeOver != nil {
+		t.Fatalf("take_over ohne vorschläge = %+v", v.TakeOver)
+	}
+	if len(v.AlreadyReferenced) == 0 {
+		t.Fatal("already_referenced leer trotz kb: docs/**")
+	}
+	if h := kbSuggestHuman(v); strings.Contains(h, "\nkb:\n") {
+		t.Fatalf("übernehmen-block ohne vorschläge:\n%s", h)
 	}
 }

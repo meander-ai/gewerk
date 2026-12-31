@@ -41,19 +41,36 @@ aufgerufen, antwortet es byte-gleich — das ist getestet, nicht behauptet.
 **Die Scope-Grenze ist die der Kaskade, nicht eine neue.** Vorgeschlagen wird
 nur, was die Rolle in der Spalte der Aufgabe tatsächlich lesen darf —
 dieselbe `Config.Access`-Auflösung wie `context`, inklusive `deny` und
-`grant` aus dem Task-Frontmatter (ADR 0017). Drei Ausschlüsse sind bewusste
-Scope-Entscheidungen, keine neuen Rechte:
+`grant` aus dem Task-Frontmatter (ADR 0017). Vier Ausschlüsse und Filter sind
+bewusste Scope-Entscheidungen, keine neuen Rechte:
 
 1. **Bereits in `kb:` referenzierte Dokumente** werden nicht doppelt
-   vorgeschlagen (mit demselben `.md`-Fallback wie der `taskRefs`-Layer).
+   vorgeschlagen (mit demselben `.md`-Fallback wie der `taskRefs`-Layer). Zur
+   Entdopplung zählt jeder Treffer der Referenz; die sichtbare Liste
+   `already_referenced` enthält aber nur Pfade, die die Rolle lesen darf
+   (`CanRead`) — ein Glob wie `docs/**` darf keine deny- oder
+   grant-ausgeschlossenen Pfade auflisten, die der Kontext nie zeigen würde.
 2. **Treffer, die die Rolle über ihre Layer ohnehin im Kontext hat**, werden
-   als solche gekennzeichnet statt als Mehrwert verkauft: ein `kb:`-Verweis
-   auf sie änderte den Prompt nicht, weil `collect` über `seen` entdoppelt.
-   Sie stehen deshalb nicht im Übernehmen-Block.
+   nicht pauschal als wertlos einsortiert. Ein zusätzlicher Verweis *kann* den
+   Kontext ändern: Steht `taskRefs` vor dem bisherigen Layer, verschiebt er
+   das Dokument nach vorn — Kind/Stable und damit das Cache-Präfix ändern
+   sich (§4.7). Darum rendert das Kommando den Kontext ein zweites Mal mit
+   dem Verweis in der `kb:`-Liste und vergleicht Blöcke (Kind, Stable,
+   Reihenfolge, Inhalt) und Markdown. Nur ein byte- und inhaltsgleicher
+   Kontext bleibt als `already_in_context` gekennzeichnet; jede echte
+   Änderung wird ein Suggestion mit der Verschiebung als Begründung (etwa
+   `von layer "kb" nach "taskRefs"`).
 3. **Der Framework-eigene Zustand unter `.gewerk/`** (Log, Läufe, Config) und
    die eigene Task-Datei sind keine Wissensbasis (§3) und keine Kandidaten.
    Symlinks verfolgt der Baum nicht, und das Größenlimit des Kontexts
    (`assemble.MaxDocBytes`) gilt für Kandidaten ebenso.
+4. **Der Übernehmen-Block ist vollständig und verlustfrei.** Vorhandene
+   `kb:`-Einträge stehen unverändert und in Originalreihenfolge vor den neuen
+   Pfaden; bei vorhandenem Schlüssel ersetzt der Block ihn ausdrücklich
+   (ein einziger YAML-Schlüssel, keine stillen Verluste, keine doppelten
+   Schlüssel). Dieselbe Struktur liegt als `take_over` (`replace`,
+   `entries`) im JSON, damit Human- und Maschinenausgabe nicht
+   auseinanderlaufen.
 
 **Fehlende Treffer sind ein normaler leerer Bericht** (`ok: true` mit leerer
 Liste), kein Fehler und kein erfundener Vorschlag. `--json` liefert dieselben
@@ -65,11 +82,15 @@ Daten strukturiert über den normalen Registry-Envelope.
   durchsetzbar, weil das Kommando selbst nie in einen Lauf gehört.
 - Die Vorschlagsliste ist nur so gut wie die Begriffe in Titel und Text der
   Aufgabe. Eine Aufgabe, die ihr Thema nicht benennt, bekommt zu Recht keine
-  Treffer — das ist eine Eigenschaft des deterministischen Rankings, kein Fehler.
+  Treffer — das ist eine Eigenschaft des deterministischen Rankings, kein
+  Fehler.
+- Der Kontextvergleich je Layer-Treffer kostet einen zweiten
+  `assemble.Build` pro Treffer; bei vielen Layer-Dokumenten mit
+  Begriffsübereinstimmung summiert sich das. Bewusst in Kauf genommen, weil
+  die Alternative — eine pauschale "ändert nichts"-Behauptung — nachweislich
+  falsch ist, sobald `taskRefs` vor dem bisherigen Layer steht.
 - Bewusste Grenzen: keine semantische Ähnlichkeit (nur Begriffsübereinstimmung,
   kein Stemming), keine Bewertung über die Lesbarkeit hinaus, keine
   Berücksichtigung von Dokumenten, die die Rolle nicht lesen darf — auch dann
   nicht, wenn sie fachlich passten. Wer die Sichtbarkeit ändern will, ändere
   die Kaskade, nicht das Kommando.
-- ADR 0031 bleibt für ein anderes paralleles Feature reserviert; diese
-  Entscheidung vergibt bewusst keine andere Nummer.

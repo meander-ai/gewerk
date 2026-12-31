@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strconv"
@@ -14,6 +15,8 @@ import (
 	"github.com/meander-ai/gewerk/internal/assemble"
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/render"
 	"github.com/meander-ai/gewerk/internal/scope"
 	"github.com/meander-ai/gewerk/internal/task"
 )
@@ -59,15 +62,24 @@ type KBSuggestView struct {
 	Suggestions []KBSuggestion `json:"suggestions"`
 
 	// AlreadyInContext nennt Treffer, die die Rolle in dieser Spalte
-	// ohnehin über ihre Layer (Rollen-/Spalten-Kaskade) im Kontext hat.
-	// Sie werden gemeldet, statt einen Schein-Mehrwert zu behaupten: ein
-	// `kb:`-Verweis auf sie änderte den Prompt nicht (collect entdoppelt
-	// über `seen`). Darum stehen sie nicht in Suggestions.
+	// ohnehin über ihre Layer im Kontext hat und bei denen ein zusätzlicher
+	// `kb:`-Verweis den gerenderten Kontext nachweislich nicht ändert
+	// (Blöcke und Markdown mit und ohne Verweis verglichen, siehe
+	// kbRefWirkung). Treffer, bei denen der Verweis etwas ändern würde —
+	// etwa eine Verschiebung in ein früher stehendes taskRefs —, stehen
+	// stattdessen in Suggestions mit Begründung.
 	AlreadyInContext []KBSuggestion `json:"already_in_context,omitempty"`
 
 	// AlreadyReferenced sind Dokumente, die das `kb:` des Tasks schon
-	// referenziert. Sie werden nicht noch einmal vorgeschlagen.
+	// referenziert und die diese Rolle lesen darf. Zur Entdopplung zählen
+	// alle Treffer der Referenzen; sichtbar werden nur lesbare Pfade, damit
+	// ein Glob wie `docs/**` keine deny-ausgeschlossenen Pfade auflistet.
 	AlreadyReferenced []string `json:"already_referenced,omitempty"`
+
+	// TakeOver bildet den Übernehmen-Block ab, den die Human-Ausgabe
+	// ausgibt: vorhandene `kb:`-Einträge unverändert plus die neuen
+	// Vorschlagspfade. Nil, wenn es nichts zu übernehmen gibt.
+	TakeOver *KBTakeOver `json:"take_over,omitempty"`
 }
 
 // KBSuggestion ist ein einzelner Vorschlag mit nachvollziehbarer Begründung.
@@ -75,11 +87,25 @@ type KBSuggestion struct {
 	Path  string `json:"path"`
 	Score int    `json:"score"`
 	// Reason benennt die übereinstimmenden Begriffe und wo sie im Dokument
-	// stehen — der Grund, aus dem der Score entsteht.
+	// stehen — der Grund, aus dem der Score entsteht. Bei Treffern, die
+	// schon im Kontext liegen, aber durch den Verweis verschoben würden,
+	// kommt die Verschiebung als Grund hinzu.
 	Reason string `json:"reason"`
 	// ContextVia ist der Layer, über den die Rolle das Dokument ohnehin im
 	// Kontext hat. Nur gesetzt in AlreadyInContext.
 	ContextVia string `json:"context_via,omitempty"`
+}
+
+// KBTakeOver ist die Übernahmestruktur des Human-Blocks und seines
+// JSON-Abbilds.
+type KBTakeOver struct {
+	// Replace sagt, ob der Block einen vorhandenen `kb:`-Schlüssel ersetzt
+	// (dann stehen die Original-Einträge unverändert mit drin) oder neu
+	// angelegt wird. So entsteht nie ein doppelter YAML-Schlüssel.
+	Replace bool `json:"replace"`
+	// Entries ist die vollständige Liste in Ausgabereihenfolge: vorhandene
+	// Original-Einträge unverändert, danach die neuen Vorschlagspfade.
+	Entries []string `json:"entries"`
 }
 
 // Die Bewertung ist bewusst einfach und nachzählbar: jeder Begriff aus Titel
@@ -177,8 +203,16 @@ func kbSuggest(c *Ctx, a Args) (*KBSuggestView, error) {
 			matches = tree.Match([]scope.Pattern{p})
 		}
 		for _, m := range matches {
-			if !referenced[m] {
-				referenced[m] = true
+			if referenced[m] {
+				continue
+			}
+			// Zur Entdopplung zählt jeder Treffer der Referenz. Sichtbar
+			// werden nur Pfade, die diese Rolle in dieser Spalte lesen
+			// darf: ein Glob wie `docs/**` darf keine deny- oder
+			// grant-ausgeschlossenen Pfade auflisten, die der Kontext nie
+			// zeigen würde.
+			referenced[m] = true
+			if res.Access.CanRead(m) {
 				refList = append(refList, m)
 			}
 		}
@@ -227,6 +261,19 @@ func kbSuggest(c *Ctx, a Args) (*KBSuggestView, error) {
 		}
 		s := KBSuggestion{Path: f, Score: score, Reason: reason}
 		if via, ok := inContext[f]; ok {
+			// Nicht pauschal als wertlos einsortieren: Steht taskRefs vor
+			// dem bisherigen Layer, verschiebt ein zusätzlicher Verweis das
+			// Dokument nach vorn — Kind/Stable und damit das Cache-Präfix
+			// ändern sich. Darum wird der Kontext mit und ohne den Verweis
+			// gerendert und verglichen (ADR 0030). Nur nachweislich
+			// unveränderte Treffer bleiben als already_in_context
+			// gekennzeichnet; jede echte Änderung wird ein Vorschlag mit
+			// Begründung.
+			if changed, note := kbRefWirkung(c, tree, res, tk, pt.State, roleName, evs, f, via); changed {
+				s.Reason = reason + "; " + note
+				v.Suggestions = append(v.Suggestions, s)
+				continue
+			}
 			s.ContextVia = via
 			v.AlreadyInContext = append(v.AlreadyInContext, s)
 			continue
@@ -242,7 +289,66 @@ func kbSuggest(c *Ctx, a Args) (*KBSuggestView, error) {
 	if len(v.AlreadyInContext) > kbSuggestLimit {
 		v.AlreadyInContext = v.AlreadyInContext[:kbSuggestLimit]
 	}
+
+	// Der Übernehmen-Block ist vollständig und verlustfrei: vorhandene
+	// `kb:`-Einträge stehen unverändert und in Originalreihenfolge vor den
+	// neuen Pfaden. Es sind die eigenen Frontmatter-Werte des Menschen —
+	// sie fallen zu lassen wäre ein stummer Verlust, und ein Glob wie
+	// `docs/**` ist ohnehin kein aufgelöster Pfad. Ein vorhandener
+	// Schlüssel wird ersetzt statt doppelt ausgegeben.
+	if len(v.Suggestions) > 0 {
+		to := &KBTakeOver{}
+		for _, r := range tk.KB {
+			if r = strings.TrimSpace(r); r != "" {
+				to.Entries = append(to.Entries, r)
+			}
+		}
+		to.Replace = len(to.Entries) > 0
+		for _, s := range v.Suggestions {
+			to.Entries = append(to.Entries, s.Path)
+		}
+		v.TakeOver = to
+	}
 	return v, nil
+}
+
+// kbRefWirkung prüft, was ein zusätzlicher `kb:`-Verweis auf path im
+// gerenderten Kontext ändern würde. Dazu wird derselbe Kontext ein zweites
+// Mal gebaut — mit dem Verweis in der `kb:`-Liste der Aufgabe — und beides
+// verglichen: die Blöcke (Kind, Stable, Reihenfolge, Inhalt) und das
+// Markdown. Nur ein byte- und inhaltsgleicher Kontext rechtfertigt die
+// Einstufung als "bereits im Kontext"; jede echte Änderung ist ein
+// Vorschlag mit Begründung.
+func kbRefWirkung(c *Ctx, tree *assemble.Tree, res *assemble.Result, tk *task.Task, state, roleName string, evs []event.Event, path, via string) (bool, string) {
+	clone := *tk
+	clone.KB = append(append([]string(nil), tk.KB...), path)
+	res2, err := assemble.Build(assemble.Request{
+		Tree: tree, Config: c.Project.Config, Task: &clone,
+		State: state, Role: roleName, Events: evs,
+	})
+	if err != nil {
+		// Derselbe Config- und Baum-Aufbau wie der erste Build, der
+		// erfolgreich war; scheitert er hier trotzdem, bleibt die
+		// vorsichtige Einstufung bestehen.
+		return false, ""
+	}
+	if render.Markdown(res.Input) == render.Markdown(res2.Input) &&
+		reflect.DeepEqual(render.Blocks(res.Input), render.Blocks(res2.Input)) {
+		return false, ""
+	}
+	// Wo steht das Dokument nach dem Verweis?
+	newVia := via
+	for _, l := range res2.Input.Layers {
+		for _, d := range l.Docs {
+			if d.Path == path {
+				newVia = l.Type
+			}
+		}
+	}
+	if newVia != via {
+		return true, fmt.Sprintf("würde das dokument von layer %q nach %q verschieben — kind/stable und damit das cache-präfix ändern sich", via, newVia)
+	}
+	return true, "würde den gerenderten kontext ändern (blöcke oder markdown)"
 }
 
 // kbRank sortiert stabil: Score absteigend, bei Gleichstand der Pfad
@@ -433,21 +539,27 @@ func kbSuggestHuman(val any) string {
 			fmt.Fprintf(&b, "  %d. %s  score %d\n", i+1, s.Path, s.Score)
 			fmt.Fprintf(&b, "     %s\n", s.Reason)
 		}
-		b.WriteString("\ndirekt übernehmbar in das frontmatter der task-datei:\n\n")
-		b.WriteString("kb:\n")
-		for _, s := range v.Suggestions {
-			fmt.Fprintf(&b, "  - %s\n", kbYAMLScalar(s.Path))
+		if v.TakeOver != nil {
+			if v.TakeOver.Replace {
+				b.WriteString("\ndirekt übernehmbar — ersetzt den vorhandenen `kb:`-schlüssel; die original-einträge bleiben unverändert erhalten:\n\n")
+			} else {
+				b.WriteString("\ndirekt übernehmbar in das frontmatter der task-datei:\n\n")
+			}
+			b.WriteString("kb:\n")
+			for _, e := range v.TakeOver.Entries {
+				fmt.Fprintf(&b, "  - %s\n", kbYAMLScalar(e))
+			}
 		}
 	}
 	if len(v.AlreadyInContext) > 0 {
-		b.WriteString("\nbereits über die layer im kontext — ein `kb:`-verweis änderte den prompt nicht:\n")
+		b.WriteString("\nbereits über die layer im kontext — mit zusätzlichem `kb:`-verweis unverändert gerendert (blöcke und markdown verglichen):\n")
 		for _, s := range v.AlreadyInContext {
 			fmt.Fprintf(&b, "  - %s  score %d  (layer %q)\n", s.Path, s.Score, s.ContextVia)
 			fmt.Fprintf(&b, "    %s\n", s.Reason)
 		}
 	}
 	if len(v.Suggestions) == 0 {
-		b.WriteString("\nalle treffer sind bereits über die layer im kontext; nichts zu übernehmen.\n")
+		b.WriteString("\nalle treffer bleiben mit zusätzlichem verweis unverändert im kontext; nichts zu übernehmen.\n")
 	}
 	return b.String()
 }

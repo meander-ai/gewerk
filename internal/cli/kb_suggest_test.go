@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/registry"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // kbCliCfg entspricht der Registry-Testconfig: dev darf docs/** außer
@@ -168,6 +170,10 @@ type kbCliEnvelope struct {
 			ContextVia string `json:"context_via"`
 		} `json:"already_in_context"`
 		AlreadyReferenced []string `json:"already_referenced"`
+		TakeOver          *struct {
+			Replace bool     `json:"replace"`
+			Entries []string `json:"entries"`
+		} `json:"take_over"`
 	} `json:"data"`
 	Error *engine.Error `json:"error"`
 }
@@ -210,6 +216,16 @@ func TestKBSuggestCLIJSON(t *testing.T) {
 	_, out2, _ := kbCliJSON(t, root, "kb", "suggest", "104", "dev")
 	if out1 != out2 {
 		t.Fatalf("wiederholter aufruf antwortet anders:\n%s\n---\n%s", out1, out2)
+	}
+
+	// Der Übernehmen-Block bildet sich im JSON ab: ohne vorhandenes kb neu
+	// angelegt (replace=false), Einträge in Rangfolge.
+	if env.Data.TakeOver == nil || env.Data.TakeOver.Replace {
+		t.Fatalf("take_over = %+v, erwartet replace=false", env.Data.TakeOver)
+	}
+	wantEntries := []string{"docs/glossary/refresh-token.md", "docs/adr/0009-anbieterkosten.md"}
+	if !reflect.DeepEqual(env.Data.TakeOver.Entries, wantEntries) {
+		t.Fatalf("take_over.entries = %v, erwartet %v", env.Data.TakeOver.Entries, wantEntries)
 	}
 }
 
@@ -291,5 +307,86 @@ func TestKBSuggestCLIÄndertNichts(t *testing.T) {
 		if string(raw) != want {
 			t.Fatalf("%s wurde verändert", rel)
 		}
+	}
+}
+
+// kbCliSetKB setzt die `kb:`-Liste einer Aufgabe über das echte Task-Schema.
+func kbCliSetKB(t *testing.T, root, id string, kb []string) {
+	t.Helper()
+	tk, err := task.Find(filepath.Join(root, brand.Dir, "tasks"), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk.KB = kb
+	if err := tk.Save(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestKBSuggestCLIVorhandeneReferenzenSichtbar (Review-Befunde 1 und 3 auf
+// CLI-Ebene): Ein Glob, der lesbare und denied Dateien trifft, listet in
+// Human und JSON nur lesbare Pfade. Der Übernehmen-Block erhält vorhandene
+// Original-Einträge unverändert und ergänzt die neuen Pfade — ein einziger
+// `kb:`-Schlüssel.
+func TestKBSuggestCLIVorhandeneReferenzenSichtbar(t *testing.T) {
+	root := kbCliProject(t)
+
+	// Glob über alles: alle Dokumente referenziert, denied bleibt unsichtbar.
+	kbCliSetKB(t, root, "104", []string{"docs/**"})
+	c, _, env := kbCliJSON(t, root, "kb", "suggest", "104", "dev")
+	if c != 0 || !env.OK {
+		t.Fatalf("exit = %d, envelope = %+v", c, env)
+	}
+	if len(env.Data.Suggestions) != 0 {
+		t.Fatalf("alles referenziert, erwartet keine vorschläge: %+v", env.Data.Suggestions)
+	}
+	if len(env.Data.AlreadyReferenced) == 0 {
+		t.Fatal("already_referenced leer trotz kb: docs/**")
+	}
+	for _, p := range env.Data.AlreadyReferenced {
+		if strings.HasPrefix(p, "docs/intern/") {
+			t.Fatalf("json listet deny-ausgeschlossenen pfad: %s", p)
+		}
+	}
+	if env.Data.TakeOver != nil {
+		t.Fatalf("take_over ohne vorschläge: %+v", env.Data.TakeOver)
+	}
+	c, out, _ := run(t, root, "kb", "suggest", "104", "dev")
+	if c != 0 {
+		t.Fatalf("exit = %d", c)
+	}
+	if strings.Contains(out, "docs/intern") {
+		t.Fatalf("human-ausgabe listet deny-ausgeschlossenen pfad:\n%s", out)
+	}
+
+	// Glob nur über docs/adr/**: das Original bleibt im Block erhalten, die
+	// neuen Pfade kommen danach; genau ein `kb:`-Schlüssel.
+	kbCliSetKB(t, root, "104", []string{"docs/adr/**"})
+	c, _, env = kbCliJSON(t, root, "kb", "suggest", "104", "dev")
+	if c != 0 || !env.OK {
+		t.Fatalf("exit = %d, envelope = %+v", c, env)
+	}
+	if !reflect.DeepEqual(env.Data.AlreadyReferenced, []string{"docs/adr/0009-anbieterkosten.md"}) {
+		t.Fatalf("already_referenced = %v", env.Data.AlreadyReferenced)
+	}
+	if env.Data.TakeOver == nil || !env.Data.TakeOver.Replace {
+		t.Fatalf("take_over = %+v, erwartet replace=true", env.Data.TakeOver)
+	}
+	wantEntries := []string{"docs/adr/**", "docs/glossary/refresh-token.md"}
+	if !reflect.DeepEqual(env.Data.TakeOver.Entries, wantEntries) {
+		t.Fatalf("take_over.entries = %v, erwartet %v", env.Data.TakeOver.Entries, wantEntries)
+	}
+	c, out, _ = run(t, root, "kb", "suggest", "104", "dev")
+	if c != 0 {
+		t.Fatalf("exit = %d", c)
+	}
+	if !strings.Contains(out, "ersetzt den vorhandenen `kb:`-schlüssel") {
+		t.Fatalf("ausgabe ohne ersetzt-hinweis:\n%s", out)
+	}
+	if strings.Count(out, "\nkb:\n") != 1 {
+		t.Fatalf("doppelter kb:-schlüssel:\n%s", out)
+	}
+	if !strings.Contains(out, "  - \"docs/adr/**\"\n  - docs/glossary/refresh-token.md\n") {
+		t.Fatalf("block erhält original nicht unverändert:\n%s", out)
 	}
 }
