@@ -52,9 +52,9 @@ Serializer über der Blockliste bestehen.
 - **Messages:** `context` fehlt, `messages` enthält die strukturierte Liste und
   `context_format` ist `"messages"`. `context_file` zeigt auf `messages.json`.
 
-Ein leeres `context_format` bedeutet ebenfalls Markdown. Die Engine und
-`runner.Run` weisen eine Anfrage mit beiden Repräsentationen oder mit unbekanntem
-Format ab. So kann ein Adapter nicht versehentlich Markdown und Messages als
+Ein leeres `context_format` bedeutet ebenfalls Markdown. Die Engine,
+`runner.Run` und das JSON-Marshaling weisen eine Anfrage mit beiden
+Repräsentationen oder mit unbekanntem Format ab. So kann ein Adapter nicht versehentlich Markdown und Messages als
 zwei Kontextkopien an ein Modell weiterreichen. Die Datei und das strukturierte
 Feld sind zwei Zugänge zur **derselben** Messages-Serialisierung, nicht zwei
 verschiedene Kontexte.
@@ -72,8 +72,9 @@ abweichende Rollen- oder Layerlogik.
 
 `next` liefert im Messages-Modus `messages` statt `context` und kennzeichnet das
 Format additiv mit `context_format`. Die Human-Ausgabe zeigt dieselbe Liste als
-deterministisches JSON. Im Standardmodus bleiben Feldinhalt und Human-Ausgabe
-unverändert. `run` und `judge` übergeben die gewählte Form an `ExecuteRun`;
+deterministisches JSON. Das `context`-Feld wird formatabhängig serialisiert:
+Markdown behält es auch bei leerem Text, Messages lässt es weg. Im Standardmodus
+bleiben Feldinhalt und Human-Ausgabe unverändert. `run` und `judge` übergeben die gewählte Form an `ExecuteRun`;
 der Richterlauf unterscheidet sich weiterhin nur in seinen bisherigen
 Judge-Feldern.
 
@@ -86,13 +87,28 @@ Bytes der ausgewählten Datei; `run_started.context_format` wird bei einer
 expliziten Formatangabe mit protokolliert. Fehlt das Attribut, ist der Lauf
 ein Markdown-Lauf — so bleiben alte Logs lesbar.
 
-`run show` wählt anhand des protokollierten Formats die richtige Datei, prüft
-den Hash wie bisher und liefert bei Messages zusätzlich die geparste
-`messages`-Liste. `context` bleibt der Rohtext des festgehaltenen Artefakts für
-die bestehende Anzeige; er ist keine zweite Runner-Eingabe. Fehlt die Datei,
-ist sie verändert oder ist das Messages-JSON unlesbar, zeigt der bekannte
-`context_state` das an. Die Task-History selbst bleibt eine Projektion des
-Event-Logs und benötigt keinen zweiten Kontextpfad.
+`run show` wählt anhand des protokollierten Formats die richtige Datei und
+prüft den Hash wie bisher. Die geparste `messages`-Liste wird nur bei
+erfolgreichem Hash und lesbarem, nicht leerem JSON veröffentlicht. `context`
+bleibt der Rohtext des festgehaltenen Artefakts für die bestehende Anzeige;
+bei einem Hash-Mismatch ist er nur Diagnose und keine verifizierte Liste. Er
+ist keine zweite Runner-Eingabe. Fehlt die Datei, ist sie verändert oder ist
+das Messages-JSON unlesbar, zeigt der bekannte `context_state` das an. Die
+Task-History selbst bleibt eine Projektion des Event-Logs und benötigt keinen
+zweiten Kontextpfad.
+
+Lauf-Kennungen sind eindeutig. Vor der Reservierung prüft die Engine das
+Event-Log auf ein vorhandenes `run_started` mit dieser Kennung; ein gelöschtes
+Verzeichnis gibt sie daher nicht wieder frei. Danach reserviert sie das
+Verzeichnis vor der Isolation mit einem atomaren `Mkdir`, das parallele neue
+Läufe auseinanderhält. Jede Wiederverwendung wird abgelehnt,
+bevor ein zweiter Worktree, ein zweites Artefakt oder `run_started` entsteht.
+Das gilt auch bei leerem Kontext, nach dem Löschen von Artefakten, bei
+gleichem Format und bei parallelen Starts. Eine frische Reservierung wird bei
+einem Fehler vor `run_started` wieder entfernt; nach erfolgreichem `run_started`
+bleibt das Verzeichnis auch bei einem fehlgeschlagenen Runner erhalten. So
+können weder `prompt.md` und `messages.json` nebeneinander stehen noch zwei
+Läufe in der History zu einer Kennung verschmelzen.
 
 ### 5. Pi bleibt in diesem Schritt ein Markdown-Adapter
 

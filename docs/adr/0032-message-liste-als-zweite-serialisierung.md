@@ -85,10 +85,12 @@ Blocks/Markdown sind getrennt getestet.
 
 ## Was bewusst nicht Teil ist
 
-- **Keine Runner-/Provider-Integration.** Der Pi-Runner erwartet weiterhin
-  einen String; `next`, `run` und `judge` reichen unverändert das Markdown
-  weiter. Die Message-Liste ist bisher eine Ausgabeperspektive von
-  `gewerk context`, kein Ausführungsweg.
+- **Keine provider-spezifische Runner-Integration.** Die strukturierte
+  Bereitstellung in `next` und Übergabe in `run` und `judge` ist seit
+  [ADR 0033](0033-runner-integration-der-message-liste.md) als Opt-in
+  `context_format=messages` umgesetzt. Der ausgelieferte Pi-Adapter
+  bleibt bewusst beim Markdown-Pfad und lehnt Messages ausdrücklich ab, bis
+  eine strukturerhaltende Pi-Injektion nachgewiesen ist.
 - **Keine provider-spezifischen Umbauten.** `cache_control`-Markierungen,
   Anthropic-Beta-Header oder sonstige API-Anpassungen sind ausdrücklich
   nicht Teil dieses Features. Sie wären ein eigenes ADR, sobald ein Runner
@@ -101,6 +103,7 @@ Blocks/Markdown sind getrennt getestet.
 - Der Wechsel des Formats kostet am Aufruf ein Flag, am Renderer eine neue
   Funktion und neue Golden-Files — aber keine Änderung an `Blocks` und
   keine an den bestehenden Serialisierungen.
-- Wer die Message-Liste im Lauf nutzen will, braucht zuerst eine
-  Runner-Integration; bis dahin bleibt Markdown der Ausführungsweg und die
-  Liste ein prüfbares Abbild derselben Blockliste.
+- Markdown bleibt der Standard-Ausführungspfad. Wer die Message-Liste im Lauf
+  nutzen will, wählt seit ADR 0033 am Runner `context_format=messages`; die
+  Liste ist dann nicht mehr nur eine Ausgabeperspektive, sondern ein geprüfter
+  Transport über denselben Bundle der Blockliste.

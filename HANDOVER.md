@@ -399,7 +399,7 @@ nicht-migrierbare Version das Ende des Projekts.
 ## 9. Offene Fragen
 
 Die zuvor hier geführten Fragen zu Judge-Budget, KB-Verweisen, Event-Log und
-Rendering sind mit ADR 0024 und ADR 0030–0032 entschieden und umgesetzt.
+Rendering sind mit ADR 0024 und ADR 0030–0033 entschieden und umgesetzt.
 Ihre bewussten Grenzen bleiben sichtbar:
 
 - `kb suggest` schlägt Verweise offline und lesend vor; das Ranking ist
@@ -409,9 +409,12 @@ Ihre bewussten Grenzen bleiben sichtbar:
   Board-Lesepfad, nicht der Speicher; Stats, Export und Historie lesen weiter
   jedes Rohereignis (ADR 0031).
 - `render.Messages` und `context --format messages` serialisieren dieselbe
-  Blockliste wie Markdown (ADR 0032). Markdown bleibt Standard und
-  Ausführungspfad; eine Runner-/Provider-Integration ist nicht Teil der
-  bisherigen Umsetzung.
+  Blockliste wie Markdown (ADR 0032). Seit ADR 0033 liefert `next` die Liste
+  auf Wunsch strukturiert zurück; `run` und `judge` übergeben sie über
+  `runners.<name>.context_format=messages` an einen Adapter. Markdown bleibt
+  der Standard. Der ausgelieferte Pi-Adapter bleibt vorerst Markdown-only und
+  lehnt Messages ausdrücklich ab, bis eine strukturerhaltende Injektion
+  nachgewiesen ist.
 
 Offen bleibt die in ADR 0013 zurückgestellte Frage, ab welchem konkreten
 Worktree-Kostenproblem ein Gate auf disjunkte Scopes gerechtfertigt ist.

@@ -473,8 +473,11 @@ Ein gerenderter Abschnitt. Die Blockliste ist die stabile Schnittstelle;
 Markdown und die Message-Liste sind zwei Serialisierungen davon
 ([ADR 0005](adr/0005-rendering-format.md),
 [ADR 0032](adr/0032-message-liste-als-zweite-serialisierung.md)).
-`context --format messages` gibt die zweite Form aus; Markdown bleibt
-Standard und Ausführungspfad, eine Runner-Integration ist nicht eingebaut.
+`context --format messages` gibt die zweite Form aus. Markdown bleibt Standard;
+`next` liefert die Liste seit [ADR 0033](adr/0033-runner-integration-der-message-liste.md)
+auf Wunsch strukturiert zurück, `run` und `judge` übergeben sie über
+`runners.<name>.context_format=messages` an einen Adapter. Der ausgelieferte
+Pi-Adapter bleibt vorerst Markdown-only.
 
 ### Wissensbasis (kb)
 Dokumente, die in den Kontext wandern. Auswahl in dieser Priorität (§4.7):
@@ -534,10 +537,15 @@ Ein Prozess, der einen Agenten startet. Dieselbe Bauform wie ein Gate, aus
 demselben Grund — das Framework soll nichts über Modelle wissen.
 
 ```
-stdin:  { run, task, role, state, context, allowed_next, artifacts, commands }
-stdout: { usage: [...], compactions: [...], errors: [...], note }
-exit:   0 = gelaufen, != 0 = der Runner ist kaputt
+stdin markdown: { run, task, role, state, context, context_file, allowed_next, ... }
+stdin messages: { run, task, role, state, context_format: "messages", messages, context_file, ... }
+stdout:         { usage: [...], compactions: [...], errors: [...], note }
+exit:           0 = gelaufen, != 0 = der Runner ist kaputt
 ```
+
+Die beiden stdin-Formen sind Alternativen, nicht zwei Kontextkopien: Markdown
+nutzt `context` und `prompt.md`, Messages nutzt `messages` und `messages.json`.
+`context_file` zeigt jeweils auf die ausgewählte Datei.
 
 Anders als bei einem cmd-Gate ist ein Exitcode ungleich null hier **kein
 Urteil**: ein Runner entscheidet nichts über die Aufgabe.
@@ -548,7 +556,9 @@ Es gehört dir; `init` legt es an und überschreibt es nie.
 
 Umgebung, die es vorfindet: `GEWERK_ROOT`, `GEWERK_WORKSPACE`, `GEWERK_RUN`,
 `GEWERK_TASK`, `GEWERK_ROLE`, `GEWERK_STATE`, `GEWERK_CONTEXT_FILE`,
-`GEWERK_ALLOWED_NEXT`, `GEWERK_ARTIFACT`, `GEWERK_ARTIFACT_SECTIONS`.
+`GEWERK_CONTEXT_FORMAT`, `GEWERK_ALLOWED_NEXT`, `GEWERK_ARTIFACT`,
+`GEWERK_ARTIFACT_SECTIONS`. `GEWERK_CONTEXT_FORMAT` ist leer oder `markdown`
+für den alten Pfad und `messages` für die strukturierte Form.
 
 In der Befehlszeile werden `${root}` und `${workspace}` eingesetzt.
 

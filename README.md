@@ -95,7 +95,28 @@ Die zusätzlichen Aufrufe ändern den Ausführungspfad nicht: `kb suggest`
 ist strikt lesend, `event compact` schreibt höchstens den abgeleiteten
 Snapshot und lässt die monatlichen JSONL-Dateien byte-identisch (nur
 Board-Lesepfad, keine Speicherersparnis), und `--format messages` verändert
-nur die `context`-Ausgabe — Läufe nutzen weiterhin Markdown.
+zunächst nur die `context`-Ausgabe.
+
+`next` kann denselben Kontext-Bundle strukturiert zurückgeben; `run` und
+`judge` können ihn strukturiert an einen Adapter übergeben (ADR 0033):
+
+```json
+"runners": {
+  "structured": {
+    "run": "sh .gewerk/runners/structured.sh",
+    "context_format": "messages"
+  }
+}
+```
+
+Ohne `context_format` bleibt alles beim bisherigen Markdown-Pfad mit
+`prompt.md`. Im Messages-Modus ist `messages` die einzige Kontextrepräsentation
+im Request; `context_format` und `context_file` bleiben als Metadaten erhalten.
+Dieselbe Liste liegt als `messages.json` im Laufverzeichnis; `run show` prüft
+dessen Hash und liefert die Liste nur bei intaktem Hash wieder strukturiert
+zurück. Jede Wiederverwendung einer Lauf-Kennung wird anhand des Event-Logs und
+einer atomaren Verzeichnisreservierung abgelehnt. Der ausgelieferte `pi.sh` ist weiterhin ein Markdown-Adapter und lehnt `messages`
+ausdrücklich ab, bis eine strukturerhaltende Pi-Injektion nachgewiesen ist.
 
 `config set` bedient `scopes`, `bundles`, `states`, `runners` und `routers` —
 fünf Abschnitte derselben Form, deshalb ein Kommando statt fünf fast gleicher.
@@ -1249,6 +1270,7 @@ internal/
   ui/                das Board; kennt keinen Kommandonamen
   scope/             Rechte: Schnittmenge und Sperrliste, getrennt
   render/            reine Funktion: Eingabe -> Blöcke -> Markdown und Messages (ADR 0032)
+  prompt/            anbieterneutrale Message-Typen und Runner-Formate (ADR 0033)
   assemble/          sammelt ein, was render braucht; hier lebt jede Unreinheit
   engine/            Zustandsmaschine
   migrate/           Schemaversionen: Schritte als Daten, Dokumente statt Strukturen
