@@ -10,6 +10,7 @@ import (
 	"github.com/bmatcuk/doublestar/v4"
 
 	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/prompt"
 	"github.com/meander-ai/gewerk/internal/scope"
 )
 
@@ -134,6 +135,10 @@ type Runner struct {
 	Run string `json:"run"`
 	// Timeout als Dauer, etwa "30m". Leer heißt: der Vorgabewert.
 	Timeout string `json:"timeout,omitempty"`
+	// ContextFormat wählt die Serialisierung, die dieser Adapter bekommt.
+	// Leer und "markdown" bedeuten den bisherigen Markdown-Pfad;
+	// "messages" schickt stattdessen die strukturierte Message-Liste (ADR 0033).
+	ContextFormat string `json:"context_format,omitempty"`
 }
 
 // MayRun sagt, ob eine Rolle ein Kommando aufrufen darf.
@@ -304,9 +309,9 @@ func (c *Config) siblingDeny(state, roleName string) scope.Deny {
 
 // runsDeny sperrt die Laufaufzeichnung für jeden Agenten.
 //
-// Transcript und prompt.md eines Laufs enthalten, was andere Rollen nicht
-// sehen dürfen: die Befunde der Nachbarperspektiven eines Fanouts und Pfade,
-// die deren `deny` sperrt. Wer sie lesen könnte, umginge beides. Wie
+// Transcript, prompt.md und messages.json eines Laufs enthalten, was andere
+// Rollen nicht sehen dürfen: die Befunde der Nachbarperspektiven eines
+// Fanouts und Pfade, die deren `deny` sperrt. Wer sie lesen könnte, umginge beides. Wie
 // siblingDeny ist das nicht verhandelbar — es gibt keinen Schalter, und
 // weitere Scopes öffnen es nicht. Die CLI (`gewerk usage --transcript`, die
 // Kontextdatei des Runners) liest sie ohne Erlaubnisfrage und bleibt davon
@@ -450,6 +455,10 @@ func (c *Config) validateRoles() error {
 			if _, err := time.ParseDuration(d); err != nil {
 				return fmt.Errorf("runner %q: `timeout` %q ist keine Dauer (etwa \"30m\"): %w", name, d, err)
 			}
+		}
+		if format := c.Runners[name].ContextFormat; !prompt.ValidFormat(format) {
+			return fmt.Errorf("runner %q: unbekanntes `context_format` %q (bekannt: %q, %q)",
+				name, format, prompt.FormatMarkdown, prompt.FormatMessages)
 		}
 	}
 	if len(c.Roles) > 0 {

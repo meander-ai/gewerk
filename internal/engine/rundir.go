@@ -8,9 +8,12 @@ import (
 )
 
 const (
-	// ContextFileName ist der Name, unter dem ein Lauf seinen gerenderten
-	// Kontext festhält.
+	// ContextFileName ist der Name, unter dem ein Markdown-Lauf seinen
+	// gerenderten Kontext festhält.
 	ContextFileName = "prompt.md"
+	// MessagesFileName ist der Name der deterministischen JSON-Datei eines
+	// Laufs mit context_format=messages (ADR 0033).
+	MessagesFileName = "messages.json"
 	// TranscriptFileName ist der Name des Verlaufs, den der Runner schreibt.
 	TranscriptFileName = "transcript.jsonl"
 )

@@ -1,12 +1,14 @@
 package registry
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/prompt"
 )
 
 func board(t *testing.T, evs ...event.Event) *projection.Board {
@@ -119,5 +121,35 @@ func TestStatesFor(t *testing.T) {
 	}
 	if got := c.StatesFor("niemand"); len(got) != 0 {
 		t.Fatalf("StatesFor(niemand) = %v", got)
+	}
+}
+
+func TestNextViewKontextfeldFolgtDemFormat(t *testing.T) {
+	for _, format := range []string{"", prompt.FormatMarkdown} {
+		raw, err := json.Marshal(NextView{ContextFormat: format})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &fields); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := fields["context"]; !ok {
+			t.Errorf("Markdown-Format %q verlor context: %s", format, raw)
+		}
+	}
+	raw, err := json.Marshal(NextView{
+		ContextFormat: prompt.FormatMessages,
+		Messages:      []prompt.Message{{Role: prompt.RoleUser, Content: "Aufgabe", Kind: prompt.KindAuftrag}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := fields["context"]; ok {
+		t.Fatalf("Messages enthalten zusätzlich context: %s", raw)
 	}
 }

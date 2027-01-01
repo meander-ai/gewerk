@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/prompt"
 	"github.com/meander-ai/gewerk/internal/runner"
 )
 
@@ -536,6 +537,321 @@ func TestLaufHaeltKontextFest(t *testing.T) {
 	}
 	if st.Attrs["run_dir"] != ".gewerk/runs/"+res.Run {
 		t.Fatalf("run_dir %v", st.Attrs["run_dir"])
+	}
+}
+
+func TestLaufMitExplizitemMarkdownFormat(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	res, err := p.ExecuteRun(runnerScript(t, reportScript), runner.Request{
+		Task: "1", Role: "dev", State: "doing", Context: "# Rolle: dev\n",
+		ContextFormat: prompt.FormatMarkdown,
+	}, Human())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, err := RunDir(p.Root, res.Run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, ContextFileName))
+	if err != nil || string(raw) != "# Rolle: dev\n" {
+		t.Fatalf("prompt.md = %q, %v", raw, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, MessagesFileName)); !os.IsNotExist(err) {
+		t.Fatalf("Markdown-Lauf schrieb messages.json: %v", err)
+	}
+	started := events(t, p, event.TypeRunStarted)[0]
+	if started.Attrs["context_format"] != prompt.FormatMarkdown {
+		t.Fatalf("context_format = %v", started.Attrs["context_format"])
+	}
+}
+
+func TestLaufKennungDarfKontextformatNichtWechseln(t *testing.T) {
+	for _, first := range []string{prompt.FormatMarkdown, prompt.FormatMessages} {
+		t.Run(first, func(t *testing.T) {
+			p := setup(t, "")
+			if _, err := p.Create("1", "Probe", Human()); err != nil {
+				t.Fatal(err)
+			}
+			req := runner.Request{Run: "a1", Task: "1", Role: "dev", State: "doing"}
+			selected, other := ContextFileName, MessagesFileName
+			if first == prompt.FormatMessages {
+				req.ContextFormat = prompt.FormatMessages
+				req.Messages = []prompt.Message{{Role: prompt.RoleUser, Content: "Aufgabe 1", Kind: prompt.KindAuftrag}}
+				selected, other = other, selected
+			} else {
+				req.ContextFormat = prompt.FormatMarkdown
+				req.Context = "# Rolle: dev\n"
+			}
+			if _, err := p.ExecuteRun(runnerScript(t, reportScript), req, Human()); err != nil {
+				t.Fatal(err)
+			}
+			dir, err := RunDir(p.Root, req.Run)
+			if err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.ReadFile(filepath.Join(dir, selected))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			second := req
+			if first == prompt.FormatMessages {
+				second.ContextFormat = prompt.FormatMarkdown
+				second.Context = "# Rolle: dev\n"
+				second.Messages = nil
+			} else {
+				second.ContextFormat = prompt.FormatMessages
+				second.Context = ""
+				second.Messages = []prompt.Message{{Role: prompt.RoleUser, Content: "Aufgabe 1", Kind: prompt.KindAuftrag}}
+			}
+			if _, err := p.ExecuteRun(runnerScript(t, reportScript), second, Human()); err == nil {
+				t.Fatal("Formatwechsel mit derselben Lauf-Kennung angenommen")
+			} else if got := code(t, err); got != CodeConfigInvalid {
+				t.Fatalf("Fehlercode = %s, erwartet %s", got, CodeConfigInvalid)
+			}
+			after, err := os.ReadFile(filepath.Join(dir, selected))
+			if err != nil || string(after) != string(before) {
+				t.Fatalf("altes Artefakt verändert: %q, %v", after, err)
+			}
+			if _, err := os.Stat(filepath.Join(dir, other)); !os.IsNotExist(err) {
+				t.Fatalf("zweites Kontextartefakt entstanden: %v", err)
+			}
+			if n := len(events(t, p, event.TypeRunStarted)); n != 1 {
+				t.Fatalf("%d run_started nach abgelehntem Wechsel", n)
+			}
+		})
+	}
+}
+
+func TestLaufKennungIstEindeutigOhneVorhandenesArtefakt(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		context        string
+		deleteArtifact bool
+		deleteDir      bool
+		secondFormat   string
+	}{
+		{name: "leerer Kontext und gleiches Format", context: "", secondFormat: prompt.FormatMarkdown},
+		{name: "gelöschtes Artefakt", context: "# Rolle: dev\n", deleteArtifact: true, secondFormat: prompt.FormatMessages},
+		{name: "gelöschtes Laufverzeichnis", context: "# Rolle: dev\n", deleteDir: true, secondFormat: prompt.FormatMessages},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := setup(t, "")
+			if _, err := p.Create("1", "Probe", Human()); err != nil {
+				t.Fatal(err)
+			}
+			req := runner.Request{Run: "b1", Task: "1", Role: "dev", State: "doing",
+				Context: tc.context, ContextFormat: prompt.FormatMarkdown}
+			if _, err := p.ExecuteRun(runnerScript(t, reportScript), req, Human()); err != nil {
+				t.Fatal(err)
+			}
+			dir, err := RunDir(p.Root, req.Run)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.deleteDir {
+				if err := os.RemoveAll(dir); err != nil {
+					t.Fatal(err)
+				}
+			} else if tc.deleteArtifact {
+				if err := os.Remove(filepath.Join(dir, ContextFileName)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			second := req
+			second.ContextFormat = tc.secondFormat
+			if tc.secondFormat == prompt.FormatMessages {
+				second.Context = ""
+				second.Messages = []prompt.Message{{Role: prompt.RoleUser, Content: "Aufgabe 1", Kind: prompt.KindAuftrag}}
+			}
+			if _, err := p.ExecuteRun(runnerScript(t, reportScript), second, Human()); err == nil {
+				t.Fatal("wiederverwendete Lauf-Kennung angenommen")
+			} else if got := code(t, err); got != CodeConfigInvalid {
+				t.Fatalf("Fehlercode = %s, erwartet %s", got, CodeConfigInvalid)
+			}
+			if tc.deleteDir {
+				if _, err := os.Stat(dir); !os.IsNotExist(err) {
+					t.Fatalf("Verzeichnis wurde trotz Log-Treffer neu angelegt: %v", err)
+				}
+			}
+			if n := len(events(t, p, event.TypeRunStarted)); n != 1 {
+				t.Fatalf("%d run_started nach Wiederverwendung", n)
+			}
+		})
+	}
+}
+
+func TestLaufKennungIstBeiParallelstartEindeutig(t *testing.T) {
+	p := setup(t, "")
+	if _, err := p.Create("1", "Probe", Human()); err != nil {
+		t.Fatal(err)
+	}
+	spec := runnerScript(t, reportScript)
+	req := runner.Request{Run: "c1", Task: "1", Role: "dev", State: "doing", Context: "# Rolle: dev\n"}
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() {
+			<-start
+			_, err := p.ExecuteRun(spec, req, Human())
+			results <- err
+		}()
+	}
+	close(start)
+	var succeeded, rejected int
+	for i := 0; i < 2; i++ {
+		err := <-results
+		switch {
+		case err == nil:
+			succeeded++
+		case code(t, err) == CodeConfigInvalid:
+			rejected++
+		default:
+			t.Fatalf("unerwarteter Fehler: %v", err)
+		}
+	}
+	if succeeded != 1 || rejected != 1 {
+		t.Fatalf("Erfolge %d, Ablehnungen %d", succeeded, rejected)
+	}
+	if n := len(events(t, p, event.TypeRunStarted)); n != 1 {
+		t.Fatalf("%d run_started nach parallelem Start", n)
+	}
+}
+
+func TestLaufReservierungWirdVorRunStartedAufgeräumt(t *testing.T) {
+	p := setup(t, "")
+	pricingPath := p.Dir("pricing.json")
+	validPricing, err := os.ReadFile(pricingPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(pricingPath, []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	req := runner.Request{Run: "e1", Task: "1", Role: "dev", State: "doing", Context: "# Rolle: dev\n"}
+	if _, err := p.ExecuteRun(runnerScript(t, reportScript), req, Human()); err == nil {
+		t.Fatal("kaputte Preistabelle wurde akzeptiert")
+	}
+	dir, err := RunDir(p.Root, req.Run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("Reservierung nach Vorabfehler noch vorhanden: %v", err)
+	}
+	if n := len(events(t, p, event.TypeRunStarted)); n != 0 {
+		t.Fatalf("%d run_started vor dem Fehler", n)
+	}
+
+	// Dieselbe Kennung ist nach dem Cleanup wieder frei; ein begonnener Lauf
+	// hätte sie dagegen behalten müssen.
+	if err := os.WriteFile(pricingPath, validPricing, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.ExecuteRun(runnerScript(t, reportScript), req, Human()); err != nil {
+		t.Fatalf("Wiederholung nach Cleanup: %v", err)
+	}
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatalf("Verzeichnis des begonnenen Laufs fehlt: %v", err)
+	}
+}
+
+func isolatedDuplicateProject(t *testing.T) (*Project, runner.Spec) {
+	t.Helper()
+	p := setup(t, isoCfg)
+	if err := os.MkdirAll(p.Dir("runners"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := `printf '%s' '{"note":"ok"}'`
+	if err := os.WriteFile(p.Dir("runners", "probe.sh"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitProject(t, p)
+	for _, id := range []string{"1", "2"} {
+		if _, err := p.Create(id, "Isoliert "+id, Human()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return p, runner.Spec{Name: "probe", Command: "sh ${root}/.gewerk/runners/probe.sh", Timeout: time.Minute}
+}
+
+func TestDoppelteKennungVorIsolationAbgelehnt(t *testing.T) {
+	p, spec := isolatedDuplicateProject(t)
+	first := runner.Request{Run: "d1", Task: "1", Role: "dev", State: "a", Context: "# Rolle: dev\n"}
+	if _, err := p.ExecuteRun(spec, first, Human()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(p.Root, ".worktrees", "1")); err != nil {
+		t.Fatalf("erster Worktree fehlt: %v", err)
+	}
+	second := first
+	second.Task = "2"
+	if _, err := p.ExecuteRun(spec, second, Human()); err == nil {
+		t.Fatal("doppelte Kennung wurde isoliert akzeptiert")
+	} else if got := code(t, err); got != CodeConfigInvalid {
+		t.Fatalf("Fehlercode = %s, erwartet %s", got, CodeConfigInvalid)
+	}
+	if _, err := os.Stat(filepath.Join(p.Root, ".worktrees", "2")); !os.IsNotExist(err) {
+		t.Fatalf("zweiter Worktree trotz früher Ablehnung: %v", err)
+	}
+	cmd := exec.Command("git", "show-ref", "--verify", "--quiet", "refs/heads/task/2")
+	cmd.Dir = p.Root
+	if err := cmd.Run(); err == nil {
+		t.Fatal("zweiter Branch trotz früher Ablehnung angelegt")
+	}
+	if n := len(events(t, p, event.TypeRunStarted)); n != 1 {
+		t.Fatalf("%d run_started nach isoliertem Duplikat", n)
+	}
+}
+
+func TestDoppelteKennungVorParallelerIsolationAbgelehnt(t *testing.T) {
+	p, spec := isolatedDuplicateProject(t)
+	requests := []runner.Request{
+		{Run: "f1", Task: "1", Role: "dev", State: "a", Context: "# Rolle: dev\n"},
+		{Run: "f1", Task: "2", Role: "dev", State: "a", Context: "# Rolle: dev\n"},
+	}
+	start := make(chan struct{})
+	results := make(chan error, len(requests))
+	for _, req := range requests {
+		go func() {
+			<-start
+			_, err := p.ExecuteRun(spec, req, Human())
+			results <- err
+		}()
+	}
+	close(start)
+	var succeeded, rejected int
+	for range requests {
+		err := <-results
+		switch {
+		case err == nil:
+			succeeded++
+		case code(t, err) == CodeConfigInvalid:
+			rejected++
+		default:
+			t.Fatalf("unerwarteter Fehler: %v", err)
+		}
+	}
+	if succeeded != 1 || rejected != 1 {
+		t.Fatalf("Erfolge %d, Ablehnungen %d", succeeded, rejected)
+	}
+	var worktrees int
+	for _, id := range []string{"1", "2"} {
+		if _, err := os.Stat(filepath.Join(p.Root, ".worktrees", id)); err == nil {
+			worktrees++
+		} else if !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+	}
+	if worktrees != 1 {
+		t.Fatalf("%d Worktrees nach parallelem Duplikat", worktrees)
+	}
+	if n := len(events(t, p, event.TypeRunStarted)); n != 1 {
+		t.Fatalf("%d run_started nach paralleler Isolation", n)
 	}
 }
 

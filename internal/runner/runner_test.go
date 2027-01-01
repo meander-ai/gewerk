@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/meander-ai/gewerk/internal/prompt"
 )
 
 // script legt ein Runner-Skript an und liefert die Spec dazu.
@@ -75,6 +77,87 @@ echo '{}'`)
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("stdin ohne %s", want)
 		}
+	}
+}
+
+func TestMarkdownAnfrageBleibtOhneMessageFelder(t *testing.T) {
+	spec, dir := script(t, `set -eu
+test -z "$GEWERK_CONTEXT_FORMAT"
+cat > eingabe.json
+echo '{}'`)
+	if _, err := Run(spec, req(dir)); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "eingabe.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := fields["context"]; !ok {
+		t.Fatalf("Markdown-context fehlt: %s", raw)
+	}
+	for _, name := range []string{"context_format", "messages"} {
+		if _, ok := fields[name]; ok {
+			t.Errorf("Standardrequest enthält neu %q: %s", name, raw)
+		}
+	}
+	leer := req(dir)
+	leer.Context = ""
+	leerRaw, err := json.Marshal(leer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(leerRaw), `"context":""`) {
+		t.Fatalf("leerer Markdown-Kontext verlor sein altes Feld: %s", leerRaw)
+	}
+}
+
+func TestKontextformenWerdenAbgelehnt(t *testing.T) {
+	messages := []prompt.Message{{Role: prompt.RoleUser, Content: "Aufgabe 104", Kind: prompt.KindAuftrag}}
+	basis := req(t.TempDir())
+	doppelt := basis
+	doppelt.ContextFormat = prompt.FormatMessages
+	doppelt.Messages = messages
+	leer := basis
+	leer.ContextFormat = prompt.FormatMessages
+	leer.Context = ""
+	markdownMitMessages := basis
+	markdownMitMessages.Messages = messages
+	unbekannt := basis
+	unbekannt.ContextFormat = "yaml"
+	for _, tc := range []struct {
+		name string
+		req  Request
+	}{
+		{"markdown und messages", doppelt},
+		{"messages ohne liste", leer},
+		{"messages im markdown-pfad", markdownMitMessages},
+		{"unbekanntes format", unbekannt},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.req.Validate(); err == nil {
+				t.Fatal("ungültige Kontextform angenommen")
+			}
+			if _, err := json.Marshal(tc.req); err == nil {
+				t.Fatal("ungültige Kontextform wurde serialisiert")
+			}
+		})
+	}
+}
+
+func TestRunStartetNichtBeiUngültigerKontextform(t *testing.T) {
+	spec, dir := script(t, "touch gestartet\necho '{}'")
+	anfrage := req(dir)
+	anfrage.ContextFormat = prompt.FormatMessages
+	anfrage.Messages = []prompt.Message{{Role: prompt.RoleUser, Content: "Aufgabe", Kind: prompt.KindAuftrag}}
+	if _, err := Run(spec, anfrage); err == nil {
+		t.Fatal("doppelte Kontextform angenommen")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "gestartet")); !os.IsNotExist(err) {
+		t.Fatalf("Runner wurde trotz ungültiger Anfrage gestartet: %v", err)
 	}
 }
 

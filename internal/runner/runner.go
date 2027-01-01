@@ -6,8 +6,9 @@
 // das ("Runner-Adapter halten: Claude Code und andere müssen später ohne
 // Kernumbau anschließbar sein").
 //
-//	stdin:  { run, task, role, state, context, allowed_next, artifact, run_dir, transcript, … }
-//	stdout: { usage: [...], compactions: [...], note }
+//	stdin markdown: { run, task, role, state, context, context_file, … }
+//	stdin messages: { run, task, role, state, context_format: "messages", messages, context_file, … }
+//	stdout:         { usage: [...], compactions: [...], note }
 //	exit:   0 = gelaufen, != 0 = der Runner ist kaputt
 //
 // Anders als bei `cmd`-Gates ist ein Exitcode ungleich null hier *kein*
@@ -25,6 +26,7 @@ import (
 
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/proc"
+	"github.com/meander-ai/gewerk/internal/prompt"
 	"github.com/meander-ai/gewerk/internal/usage"
 )
 
@@ -66,11 +68,18 @@ type Request struct {
 	// mehr haltbar. Siehe ADR 0013.
 	Root string `json:"root"`
 
-	// Context ist der gerenderte Kontext (§4.7).
+	// Context ist der gerenderte Markdown-Kontext (§4.7). Im Messages-Modus
+	// bleibt er leer; die beiden Repräsentationen werden nie gemeinsam gesendet.
 	Context string `json:"context"`
-	// ContextFile ist derselbe Text als Datei, für Runner, die einen Pfad
-	// erwarten statt eines Stroms.
+	// ContextFile ist die ausgewählte Serialisierung als Datei, für Runner,
+	// die einen Pfad erwarten statt eines Stroms: prompt.md oder messages.json.
 	ContextFile string `json:"context_file,omitempty"`
+	// ContextFormat ist leer oder "markdown" für den bisherigen Pfad und
+	// "messages" für die strukturierte Liste (ADR 0033).
+	ContextFormat string `json:"context_format,omitempty"`
+	// Messages ist die strukturierte Kontextliste. Sie ist nur im
+	// Messages-Modus gefüllt; Markdown und Messages schließen sich aus.
+	Messages []prompt.Message `json:"messages,omitempty"`
 
 	// RunDir ist das Verzeichnis des Laufs, Transcript der Pfad, unter dem
 	// der Runner seinen Verlauf ablegen soll (ADR 0025).
@@ -103,6 +112,18 @@ type Request struct {
 	Reject string `json:"reject,omitempty"`
 }
 
+// MarshalJSON hält den alten Markdown-Vertrag auch für einen leeren Kontext
+// bytegleich und validiert die Kontextform bereits beim Serialisieren. Die
+// Alias-Struktur vermeidet eine zweite Feldliste, die beim Erweitern des
+// Requests auseinanderlaufen könnte.
+func (r Request) MarshalJSON() ([]byte, error) {
+	if err := r.Validate(); err != nil {
+		return nil, err
+	}
+	type requestJSON Request
+	return prompt.MarshalContext(requestJSON(r), r.ContextFormat)
+}
+
 // KindJudge kennzeichnet den Lauf eines Richters.
 const KindJudge = "judge"
 
@@ -120,12 +141,38 @@ type Spec struct {
 	Timeout time.Duration
 }
 
+// Validate prüft die Kontextform einer Runner-Anfrage, bevor ein Prozess
+// startet oder ein Laufartefakt geschrieben wird. Genau eine Repräsentation
+// darf vorhanden sein; ein leeres Format bleibt der Markdown-Standard.
+func (r Request) Validate() error {
+	if !prompt.ValidFormat(r.ContextFormat) {
+		return fmt.Errorf("unbekanntes context_format %q (bekannt: %q, %q)",
+			r.ContextFormat, prompt.FormatMarkdown, prompt.FormatMessages)
+	}
+	if r.ContextFormat == prompt.FormatMessages {
+		if r.Context != "" {
+			return fmt.Errorf("context_format %q und markdown-context schließen sich aus", prompt.FormatMessages)
+		}
+		if len(r.Messages) == 0 {
+			return fmt.Errorf("context_format %q braucht eine nicht leere message-liste", prompt.FormatMessages)
+		}
+		return nil
+	}
+	if len(r.Messages) != 0 {
+		return fmt.Errorf("messages sind nur mit context_format %q erlaubt", prompt.FormatMessages)
+	}
+	return nil
+}
+
 // Run führt den Runner aus.
 //
 // Der Fehler bedeutet immer: der Runner selbst hat versagt (nicht startbar,
 // Zeitüberschreitung, Exitcode ungleich null, unlesbare Ausgabe). Was die
 // Aufgabe angeht, entscheidet nicht der Runner, sondern das Gate am Übergang.
 func Run(s Spec, req Request) (*Result, error) {
+	if err := req.Validate(); err != nil {
+		return nil, fmt.Errorf("runner %q: ungültige Anfrage: %w", s.Name, err)
+	}
 	timeout := s.Timeout
 	if timeout <= 0 {
 		timeout = DefaultTimeout
@@ -148,6 +195,7 @@ func Run(s Spec, req Request) (*Result, error) {
 			"GEWERK_ROLE":              req.Role,
 			"GEWERK_STATE":             req.State,
 			"GEWERK_CONTEXT_FILE":      req.ContextFile,
+			"GEWERK_CONTEXT_FORMAT":    req.ContextFormat,
 			"GEWERK_RUN_DIR":           req.RunDir,
 			"GEWERK_TRANSCRIPT":        req.Transcript,
 			"GEWERK_MODEL":             req.Model,

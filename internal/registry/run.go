@@ -46,6 +46,10 @@ func runOne(c *Ctx, id, roleName, sprintName string) (*engine.RunResult, error) 
 	if err != nil {
 		return nil, err
 	}
+	markdown, messages, err := contextRepresentation(b, spec.ContextFormat)
+	if err != nil {
+		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error()}
+	}
 	allowed := cfg.AllowedNext(b.State)
 	mc, err := cfg.ModelFor(roleName, b.State, b.Task.Model)
 	if err != nil {
@@ -53,17 +57,18 @@ func runOne(c *Ctx, id, roleName, sprintName string) (*engine.RunResult, error) 
 			Hint: "`model` an Gewerk, Spalte, Rolle oder Aufgabe eindeutig setzen (ADR 0026)"}
 	}
 
+	req := runner.Request{
+		Task: id, Title: b.Task.Title, Role: roleName, State: b.State,
+		Context: markdown, ContextFormat: spec.ContextFormat, Messages: messages,
+		AllowedNext: allowed,
+		Artifacts:   requiredArtifacts(c, id, b.State, roleName, allowed),
+		Commands:    role.Commands,
+		Model:       mc.Model,
+		Sprint:      sprintName,
+	}
 	return c.Project.ExecuteRun(
 		runner.Spec{Name: name, Command: spec.Run, Timeout: timeout},
-		runner.Request{
-			Task: id, Title: b.Task.Title, Role: roleName, State: b.State,
-			Context:     b.Markdown,
-			AllowedNext: allowed,
-			Artifacts:   requiredArtifacts(c, id, b.State, roleName, allowed),
-			Commands:    role.Commands,
-			Model:       mc.Model,
-			Sprint:      sprintName,
-		},
+		req,
 		c.Actor,
 	)
 }

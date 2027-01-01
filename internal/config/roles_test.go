@@ -220,12 +220,28 @@ func TestRunnerAufloesung(t *testing.T) {
 	}
 }
 
+func TestRunnerKontextformatIstOptional(t *testing.T) {
+	standard := load(t, m3)
+	if got := standard.Runners["probe"].ContextFormat; got != "" {
+		t.Fatalf("Standardformat = %q", got)
+	}
+	for _, format := range []string{"", "markdown", "messages"} {
+		c := load(t, strings.Replace(m3, `"timeout":"5m"`,
+			`"timeout":"5m","context_format":"`+format+`"`, 1))
+		if got := c.Runners["probe"].ContextFormat; got != format {
+			t.Fatalf("ContextFormat = %q, erwartet %q", got, format)
+		}
+	}
+}
+
 func TestM3ConfigWirdGeprueft(t *testing.T) {
 	cases := map[string]struct{ cfg, want string }{
 		"runner ohne run": {
 			`"runners":{"r":{}}`, "`run` fehlt"},
 		"runner mit unsinniger dauer": {
 			`"runners":{"r":{"run":"x","timeout":"bald"}}`, "keine Dauer"},
+		"runner mit unbekanntem kontextformat": {
+			`"runners":{"r":{"run":"x","context_format":"yaml"}}`, "unbekanntes `context_format`"},
 		"rolle zeigt auf fehlenden runner": {
 			`"roles":{"r":{"runner":"weg"}}`, "Runner \"weg\" ist nicht definiert"},
 	}
