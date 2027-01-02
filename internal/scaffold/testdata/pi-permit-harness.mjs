@@ -3,8 +3,16 @@
 //
 // Aufruf: node pi-permit-harness.mjs <erweiterung.ts> <projektwurzel>
 // Gibt je Fall eine Zeile aus und endet mit 1, wenn einer nicht stimmt.
+//
+// Die Fälle zur Eingabe-Mutation (Sandbox pro Werkzeugaufruf, ADR 0026
+// Option B) prüfen die Mutation am String — bwrap wird hier nie
+// gestartet. Ein Stub namens `bwrap` genügt der Existenzprüfung der
+// Erweiterung; die echten Ausführungsproben sind Ebene 2 der
+// Sandbox-Evaluierung und brauchen eine gesonderte Freigabe.
 
 import { execFile } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -31,6 +39,14 @@ const pi = {
 	},
 };
 mod.default(pi);
+
+// Der Stub steht vor allen Fällen, damit auch die Bestandsfälle auf
+// Rechnern ohne bwrap laufen: die Erweiterung findet ein ausführbares
+// `bwrap`, das hier niemand startet.
+const stubDir = await mkdtemp(join(tmpdir(), "pi-permit-harness-"));
+const stubBwrap = join(stubDir, "bwrap");
+await writeFile(stubBwrap, "#!/bin/sh\nexit 99\n", { mode: 0o755 });
+process.env.GEWERK_BWRAP_BIN = stubBwrap;
 
 const faelle = [
 	["edit relativ im Scope", "edit", { path: "src/web/x.ts" }, true],
@@ -70,4 +86,181 @@ process.env.GEWERK_BIN = join(root, "gibt-es-nicht");
 await fall("gewerk fehlt", "edit", { path: "src/web/x.ts" }, false, "nicht aufrufbar");
 process.env.GEWERK_BIN = bin;
 
+/* --- Eingabe-Mutation: die Sandbox pro Werkzeugaufruf --- */
+
+// Ein Mutationsfall prüft zusätzlich zum Block-Urteil den Eingang
+// selbst: `pruefe` bekommt (ergebnis, input, inputVorher) und antwortet
+// true oder eine Fehlerbeschreibung.
+async function mutationsfall(name, tool, input, pruefe) {
+	const vorher = JSON.stringify(input);
+	const r = await handler({ toolName: tool, input }, { cwd: root, signal: undefined });
+	const befund = pruefe(r, input, vorher);
+	const ok = befund === true;
+	console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : " — " + befund}`);
+	if (!ok) fehler++;
+}
+
+function unveraendert(input, vorher) {
+	return JSON.stringify(input) === vorher ? true : "Eingabe wurde verändert";
+}
+
+// (1) Ein erlaubtes bash-Kommando wird nachweisbar umhüllt: bwrap-
+// Aufruf mit den Namespace-Schaltern, Workspace-Bind und dem Original
+// als gequotetes letztes Argument.
+await mutationsfall("bash erlaubt wird in bwrap umhüllt", "bash", { command: "go test ./..." }, (r, input) => {
+	if (r !== undefined) return `blockiert: ${r.reason.split("\n")[0]}`;
+	const c = input.command;
+	if (c === "go test ./...") return "Kommando unverändert";
+	for (const teil of [
+		"bwrap", "--unshare-pid", "--unshare-net", "--unshare-ipc", "--unshare-uts",
+		"--die-with-parent", "--proc", "--dev", "--tmpfs", "--bind", "--chdir",
+	]) {
+		if (!c.includes(teil)) return `Mutation ohne ${teil}`;
+	}
+	if (!c.startsWith("exec ")) return "Mutation ohne exec";
+	if (!c.endsWith("-- /bin/bash -c 'go test ./...'")) {
+		return `Original nicht als letztes Argument: …${c.slice(-60)}`;
+	}
+	return true;
+});
+
+// (2) Nicht-Shell-Werkzeuge bleiben unverändert — erlaubt wie verweigert.
+await mutationsfall("edit bleibt unmutiert", "edit", { path: "src/web/x.ts" }, (r, input, vorher) => {
+	if (r !== undefined) return `blockiert: ${r.reason.split("\n")[0]}`;
+	return unveraendert(input, vorher);
+});
+await mutationsfall("grep bleibt unmutiert", "grep", { pattern: "x", path: "src/web" }, (r, input, vorher) => {
+	if (r !== undefined) return `blockiert: ${r.reason.split("\n")[0]}`;
+	return unveraendert(input, vorher);
+});
+await mutationsfall("read gesperrt bleibt unmutiert", "read", { path: ".env.local" }, (r, input, vorher) => {
+	if (r === undefined || r.block !== true) return "nicht blockiert";
+	return unveraendert(input, vorher);
+});
+
+// (3) Permit-Verweigerungen blockieren weiterhin und werden von der
+// Mutation nicht umgangen — der Eingang bleibt unangetastet.
+await mutationsfall("bash mit Pipe blockt weiter, unmutiert", "bash", { command: "go test ./... | tee log" }, (r, input) => {
+	if (r === undefined || r.block !== true) return "nicht blockiert";
+	if (!String(r.reason).includes("TOOL_DENIED")) return `falscher Grund: ${r.reason.split("\n")[0]}`;
+	return input.command === "go test ./... | tee log" ? true : "Kommando wurde trotz Verweigerung mutiert";
+});
+await mutationsfall("powershell mit Pipe blockt weiter, unmutiert", "powershell", { command: "go test ./... | tee log" }, (r, input) => {
+	if (r === undefined || r.block !== true) return "nicht blockiert";
+	return input.command === "go test ./... | tee log" ? true : "Kommando wurde trotz Verweigerung mutiert";
+});
+
+// Ein erlaubter powershell-Aufruf wird ebenfalls umhüllt — in der
+// PowerShell-Form (jedes Token gequotet, pwsh statt /bin/bash).
+await mutationsfall("powershell erlaubt wird in bwrap umhüllt", "powershell", { command: "go test ./..." }, (r, input) => {
+	if (r !== undefined) return `blockiert: ${r.reason.split("\n")[0]}`;
+	const c = input.command;
+	if (c === "go test ./...") return "Kommando unverändert";
+	if (!c.includes("'pwsh'")) return "Mutation ohne pwsh";
+	if (!c.includes("'--unshare-net'")) return "Mutation ohne Namespace-Schalter";
+	if (!c.endsWith("'-Command' 'go test ./...'")) {
+		return `Original nicht als letztes Argument: …${c.slice(-60)}`;
+	}
+	return true;
+});
+
+// (4) Verbogene Werkzeuge bleiben fail-closed — auch für Shell-Aufrufe,
+// und die Mutation läuft nicht an.
+{
+	const gespeichert = process.env.GEWERK_BIN;
+	process.env.GEWERK_BIN = join(root, "gibt-es-nicht");
+	await mutationsfall("gewerk fehlt: bash blockt fail-closed, unmutiert", "bash", { command: "go test ./..." }, (r, input) => {
+		if (r === undefined || r.block !== true) return "nicht blockiert";
+		if (!String(r.reason).includes("nicht aufrufbar")) return `falscher Grund: ${r.reason.split("\n")[0]}`;
+		return input.command === "go test ./..." ? true : "Kommando wurde mutiert";
+	});
+	if (gespeichert === undefined) delete process.env.GEWERK_BIN;
+	else process.env.GEWERK_BIN = gespeichert;
+}
+{
+	const gespeichert = process.env.GEWERK_BWRAP_BIN;
+	process.env.GEWERK_BWRAP_BIN = join(stubDir, "gibt-es-nicht");
+	await mutationsfall("bwrap fehlt: bash blockt fail-closed, unmutiert", "bash", { command: "go test ./..." }, (r, input) => {
+		if (r === undefined || r.block !== true) return "nicht blockiert";
+		if (!String(r.reason).includes("bwrap nicht gefunden")) return `falscher Grund: ${r.reason.split("\n")[0]}`;
+		return input.command === "go test ./..." ? true : "Kommando wurde mutiert";
+	});
+	process.env.GEWERK_BWRAP_BIN = gespeichert;
+}
+
+// Der Kill-Schalter: GEWERK_BWRAP=0 schaltet nur die Umhüllung ab,
+// Permit bleibt wirksam.
+{
+	process.env.GEWERK_BWRAP = "0";
+	await mutationsfall("GEWERK_BWRAP=0: bash erlaubt, unmutiert", "bash", { command: "go test ./..." }, (r, input) => {
+		if (r !== undefined) return `blockiert: ${r.reason.split("\n")[0]}`;
+		return input.command === "go test ./..." ? true : "trotz Kill-Schalter mutiert";
+	});
+	await mutationsfall("GEWERK_BWRAP=0: bash mit Pipe blockt weiter", "bash", { command: "go test ./... | tee log" }, (r) => {
+		return r !== undefined && r.block === true ? true : "nicht blockiert";
+	});
+	delete process.env.GEWERK_BWRAP;
+}
+
+// GEWERK_BWRAP_ARGS: kaputt blockiert fail-closed, gültig erscheint in
+// der Mutation hinter den Vorgabewerten (Overmounts für Proben).
+{
+	process.env.GEWERK_BWRAP_ARGS = "kein json";
+	await mutationsfall("GEWERK_BWRAP_ARGS kaputt: bash blockt fail-closed", "bash", { command: "go test ./..." }, (r, input) => {
+		if (r === undefined || r.block !== true) return "nicht blockiert";
+		if (!String(r.reason).includes("GEWERK_BWRAP_ARGS")) return `falscher Grund: ${r.reason.split("\n")[0]}`;
+		return input.command === "go test ./..." ? true : "Kommando wurde mutiert";
+	});
+	process.env.GEWERK_BWRAP_ARGS = '["--ro-bind","/etc","/etc"]';
+	await mutationsfall("GEWERK_BWRAP_ARGS gültig: Extra-Args in der Mutation", "bash", { command: "go test ./..." }, (r, input) => {
+		if (r !== undefined) return `blockiert: ${r.reason.split("\n")[0]}`;
+		return input.command.includes("--ro-bind /etc /etc --chdir") ? true : "Extra-Args fehlen oder stehen falsch";
+	});
+	delete process.env.GEWERK_BWRAP_ARGS;
+}
+
+// Die Wurzel als Workspace wird abgelehnt, statt sie beschreibbar zu
+// mounten.
+{
+	const gespeichert = process.env.GEWERK_WORKSPACE;
+	process.env.GEWERK_WORKSPACE = "/";
+	await mutationsfall("GEWERK_WORKSPACE=/: bash blockt fail-closed", "bash", { command: "go test ./..." }, (r, input) => {
+		if (r === undefined || r.block !== true) return "nicht blockiert";
+		if (!String(r.reason).includes("Wurzel")) return `falscher Grund: ${r.reason.split("\n")[0]}`;
+		return input.command === "go test ./..." ? true : "Kommando wurde mutiert";
+	});
+	if (gespeichert === undefined) delete process.env.GEWERK_WORKSPACE;
+	else process.env.GEWERK_WORKSPACE = gespeichert;
+}
+
+/* --- Die Quoting-Helfer, direkt gegen handgeschriebene Erwartungen --- */
+// Erlaubte Kommandos enthalten nach config.BashClean keine Anführungs-
+// zeichen; diese Fälle sichern die zweite Mauer für den Fall, dass sich
+// das je ändert. Bewusst ohne Permit — die Helfer sind exportiert.
+
+function einheit(name, ist, erwartet) {
+	const ok = ist === erwartet;
+	console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` — erwartet ${JSON.stringify(erwartet)}, ist ${JSON.stringify(ist)}`}`);
+	if (!ok) fehler++;
+}
+
+einheit("shQuote einfach", mod.shQuote("go test ./..."), "'go test ./...'");
+einheit("shQuote mit Quote", mod.shQuote("a'b"), "'a'\\''b'");
+einheit("shQuote mit Newline", mod.shQuote("z1\nz2"), "'z1\nz2'");
+einheit("shQuote leer", mod.shQuote(""), "''");
+einheit("psQuote einfach", mod.psQuote("go test ./..."), "'go test ./...'");
+einheit("psQuote mit Quote", mod.psQuote("a'b"), "'a''b'");
+
+// Die Umhüllung hält das Original als ein einziges Argument — auch mit
+// Quote und Newline, die eine Shell sonst als Syntax lesen würde.
+{
+	const u = mod.umhuellen("bash", "echo 'a'\nund", root, root, "/usr/bin/bwrap", []);
+	const ende = "-- /bin/bash -c 'echo '\\''a'\\''\nund'";
+	einheit("umhuellen hält Original als ein Argument", u.endsWith(ende), true);
+	einheit("umhuellen trägt die Namespace-Schalter", u.includes("--unshare-net"), true);
+	const p = mod.umhuellen("powershell", "go test ./...", root, root, "/usr/bin/bwrap", []);
+	einheit("umhuellen powershell endet beim Command", p.endsWith("'-Command' 'go test ./...'"), true);
+}
+
+await rm(stubDir, { recursive: true, force: true });
 process.exit(fehler ? 1 : 0);
