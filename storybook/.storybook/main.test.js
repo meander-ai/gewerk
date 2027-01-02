@@ -61,3 +61,14 @@ test("Manager und Preview fragen kein fehlendes Favicon an", () => {
     assert.match(head, /<link rel="icon" href="data:,">/);
   }
 });
+
+test("Dev-Server darf Dateien außerhalb des Storybook-Roots ausliefern (gemeinsames KB-Modul)", async () => {
+  // kb.stories.js importiert ../../internal/ui/static/kb-interactive.mjs;
+  // ohne ausreichende fs.allow-Freigabe scheitert der Dev-Server-Abruf.
+  const final = await config.viteFinal({});
+  const allow = final.server?.fs?.allow ?? [];
+  assert.ok(
+    allow.some(entry => entry === ".." || entry.endsWith("/..")),
+    `fs.allow muss das Repo-Root (Elternverzeichnis) freigeben, gefunden: ${JSON.stringify(allow)}`,
+  );
+});

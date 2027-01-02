@@ -1061,7 +1061,7 @@ func TestLaufAusFremderAufgabeWirdNichtGezeigt(t *testing.T) {
 
 func TestStatischeDateienSindEingebettet(t *testing.T) {
 	s, _ := server(t)
-	for _, p := range []string{"/static/htmx.min.js", "/static/sse.js"} {
+	for _, p := range []string{"/static/htmx.min.js", "/static/sse.js", "/static/kb-interactive.mjs"} {
 		resp, err := http.Get(s.URL + p)
 		if err != nil {
 			t.Fatal(err)

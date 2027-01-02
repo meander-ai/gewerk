@@ -16,3 +16,12 @@ Die Tokens und der Scope `body.pilot` folgen dem freigegebenen Penpot-Piloten
 "01 · Leer" in der Datei "Startseite Pilot" (Team `mäander`, Projekt `gewerk`).
 Schriften werden nur über lokale Font-Namen mit System-Fallbacks angesprochen;
 es werden keine Font-Dateien nachgeladen.
+
+`kb-interactive.mjs` ist ebenfalls eine eigene Projektdatei ohne Drittcode:
+das gemeinsame ES-Modul der KB-Takeover-Interaktion (`bindKbInteractive`).
+Die Go-Seite liefert es unter `/static/kb-interactive.mjs` aus und ruft es über
+den Modul-Bootstrap in `kontext.html` auf; Storybook importiert dieselbe Datei
+(`storybook/src/kb.stories.js`, `kb-interaktion.test.js`) — es gibt keine zweite
+Kopie. Die Endung `.mjs` hält die Datei außerhalb des storybook-Package-Scopes
+eindeutig als ES-Modul (Node, Vite, Browser); der MIME-Type ist
+`text/javascript` (static.go).

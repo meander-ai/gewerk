@@ -141,8 +141,11 @@
      Absenden, pageshow stellt den Ausgangszustand wieder her — auch bei der
      Wiederherstellung aus dem Back-Forward-Cache. Der Text ist bewusst
      generisch, weil Markdown und Explain keine KB-Vorschläge laden. Die Bindung
-     steht vor dem Takeover-Skript, damit sie auch auf Fehlerseiten ohne
-     Übernahme-Panel greift. form.submit() aus den select-onchange-Handlern
+     steht vor dem Takeover-Bootstrap und ist ein eigenständiges klassisches
+     Inline-Skript: Sie läuft beim Parsen sofort und damit auch dann, wenn die
+     Takeover-Bindung im Modul wegen fehlendem Button/Panel früh zurückkehrt
+     (Fehlerseiten ohne Übernahme-Panel verlieren den Indikator nicht).
+     form.submit() aus den select-onchange-Handlern
      löst kein submit-Ereignis aus; deshalb bindet change zusätzlich. Am
      Retry-Link zählt nur der unbelegte Primärklick ohne Modifier: Bei neuem
      Tab/Fenster (Modifier, Mittelklick) oder einem bereits behandelten
@@ -174,44 +177,15 @@
   window.addEventListener('pageshow', restore);
 })();
 </script>
-<script>
-(() => {
-  const root = document.querySelector('[data-kontext-root]');
-  if (!root) return;
-  const button = root.querySelector('[data-action="takeover"]');
-  const panel = root.querySelector('[data-takeover-panel]');
-  if (!button || !panel) return;
-  const cards = [...root.querySelectorAll('[data-kb-card]')].filter(card => card.querySelector('.ctx-kb-input'));
-  const codes = [...root.querySelectorAll('[data-takeover-code]')];
-  const update = () => {
-    const selected = cards.filter(card => card.querySelector('.ctx-kb-input').checked);
-    button.textContent = `Vorschau vorbereiten (${selected.length})`;
-    button.disabled = selected.length === 0;
-    cards.forEach(card => card.classList.toggle('selected', card.querySelector('.ctx-kb-input').checked));
-    codes.forEach(code => {
-      if (code.dataset.mode === 'create') {
-        code.textContent = selected.length
-          ? 'kb:\n' + selected.map(card => `  - ${card.dataset.yaml}`).join('\n')
-          : 'kb: []';
-      } else {
-        code.textContent = selected.length
-          ? 'Neue Pfade (nicht automatisch geschrieben):\n' + selected.map(card => `- ${card.dataset.yaml}`).join('\n')
-          : 'Keine neuen Pfade ausgewählt.';
-      }
-    });
-  };
-  cards.forEach(card => card.querySelector('.ctx-kb-input').addEventListener('change', update));
-  button.addEventListener('click', () => {
-    panel.hidden = false;
-    panel.scrollIntoView({block: 'start'});
-  });
-  const back = root.querySelector('[data-action="back"]');
-  if (back) back.addEventListener('click', () => {
-    panel.hidden = true;
-    button.focus();
-  });
-  update();
-})();
+{{/* Die Takeover-Interaktion steht genau einmal im gemeinsamen ES-Modul
+     static/kb-interactive.mjs (export bindKbInteractive); dieser Bootstrap
+     lädt es aus /static/ und ruft es auf. Modul-Skripte sind deferred und
+     laufen nach dem Parsen — die Loading-Bindung oben ist davon unabhängig.
+     Storybook importiert dieselbe Datei, es gibt keine zweite Kopie. */}}
+<script type="module">
+import { bindKbInteractive } from "/static/kb-interactive.mjs";
+const root = document.querySelector('[data-kontext-root]');
+if (root) bindKbInteractive(root);
 </script>
 {{end}}
 {{- define "ctxEmpty"}}<section class="ctx-state ctx-info" role="status">

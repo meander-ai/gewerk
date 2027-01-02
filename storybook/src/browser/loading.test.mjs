@@ -11,7 +11,13 @@ import { newSession, poll, startChromedriver } from "./webdriver.mjs";
 // gerendert) und pageshow muss den Ausgangszustand wiederherstellen.
 //
 // Die Seite wird aus generierten Fixtures und den wörtlich aus kontext.html
-// extrahierten produktiven Skripten gebaut — keine JavaScript-Kopie.
+// extrahierten produktiven Skripten gebaut — keine JavaScript-Kopie. Seit der
+// Migration auf das gemeinsame Skript lädt die Seite zusätzlich den
+// Modul-Bootstrap aus kontext.html; der Testserver liefert dafür dieselbe
+// Datei internal/ui/static/kb-interactive.mjs unter /static/ aus wie die
+// Produktion. Auf der Fehlerseite ohne Button/Panel kehrt die Takeover-
+// Bindung im Modul früh zurück — die eigenständige Loading-Bindung davor
+// muss trotzdem greifen.
 // Beobachtet wird über ein gleichursprüngliches iframe im Parent-Dokument:
 // WebDriver-Skripte laufen dort ununterbrochen, während das iframe verzögert
 // navigiert (execute blockiert sonst bis zum Navigationsende).
@@ -19,15 +25,18 @@ import { newSession, poll, startChromedriver } from "./webdriver.mjs";
 
 const kontext = readFileSync(new URL("../../../internal/ui/kontext.html", import.meta.url), "utf8");
 const appCss = readFileSync(new URL("../../../internal/ui/static/app.css", import.meta.url), "utf8");
+const kbModul = readFileSync(new URL("../../../internal/ui/static/kb-interactive.mjs", import.meta.url), "utf8");
 const skripte = [...kontext.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+const modulBootstraps = [...kontext.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(match => match[1]);
 
 const VERZOEGERUNG_MS = 2000;
 
 function testSeite() {
   // Fehlerseiten-Hülle mit dem generierten ctxErrorActions-Fixture; sein
   // Retry-Link zeigt auf /aufgabe/104?…, das der Testserver verzögert
-  // beantwortet. Das Takeover-Skript returniert hier früh (kein Panel) —
-  // die Loading-Bindung steht davor und muss trotzdem greifen.
+  // beantwortet. Die Takeover-Bindung aus dem gemeinsamen Modul returniert
+  // hier früh (kein Button, kein Panel) — die Loading-Bindung steht davor
+  // und muss trotzdem greifen.
   return `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><title>Loading-Test</title>
 <style>${appCss}</style></head>
@@ -41,6 +50,7 @@ function testSeite() {
   </section>
 </div>
 ${skripte.map(s => `<script>${s}</script>`).join("\n")}
+${modulBootstraps.map(s => `<script type="module">${s}</script>`).join("\n")}
 </body></html>`;
 }
 
@@ -54,6 +64,13 @@ function startServer() {
     if (req.url === "/page") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(testSeite());
+      return;
+    }
+    // Dasselbe gemeinsame Modul wie die Produktion unter /static/ — der
+    // Modul-Bootstrap der Testseite importiert es von hier.
+    if (req.url === "/static/kb-interactive.mjs") {
+      res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+      res.end(kbModul);
       return;
     }
     // Jede andere Route (auch das Retry-Ziel aus dem Fixture) antwortet
@@ -103,6 +120,17 @@ test("Browser: Ladeindikator wird bei verzögerter Antwort sichtbar und pageshow
   assert.equal(bereit.pfad, "/page");
   assert.equal(bereit.hidden, true, "Indikator muss initial versteckt sein");
   assert.equal(bereit.sichtbar, false, "Indikator muss initial unsichtbar sein");
+
+  // Der Modul-Bootstrap der Testseite hat das gemeinsame Modul aus /static/
+  // geladen (auf dieser Fehlerseite kehrt die Bindung darin früh zurück);
+  // das Modul ist im Browser abrufbar und exportiert die Bindung.
+  const modulProbe = await session.executeAsync(`
+    const done = arguments[arguments.length - 1];
+    import('/static/kb-interactive.mjs')
+      .then(m => done({ hatBindung: typeof m.bindKbInteractive === 'function' }))
+      .catch(e => done({ fehler: String(e) }));
+  `);
+  assert.deepEqual(modulProbe, { hatBindung: true }, "gemeinsames Modul lädt im Browser nicht");
 
   // Retry-Link aus dem Fixture im iframe anklicken: normale Browsernavigation
   // zur verzögerten Antwort.
@@ -167,4 +195,9 @@ test("Browser: Ladeindikator wird bei verzögerter Antwort sichtbar und pageshow
     "Ctrl-Klick darf den Indikator nicht zeigen");
   assert.deepEqual(modifier.nachMittel, { hidden: true, ariaBusy: null },
     "Mittelklick darf den Indikator nicht zeigen");
+
+  // Kein schwerer Konsolenfehler — ein scheiternder Modul-Import des
+  // Bootstraps würde hier sichtbar.
+  const severe = (await session.logs()).filter(eintrag => eintrag.level === "SEVERE");
+  assert.deepEqual(severe.map(eintrag => eintrag.message), [], "schwere Konsolenfehler");
 });

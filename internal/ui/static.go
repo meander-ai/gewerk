@@ -10,7 +10,7 @@ import (
 // ohne Verbindung funktionieren. Herkunft und Prüfsummen stehen in
 // static/HERKUNFT.md.
 //
-//go:embed static/*.js static/*.css
+//go:embed static/*.js static/*.mjs static/*.css
 var staticFS embed.FS
 
 // staticHandler liefert eingebettete Dateien mit festem Content-Type. Das
@@ -29,7 +29,9 @@ func staticHandler() http.Handler {
 			return
 		}
 		switch {
-		case strings.HasSuffix(name, ".js"):
+		case strings.HasSuffix(name, ".js"), strings.HasSuffix(name, ".mjs"):
+			// .mjs ist das gemeinsame ES-Modul (kb-interactive.mjs); Browser
+			// akzeptieren es nur mit einem JavaScript-MIME-Type.
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			w.Header().Set("Cache-Control", "max-age=86400")
 		case strings.HasSuffix(name, ".css"):

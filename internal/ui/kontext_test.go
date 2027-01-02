@@ -586,12 +586,47 @@ func TestKontextLoadingIndicatorBindetVorNavigation(t *testing.T) {
 				t.Errorf("%s: Loading-Bindung fehlt %q", pfad, want)
 			}
 		}
-		// Die Bindung steht vor dem Takeover-Skript, dessen frühes return auf
-		// Fehlerseiten ohne Übernahme-Panel greift.
+		// Die Loading-Bindung ist ein eigenständiges klassisches Inline-Skript
+		// und steht vor dem Takeover-Modul-Bootstrap: Sie bindet auch dann,
+		// wenn die Takeover-Bindung im gemeinsamen Modul wegen fehlendem
+		// Button/Panel früh zurückkehrt — Fehlerseiten ohne Übernahme-Panel
+		// verlieren den Ladeindikator nicht.
 		loading := strings.Index(page, `root.querySelector('[data-ctx-loading]')`)
-		takeover := strings.Index(page, `root.querySelector('[data-action="takeover"]')`)
-		if loading < 0 || takeover < 0 || loading > takeover {
-			t.Errorf("%s: Loading-Skript steht nicht vor dem Takeover-Skript", pfad)
+		bootstrap := strings.Index(page, `<script type="module">`)
+		if loading < 0 || bootstrap < 0 || loading > bootstrap {
+			t.Errorf("%s: Loading-Skript steht nicht vor dem Takeover-Modul-Bootstrap", pfad)
+		}
+		for _, want := range []string{
+			`import { bindKbInteractive } from "/static/kb-interactive.mjs"`,
+			`if (root) bindKbInteractive(root)`,
+		} {
+			if !strings.Contains(page, want) {
+				t.Errorf("%s: Takeover-Bootstrap fehlt %q", pfad, want)
+			}
+		}
+		// Die alte Inline-IIFE ist ersetzt; die Seite enthält die
+		// Takeover-Logik nicht mehr inline.
+		if strings.Contains(page, "Vorschau vorbereiten (${") {
+			t.Errorf("%s: alte Takeover-IIFE ist noch inline in der Seite", pfad)
+		}
+	}
+	// Die Takeover-Bindung steht genau einmal im eingebetteten gemeinsamen
+	// Modul, das der Bootstrap aus /static/ lädt (von Storybook importiert
+	// dieselbe Datei; es gibt keine zweite Kopie).
+	raw, err := staticFS.ReadFile("static/kb-interactive.mjs")
+	if err != nil {
+		t.Fatalf("kb-interactive.mjs ist nicht eingebettet: %v", err)
+	}
+	for _, want := range []string{
+		"export function bindKbInteractive",
+		`root.querySelector('[data-action="takeover"]')`,
+		`root.querySelector("[data-takeover-panel]")`,
+		".ctx-kb-input",
+		"dataset.yaml",
+		"scrollIntoView",
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("kb-interactive.mjs fehlt %q", want)
 		}
 	}
 }
