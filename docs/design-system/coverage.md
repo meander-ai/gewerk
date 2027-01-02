@@ -1,9 +1,9 @@
 # Design-System-Coverage
 
 - Stand: 2027-01-02
-- Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 301
-- Codequelle: Stacked Branch `vibe/implementiere-die-sprintzeilen-parita-t` auf `vibe/drift-korrekturen-mobile-navigation` (05e9edb, PR #16) plus aktuelle Arbeitsänderung
-- Katalogstand: 75 Stories (31 Foundations/Button/Feld/Status, 10 Sprintzeilen-Stories, 34 Kontext-/Mobil-Stories nach den Drift-Korrekturen und Review-Fixes)
+- Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 307
+- Codequelle: Stacked Branch `vibe/design-system-a11y` auf PR #17 (`415b33a`) plus aktuelle Arbeitsänderung
+- Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
 Diese Matrix ist ein Arbeitsstand, kein Qualitätsversprechen. **Vorhanden**
@@ -28,7 +28,7 @@ vorhandener Baustein kann also weiterhin Drift enthalten.
 ## Penpot: 39 logische States in 18 Library-Einträgen
 
 Die 39 Matrixzeilen bezeichnen weiterhin die fachlichen Design-States. Seit
-Revision 301 sind sie in Penpot in **18 Library-Einträgen** organisiert:
+Revision 307 sind sie in Penpot in **18 Library-Einträgen** organisiert:
 **9 Standardkomponenten und 9 echte Variant-Gruppen**. Die Zeilenbezeichnungen
 benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 
@@ -44,12 +44,12 @@ benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 | 8 | Feld / Focus | `.field input:focus-visible` | `field.stories.js` mit echtem Fokus | **kataloggeprüft**; Go-Focus-Parität offen |
 | 9 | Feld / Error | `.field.error`, `aria-invalid`, beschriebene Hilfe | `field.stories.js` | **kataloggeprüft**, aber weiter **Design-first** ohne produktiven Anwendungsfall; Error-Fixture aus `dsField` (`aria-invalid`) vorhanden |
 | 10 | Feld / Disabled | native Disabled-CSS; Readonly separat in `sprints.html` | `field.stories.js` für beide States | **kataloggeprüft**; Disabled design-first; Readonly-Feld rendert produktiv über `dsField`, Bytegleichheit go-getestet |
-| 11 | Status / Bereit | `statusTone`, `.status-badge.neutral` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus`; Fixture-Bytegleichheit in Planungszeilen go-getestet; **kataloggeprüft**; Penpot-Statusfarben mit Revision 301 synchronisiert |
-| 12 | Status / Laeuft | `statusTone`, `.status-badge.info` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture mit produktivem Text `läuft`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 301 synchronisiert |
-| 13 | Status / Fertig | `statusTone`, `.status-badge.success` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `fertig`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 301 synchronisiert |
-| 14 | Status / Wartet | `statusTone`, `.status-badge.warning` | `status.stories.js` | Go-Mapping inklusive „wartet auf Mensch“ aus `dsStatus`-Fixtures; **kataloggeprüft**; Penpot-Statusfarben mit Revision 301 synchronisiert |
-| 15 | Status / Zurueckgestellt | `statusTone`, `.status-badge.danger` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `zurückgestellt`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 301 synchronisiert |
-| 16 | Status / Kostenlimit | `sprints.html`, `.budget-status` | `status.stories.js` | Fixture ableitet über `mobileSprintStatus` (wie mobile Startkarte), Bytegleichheit go-getestet; Budgetansicht nutzt `dsStatus` mit Klasse `budget-status`; **kataloggeprüft**; weiter außerhalb von `statusTone`; Penpot-Statusfarben mit Revision 301 synchronisiert |
+| 11 | Status / Bereit | `statusTone`, `.status-badge.neutral` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus`; Fixture-Bytegleichheit in Planungszeilen go-getestet; **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 12 | Status / Laeuft | `statusTone`, `.status-badge.info` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture mit produktivem Text `läuft`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 13 | Status / Fertig | `statusTone`, `.status-badge.success` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `fertig`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 14 | Status / Wartet | `statusTone`, `.status-badge.warning` | `status.stories.js` | Go-Mapping inklusive „wartet auf Mensch“ aus `dsStatus`-Fixtures; **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 15 | Status / Zurueckgestellt | `statusTone`, `.status-badge.danger` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `zurückgestellt`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 16 | Status / Kostenlimit | `sprints.html`, `.budget-status` | `status.stories.js` | Fixture ableitet über `mobileSprintStatus` (wie mobile Startkarte), Bytegleichheit go-getestet; Budgetansicht nutzt `dsStatus` mit Klasse `budget-status`; **kataloggeprüft**; weiter außerhalb von `statusTone`; Penpot-Statusfarben mit Revision 307 synchronisiert |
 | 17 | Sprintzeile / Bereit | `sprints.html` (Partial `sprintTask`, Mode `planning`); `.planning-task` | `sprintzeile.stories.js` `Bereit` | **strukturell geprüft + kataloggeprüft**: gemeinsames Partial mit Lauf/Budget, Fixture bytegleich auf der produktiven Planungsseite (Go-Test); `bereit` ist nur Fallback für eine unveränderte Aufgabe, kein globaler Initialstate |
 | 18 | Sprintzeile / Laeuft | wie #17, Mode `running`; `.running-task` | `Laeuft` (Laufvariante) | **strukturell geprüft + kataloggeprüft**: Registry-basierter visueller State; Fixture bytegleich auf Lauf- und Budgetseite |
 | 19 | Sprintzeile / Fertig | wie #17 | `Fertig` | **strukturell geprüft + kataloggeprüft**: wie #17/#18 |
@@ -206,13 +206,10 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    Sprint-Initialstate; die übrigen Stories sind Registry-basierte visuelle
    States. Budget nutzt dasselbe Running-Partial (Integrationstest statt
    eigener Budget-Zeilenstory).
-8. **Review-Fixes zur Basis PR #16 (erledigt):** (a) Die Axe-Allowlist im
-   Browser-Test filtert jetzt node-genau und bindet jede Ausnahme exakt an
-   Regel, Story-ID, Theme, Viewport und Target — eine Violation mit weiteren
-   nicht erlaubten Nodes bleibt vollständig als neuer Befund bestehen
-   (Fail-closed-Negativprobe ausgeführt). Dabei wurde sichtbar, dass die
-   alte story-übergreifende Allowlist auch `kontext-prototypen--mobile-light`
-   verdeckt hatte; der Befund ist jetzt dort ebenfalls exakt allowlistet.
+8. **Review-Fixes zur Basis PR #16 (erledigt):** (a) Die zunächst zu breite
+   Axe-Allowlist wurde zuerst node-genau beschränkt und im folgenden
+   A11y-Nachzug nach den CSS-Korrekturen **vollständig entfernt**; der
+   Browser-Test wertet jetzt jeden Verstoß ohne Ausnahme als Befund.
    (b) `desktopPrototype()` zeigt die KB-Karten wieder im produktiven
    Initialzustand (ungecheckte Fixtures, disabled „Vorschau vorbereiten
    (0)“); Selected bleibt allein `SelectedBeispiel` vorbehalten. (c)
@@ -225,7 +222,7 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
 
 ## Token- und Variantenstand
 
-- Penpot-Revision 301 enthält zwei Sets mit je 49 Tokens. Die versionierte
+- Penpot-Revision 307 enthält zwei Sets mit je 49 Tokens. Die versionierte
   `docs/design-tokens/gewerk.tokens.json` wurde aus dieser Revision neu
   exportiert und bildet beide Sets sowie die Themes ab. Die Tokenwerte waren
   gegenüber Revision 286 unverändert; `tokens.test.js` vergleicht sie mit
@@ -242,17 +239,25 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
   „Laeuft“ verwendet jetzt wie die Produktion `color.semantic.infoSurface`
   und `color.semantic.info` statt der bisherigen Accent-Tokens. Alle sechs
   Varianten wurden nach dem Schreiben frisch gelesen und exakt geprüft.
+- **A11y-Nachzug synchronisiert:** Alle fünf Sprintzeilen-Texte verwenden
+  `color.text.default`; ihre Punkte behalten die semantischen Tokens und
+  „Laeuft“ nutzt `color.semantic.info`. Auch `Summary Stable` verwendet
+  `color.text.default`. Die produktive CSS folgt demselben Muster bei
+  `running-status` und der Cache-Präfix-Metrik. Die bisherigen Axe-Ausnahmen
+  für diese Befunde sind entfernt.
 - **Light/Dark verifiziert:** Beide Themes der Gruppe `color-scheme` wurden
   tatsächlich umgeschaltet und an einer Statusfläche gemessen. Light nutzt
   `gewerk`, Dark nutzt `dark`; final ist Light aktiv und Dark als Theme
   verfügbar. Repository-Builds verändern weiterhin keine Penpot-Datei.
 - Wiederherstellbare Versionen: **„Design System: Sicherung vor Status-,
-  Varianten- und Theme-Sync“** (Ausgangsrevision 286) und **„Design System:
-  Status, Varianten und Light/Dark synchronisiert“** (Revision 301).
+  Varianten- und Theme-Sync“** (286), **„Design System: Status, Varianten und
+  Light/Dark synchronisiert“** (301), **„Design System: Sicherung vor A11y-Sync
+  Sprintzeile und Summary“** (301) und **„Design System: A11y-Sync Sprintzeile
+  und Summary“** (307).
 - Fehlt ein produktiver State, wird er in Storybook als **offen** markiert und
   nicht durch eine erfundene zweite Designwahrheit versteckt.
 
-### Penpot-Sync verifiziert am 2027-01-02
+### Erster Penpot-Sync verifiziert am 2027-01-02
 
 - Fresh Read nach den Änderungen: Revision 301, 18 Library-Einträge davon
   9 Variant-Gruppen; alle sechs Status-Tokentripel exakt wie oben.
@@ -260,6 +265,18 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
   und 0 fehlende Ziele** (02 Prototype: 5/32; 03 Kontext: 2/5).
 - Theme-Umschaltung mit Messwerten: Light Fertig `#ecfdf3` / Text `#262626`;
   Dark Fertig `#143024` / Text `#f3f4f6`; abschließend erneut Light aktiv.
+
+### A11y-Sync verifiziert am 2027-01-02
+
+- Fresh Read auf Revision **307**: Alle fünf Sprintzeilen besitzen exakt das
+  erwartete Punkt-/Text-Tokenpaar; `Summary Stable` ist ebenfalls auf
+  `color.text.default`. Die Sprintzeilen-Änderungen wurden auf der aktiven
+  Seite `01 Components` gespeichert und erst danach als synchronisiert gezählt.
+- Dark gemessen: Fertig-Text `#f3f4f6`, Fertig-Punkt `#4ade80`, Laeuft-Punkt
+  `#60a5fa`, Summary-Stable `#f3f4f6`. Light danach erneut gemessen: `#262626`,
+  `#16a34a`, `#2563eb` und `#262626`; final ist Light aktiv.
+- Prototype-Erhalt erneut bestätigt: **7 Flows, 37 Interaktionen, 37
+  `navigate-to`-Aktionen und 0 fehlende Ziele**.
 
 ## Verifikation am 2027-01-02
 
@@ -319,14 +336,11 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
   Ausgangszustand wieder her. Story-Pass über 33 geänderte/neue Stories in
   Desktop (1440×1000) und Mobil (390×844): 66 Checks ohne Overflow, doppelte
   IDs, schwere Konsolenfehler oder neue axe-Verstöße (wcag2a/wcag2aa/wcag21aa).
-- **Vorbeständiger Befund (gegen Basis-Commit 4b13bcf verifiziert, dort
-  identisch):** axe `color-contrast` am Cache-Präfix-Wert der Summary
-  (`.ctx-metric.ctx-success dd`) im Light-Theme — `--color-semantic-success`
-  (#16a34a) auf heller Fläche erreicht 3,15:1 statt 4,5:1. Produktives
-  CSS/Token, in diesem Branch unverändert; als offenes Designproblem fürs
-  Penpot-Review geführt, nicht als gelöst behauptet. Der Browser-Test meldet
-  ihn weiter (Allowlist mit Begründung), wertet ihn aber nicht als neuen
-  Fehler.
+- **Historischer Kontrastbefund:** Am Cache-Präfix-Wert der Summary wurde
+  im Light-Theme 3,15:1 statt 4,5:1 gemessen und zunächst mit einer engen
+  Allowlist geführt. Der folgende A11y-Nachzug hat die produktive CSS und
+  Penpot korrigiert und die Allowlist vollständig entfernt; der aktuelle
+  Nachweis steht im nächsten Abschnitt.
 - Render-Diff gegen `4b13bcf` über 15 Szenarien (Start, Board, Sprint-Liste,
   Kontext messages/markdown/explain/desktop/fehler/append, Aufgabe
   Verlauf/Text, Einstellungen, Probleme, ADR, Läufe): Nicht-Kontext-Seiten
@@ -340,7 +354,11 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
   bleiben offen; verbleibende Übergangsrenderer sind in der Drift-Liste
   benannt; Sprintzeile (#17–21) ist weiterhin eigene Session.
 
-### Sprintzeilen-Parität und Review-Fixes (2027-01-02)
+### Sprintzeilen-Parität und Review-Fixes (historischer Zwischenstand)
+
+Die 69-Test- und Allowlist-Angaben dieses Abschnitts dokumentieren PR #17.
+Verbindlich für den aktuellen Stand ist der folgende A11y-Nachzug, der die
+Kontrastbefunde behoben und die Allowlist entfernt hat.
 
 - `env -u LD_LIBRARY_PATH /usr/bin/go test ./...`: vollständig bestanden,
   einschließlich der neuen Tests `TestSprintTaskKostenTextModusvarianten`,
@@ -366,8 +384,8 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
   (Ctrl-Klick/Mittelklick zeigen den Indikator nicht). Story-Pass über 43
   Stories der geänderten/neuen Titel in Desktop (1440×1000) und Mobil
   (390×844): 86 Checks ohne Overflow, doppelte IDs, schwere Konsolenfehler
-  oder **neue** axe-Verstöße. Die Axe-Allowlist filtert jetzt node-genau und
-  exakt an Story-ID/Theme/Viewport/Target gebunden; allowlistet sind
+  oder **neue** axe-Verstöße. Die Axe-Allowlist filterte in diesem Zwischenstand node-genau und
+  exakt an Story-ID/Theme/Viewport/Target gebunden; allowlistet waren
   ausschließlich vorbeständige Befunde in gegenüber 05e9edb unverändertem
   produktivem CSS/Token (`git diff internal/ui/static` leer): der
   Summary-Cache-Präfix-Kontrast in Light (drei Stories × zwei Viewports,
@@ -378,7 +396,7 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
   unverändertem produktivem CSS, keine CSS-Änderung in diesem Branch.
   Fail-closed-Negativprobe ausgeführt: Ein dehabilitierter Allowlist-Eintrag
   lässt genau seinen Node wieder als neuen Befund erscheinen, die übrigen
-  Nodes bleiben allowlistet. Alle Kontrastfragen bleiben offene
+  Nodes bleiben allowlistet. Alle Kontrastfragen waren in diesem Zwischenstand offene
   Designfragen fürs Penpot-Review und werden nicht als gelöst behauptet.
 - Frischer Node-22-Container (v22.24.0, ohne Go) über den
   `run-dev`-vfs-Fallback (`--storage-driver=vfs --root
@@ -387,15 +405,37 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
   hostseitig am Buildah-Overlay blockiert und wird nicht als erfolgreich
   ausgegeben.
 
+### A11y-Nachzug und Dependency-Audit (aktueller Stand)
+
+- `internal/ui/static/app.css`: `running-status` verwendet jetzt
+  `color-text-default` für den Text und semantische Tokens nur am Punkt;
+  die Cache-Präfix-Metrik erbt `var(--ctx-text, var(--color-text-default))`.
+  Zwei strukturelle Regressionstests sichern beide Regeln.
+- `storybook/src/browser/stories.test.mjs` enthält **keine Axe-Allowlist
+  mehr**. Nach `npm ci` und dem Update auf exakt `jsdom@31.3.0` wurden
+  `npm test` (**71/71**), `npm run build` und `npm run test:browser`
+  (**2/2**) erfolgreich ausgeführt.
+- Browser-Nachweis: **44 Stories × Desktop/Mobil = 88 Checks** ohne Overflow,
+  doppelte IDs, schwere Konsolenfehler oder axe-Verstöße; alle 88 axe-Felder
+  waren leer. Der verzögerte Loading-Test einschließlich Modifier-Fällen
+  blieb grün.
+- `env -u LD_LIBRARY_PATH /usr/bin/go test ./...`: vollständig bestanden.
+  `npm audit --audit-level=high`: **0 Vulnerabilities** nach dem jsdom-Update
+  (zuvor zwei hohe Befunde über `jsdom@26`/`parse5`).
+- Frischer Node-22-Container ohne Go über `run-dev`/vfs: `npm ci`, **71/71
+  Tests** und `npm run build` erfolgreich; der Container wurde danach gestoppt.
+  Der separate Image-Bau bleibt hostseitig blockiert.
+- Penpot Revision **307** und Token-JSON sind synchronisiert; die 49 Tokenwerte
+  je Set blieben unverändert. Dark/Light sowie 7 Flows mit 37 Navigationen
+  wurden nach dem Abgleich erneut gemessen.
+
 ## Nächste Iteration
 
 1. **Offene Designfragen klären (Penpot-Review):** Kostenformat der
    Sprintzeile (Planung `%.4f`/„Kosten unbekannt“ gegen Lauf/Budget
    `%.2f`/„—“ — derzeit bewusste Modusvariante, keine neue visuelle
-   Wahrheit), Summary-Footer in Penpot (Desktop mit oder ohne Footer) sowie
-   die Kontrastbefunde in Light (Summary-Cache-Präfix und
-   `running-status`-success/warning auf heller Fläche; produktives
-   CSS/Token, in den Branches unverändert).
+   Wahrheit) und Summary-Footer in Penpot (Desktop mit oder ohne Footer).
+   Die früheren Kontrastbefunde sind mit Revision 307 behoben.
 2. **Design-first-States:** Für Button Loading/Danger sowie Feld Error/Disabled
    die tatsächlichen produktiven Anwendungsfälle bestimmen und erst dann als
    implementiert markieren.

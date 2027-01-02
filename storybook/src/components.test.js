@@ -59,6 +59,28 @@ test("Statustext ist kontraststark und der Punkt behält die semantische Farbe",
   }
 });
 
+test("Running-Status trennt kontraststarken Text vom semantischen Punkt", () => {
+  const tones = {
+    neutral: "var(--color-text-muted)",
+    info: "var(--color-semantic-info)",
+    success: "var(--color-semantic-success)",
+    warning: "var(--color-semantic-warning)",
+    danger: "var(--color-semantic-danger)",
+  };
+  for (const [tone, dotColor] of Object.entries(tones)) {
+    assert.equal(declaration(app, `body.pilot .running-status.${tone} .status-dot`, "color"), dotColor);
+  }
+  assert.equal(declaration(app, "body.pilot .running-status", "color"), "var(--color-text-default)");
+});
+
+test("Summary-Cache-Präfix erbt die kontraststarke Kontext-Textfarbe", () => {
+  assert.equal(declaration(app, "body.pilot .ctx-success", "--ctx-text"), "var(--color-text-default)");
+  assert.equal(
+    declaration(app, "body.pilot .ctx-metric.ctx-success dd", "color"),
+    "var(--ctx-text, var(--color-text-default))",
+  );
+});
+
 test("Generierte Button-Fixtures bilden die Partial-Struktur ab", () => {
   for (const variant of ["primary", "secondary", "danger"]) {
     const html = fixtures[`button-${variant}`].html;
