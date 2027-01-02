@@ -112,7 +112,7 @@
       },
       "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
       "datei": "button-matrix-mobil-light.png",
-      "sha256": "942e48103af646a21910f842b1369e95babe9883d5fa3532665c416611d213f2",
+      "sha256": "bcecadce11721c2a486c0f3a9ce267e69956d0a981b19fe404a92e4754431f3a",
       "dpr": 1,
       "diffSchwelle": 0.001,
       "pixelmatchSchwelle": 0.1,
@@ -135,7 +135,7 @@
       },
       "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
       "datei": "button-matrix-mobil-dark.png",
-      "sha256": "65160b6c3d32ceea4891072e7215019ed5bf3ed5f8162900cf795141ff27d362",
+      "sha256": "8f95c72b82dc62d8097ba05e1e65af52ab4d0e7083a5a676148eb4a8daf3e840",
       "dpr": 1,
       "diffSchwelle": 0.001,
       "pixelmatchSchwelle": 0.1,
@@ -528,5 +528,5 @@
       }
     }
   },
-  "erzeugt": "2027-01-02T10:23:00.576Z"
+  "erzeugt": "2027-01-02T10:45:32.074Z"
 }

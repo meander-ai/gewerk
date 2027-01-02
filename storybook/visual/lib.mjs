@@ -4,7 +4,7 @@
 // Funktionen ohne Browser, damit `npm test` im Node-Container ohne
 // Chromium/Go/Penpot lauffähig bleibt.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { PNG } from "pngjs";
 import pixelmatch from "pixelmatch";
 
@@ -58,8 +58,8 @@ export function validateCases(doc) {
   if (doc.dpr !== 1) probleme.push("cases.json: dpr muss 1 sein");
   for (const schluessel of ["pixelmatchSchwelle", "diffSchwelle"]) {
     const wert = doc[schluessel];
-    if (typeof wert !== "number" || !(wert > 0 && wert < 1)) {
-      probleme.push(`cases.json: ${schluessel} muss eine Zahl zwischen 0 und 1 sein`);
+    if (typeof wert !== "number" || !Number.isFinite(wert) || !(wert > 0 && wert < 1)) {
+      probleme.push(`cases.json: ${schluessel} muss eine endliche Zahl zwischen 0 und 1 sein`);
     }
   }
   const cases = Array.isArray(doc.cases) ? doc.cases : [];
@@ -122,8 +122,17 @@ export function validateManifest(manifest, casesDoc) {
     }
     if (typeof eintrag.datei !== "string" || !/^[-a-z0-9]+\.png$/.test(eintrag.datei)) probleme.push(`${wo}: ungueltiger Dateiname`);
     if (!shaMuster.test(eintrag.sha256 || "")) probleme.push(`${wo}: sha256 fehlt oder ist ungueltig`);
-    if (typeof eintrag.diffSchwelle !== "number") probleme.push(`${wo}: diffSchwelle fehlt`);
-    if (typeof eintrag.pixelmatchSchwelle !== "number") probleme.push(`${wo}: pixelmatchSchwelle fehlt`);
+    // Schwellen fail-closed: endliche Werte im Intervall (0,1) UND exakt
+    // gleich den Werten aus cases.json. Manipulierte Manifest-Schwellen
+    // (z.B. diffSchwelle: 1) werden so abgelehnt statt still akzeptiert.
+    for (const schluessel of ["diffSchwelle", "pixelmatchSchwelle"]) {
+      const wert = eintrag[schluessel];
+      if (typeof wert !== "number" || !Number.isFinite(wert) || !(wert > 0 && wert < 1)) {
+        probleme.push(`${wo}: ${schluessel} muss eine endliche Zahl zwischen 0 und 1 sein`);
+      } else if (wert !== casesDoc[schluessel]) {
+        probleme.push(`${wo}: ${schluessel} weicht von cases.json ab (${wert} statt ${casesDoc[schluessel]})`);
+      }
+    }
     if (eintrag.dpr !== 1) probleme.push(`${wo}: dpr muss 1 sein`);
     const umgebung = eintrag.umgebung;
     if (!umgebung || typeof umgebung !== "object") {
@@ -132,23 +141,49 @@ export function validateManifest(manifest, casesDoc) {
       for (const feld of ["os", "arch", "chromium", "chromedriver"]) {
         if (typeof umgebung[feld] !== "string" || umgebung[feld] === "") probleme.push(`${wo}: umgebung.${feld} fehlt`);
       }
+      if (umgebung.dpr !== 1) probleme.push(`${wo}: umgebung.dpr muss 1 sein`);
+      // Kein Mischmanifest: Jede per-Case-Umgebung muss exakt der globalen
+      // Referenzumgebung entsprechen (OS, Arch, Chromium, ChromeDriver, DPR).
+      if (referenz && typeof referenz === "object") {
+        for (const feld of ["os", "arch", "chromium", "chromedriver", "dpr"]) {
+          if (umgebung[feld] !== undefined && umgebung[feld] !== referenz[feld]) {
+            probleme.push(`${wo}: umgebung.${feld} weicht von referenzumgebung ab (Mischmanifest)`);
+          }
+        }
+      }
     }
   }
   return probleme;
 }
 
 // pngProbleme prüft, dass jede referenzierte Baseline-Datei existiert und
-// ihr SHA-256 zum Manifest passt. Läuft bewusst ohne Browser (npm test).
-export function pngProbleme(manifest) {
+// ihr SHA-256 zum Manifest passt — und mengengleich, dass jede PNG-Datei im
+// Bestand auch im Manifest referenziert ist (verwaiste PNGs sind ein
+// Fehler). Läuft bewusst ohne Browser (npm test). Das Verzeichnis ist
+// parametrierbar, damit Unit-Tests gegen temporäre Bestände prüfen können;
+// es muss mit "/" enden.
+export function pngProbleme(manifest, verzeichnis = baselinesVerzeichnis) {
   const probleme = [];
+  const referenziert = new Set();
   for (const [id, eintrag] of Object.entries(manifest?.cases ?? {})) {
-    const datei = `${baselinesVerzeichnis}${eintrag.datei}`;
+    referenziert.add(eintrag.datei);
+    const datei = `${verzeichnis}${eintrag.datei}`;
     if (!existsSync(datei)) {
       probleme.push(`${id}: Baseline-Datei fehlt: ${eintrag.datei}`);
       continue;
     }
     const inhalt = readFileSync(datei);
     if (sha256(inhalt) !== eintrag.sha256) probleme.push(`${id}: SHA-256 von ${eintrag.datei} passt nicht zum Manifest`);
+  }
+  let bestand;
+  try {
+    bestand = readdirSync(verzeichnis).filter(name => name.endsWith(".png"));
+  } catch {
+    probleme.push(`Baseline-Verzeichnis fehlt oder ist unlesbar: ${verzeichnis}`);
+    return probleme;
+  }
+  for (const name of bestand) {
+    if (!referenziert.has(name)) probleme.push(`Verwaistes PNG ohne Manifest-Referenz: ${name}`);
   }
   return probleme;
 }
@@ -188,6 +223,48 @@ export function vergleich(actual, erwartet, { pixelmatchSchwelle = 0.1, diffSchw
 export function umgebungGleich(referenz, aktuell) {
   if (!referenz || !aktuell) return false;
   return ["os", "arch", "chromium", "chromedriver", "dpr"].every(feld => referenz[feld] === aktuell[feld]);
+}
+
+// pruefeArgumente validiert die Runner-Argumente browserfrei. Ein
+// Umgebungswechsel ist nur bei einer vollständigen Neuaufnahme erlaubt:
+// --allow-env-change zusammen mit --only würde ein Mischmanifest erzeugen
+// (global neue Referenz, alte per-Case-Umgebungen).
+export function pruefeArgumente({ update, allowEnvChange, only, manifestVorhanden, caseIds }) {
+  const probleme = [];
+  if (allowEnvChange && !update) {
+    probleme.push("--allow-env-change ist nur zusammen mit --update erlaubt");
+  }
+  if (allowEnvChange && only.length > 0) {
+    probleme.push("--allow-env-change und --only schließen sich aus: Ein Umgebungswechsel ist nur bei einer vollständigen Neuaufnahme erlaubt (kein Mischmanifest)");
+  }
+  if (update && !manifestVorhanden && only.length > 0) {
+    probleme.push("Erstes Update ohne Manifest muss vollständig laufen (kein --only)");
+  }
+  const bekannte = new Set(caseIds);
+  for (const id of only) {
+    if (!bekannte.has(id)) probleme.push(`--only ${id}: unbekannter Case`);
+  }
+  return probleme;
+}
+
+// fallStatus entscheidet browserfrei den Status eines Cases. Technische
+// Fehler (Aufnahme abgebrochen, z.B. Fonts oder Selektor) sind immer ein
+// Fehler — auch auf Diagnose-Hosts. Pixel-Abweichungen sind nur auf der
+// Referenzumgebung ein Gate, sonst reine Diagnose.
+export function fallStatus({ pixelProblem = false, technischerFehler = null }, referenzModus) {
+  if (technischerFehler) return "fehler";
+  if (!pixelProblem) return "ok";
+  return referenzModus ? "fehler" : "diagnose";
+}
+
+// exitEntscheidung aggregiert die Case-Status fail-closed zur
+// Exit-Entscheidung: Jeder Status "fehler" erzwingt Exit 1; reine
+// Diagnose-Ergebnisse niemals.
+export function exitEntscheidung(ergebnisse) {
+  const fehler = ergebnisse
+    .filter(ergebnis => ergebnis.status === "fehler")
+    .map(ergebnis => ergebnis.id);
+  return { fehler, exitCode: fehler.length > 0 ? 1 : 0 };
 }
 
 // storyUrl baut die iframe-URL eines Cases (Storybook-Args-Syntax
