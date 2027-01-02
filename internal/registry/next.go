@@ -11,6 +11,8 @@ import (
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/gate"
 	"github.com/meander-ai/gewerk/internal/projection"
+	"github.com/meander-ai/gewerk/internal/prompt"
+	"github.com/meander-ai/gewerk/internal/render"
 	"github.com/meander-ai/gewerk/internal/runner"
 )
 
@@ -25,8 +27,10 @@ type NextView struct {
 	Role  string `json:"role"`
 	State string `json:"state"`
 
-	Context string `json:"context"`
-	Tokens  int    `json:"tokens"`
+	Context       string           `json:"context"`
+	ContextFormat string           `json:"context_format,omitempty"`
+	Messages      []render.Message `json:"messages,omitempty"`
+	Tokens        int              `json:"tokens"`
 
 	AllowedNext []string          `json:"allowed_next"`
 	Artifacts   []runner.Artifact `json:"artifacts,omitempty"`
@@ -39,6 +43,23 @@ type NextView struct {
 	// Perspektiven (§4.9: "eine Spalte mit Teilzuständen, nicht drei
 	// Spalten").
 	Fanout *FanoutView `json:"fanout,omitempty"`
+}
+
+// MarshalJSON hält das alte context-Feld auch bei leerem Markdown und lässt
+// es nur im Messages-Modus weg. So hängt die Feldpräsenz am Format, nicht am
+// zufälligen Inhalt des gerenderten Textes (ADR 0033).
+func (v NextView) MarshalJSON() ([]byte, error) {
+	if v.ContextFormat == prompt.FormatMessages && v.Context != "" {
+		return nil, fmt.Errorf("context_format %q und markdown-context schließen sich aus", prompt.FormatMessages)
+	}
+	if v.ContextFormat != prompt.FormatMessages && len(v.Messages) != 0 {
+		return nil, fmt.Errorf("messages sind nur mit context_format %q erlaubt", prompt.FormatMessages)
+	}
+	if v.ContextFormat == prompt.FormatMessages && len(v.Messages) == 0 {
+		return nil, fmt.Errorf("context_format %q braucht eine nicht leere message-liste", prompt.FormatMessages)
+	}
+	type nextViewJSON NextView
+	return prompt.MarshalContext(nextViewJSON(v), v.ContextFormat)
 }
 
 // FanoutView ist der Stand der Perspektiven.
@@ -106,14 +127,26 @@ func showNext(c *Ctx, a Args) (*NextView, error) {
 		}
 	}
 
+	format := ""
+	if role.Runner != "" {
+		_, spec, runnerErr := cfg.RunnerFor(roleName)
+		if runnerErr != nil {
+			return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: runnerErr.Error()}
+		}
+		format = spec.ContextFormat
+	}
 	b, err := buildBundle(c, pick.ID, roleName)
 	if err != nil {
 		return nil, err
 	}
+	markdown, messages, err := contextRepresentation(b, format)
+	if err != nil {
+		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error()}
+	}
 	allowed := cfg.AllowedNext(b.State)
 	return &NextView{
 		Task: pick.ID, Title: b.Task.Title, Role: roleName, State: b.State,
-		Context: b.Markdown, Tokens: b.Tokens,
+		Context: markdown, ContextFormat: format, Messages: messages, Tokens: b.Tokens,
 		AllowedNext: allowed,
 		Artifacts:   requiredArtifacts(c, pick.ID, b.State, roleName, allowed),
 		Commands:    role.Commands,
@@ -212,7 +245,11 @@ func nextHuman(val any) string {
 		}
 	}
 	fmt.Fprintf(&b, "  kontext      ~%d tok\n\n", v.Tokens)
-	b.WriteString(v.Context)
+	if v.ContextFormat == prompt.FormatMessages {
+		b.WriteString(render.MessagesJSON(v.Messages))
+	} else {
+		b.WriteString(v.Context)
+	}
 	fmt.Fprintf(&b, "\n(vollständige Arbeitsanweisung mit `%s next --role %s --json`)\n", brand.Name, v.Role)
 	return b.String()
 }

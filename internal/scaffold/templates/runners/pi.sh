@@ -10,6 +10,21 @@
 # Projektentscheidungen — hier stehen nur Vorgaben.
 set -eu
 
+# Dieser Adapter ist bewusst ein Markdown-Adapter (ADR 0033). Eine
+# Message-Liste darf nicht still als JSON-Systemprompt an Pi gehen; eine echte
+# strukturierte Pi-Injektion braucht einen eigenen, versionsfixierten Nachweis.
+case "${GEWERK_CONTEXT_FORMAT:-markdown}" in
+  markdown) ;;
+  messages)
+    echo "gewerk: pi.sh unterstützt nur context_format=markdown; messages braucht einen strukturierten Pi-Adapter (ADR 0033)" >&2
+    exit 2
+    ;;
+  *)
+    echo "gewerk: unbekanntes GEWERK_CONTEXT_FORMAT: ${GEWERK_CONTEXT_FORMAT}" >&2
+    exit 2
+    ;;
+esac
+
 # Config vor Umgebung vor Vorgabe: was die Kaskade vorsieht (GEWERK_MODEL),
 # gewinnt gegen GEWERK_PI_MODEL, und das gegen den Standard.
 MODEL="${GEWERK_MODEL:-${GEWERK_PI_MODEL:-anthropic/claude-opus-5-5}}"

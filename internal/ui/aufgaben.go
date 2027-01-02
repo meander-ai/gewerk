@@ -17,7 +17,10 @@ var aufgabenHTML string
 //go:embed verlauf.html
 var verlaufHTML string
 
-var aufgabenTmpl = page("aufgaben", aufgabenHTML+verlaufHTML)
+//go:embed kontext.html
+var kontextHTML string
+
+var aufgabenTmpl = page("aufgaben", aufgabenHTML+verlaufHTML+kontextHTML)
 
 // aufgabenData ist die Aufgabenansicht: links die Liste, rechts eine Aufgabe.
 //
@@ -53,20 +56,36 @@ type aufgabenData struct {
 	Roles   []string
 	Role    string
 	Explain bool
+	Format  string
+	Desktop bool
 	View    *registry.ContextView
 	Report  string
+
+	Messages     []kontextMessage
+	MessageCount int
+	BlockCount   int
+	Tokens       int
+	StableTokens int
+	KB           *registry.KBSuggestView
+	KBError      string
+	TakeoverMode string
+	Takeover     kontextTakeover
 }
 
 // aufgaben bedient die Liste und die einzelne Aufgabe.
 func (s *Server) aufgaben(w http.ResponseWriter, r *http.Request) {
 	id := strings.Trim(strings.TrimPrefix(r.URL.Path, "/aufgabe"), "/")
-	d := aufgabenData{chrome: s.chrome(r, "aufgaben", true), ID: id, Tab: "verlauf"}
+	d := aufgabenData{ID: id, Tab: "verlauf"}
 	switch r.URL.Query().Get("tab") {
 	case "kontext":
 		d.Tab = "kontext"
 	case "text":
 		d.Tab = "text"
 	}
+	// KB-Vorschläge enthalten aufwendigeren Kontextvergleiche und werden on
+	// demand geladen. Eine SSE-Erneuerung des gesamten Main-Bereichs würde sie
+	// bei jedem Log-Ereignis wiederholen und zugleich die Auswahl verwerfen.
+	d.chrome = s.chrome(r, "aufgaben", d.Tab != "kontext")
 
 	board, ctx, err := s.run("board.show", registry.Args{})
 	if err != nil {
@@ -123,25 +142,17 @@ func (s *Server) aufgaben(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	d.Role = r.URL.Query().Get("role")
-	d.Explain = r.URL.Query().Get("explain") != ""
-	if d.Role == "" && len(d.Roles) > 0 {
-		d.Role = d.Roles[0]
+	// Der Kontext erhält erst nach erfolgreich geladener Aufgabe seinen
+	// eigenen Penpot-Scope. Die übrigen Reiter bleiben unverändert. Der
+	// mobile Scope wird wie bei den anderen Ansichten serverseitig gesetzt;
+	// die CSS-Mediaquery entscheidet über die tatsächliche Darstellung.
+	d.Pilot = true
+	d.Kontext = true
+	d.Desktop = r.URL.Query().Get("desktop") == "1"
+	if !d.Desktop {
+		d.Mobile = "context"
 	}
-	if d.Role != "" {
-		args := registry.Args{"task": id, "role": d.Role}
-		if d.Explain {
-			args["explain"] = "true"
-		}
-		if data, err := s.runWith(ctx, "context", args); err != nil {
-			d.Err = err.Error()
-		} else if cv, ok := data.(*registry.ContextView); ok {
-			d.View = cv
-			if cv.Explain != nil {
-				d.Report = cv.Explain.Text()
-			}
-		}
-	}
+	s.loadKontext(ctx, &d, r)
 	renderPage(w, aufgabenTmpl, d)
 }
 

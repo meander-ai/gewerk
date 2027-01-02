@@ -3,6 +3,7 @@ package registry
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/prompt"
+	"github.com/meander-ai/gewerk/internal/render"
 	"github.com/meander-ai/gewerk/internal/stats"
 	"github.com/meander-ai/gewerk/internal/transcript"
 )
@@ -82,6 +85,8 @@ type RunView struct {
 	// wenn nichts vorgesehen war.
 	Mismatch        []string           `json:"mismatch"`
 	Context         string             `json:"context"`
+	ContextFormat   string             `json:"context_format,omitempty"`
+	Messages        []render.Message   `json:"messages,omitempty"`
 	ContextState    string             `json:"context_state"` // ok | fehlt | verändert
 	Transcript      []transcript.Entry `json:"transcript"`
 	TranscriptState string             `json:"transcript_state"` // ok | fehlt | unvollständig
@@ -263,6 +268,7 @@ func runShow(c *Ctx, run string) (*RunView, error) {
 			v.Runner, v.Actor = attrStr(e, "runner"), attrStr(e, "actor")
 			v.Kind, v.Gate = attrStr(e, "kind"), attrStr(e, "gate")
 			v.Planned.Model = attrStr(e, "model_planned")
+			v.ContextFormat = attrStr(e, "context_format")
 			wantSum = attrStr(e, "context_sha256")
 		case event.TypeRunFinished:
 			v.Finished = e.Time
@@ -297,15 +303,38 @@ func runShow(c *Ctx, run string) (*RunView, error) {
 		}
 	}
 
-	// Kontext: prompt.md gegen den Hash aus dem Log. Fehlt einer von beiden,
-	// ist der Lauf älter als die Aufzeichnung oder das Verzeichnis gelöscht.
+	// Kontext: die zum protokollierten Format gehörende Datei gegen den Hash
+	// aus dem Log. Fehlt das Format, ist es ein alter Markdown-Lauf (ADR 0033).
 	v.ContextState = "fehlt"
-	if b, err := os.ReadFile(filepath.Join(dir, engine.ContextFileName)); err == nil && wantSum != "" {
-		sum := sha256.Sum256(b)
-		v.Context = string(b)
-		v.ContextState = "ok"
-		if hex.EncodeToString(sum[:]) != wantSum {
-			v.ContextState = "verändert"
+	contextName := engine.ContextFileName
+	switch v.ContextFormat {
+	case "", prompt.FormatMarkdown:
+	case prompt.FormatMessages:
+		contextName = engine.MessagesFileName
+	default:
+		contextName = ""
+		v.ContextState = "verändert"
+	}
+	if contextName != "" {
+		if b, err := os.ReadFile(filepath.Join(dir, contextName)); err == nil && wantSum != "" {
+			sum := sha256.Sum256(b)
+			v.Context = string(b)
+			v.ContextState = "ok"
+			hashOK := hex.EncodeToString(sum[:]) == wantSum
+			if !hashOK {
+				v.ContextState = "verändert"
+			}
+			// Strukturierte Messages werden nur nach erfolgreicher Hashprüfung
+			// veröffentlicht. Der Rohtext bleibt als Diagnose sichtbar,
+			// aber ein veränderter gültiger JSON-Text gilt nicht als Kontext.
+			if v.ContextFormat == prompt.FormatMessages && hashOK {
+				var messages []render.Message
+				if err := json.Unmarshal(b, &messages); err != nil || len(messages) == 0 {
+					v.ContextState = "verändert"
+				} else {
+					v.Messages = messages
+				}
+			}
 		}
 	}
 
@@ -384,6 +413,9 @@ func runShowHuman(v any) string {
 	}
 	fmt.Fprintf(&b, "  kosten       %s\n", cost)
 	fmt.Fprintf(&b, "  kontext      %s\n", r.ContextState)
+	if r.ContextFormat != "" {
+		fmt.Fprintf(&b, "  format       %s\n", r.ContextFormat)
+	}
 	fmt.Fprintf(&b, "  verlauf      %s, %d Einträge\n", r.TranscriptState, len(r.Transcript))
 	for _, d := range r.Denied {
 		fmt.Fprintf(&b, "  abgelehnt    %s %s: %s\n", d.Tool, d.Path, d.Reason)

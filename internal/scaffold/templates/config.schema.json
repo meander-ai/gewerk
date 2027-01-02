@@ -482,11 +482,16 @@
           "run": {
             "type": "string",
             "minLength": 1,
-            "description": "Shell-Zeile, ausgeführt im Arbeitsverzeichnis des Laufs. Zusätzlich zu stdin sind GEWERK_ROOT, GEWERK_WORKSPACE, GEWERK_RUN, GEWERK_TASK, GEWERK_ROLE, GEWERK_STATE, GEWERK_CONTEXT_FILE, GEWERK_ALLOWED_NEXT, GEWERK_ARTIFACT und GEWERK_ARTIFACT_SECTIONS gesetzt. ${root} und ${workspace} werden eingesetzt. Bei Isolation (§4.9) ist das Arbeitsverzeichnis ein Worktree — Adapter-Skripte unter .gewerk/ sollten deshalb über ${root} angesprochen werden, sonst läuft der eingecheckte statt des bearbeiteten Stands."
+            "description": "Shell-Zeile, ausgeführt im Arbeitsverzeichnis des Laufs. Zusätzlich zu stdin sind GEWERK_ROOT, GEWERK_WORKSPACE, GEWERK_RUN, GEWERK_TASK, GEWERK_ROLE, GEWERK_STATE, GEWERK_CONTEXT_FILE, GEWERK_CONTEXT_FORMAT, GEWERK_ALLOWED_NEXT, GEWERK_ARTIFACT und GEWERK_ARTIFACT_SECTIONS gesetzt. ${root} und ${workspace} werden eingesetzt. Bei Isolation (§4.9) ist das Arbeitsverzeichnis ein Worktree — Adapter-Skripte unter .gewerk/ sollten deshalb über ${root} angesprochen werden, sonst läuft der eingecheckte statt des bearbeiteten Stands."
           },
           "timeout": {
             "type": "string",
             "description": "Höchstlaufzeit als Dauer, etwa \"30m\". Ohne Angabe 30 Minuten."
+          },
+          "context_format": {
+            "type": "string",
+            "enum": ["", "markdown", "messages"],
+            "description": "Kontextserialisierung für diesen Adapter (ADR 0033). Ohne Angabe, mit leerem Wert oder mit \"markdown\" bekommt er context und prompt.md; mit \"messages\" bekommt er ausschließlich messages und messages.json. Der ausgelieferte pi.sh unterstützt nur markdown."
           }
         }
       }

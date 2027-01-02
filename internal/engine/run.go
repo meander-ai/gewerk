@@ -3,6 +3,7 @@ package engine
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/pricing"
 	"github.com/meander-ai/gewerk/internal/projectlock"
+	"github.com/meander-ai/gewerk/internal/prompt"
 	"github.com/meander-ai/gewerk/internal/runner"
 	"github.com/meander-ai/gewerk/internal/usage"
 	"github.com/meander-ai/gewerk/internal/worktree"
@@ -43,13 +45,55 @@ type RunResult struct {
 // keinen Orchestrator. Der Agent löst den Übergang selbst über die CLI aus,
 // und erst dort prüfen die Gates — darunter das Artefakt-Gate, das seine
 // Ergebnisdatei verlangt.
-func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) (*RunResult, error) {
+func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) (result *RunResult, retErr error) {
+	if err := req.Validate(); err != nil {
+		return nil, &Error{Code: CodeConfigInvalid, Message: "ungültige Runner-Anfrage: " + err.Error()}
+	}
 	// Ein Richterlauf bringt seine Kennung mit: das Gate muss die
 	// Urteilsdatei kennen, bevor der Lauf beginnt (ADR 0024).
 	if req.Run == "" {
 		req.Run = mintRunID(req.Task, req.Role, p.now())
 	}
 	req.Root = p.Root
+	dir, err := RunDir(p.Root, req.Run)
+	if err != nil {
+		return nil, err
+	}
+	used, err := p.runIDUsed(req.Run)
+	if err != nil {
+		return nil, fmt.Errorf("laufkennung prüfen: %w", err)
+	}
+	if used {
+		return nil, &Error{Code: CodeConfigInvalid,
+			Message: "lauf " + req.Run + " ist bereits im Event-Log vergeben",
+			Hint:    "eine neue Lauf-Kennung verwenden; das Event-Log bleibt die Wahrheit"}
+	}
+	// Die Kennung wird vor der Isolation atomar reserviert. So kann ein
+	// doppelter Lauf weder einen Worktree anlegen noch mit einem anderen
+	// Format oder einer parallelen Ausführung zusammenfallen.
+	if err := ensureRunsDir(p.Root); err != nil {
+		return nil, fmt.Errorf("laufverzeichnis anlegen: %w", err)
+	}
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		if os.IsExist(err) {
+			return nil, &Error{Code: CodeConfigInvalid,
+				Message: "lauf " + req.Run + " ist bereits vergeben",
+				Hint:    "eine neue Lauf-Kennung verwenden; Läufe und ihre Artefakte bleiben getrennt"}
+		}
+		return nil, fmt.Errorf("laufverzeichnis anlegen: %w", err)
+	}
+	keepDir := false
+	defer func() {
+		if keepDir {
+			return
+		}
+		// Bis run_started ist das Verzeichnis nur eine frische Reservierung.
+		// Bei jedem vorherigen Fehler darf sie keinen späteren Lauf blockieren.
+		if err := os.RemoveAll(dir); err != nil {
+			retErr = errors.Join(retErr, fmt.Errorf("laufverzeichnis aufräumen: %w", err))
+			result = nil
+		}
+	}()
 	// Ein Richterlauf entsteht im `task advance` des Agenten, nicht in der
 	// Schleife. Er erbt den Sprint aus der Umgebung, die die Schleife dem
 	// Agenten gesetzt hat, und gibt ihn an seinen eigenen Runner weiter
@@ -83,30 +127,27 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 		req.Workspace = wt.Path
 	}
 
-	// Der Lauf hinterlässt sein Verzeichnis: darin der Kontext, wie er
-	// gerendert wurde, und der Pfad für den Verlauf. Rendern ist zwar rein,
-	// aber Config und Aufgabe ändern sich danach — nachrechnen ließe sich
-	// später nur etwas anderes. Siehe ADR 0025.
-	if err := ensureRunsDir(p.Root); err != nil {
-		return nil, fmt.Errorf("laufverzeichnis anlegen: %w", err)
-	}
-	dir, err := RunDir(p.Root, req.Run)
-	if err != nil {
-		return nil, err
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, fmt.Errorf("laufverzeichnis anlegen: %w", err)
-	}
+	// Der Lauf hinterlässt sein reserviertes Verzeichnis: darin der Kontext,
+	// wie er gerendert wurde, und der Pfad für den Verlauf. Siehe ADR 0025.
 	req.RunDir = dir
 	req.Transcript = filepath.Join(dir, TranscriptFileName)
-	// Manche Runner erwarten einen Pfad statt eines Stroms.
+	// Manche Runner erwarten einen Pfad statt eines Stroms. Je nach Format
+	// wird genau eine Serialisierung festgehalten (ADR 0033).
 	var contextSum string
-	if req.Context != "" {
-		req.ContextFile = filepath.Join(dir, ContextFileName)
-		if err := os.WriteFile(req.ContextFile, []byte(req.Context), 0o600); err != nil {
+	contextName := ContextFileName
+	var contextBytes []byte
+	if req.ContextFormat == prompt.FormatMessages {
+		contextName = MessagesFileName
+		contextBytes = []byte(prompt.JSON(req.Messages))
+	} else if req.Context != "" {
+		contextBytes = []byte(req.Context)
+	}
+	if len(contextBytes) > 0 {
+		req.ContextFile = filepath.Join(dir, contextName)
+		if err := os.WriteFile(req.ContextFile, contextBytes, 0o600); err != nil {
 			return nil, fmt.Errorf("kontextdatei schreiben: %w", err)
 		}
-		sum := sha256.Sum256([]byte(req.Context))
+		sum := sha256.Sum256(contextBytes)
 		contextSum = hex.EncodeToString(sum[:])
 	}
 
@@ -130,8 +171,11 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 		// Nutzungsereignissen. Die Herkunft rechnet `run.show` nach.
 		startAttrs["model_planned"] = req.Model
 	}
+	if req.ContextFormat != "" {
+		startAttrs["context_format"] = req.ContextFormat
+	}
 	if contextSum != "" {
-		// Der Hash belegt, dass prompt.md der Kontext dieses Laufs ist.
+		// Der Hash belegt, dass die ausgewählte Kontextdatei die des Laufs ist.
 		startAttrs["context_sha256"] = contextSum
 	}
 	if wt != nil {
@@ -188,6 +232,9 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	} else if _, err := p.Events.Append(event.TypeRunStarted, startAttrs, runRel); err != nil {
 		return nil, err
 	}
+	// Ab diesem Punkt ist der Lauf im Log belegt; sein Verzeichnis bleibt
+	// auch bei einem später fehlgeschlagenen Runner erhalten.
+	keepDir = true
 
 	res, runErr := runner.Run(spec, req)
 
@@ -335,6 +382,29 @@ func relTo(root, p string) string {
 		return filepath.ToSlash(r)
 	}
 	return p
+}
+
+// runIDUsed prüft die Wahrheit des Logs, nicht nur das Dateisystem. Ein
+// gelöschtes Laufverzeichnis darf eine bereits protokollierte Kennung nicht
+// wieder freigeben. Mkdir bleibt trotzdem nötig: Zwei neue Läufe können die
+// Logprüfung gleichzeitig passieren und werden dann atomar auseinandergehalten.
+func (p *Project) runIDUsed(run string) (bool, error) {
+	evs, err := p.Events.All()
+	if err != nil {
+		return false, err
+	}
+	obj := event.RunObj(run)
+	for _, e := range evs {
+		if e.Type != event.TypeRunStarted {
+			continue
+		}
+		for _, rel := range e.Rel {
+			if rel.Qualifier == "subject" && rel.Object == obj {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // mintRunID bildet eine Lauf-Kennung aus Aufgabe, Rolle und Zeit.

@@ -18,17 +18,20 @@ Verlauf des Gesprächs ging mit dem Prozess verloren.
 
 ### 1. Der Kontext wird festgehalten
 
-Jeder Lauf bekommt ein Verzeichnis `.gewerk/runs/<lauf>/`. Darin liegt
-`prompt.md`, der Kontext genau so, wie er an den Runner ging. Rendern bleibt
-rein; festgehalten wird trotzdem, weil „rein" nur heißt, dass dieselben
-Eingaben denselben Text ergeben — die Eingaben von damals gibt es nicht mehr.
+Jeder Lauf bekommt ein Verzeichnis `.gewerk/runs/<lauf>/`. Darin liegt bei
+Markdown `prompt.md`, beim opt-in `context_format=messages` dagegen
+`messages.json` — jeweils die Serialisierung genau so, wie sie an den Runner
+ging (ADR 0033). Rendern bleibt rein; festgehalten wird trotzdem, weil „rein"
+nur heißt, dass dieselben Eingaben denselben Text ergeben — die Eingaben von
+damals gibt es nicht mehr.
 
 ### 2. Der Hash im Log ist der Beweis
 
 `run_started` trägt `context_sha256` (nur bei nicht leerem Kontext) und
-`run_dir`, relativ zum Projekt. Das Log bleibt die Wahrheit (Invariante 2);
-die Datei daneben ist Beleg, und der Hash zeigt, ob sie noch der ist, der
-verwendet wurde.
+`run_dir`, relativ zum Projekt. Bei expliziter Formatwahl kommt
+`context_format` hinzu; fehlt es, ist es ein Markdown-Lauf. Das Log bleibt die
+Wahrheit (Invariante 2); die Datei daneben ist Beleg, und der Hash über genau
+deren Bytes zeigt, ob sie noch die verwendete Serialisierung ist.
 
 ### 3. `runs/` liegt außerhalb von Git, und das Löschen ist der Schalter
 
@@ -64,3 +67,7 @@ Ablehnungen aus dem Log, nicht aus dem Verlauf.
 - Die Kontextdatei verschwindet nicht mehr nach dem Lauf.
 - Lauf-Kennungen werden Verzeichnisnamen und müssen daher Hex sein
   (`^[0-9a-f]{1,64}$`); `engine.RunDir` lehnt alles andere ab.
+- Seit ADR 0033 ist jede Lauf-Kennung eindeutig: Das Event-Log wird auf eine
+  vorhandene Kennung geprüft und das Verzeichnis atomar reserviert. Jede
+  Wiederverwendung wird abgelehnt, damit sich weder Kontextartefakte noch
+  History-Einträge verschiedener Läufe vermischen.

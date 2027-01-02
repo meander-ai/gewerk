@@ -46,32 +46,39 @@ func judgeRun(p *engine.Project, call engine.JudgeCall) (*engine.RunResult, erro
 	if err != nil {
 		return nil, err
 	}
+	markdown, messages, err := contextRepresentation(b, spec.ContextFormat)
+	if err != nil {
+		return nil, &engine.Error{Code: engine.CodeConfigInvalid, Message: err.Error()}
+	}
 	rel, err := filepath.Rel(p.Root, call.Verdict)
 	if err != nil {
 		return nil, fmt.Errorf("urteilsdatei: %w", err)
 	}
 
+	req := runner.Request{
+		Run: call.Run, Task: call.Task, Title: b.Task.Title,
+		Role: call.Role, State: call.State,
+		Workspace:     call.Workspace,
+		Model:         mc.Model,
+		Context:       markdown,
+		ContextFormat: spec.ContextFormat,
+		Messages:      messages,
+		// Ein Richter übergibt nicht. Keine Ziele, und der Adapter
+		// erfährt über Kind, dass er nur urteilt.
+		AllowedNext: nil,
+		Artifacts: []runner.Artifact{{
+			Path: filepath.ToSlash(rel),
+			For:  call.State,
+		}},
+		Commands: cfg.Roles[call.Role].Commands,
+		Kind:     runner.KindJudge,
+		Gate:     call.Gate.ID(),
+		Accept:   call.Gate.Accept,
+		Reject:   call.Gate.Reject,
+	}
 	return p.ExecuteRun(
 		runner.Spec{Name: name, Command: spec.Run, Timeout: timeout},
-		runner.Request{
-			Run: call.Run, Task: call.Task, Title: b.Task.Title,
-			Role: call.Role, State: call.State,
-			Workspace: call.Workspace,
-			Model:     mc.Model,
-			Context:   b.Markdown,
-			// Ein Richter übergibt nicht. Keine Ziele, und der Adapter
-			// erfährt über Kind, dass er nur urteilt.
-			AllowedNext: nil,
-			Artifacts: []runner.Artifact{{
-				Path: filepath.ToSlash(rel),
-				For:  call.State,
-			}},
-			Commands: cfg.Roles[call.Role].Commands,
-			Kind:     runner.KindJudge,
-			Gate:     call.Gate.ID(),
-			Accept:   call.Gate.Accept,
-			Reject:   call.Gate.Reject,
-		},
+		req,
 		call.Actor,
 	)
 }

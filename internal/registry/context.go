@@ -7,6 +7,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/assemble"
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/prompt"
 	"github.com/meander-ai/gewerk/internal/render"
 	"github.com/meander-ai/gewerk/internal/task"
 )
@@ -14,8 +15,8 @@ import (
 // Die Ausgabeformate von `context` (ADR 0032). Markdown ist die erste
 // Serialisierung der Blockliste (ADR 0005), messages die zweite.
 const (
-	FormatMarkdown = "markdown"
-	FormatMessages = "messages"
+	FormatMarkdown = prompt.FormatMarkdown
+	FormatMessages = prompt.FormatMessages
 )
 
 // taskModelOf liest `model` aus der Task-Datei. Fehlt die Datei oder lässt
@@ -61,6 +62,20 @@ type bundle struct {
 	Blocks   []render.Block
 	Explain  *assemble.Report
 	Tokens   int
+}
+
+// contextRepresentation wählt aus dem bereits gebauten Bundle genau eine
+// Serialisierung für den Runner. Das Assemble läuft dadurch in next, run und
+// judge unverändert nur einmal (ADR 0033).
+func contextRepresentation(b *bundle, format string) (string, []render.Message, error) {
+	if !prompt.ValidFormat(format) {
+		return "", nil, fmt.Errorf("unbekanntes context_format %q (bekannt: %q, %q)",
+			format, prompt.FormatMarkdown, prompt.FormatMessages)
+	}
+	if format == prompt.FormatMessages {
+		return "", render.Messages(b.Input), nil
+	}
+	return b.Markdown, nil, nil
 }
 
 func buildBundle(c *Ctx, id, roleName string) (*bundle, error) {

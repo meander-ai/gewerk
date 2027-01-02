@@ -30,7 +30,9 @@ func page(name, body string) *template.Template {
 // funcs sind die Helfer, die jede Vorlage kennt.
 var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit,
 	"problemLink": problemLink, "problemSymbol": problemSymbol,
-	"offen": offen, "ohneEnde": ohneEnde, "mobileGeld": mobileGeld}
+	"offen": offen, "ohneEnde": ohneEnde, "mobileGeld": mobileGeld,
+	"upper": strings.ToUpper, "yaml": kontextYAMLScalar,
+	"kontextURL": kontextURL}
 
 // mobileGeld formatiert die Beträge der mobilen Startkarte wie im Penpot-
 // Entwurf. Die übrigen Ansichten behalten ihre bisherige, technische
@@ -125,11 +127,13 @@ type chrome struct {
 	// Stamp ist der Stand des Logs beim Rendern; der Strom meldet, was seither
 	// geschrieben wurde (ADR 0027).
 	Stamp int64
-	// Pilot schaltet die freigegebenen Penpot-Sprintansichten frei. Mobile ist
-	// bewusst ein eigener Scope für Startseite und Board: Die bisherigen
-	// Pilot-Seiten und ihre Scope-Regeln bleiben davon unberührt.
+	// Pilot schaltet die freigegebenen Penpot-Ansichten frei. Mobile ist
+	// bewusst ein eigener Scope: Die bisherigen Pilot-Seiten und ihre
+	// Scope-Regeln bleiben davon unberührt.
 	Pilot bool
-	// Mobile trägt den eigenen Scope "start" oder "board" als data-mobile.
+	// Kontext ergänzt den eigenen Shell-Scope der Message-/KB-Ansicht.
+	Kontext bool
+	// Mobile trägt den eigenen Scope "start", "board" oder "context" als data-mobile.
 	Mobile string
 	// ProblemCount speist die mobile Startkarte und die mobile Navigation.
 	// Ein Fehler beim ergänzenden Zählen bleibt der Probleme-Spalte überlassen.
