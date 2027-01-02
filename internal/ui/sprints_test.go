@@ -116,13 +116,13 @@ func TestSprintTaskPartialModusvertrag(t *testing.T) {
 	planung := rendern(zeile("planning", "bereit"))
 	for _, want := range []string{
 		`class="planning-task"`, `class="status-badge neutral"`, `class="task-remove"`,
-		`aktion('remove'`, `<span class="task-cost">1.2500 USD</span>`,
+		`data-sprint-action="remove"`, `<span class="task-cost">1.2500 USD</span>`,
 	} {
 		if !strings.Contains(planung, want) {
 			t.Errorf("Planung: fehlt %q", want)
 		}
 	}
-	for _, nein := range []string{`class="running-task"`, "running-status", "aktion('retry'"} {
+	for _, nein := range []string{`class="running-task"`, "running-status", `data-sprint-action="retry"`, "onclick="} {
 		if strings.Contains(planung, nein) {
 			t.Errorf("Planung: unzulässiges Laufelement %q", nein)
 		}
@@ -138,7 +138,7 @@ func TestSprintTaskPartialModusvertrag(t *testing.T) {
 			t.Errorf("Lauf: fehlt %q", want)
 		}
 	}
-	for _, nein := range []string{`class="planning-task"`, "status-badge", "task-remove", "aktion('remove'", "aktion('retry'"} {
+	for _, nein := range []string{`class="planning-task"`, "status-badge", "task-remove", `data-sprint-action="remove"`, `data-sprint-action="retry"`, "onclick="} {
 		if strings.Contains(lauf, nein) {
 			t.Errorf("Lauf: unzulässiges Planungselement %q", nein)
 		}
@@ -149,7 +149,7 @@ func TestSprintTaskPartialModusvertrag(t *testing.T) {
 	// Entfernen während eines Laufs ab).
 	for _, mode := range []string{"planning", "running"} {
 		html := rendern(zeile(mode, "zurückgestellt"))
-		if !strings.Contains(html, "aktion('retry'") || !strings.Contains(html, "Erneut versuchen") {
+		if !strings.Contains(html, `data-sprint-action="retry"`) || !strings.Contains(html, "Erneut versuchen") {
 			t.Errorf("%s: Retry bei zurückgestellt fehlt", mode)
 		}
 	}

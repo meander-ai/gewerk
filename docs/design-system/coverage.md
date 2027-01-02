@@ -2,7 +2,11 @@
 
 - Stand: 2027-01-02
 - Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Revision 317 (Token-Sets unverändert seit 307; dazwischen lag ein nicht attribuierbarer externer Zwischenstand 308, siehe „Review-Entscheidungen 2027-01-02“)
-- Codequelle: `main` (Merge `238ea72`, PR #23); konsolidierter Design-Stack bis einschließlich PR #23, zuvor Branch `vibe/design-system-empty-error-fixtures`
+- Codequelle: `main` (`4afd7fa`, Merge PR #29) plus offener Stack PR #30
+  (Head `4c51721`, Branch `vibe/cleanup-storybook-shells`, Base `main`,
+  noch nicht in `main` gemergt) plus dieser PR (Branch
+  `vibe/cleanup-pilot-sprint-actions`, Stack auf PR #30); konsolidierter
+  Design-Stack bis einschließlich PR #30 Head `4c51721`
 - Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
@@ -38,11 +42,11 @@ als siebte Variante der Status-Variant-Gruppe.
 
 | # | Penpot-Komponente | Go / CSS | Storybook | Status und offene Prüfung |
 |---:|---|---|---|---|
-| 1 | Button / Primary / Default | `sprints.html`, `board.html`, `kontext.html`; `.button.primary` | `button.stories.js` | **kataloggeprüft**; Markup aus geteiltem Partial `dsButton` (Fixtures); produktive Primary-Knöpfe mit `onclick` bleiben außerhalb der Fixture-Parität |
+| 1 | Button / Primary / Default | `sprints.html`, `board.html`, `kontext.html`; `.button.primary` | `button.stories.js` | **kataloggeprüft**; Markup aus geteiltem Partial `dsButton` (Fixtures); produktive Primary-Knöpfe mit `onclick` (Board, Legacy) bleiben außerhalb der Fixture-Parität; die Pilot-/Mobile-Sprint-Knöpfe tragen seit dem Sprint-Aktionen-Cleanup `data-sprint-action` statt `onclick` (Abschnitt „Gemeinsame Sprint-Aktionen“) |
 | 2 | Button / Primary / Focus | allgemeines `:focus-visible` plus Primary-Regel | `button.stories.js` mit echtem Fokus | **kataloggeprüft**; Penpot-Tokens plus bewusstem Outline, Go-Focus-Parität offen |
 | 3 | Button / Primary / Disabled | native Disabled-Nutzung in `kontext.html`; generische CSS | `button.stories.js` | **kataloggeprüft**; Disabled-Fixture aus `dsButton`; der produktive Takeover-Button (data-action, disabled) steht seit der Controls-Migration im geteilten Partial `ctxTakeoverControls` (Fixture bytegleich go-getestet), bleibt aber wie andere `data-action`-Formen außerhalb der `dsButton`-Parität; weitere Einsatzorte offen |
 | 4 | Button / Primary / Loading | kein produktiver Button mit `aria-busy`; produktiv existiert der separate Seitenindikator `data-ctx-loading` (`ctxLoading`) in `kontext.html` | `button.stories.js` mit `aria-busy` | **kataloggeprüft**, **Designreserve 2027-01-02** (Audit 2027-01-02 auf Basis `02bf993`): kein produktiver Button mit `aria-busy`; Fixture aus `dsButton` (`aria-busy`), keine Go-Paritätsbehauptung, nicht als produktiv implementiert markiert |
-| 5 | Button / Secondary / Default | `.button.secondary`; produktive Submit-Knöpfe in `board.html`, `sprints.html` über Partial `dsButton` | `button.stories.js` | Katalog **browser-/axe-geprüft**; Bytegleichheit Fixture ↔ Board-Anlegen-Knopf go-getestet; Knöpfe mit `onclick` außerhalb |
+| 5 | Button / Secondary / Default | `.button.secondary`; produktive Submit-Knöpfe in `board.html`, `sprints.html` über Partial `dsButton` | `button.stories.js` | Katalog **browser-/axe-geprüft**; Bytegleichheit Fixture ↔ Board-Anlegen-Knopf go-getestet; Knöpfe mit `onclick` (Board/Legacy) außerhalb, Pilot-/Mobile-Sprint-Knöpfe seit dem Sprint-Aktionen-Cleanup mit `data-sprint-action` |
 | 6 | Button / Danger / Default | CSS-Klasse `.button.danger` vorhanden, aber kein produktiver `.button.danger` in den top-level UI-Templates; produktive Close-Aktionen in `sprints.html` nutzen `.running-close` oder `.button.secondary` | `button.stories.js` | **kataloggeprüft**, **Designreserve 2027-01-02** (Audit 2027-01-02 auf Basis `02bf993`): das Fixture-Label „Sprint schließen“ in `internal/ui/fixtures.go` ist nur ein Katalogbeispiel, kein belegter Produktivfall; Fixture aus `dsButton`, nicht als produktiv implementiert markiert |
 | 7 | Feld / Default | generische `.field`-CSS statt Planungsscope | `field.stories.js` | Tokens strukturell geprüft; **kataloggeprüft**; Markup aus `dsField`-Fixtures; produktive Default-Anwendung weiter offen |
 | 8 | Feld / Focus | `.field input:focus-visible` | `field.stories.js` mit echtem Fokus | **kataloggeprüft**; Go-Focus-Parität offen |
@@ -153,8 +157,9 @@ der vollständige Takeover-Bedienblock (Button mit `data-action="takeover"`,
 Panel, Zurück-Knopf, Modus-Hinweis, Fußzeile) steht jetzt selbst im geteilten
 Partial `ctxTakeoverControls` und ist damit in der Partial-Parität; andere
 `onclick`-/`data-action`-Formen (z. B. die Sprintzeilen-Aktionen, die das
-Partial `sprintTask` selbst bytegleich rendert, und der statische
-Prototyp-Button in `desktopPrototype()`) bleiben außerhalb. Browser-,
+Partial `sprintTask` selbst bytegleich rendert und die seit dem
+Sprint-Aktionen-Cleanup `data-sprint-action` statt inline `onclick` tragen,
+sowie der statische Prototyp-Button in `desktopPrototype()`) bleiben außerhalb. Browser-,
 Responsive- und A11y-Prüfungen sind davon unberührt und bleiben eigenständig
 nachzuweisen. Die KB-Matrix- und Sprintzeilen-Matrix-Fixtures tragen eigene
 HTML-IDs bzw. Task-IDs (wie die Feld-Fixtures), damit Matrizen und Docs-Seite
@@ -236,8 +241,14 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
 5. **Button, Feld und Status (größtenteils erledigt):** Die Übergangsrenderer
    in `storybook/src/components.js` sind durch generierte Fixtures aus den
    geteilten Go-Partials ersetzt (siehe Abschnitt „Generierte Fixtures“).
-   Offen bleiben produktive Knöpfe mit `onclick`/`data-action` und Link-Formen
-   außerhalb der Partial-Parität. Die States #4/#6/#9/#10 sind dabei kein
+   Die Pilot- und Design-System-Mobile-Sprint-Knöpfe sind seit dem
+   Sprint-Aktionen-Cleanup konsolidiert: `data-sprint-action` statt inline
+   `onclick`, gebunden über das gemeinsame Modul
+   `internal/ui/static/sprint-actions.mjs` (Abschnitt „Gemeinsame
+   Sprint-Aktionen“). Offen bleiben produktive Knöpfe mit
+   `onclick`/`data-action` und Link-Formen außerhalb der Partial-Parität in
+   den bewusst out-of-scope Bereichen (Aufgaben/Board/Detail und
+   Nicht-Pilot-Legacy, siehe dort). Die States #4/#6/#9/#10 sind dabei kein
    Drift und keine unentschiedene offene Frage mehr, sondern seit der
    User-Entscheidung vom 2027-01-02 entschiedene **Designreserve** (siehe
    Abschnitt „Designreserve 2027-01-02“).
@@ -257,7 +268,12 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    „Prototyp-Hüllen 2027-01-02“), der statische Prototyp-Button kommt aus
    dem Controls-Fixture des Partials `ctxTakeoverControls`. Dokumentiert
    außerhalb der Partial-Parität bleiben die übrigen
-   `onclick`-/`data-action`-Markup-Formen.
+   `onclick`-/`data-action`-Markup-Formen: die 26 Handler in
+   `aufgaben.html`/`board.html`/`detail.html`, die 5 Legacy-Inline-Handler
+   im Nicht-Pilot-Zweig von `sprints.html` und die onsubmit-Formularhandler
+   — bewusste Grenze dieses Projekts (Abschnitt „Gemeinsame
+   Sprint-Aktionen“); die Pilot-/Mobile-Sprint-Knöpfe sind dagegen seit dem
+   Sprint-Aktionen-Cleanup konsolidiert.
    **Reine Storybook-Device-Hüllen ohne produktive Gegenstelle** heißen seit
    dem Device-Hüllen-Cleanup `story-device`, `story-mobile-content` und
    `story-mobile-title-row` (Präfix `story-*`, nur in Storybook vorhanden;
@@ -285,7 +301,11 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    unveränderte Aufgabe — es gibt keinen globalen produktiven
    Sprint-Initialstate; die übrigen Stories sind Registry-basierte visuelle
    States. Budget nutzt dasselbe Running-Partial (Integrationstest statt
-   eigener Budget-Zeilenstory).
+   eigener Budget-Zeilenstory). Die Aktionsknöpfe des Partials tragen seit
+   dem Sprint-Aktionen-Cleanup `data-sprint-action` statt inline `onclick`
+   und hängen am gemeinsamen Modul `internal/ui/static/sprint-actions.mjs`
+   (Abschnitt „Gemeinsame Sprint-Aktionen“); Markup-Parität und
+   Kosten-Modusvariante bleiben unverändert.
 8. **Review-Fixes zur Basis PR #16 (erledigt):** (a) Die zunächst zu breite
    Axe-Allowlist wurde zuerst node-genau beschränkt und im folgenden
    A11y-Nachzug nach den CSS-Korrekturen **vollständig entfernt**; der
@@ -833,6 +853,154 @@ browserfähiges ES-Modul `internal/ui/static/kb-interactive.mjs` mit
   Markup außerhalb der Partial-Parität sowie der SSR-Cold-Start bleiben
   offen (Drift-Liste und „Nächste Iteration“).
 
+### Gemeinsame Sprint-Aktionen (aktueller Stand)
+
+Stack auf PR #30: Basis ist `main` `4afd7fa` plus PR #30 Head `4c51721`
+(Branch `vibe/cleanup-storybook-shells`, offen, Base `main` — PR #30 ist
+noch nicht in `main` gemergt); dieser PR (Branch
+`vibe/cleanup-pilot-sprint-actions`) baut genau auf `4c51721` auf. Der
+Cleanup konsolidiert ausschließlich die Pilot-/Design-System-Sprint-Handler
+verhaltensgleich; eine anwendungsweite Migration ist nicht beauftragt.
+
+**Scope-Tabelle** — alle 15 `onclick`-Vorkommen auf 14 Zeilen in
+`internal/ui/sprints.html` (Zeile 70 trägt zwei), klassifiziert vor der
+Änderung:
+
+| # | Stelle | Bedingung | Aktion | Scope |
+|---|---|---|---|---|
+| 1 | Mobile-Startkarte (Z. 70) | `.Mobile` + Running | stop | **in** (Design-System-Mobile) |
+| 2 | Mobile-Startkarte (Z. 70) | `.Mobile` + Open, nicht Running | start | **in** (Design-System-Mobile) |
+| 3 | Pilot Lauf (Z. 134) | `.Pilot` + Running | close | **in** (Pilot) |
+| 4 | Pilot Lauf (Z. 135) | `.Pilot` + Running | stop | **in** (Pilot) |
+| 5 | Pilot Budget (Z. 180) | `.Pilot` + Kostenlimit | close | **in** (Pilot) |
+| 6 | Pilot Planung (Z. 219) | `.Pilot` | close | **in** (Pilot) |
+| 7 | Pilot Planung (Z. 220) | `.Pilot` + Open | start | **in** (Pilot) |
+| 8 | Legacy-Zweig (Z. 262) | nicht Pilot | start | **out** (Legacy) |
+| 9 | Legacy-Zweig (Z. 263) | nicht Pilot | stop | **out** (Legacy) |
+| 10 | Legacy-Zweig (Z. 264) | nicht Pilot | close | **out** (Legacy) |
+| 11 | Legacy-Zeile (Z. 279) | nicht Pilot, Open | remove (task) | **out** (Legacy) |
+| 12 | Legacy-Zeile (Z. 282) | nicht Pilot, zurückgestellt | retry (task) | **out** (Legacy) |
+| 13 | Partial `sprintTask` planning (Z. 403) | zurückgestellt | retry (task) | **in** (Pilot) |
+| 14 | Partial `sprintTask` planning (Z. 404) | Planung | remove (task) | **in** (Pilot) |
+| 15 | Partial `sprintTask` running (Z. 416) | zurückgestellt | retry (task) | **in** (Pilot) |
+
+Summe: 10 in-scope (Pilot/Mobile), 5 out-of-scope (Legacy). Das Partial
+`sprintTask` rendert nur mit `Mode=planning|running`, die nur im
+Pilot-Scope gesetzt werden (sprints.go); der Legacy-Zweig nutzt eigene
+`.sprint-aufgabe`-Zeilen, nicht das Partial. Die Vermischung in
+`detail`/`legacy-start` ist bewusst geprüft: Auf der Startseite `/`
+rendern Mobile-Karte (in scope) und Legacy-Zweig in `div.legacy-start`
+(out of scope) nebeneinander — der Scope-Wächter
+`TestSprintAktionsScopeWaechter` sichert beide Seiten getrennt ab.
+
+**Architektur** — genau ein gemeinsames browserfähiges ES-Modul
+`internal/ui/static/sprint-actions.mjs` (analog `kb-interactive.mjs`):
+
+- **Produktion:** `static.go` bettet es über `static/*.mjs` ein und liefert
+  es unter `/static/sprint-actions.mjs` mit `text/javascript; charset=utf-8`
+  aus; der Modul-Bootstrap in `sprints.html` importiert
+  `bindSprintActions`/`installSprintAktionCompat` und ruft
+  `bindSprintActions(document)` + `installSprintAktionCompat()` auf.
+- **Storybook:** `src/sprint-actions.test.js` (jsdom) und
+  `src/browser/sprint-actions.test.mjs` (WebDriver) importieren exakt
+  diese Datei (`../../internal/ui/static/sprint-actions.mjs`); es gibt
+  keine Kopie. `.mjs` hält die Node-Paketgrenze außerhalb des
+  storybook-Package-Scopes; `viteFinal` setzt unverändert
+  `server.fs.allow = [".."]`.
+- **Verhalten exakt bewahrt:** `POST /api/sprint/<verb>` mit JSON,
+  Sprintname pro Aktion aktuell aus `#sprint-seite[data-name]` (nicht beim
+  Modulladen gecacht, weil htmx/SSE `main#inhalt` per outerHTML tauscht),
+  `task` für remove/retry aus `closest('[data-task]').dataset.task` der
+  gleichen Zeile, anschließend die unveränderten `post`/`done`-Semantiken
+  aus `chrome.html` (Response-JSON, bei ok Reload, sonst Fehlertext mit
+  code/message/allowed_next/hint).
+- **Keine Doppelbindung:** Event-Delegation am `document` (überlebt den
+  Swap) plus modulweiter `WeakSet`-Wächter; htmx 2.0.4 führt Skripte im
+  getauschten Inhalt bei jedem Swap erneut aus (Attribute inklusive
+  `type="module"` werden kopiert) — der Wächter macht das erneute
+  Ausführen des Bootstraps idempotent.
+- **Legacy-Kompatibilität:** `installSprintAktionCompat` stellt das
+  globale `aktion(verb, extra)` für die unangetasteten Legacy-Inline-
+  Handler über dasselbe Modul bereit (marker-idempotent); es gibt keine
+  zweite Aktionslogik. Die onsubmit-Formularhandler (`anlegen`,
+  `hinzufügen`, `werte`) sind nicht Teil des Cleanup und bleiben inline
+  mit `var NAME` unverändert.
+
+**Nachweise dieses Standes:**
+
+- **Render-Diff gegen `4c51721`** über acht Szenarien (Pilot Planung/Lauf/
+  Budget, Startseite offen/laufend/kostenlimit mit Mobile- und
+  Legacy-Zweig, Legacy-Detail geschlossen, Sprint-Liste; Tempdir-Pfade
+  normalisiert, fixe Uhr): ausschließlich die beabsichtigten Handler-/
+  Skriptänderungen — `onclick` → `data-sprint-action` an den zehn
+  in-scope Stellen, entferntes Inline-`aktion`, neuer Modul-Bootstrap,
+  erweiterter Skript-Kommentar (html/template rendert JS-Kommentare als
+  Leerzeilen). Die Legacy-Inline-Handler zeigen keine Diff-Hunks; die
+  Sprint-Liste ist byte-identisch. Nicht als Byte-Identität ausgegeben;
+  temporäre Dump-Tests wurden entfernt.
+- `env -u LD_LIBRARY_PATH /usr/bin/go test ./...`: vollständig bestanden,
+  einschließlich der intentional auf `data-sprint-action` umgestellten
+  Pins (sprints_test.go, mobile_test.go, ui_test.go), des um
+  `/static/sprint-actions.mjs` erweiterten
+  `TestStatischeDateienSindEingebettet` (MIME-Type, Cache-Control) und des
+  neuen Scope-Wächters `TestSprintAktionsScopeWaechter` (kein inline
+  onclick in Pilot-/Mobile-Pfaden; Legacy-Inline-Handler weiterhin
+  vorhanden und unmigriert; Bootstrap-Marker auf allen Zweigen).
+  `go run ./cmd/fixtures` erzeugte genau die 14 Sprintzeilen-Fixtures plus
+  `fixtures.json` neu (nur Handler-Attribute geändert) und ist committed.
+- In `storybook/`: `npm ci`, `npm test` **105 Tests, 104 bestanden,
+  0 fehlgeschlagen, 1 übersprungen** (Referenz PR #30: 97/97; +8 neue
+  jsdom-Tests in `sprint-actions.test.js`: start/stop/close mit
+  Sprintname, remove/retry mit task aus der Zeile, Sprintname nach
+  simuliertem SSE-Swap, Fehlerantwort unverändert an done, keine
+  Doppelbindung, Klick ohne Attribut wirkungslos, Legacy-Kompatibilität,
+  fehlendes `#sprint-seite`), `npm run build` erfolgreich,
+  `npm run test:browser` **4/4** (Referenz 3/3): Story-Pass unverändert
+  **44 IDs/88 Checks** ohne Befund, Loading- und KB-Interaktionstest
+  unverändert, **neu** `sprint-actions.test.mjs` mit echten
+  Chromium-Klicks gegen eine Testseite, die den produktiven
+  Modul-Bootstrap wörtlich aus `sprints.html` lädt und dasselbe Modul
+  unter `/static/` ausliefert (post/done gemockt, keine echten
+  Schreibaktionen): start/stop/close, remove/retry mit task="3" aus der
+  Fixture-Zeile, Legacy-Inline-`onclick="aktion('stop')"` über die
+  Kompatibilität, Fehlerfall an done, Sprintname s1→s2 nach simuliertem
+  Swap mit erneutem Bootstrap und genau einer Aktion pro Klick, keine
+  SEVERE-Konsolenfehler.
+- `npm run test:visual` **22/22** ohne Pixel-Diff (Referenzumgebung
+  Chromium 159.0.8154.112 wie im Manifest), `npm run candidate:visual --
+  --only button-matrix-light` Exit 0 (Kandidat nur im ignorierten
+  `.visual-output/`), `npm audit --audit-level=high` **0
+  Vulnerabilities**. SHA-256-Nachweis: alle **23 Baseline-Dateien**
+  (22 PNGs + `manifest.json`) vor und nach den Läufen identisch.
+- **Frischer Container** `node:22.24.0-bookworm-slim` (Node v22.24.0)
+  über den run-dev/vfs-Fallback (`--storage-driver=vfs --root
+  /tmp/gewerk-podman-storage`, Repo-Root gemountet, frisches
+  npm-Volume): `npm ci`, `npm run build` erfolgreich, `npm test`
+  **105/105**. Der **Outside-Root-Import ist im Container real
+  abgedeckt**: Der Dev-Server liefert
+  `/@fs/workspace/internal/ui/static/sprint-actions.mjs` mit HTTP 200/
+  `text/javascript` und byte-identischem Modul-Kern (Vite hängt eine
+  inline SourceMap an); `kb-interactive.mjs` bleibt ebenso abrufbar.
+  Einzige Abweichung vom run-dev-Kommando: Port 6007 statt 6006, weil
+  6006 von einem fremden Container (Haupt-Checkout) belegt war — dieser
+  wurde nicht angefasst. Start zunächst an `LD_LIBRARY_PATH` (crun/
+  libstdc++) gescheitert, mit `env -u LD_LIBRARY_PATH` erfolgreich.
+  Container danach gestoppt (SIGTERM→SIGKILL nach 10 s, Dev-Server-
+  Shutdown) und durch `--rm` entfernt, Volume gelöscht,
+  `podman ... ps -a` leer. Ein separater `podman build` wurde nicht
+  ausgeführt und nicht als Erfolg ausgegeben.
+- **Grenzen (bewusst, dokumentiert):** Out of scope und unverändert
+  bleiben die **26 Handler** in `aufgaben.html` (3), `board.html` (6) und
+  `detail.html` (17), die **5 Legacy-Inline-Handler** im Nicht-Pilot-Zweig
+  von `sprints.html` sowie sämtliche onsubmit-Formularhandler; ihre
+  Markup-Form ist nicht migriert und bleibt außerhalb der
+  Partial-Parität. `kontext.html` (2 `data-action`-Stellen) ist seit
+  PR #24/#25 konsolidiert und nicht Teil dieses PR. jsdom führt
+  Modul-Skripte nicht aus — der echte Modul-Ladepfad ist durch die
+  Browser-Tests (Testseite mit produktivem Bootstrap + Dev-Server-
+  `/@fs/`-Abruf) abgedeckt. Die visuelle Regression beweist weiterhin
+  nur die Storybook-Baseline, nicht Penpot- oder Go-Parität.
+
 ### Takeover-Bedienelemente als Partial und Fixtures (aktueller Stand)
 
 Follow-up auf Basis `origin/main` = `3c60f826a5af8e99474c25e5f71c745091119c8a`
@@ -1162,9 +1330,16 @@ typisierten Daten, generierte Fixtures, Byte-Parität go-getestet.
    Device-Hüllen-Cleanup **ebenfalls erledigt**: Sie heißen jetzt
    `story-device`, `story-mobile-content`, `story-mobile-title-row` und
    sind als storybook-seitige Kataloginfrastruktur ohne produktive
-   Gegenstelle eindeutig gekennzeichnet — keine offene Drift mehr. Offen
-   bleiben nur die übrigen `onclick`-/`data-action`-Formen als bewusste
-   dokumentierte Grenze.
+   Gegenstelle eindeutig gekennzeichnet — keine offene Drift mehr. Die
+   Pilot-/Design-System-Mobile-Sprint-Handler sind seit dem
+   Sprint-Aktionen-Cleanup **ebenfalls erledigt** (Abschnitt „Gemeinsame
+   Sprint-Aktionen“): `data-sprint-action` statt inline `onclick`, gebunden
+   über das gemeinsame Modul `internal/ui/static/sprint-actions.mjs`.
+   Offen bleiben nur die übrigen `onclick`-/`data-action`-Formen als
+   bewusste dokumentierte Grenze: die 26 Handler in
+   `aufgaben.html`/`board.html`/`detail.html`, die 5 Legacy-Inline-Handler
+   im Nicht-Pilot-Zweig von `sprints.html` und die
+   onsubmit-Formularhandler.
 5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
    Revision und die Token-JSON aktualisieren; Repository-Builds verändern
    weiterhin keine Penpot-Themes oder Komponenten.

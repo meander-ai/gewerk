@@ -1061,7 +1061,7 @@ func TestLaufAusFremderAufgabeWirdNichtGezeigt(t *testing.T) {
 
 func TestStatischeDateienSindEingebettet(t *testing.T) {
 	s, _ := server(t)
-	for _, p := range []string{"/static/htmx.min.js", "/static/sse.js", "/static/kb-interactive.mjs"} {
+	for _, p := range []string{"/static/htmx.min.js", "/static/sse.js", "/static/kb-interactive.mjs", "/static/sprint-actions.mjs"} {
 		resp, err := http.Get(s.URL + p)
 		if err != nil {
 			t.Fatal(err)
@@ -1675,9 +1675,9 @@ func TestPilotPlanungsansichtUndScope(t *testing.T) {
 		`status-badge neutral`,
 		`>Erste</a>`,
 		`>Zweite</a>`,
-		`aktion('start')`,
-		`aktion('close')`,
-		`aktion('remove'`,
+		`data-sprint-action="start"`,
+		`data-sprint-action="close"`,
+		`data-sprint-action="remove"`,
 		`id="hinzu-3"`,
 		`Zur Übersicht`,
 	} {
@@ -1693,12 +1693,12 @@ func TestPilotPlanungsansichtUndScope(t *testing.T) {
 	// Startseite behält auch bei einer laufenden Schleife ihre Bestandsansicht.
 	sprintLock(t, root, "s1")
 	html = seite(t, s, "/sprint/s1")
-	for _, want := range []string{`<body class="pilot"`, "SPRINT / LÄUFT", `class="running-card"`, `aktion('stop')`} {
+	for _, want := range []string{`<body class="pilot"`, "SPRINT / LÄUFT", `class="running-card"`, `data-sprint-action="stop"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("Laufansicht: fehlt %q", want)
 		}
 	}
-	for _, nein := range []string{`class="planning-card"`, `aktion('start')`, `id="hinzu-3"`} {
+	for _, nein := range []string{`class="planning-card"`, `data-sprint-action="start"`, `id="hinzu-3"`} {
 		if strings.Contains(html, nein) {
 			t.Errorf("Laufansicht enthält Planungs-Element %q", nein)
 		}
@@ -1848,9 +1848,9 @@ func TestPilotLaufansichtKennzahlenUndAktionen(t *testing.T) {
 		`running-status danger`,
 		"wartet auf Mensch",
 		"zurückgestellt",
-		`aktion('stop')`,
-		`aktion('close')`,
-		`aktion('retry'`,
+		`data-sprint-action="stop"`,
+		`data-sprint-action="close"`,
+		`data-sprint-action="retry"`,
 		"htmx:sseOpen",
 		"htmx:sseError",
 		"htmx:sseClose",
@@ -1860,7 +1860,7 @@ func TestPilotLaufansichtKennzahlenUndAktionen(t *testing.T) {
 			t.Errorf("Laufansicht: fehlt %q", want)
 		}
 	}
-	for _, nein := range []string{`class="planning-card"`, `class="value-cards"`, `aktion('start')`, `aktion('remove'`} {
+	for _, nein := range []string{`class="planning-card"`, `class="value-cards"`, `data-sprint-action="start"`, `data-sprint-action="remove"`} {
 		if strings.Contains(html, nein) {
 			t.Errorf("Laufansicht enthält unzulässiges Planungselement %q", nein)
 		}
@@ -1982,8 +1982,8 @@ func TestPilotKostenlimitUndPlanungsmodus(t *testing.T) {
 		"1 fertig · 0 wartet · 1 zurückgestellt",
 		`running-status success`,
 		`running-status danger`,
-		`aktion('close')`,
-		`aktion('retry'`,
+		`data-sprint-action="close"`,
+		`data-sprint-action="retry"`,
 		`href="/sprint/s1?planen=1#sprint-budget"`,
 		"Budget anpassen",
 		`id="sprint-live-status"`,
@@ -1995,7 +1995,7 @@ func TestPilotKostenlimitUndPlanungsmodus(t *testing.T) {
 			t.Errorf("Budget-Ansicht: fehlt %q", want)
 		}
 	}
-	for _, nein := range []string{`class="planning-card"`, `class="value-cards"`, `aktion('start')`, `aktion('stop')`} {
+	for _, nein := range []string{`class="planning-card"`, `class="value-cards"`, `data-sprint-action="start"`, `data-sprint-action="stop"`} {
 		if strings.Contains(html, nein) {
 			t.Errorf("Budget-Ansicht enthält unpassendes Element %q", nein)
 		}
@@ -2011,7 +2011,7 @@ func TestPilotKostenlimitUndPlanungsmodus(t *testing.T) {
 	}
 
 	planning := seite(t, s, "/sprint/s1?planen=1")
-	for _, want := range []string{`<body class="pilot"`, `class="planning-card"`, `id="sprint-budget"`, `aktion('start')`} {
+	for _, want := range []string{`<body class="pilot"`, `class="planning-card"`, `id="sprint-budget"`, `data-sprint-action="start"`} {
 		if !strings.Contains(planning, want) {
 			t.Errorf("Planungsmodus: fehlt %q", want)
 		}
@@ -2028,7 +2028,7 @@ func TestPilotKostenlimitUndPlanungsmodus(t *testing.T) {
 	if !strings.Contains(html, `class="running-card budget-card"`) || !strings.Contains(html, `running-status neutral`) {
 		t.Errorf("Retry verliert Budget-Zustand oder neuen Bereit-Status: %s", html)
 	}
-	if strings.Contains(html, `aktion('retry'`) {
+	if strings.Contains(html, `data-sprint-action="retry"`) {
 		t.Error("Retry bleibt nach dem Aufheben der Zurückstellung sichtbar")
 	}
 
@@ -2042,7 +2042,7 @@ func TestPilotKostenlimitUndPlanungsmodus(t *testing.T) {
 		t.Errorf("Budget-Abschluss bei allen Endzuständen verloren: %s", html)
 	}
 	planning = seite(t, s, "/sprint/s1?planen=1")
-	if !strings.Contains(planning, `class="planning-card"`) || strings.Contains(planning, `aktion('start')`) {
+	if !strings.Contains(planning, `class="planning-card"`) || strings.Contains(planning, `data-sprint-action="start"`) {
 		t.Errorf("Planungsmodus bietet bei allen Endzuständen einen ungültigen Start: %s", planning)
 	}
 }
@@ -2189,7 +2189,7 @@ func TestSprintAnsichtStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	html = seite(t, s, "/sprint/s1")
-	if !strings.Contains(html, "Erneut versuchen") || !strings.Contains(html, "aktion('retry'") {
+	if !strings.Contains(html, "Erneut versuchen") || !strings.Contains(html, `data-sprint-action="retry"`) {
 		t.Errorf("Knopf Erneut versuchen fehlt: %s", html)
 	}
 	if !strings.Contains(html, `status-badge danger`) {

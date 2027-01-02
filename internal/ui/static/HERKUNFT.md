@@ -25,3 +25,14 @@ den Modul-Bootstrap in `kontext.html` auf; Storybook importiert dieselbe Datei
 Kopie. Die Endung `.mjs` hält die Datei außerhalb des storybook-Package-Scopes
 eindeutig als ES-Modul (Node, Vite, Browser); der MIME-Type ist
 `text/javascript` (static.go).
+
+`sprint-actions.mjs` ist ebenso eine eigene Projektdatei ohne Drittcode: das
+gemeinsame ES-Modul der Sprint-Knopf-Aktionen (`sprintAktion`,
+`bindSprintActions`, `installSprintAktionCompat`). Die Go-Seite liefert es
+unter `/static/sprint-actions.mjs` aus; der Modul-Bootstrap in `sprints.html`
+bindet die `data-sprint-action`-Knöpfe der Pilot-/Mobile-Pfade darüber und
+stellt das globale `aktion` für die unangetasteten Legacy-Inline-Handler
+bereit. Storybook importiert dieselbe Datei
+(`storybook/src/sprint-actions.test.js`,
+`storybook/src/browser/sprint-actions.test.mjs`) — es gibt keine zweite Kopie.
+Endung und MIME-Type wie bei `kb-interactive.mjs`.

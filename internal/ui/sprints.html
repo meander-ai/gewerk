@@ -67,7 +67,7 @@ async function anlegen(e) {
       <span>{{if .View.CostKnown}}{{mobileGeld .View.Cost .View.Currency}}{{else}}Kosten unbekannt{{end}}{{if .View.BudgetSet}} von {{mobileGeld .View.Budget .View.Currency}}{{end}}</span>
     </div>
     <div class="mobile-card-actions">
-      {{if .View.Running}}<button type="button" class="button secondary" onclick="aktion('stop')">Anhalten</button>{{else if and (eq .View.Reason "kostenlimit") (not .View.Closed)}}<a class="button secondary" href="/sprint/{{.View.Name}}?planen=1#sprint-budget">Budget anpassen</a>{{else if and .View.Open (not .View.Running)}}<button type="button" class="button secondary" onclick="aktion('start')">Starten</button>{{end}}
+      {{if .View.Running}}<button type="button" class="button secondary" data-sprint-action="stop">Anhalten</button>{{else if and (eq .View.Reason "kostenlimit") (not .View.Closed)}}<a class="button secondary" href="/sprint/{{.View.Name}}?planen=1#sprint-budget">Budget anpassen</a>{{else if and .View.Open (not .View.Running)}}<button type="button" class="button secondary" data-sprint-action="start">Starten</button>{{end}}
       <a class="button primary" href="/sprint/{{.View.Name}}">Öffnen</a>
     </div>
   </section>
@@ -131,8 +131,8 @@ async function anlegen(e) {
     </div>
   </div>
   <div class="running-actions">
-    <button type="button" class="running-close" onclick="aktion('close')">Sprint schließen</button>
-    <button type="button" class="button secondary" onclick="aktion('stop')">Anhalten</button>
+    <button type="button" class="running-close" data-sprint-action="close">Sprint schließen</button>
+    <button type="button" class="button secondary" data-sprint-action="stop">Anhalten</button>
   </div>
   <hr class="planning-divider running-divider">
   <div class="planning-list-header running-list-header">
@@ -177,7 +177,7 @@ async function anlegen(e) {
     </div>
   </div>
   <div class="running-actions budget-actions">
-    <button type="button" class="running-close" onclick="aktion('close')">Sprint schließen</button>
+    <button type="button" class="running-close" data-sprint-action="close">Sprint schließen</button>
     <a class="button primary" href="/sprint/{{.View.Name}}?planen=1#sprint-budget">Budget anpassen</a>
   </div>
   <hr class="planning-divider running-divider budget-divider">
@@ -216,8 +216,8 @@ async function anlegen(e) {
   <p class="planning-cost">{{if .View.CostKnown}}Bisherige Kosten: {{printf "%.4f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}Bisherige Kosten unbekannt{{end}}</p>
   <div class="planning-actions">
     <a class="text-link" href="/sprint/">Zur Übersicht</a>
-    <button type="button" class="button secondary" onclick="aktion('close')">Schließen</button>
-    {{if .View.Open}}<button type="button" class="button primary" onclick="aktion('start')">Sprint starten</button>{{end}}
+    <button type="button" class="button secondary" data-sprint-action="close">Schließen</button>
+    {{if .View.Open}}<button type="button" class="button primary" data-sprint-action="start">Sprint starten</button>{{end}}
   </div>
   <hr class="planning-divider">
   <div class="planning-list-header">
@@ -350,11 +350,10 @@ async function anlegen(e) {
 {{end}}
 <script>
 // htmx wertet dieses Skript bei jedem SSE-Swap erneut aus. var darf im
-// Gegensatz zu const dabei erneut deklariert werden.
+// Gegensatz zu const dabei erneut deklariert werden. NAME speist nur noch die
+// onsubmit-Formularhandler (hinzufügen/werte), die bewusst nicht migriert
+// sind; die Knopf-Aktionen stehen im gemeinsamen Modul unten.
 var NAME = document.getElementById('sprint-seite').dataset.name;
-async function aktion(verb, extra) {
-  done(await post('/api/sprint/' + verb, Object.assign({name: NAME}, extra || {})));
-}
 async function hinzufügen(e) {
   e.preventDefault();
   for (const cb of e.target.querySelectorAll('input[type=checkbox]:checked')) {
@@ -372,6 +371,23 @@ async function werte(e) {
   }
   done(await post('/api/sprint/set', body));
 }
+</script>
+{{/* Die Sprint-Knopf-Aktionen (start/stop/close/remove/retry) stehen genau
+     einmal im gemeinsamen ES-Modul static/sprint-actions.mjs; dieser
+     Bootstrap lädt es aus /static/. bindSprintActions bindet die
+     data-sprint-action-Knöpfe über Event-Delegation am document — das den
+     htmx/SSE-Swap von main#inhalt überlebt — und ist über einen modulweiten
+     Wächter idempotent, wenn htmx den Bootstrap nach einem Swap erneut
+     ausführt. installSprintAktionCompat stellt das globale aktion für die
+     bewusst nicht migrierten Legacy-Inline-Handler (out of scope) über
+     dasselbe Modul bereit; es gibt keine zweite Aktionslogik. Storybook
+     importiert dieselbe Datei, es gibt keine Kopie. Modul-Skripte sind
+     deferred und laufen nach dem Parsen — post/done aus chrome.html stehen
+     zu jedem Klick bereits. */}}
+<script type="module">
+import { bindSprintActions, installSprintAktionCompat } from "/static/sprint-actions.mjs";
+bindSprintActions(document);
+installSprintAktionCompat();
 </script>
 {{end}}
 {{template "fuss" .}}
@@ -400,8 +416,8 @@ async function werte(e) {
         </div>
       </div>
       <div class="task-actions">
-        {{if eq .Status "zurückgestellt"}}<button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button>{{end}}
-        <button type="button" class="task-remove" onclick="aktion('remove', {task: this.closest('[data-task]').dataset.task})" aria-label="Aufgabe {{.Task}} aus Sprint entfernen">Entfernen</button>
+        {{if eq .Status "zurückgestellt"}}<button type="button" class="button secondary" data-sprint-action="retry">Erneut versuchen</button>{{end}}
+        <button type="button" class="task-remove" data-sprint-action="remove" aria-label="Aufgabe {{.Task}} aus Sprint entfernen">Entfernen</button>
       </div>
     </article>{{else if eq .Mode "running"}}<article class="running-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
   <span class="running-status {{.Tone}}"><span class="status-dot" aria-hidden="true"></span>{{.Status}}</span>
@@ -413,7 +429,7 @@ async function werte(e) {
     <span class="task-cost">{{.KostenText}}</span>
   </div>
   {{if eq .Status "zurückgestellt"}}
-  <div class="running-task-actions"><button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button></div>
+  <div class="running-task-actions"><button type="button" class="button secondary" data-sprint-action="retry">Erneut versuchen</button></div>
   {{end}}
 </article>{{end}}{{end}}
 
