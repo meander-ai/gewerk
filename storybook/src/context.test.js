@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { metricsFixture, taskFixture } from "./context.js";
+import { desktopPrototype, metricsFixture, taskFixture } from "./context.js";
 import { fixtureData, fixtureHtml, fixtureNames } from "./fixtures.js";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -85,6 +85,21 @@ test("KB-Fixtures entsprechen der Registry-Ausgabe des Testprojekts", () => {
   assert.equal(already.path, "docs/conventions/api.md");
   assert.equal(already.reason, "begriffe: oauth (text), refresh (text)");
   assert.ok(vorschlag.score > selected.score);
+});
+
+test("Desktop-Prototyp startet mit ungecheckten KB-Karten und disabled Button", () => {
+  // Review-Fix: die Prototyp-Hülle mischte zuvor eine selected/checked-Karte
+  // mit disabled „Vorschau vorbereiten (0)“. Selected bleibt allein dem
+  // ausdrücklich benannten SelectedBeispiel vorbehalten.
+  const html = desktopPrototype();
+  assert.doesNotMatch(html, /checked/, "Prototyp darf keine vorausgewählte KB-Karte zeigen");
+  assert.doesNotMatch(html, /ctx-kb ctx-\w+ selected/, "Prototyp darf keine selected-Karte zeigen");
+  assert.match(html, /Vorschau vorbereiten \(0\)/);
+  assert.match(html, /ctx-takeover-button" type="button" disabled/);
+  // Zwei ungecheckte Vorschläge plus Already-Karte aus Initial-Fixtures.
+  assert.ok(html.includes(fixtureHtml("kb-vorschlag")), "erster Vorschlag fehlt");
+  assert.ok(html.includes(fixtureHtml("kb-vorschlag-zweit")), "zweiter ungecheckter Vorschlag fehlt");
+  assert.ok(!html.includes(fixtureHtml("kb-vorschlag-selected-beispiel")), "Selected-Beispiel darf nicht in der Hülle stehen");
 });
 
 test("KB-Vorschlags-Fixtures tragen data-yaml genau einmal, Already-Karten nicht", () => {
@@ -224,22 +239,28 @@ test("Story-Module laden und referenzieren nur vorhandene Fixtures", async () =>
     "takeover": await import("./takeover.stories.js"),
     "states": await import("./states.stories.js"),
     "prototypes": await import("./prototypes.stories.js"),
+    "sprintzeile": await import("./sprintzeile.stories.js"),
   };
   const erwartet = {
     "mobil-kopf": ["MobileKopfKontext", "MobileKopfBoard", "LightDark"],
     "mobil-navigation": ["NavigationSprintAktiv", "NavigationBoardAktiv", "NavigationAufgabenAktivKontext"],
     "message": ["SystemStable", "UserFluechtig", "RolleAuftrag", "MobileVarianten", "MobileKompakt", "LightDark"],
     "kb": ["VorschlagInitial", "SelectedBeispiel", "AlreadyInContext", "InteraktionCreate", "LightDark"],
-    "takeover": ["CreateInitial", "AppendInitial", "CreateBeispiel", "AppendBeispiel", "TakeoverModeMatrix", "LightDark"],
+    "takeover": ["CreateInitial", "AppendInitial", "CreateBeispiel", "AppendBeispiel", "TakeoverModeMatrix", "CreateLightDark", "AppendLightDark"],
     "states": ["Loading", "Empty", "Error", "Summary", "SummaryMobile", "LightDark"],
     "prototypes": ["Desktop", "DesktopLight", "Mobile", "MobileLight"],
+    "sprintzeile": ["Playground", "Bereit", "Laeuft", "Fertig", "Wartet", "WartetAufMensch", "ZurueckgestelltPlanung", "ZurueckgestelltLauf", "ModusMatrix", "LightDark"],
   };
   for (const [name, mod] of Object.entries(module)) {
     for (const story of erwartet[name]) {
       assert.ok(mod[story], `${name}: Story fehlt: ${story}`);
     }
   }
-  for (const datei of ["mobil-kopf.stories.js", "mobil-navigation.stories.js", "message.stories.js", "kb.stories.js", "takeover.stories.js", "states.stories.js", "prototypes.stories.js", "context.js"]) {
+  // Takeover: Doppelmodus nur in der ausdrücklich benannten
+  // TakeoverModeMatrix; ein kombinierendes LightDark darf nicht mehr
+  // existieren (CreateLightDark/AppendLightDark je genau ein Modus).
+  assert.equal(module.takeover.LightDark, undefined, "takeover: kombinierendes LightDark ist entfernt");
+  for (const datei of ["mobil-kopf.stories.js", "mobil-navigation.stories.js", "message.stories.js", "kb.stories.js", "takeover.stories.js", "states.stories.js", "prototypes.stories.js", "sprintzeile.stories.js", "context.js"]) {
     const quelle = read(`./${datei}`);
     for (const match of quelle.matchAll(/fixtureHtml\("([^"]+)"\)/g)) {
       assert.ok(fixtureHtml(match[1]), `${datei}: unbekanntes Fixture ${match[1]}`);

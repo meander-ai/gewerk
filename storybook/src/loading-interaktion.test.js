@@ -71,9 +71,45 @@ test("Loading-Bindung: GET-Formular, select-change, Retry-Link und pageshow", ()
   assert.equal(indicator.hidden, false);
   assert.equal(root.getAttribute("aria-busy"), "true");
 
-  // Retry-Link vor der normalen Browsernavigation.
+  // Retry-Link vor der normalen Browsernavigation (Primärklick, button 0).
   window.dispatchEvent(new window.Event("pageshow"));
-  root.querySelector("a.ctx-retry").dispatchEvent(new window.Event("click"));
+  root.querySelector("a.ctx-retry").dispatchEvent(new window.MouseEvent("click", { button: 0 }));
+  assert.equal(indicator.hidden, false);
+  assert.equal(root.getAttribute("aria-busy"), "true");
+  window.dispatchEvent(new window.Event("pageshow"));
+  assert.equal(indicator.hidden, true);
+});
+
+test("Loading-Bindung: Retry-Link nur bei unbelegtem Primärklick ohne Modifier", () => {
+  const { window } = ladeSeite(false);
+  const root = window.document.querySelector("[data-kontext-root]");
+  const indicator = root.querySelector("[data-ctx-loading]");
+  const link = root.querySelector("a.ctx-retry");
+  const klick = init => link.dispatchEvent(new window.MouseEvent("click", init));
+
+  // Modifier-Klicks (neuer Tab/Fenster) dürfen den Indikator nicht zeigen.
+  for (const init of [
+    { button: 0, ctrlKey: true },
+    { button: 0, metaKey: true },
+    { button: 0, shiftKey: true },
+    { button: 0, altKey: true },
+    { button: 1 }, // Mittelklick
+    { button: 2 }, // Rechtsklick
+  ]) {
+    klick(init);
+    assert.equal(indicator.hidden, true, `Modifier ${JSON.stringify(init)} darf nicht zeigen`);
+    assert.equal(root.hasAttribute("aria-busy"), false, `Modifier ${JSON.stringify(init)}`);
+  }
+
+  // Ein bereits behandeltes Ereignis (defaultPrevented) zeigt ebenfalls nicht.
+  const verhindert = new window.MouseEvent("click", { button: 0, cancelable: true });
+  verhindert.preventDefault();
+  link.dispatchEvent(verhindert);
+  assert.equal(indicator.hidden, true, "defaultPrevented darf nicht zeigen");
+  assert.equal(root.hasAttribute("aria-busy"), false);
+
+  // Der unbelegte Primärklick zeigt weiter wie bisher.
+  klick({ button: 0 });
   assert.equal(indicator.hidden, false);
   assert.equal(root.getAttribute("aria-busy"), "true");
   window.dispatchEvent(new window.Event("pageshow"));
@@ -88,7 +124,7 @@ test("Loading-Bindung greift auch auf Fehlerseiten ohne Takeover-Panel", () => {
   // die Loading-Bindung steht davor und muss trotzdem funktionieren.
   assert.equal(root.querySelector('[data-action="takeover"]'), null);
   assert.equal(indicator.hidden, true);
-  root.querySelector("a.ctx-retry").dispatchEvent(new window.Event("click"));
+  root.querySelector("a.ctx-retry").dispatchEvent(new window.MouseEvent("click", { button: 0 }));
   assert.equal(indicator.hidden, false);
   assert.equal(root.getAttribute("aria-busy"), "true");
   window.dispatchEvent(new window.Event("pageshow"));

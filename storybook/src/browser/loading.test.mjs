@@ -145,4 +145,26 @@ test("Browser: Ladeindikator wird bei verzögerter Antwort sichtbar und pageshow
     return { hidden: el.hidden, ariaBusy: root.getAttribute('aria-busy') };
   `);
   assert.deepEqual(restore, { hidden: true, ariaBusy: null }, "pageshow muss den Ausgangszustand wiederherstellen");
+
+  // Review-Fix: Modifier-Klick am Retry-Link (neuer Tab/Fenster) darf den
+  // Indikator nicht zeigen. Das synthetische Ereignis wird im Bubble-Phase
+  // abgefangen und default-prevented, damit kein neues Tab aufgeht; die
+  // produktive Bindung lief zu diesem Zeitpunkt bereits und muss wegen
+  // ctrlKey früh returned sein.
+  const modifier = await session.execute(`
+    const doc = document.getElementById('rahmen').contentDocument;
+    const root = doc.querySelector('[data-kontext-root]');
+    const el = root.querySelector('[data-ctx-loading]');
+    const link = root.querySelector('a.ctx-retry');
+    doc.addEventListener('click', event => event.preventDefault());
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true, button: 0 }));
+    const nachModifier = { hidden: el.hidden, ariaBusy: root.getAttribute('aria-busy') };
+    link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 1 }));
+    const nachMittel = { hidden: el.hidden, ariaBusy: root.getAttribute('aria-busy') };
+    return { nachModifier, nachMittel };
+  `);
+  assert.deepEqual(modifier.nachModifier, { hidden: true, ariaBusy: null },
+    "Ctrl-Klick darf den Indikator nicht zeigen");
+  assert.deepEqual(modifier.nachMittel, { hidden: true, ariaBusy: null },
+    "Mittelklick darf den Indikator nicht zeigen");
 });

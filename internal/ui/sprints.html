@@ -227,22 +227,7 @@ async function anlegen(e) {
   {{if .Rows}}
   <div class="planning-task-list">
     {{range .Rows}}
-    <article class="planning-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
-      {{template "dsStatus" .Badge}}
-      <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
-      <div class="task-main">
-        <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
-        <div class="task-meta">
-          <span class="task-state">{{.State}}</span>
-          <span class="task-runs">{{.Runs}} {{if eq .Runs 1}}Lauf{{else}}Läufe{{end}}</span>
-          <span class="task-cost">{{if .CostKnown}}{{printf "%.4f" .Cost}}{{if $.View.Currency}} {{$.View.Currency}}{{end}}{{else}}Kosten unbekannt{{end}}</span>
-        </div>
-      </div>
-      <div class="task-actions">
-        {{if eq .Status "zurückgestellt"}}<button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button>{{end}}
-        <button type="button" class="task-remove" onclick="aktion('remove', {task: this.closest('[data-task]').dataset.task})" aria-label="Aufgabe {{.Task}} aus Sprint entfernen">Entfernen</button>
-      </div>
-    </article>
+    {{template "sprintTask" .}}
     {{end}}
   </div>
   {{else}}
@@ -392,21 +377,51 @@ async function werte(e) {
 {{template "fuss" .}}
 {{end}}
 
-{{define "runningTasks"}}
-{{range .Rows}}
-<article class="running-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
+{{/* sprintTask ist die gemeinsame Sprintzeile von Planung, Lauf und Budget.
+     Fachlicher Kanon ist die eingebettete registry.SprintTaskView der Zeile
+     (sprints.go: sprintTaskRow); Mode ist die explizite darstellerische
+     Variante "planning" oder "running". Klassen und responsive Grids beider
+     Varianten bleiben bestehen. „Entfernen“ gibt es nur in der Planung — die
+     Registry lehnt das Entfernen während eines Laufs ab; „Erneut versuchen“
+     steht in beiden Modi nur bei „zurückgestellt“. Das Kostenformat ist eine
+     bewusste Modusvariante (KostenText in sprints.go) und keine still
+     vereinheitlichte Form; die offene Penpot-/Designfrage steht in
+     docs/design-system/coverage.md (#17–21). Produktion und Fixture-
+     Generator (cmd/fixtures) rendern dieses Partial mit denselben Daten. */}}
+{{define "sprintTask"}}{{if eq .Mode "planning"}}<article class="planning-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
+      {{template "dsStatus" .Badge}}
+      <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
+      <div class="task-main">
+        <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
+        <div class="task-meta">
+          <span class="task-state">{{.State}}</span>
+          <span class="task-runs">{{.Runs}} {{if eq .Runs 1}}Lauf{{else}}Läufe{{end}}</span>
+          <span class="task-cost">{{.KostenText}}</span>
+        </div>
+      </div>
+      <div class="task-actions">
+        {{if eq .Status "zurückgestellt"}}<button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button>{{end}}
+        <button type="button" class="task-remove" onclick="aktion('remove', {task: this.closest('[data-task]').dataset.task})" aria-label="Aufgabe {{.Task}} aus Sprint entfernen">Entfernen</button>
+      </div>
+    </article>{{else if eq .Mode "running"}}<article class="running-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
   <span class="running-status {{.Tone}}"><span class="status-dot" aria-hidden="true"></span>{{.Status}}</span>
   <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
   <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
   <div class="running-task-meta">
     <span class="task-state">{{.State}}</span>
     <span class="task-runs">{{.Runs}} {{if eq .Runs 1}}Lauf{{else}}Läufe{{end}}</span>
-    <span class="task-cost">{{if .CostKnown}}{{printf "%.2f" .Cost}}{{if $.View.Currency}} {{$.View.Currency}}{{end}}{{else}}—{{end}}</span>
+    <span class="task-cost">{{.KostenText}}</span>
   </div>
   {{if eq .Status "zurückgestellt"}}
   <div class="running-task-actions"><button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button></div>
   {{end}}
-</article>
+</article>{{end}}{{end}}
+
+{{/* runningTasks ist der Listenrahmen von Lauf und Budget: jede Zeile kommt
+     aus dem gemeinsamen Partial sprintTask mit Mode "running". */}}
+{{define "runningTasks"}}
+{{range .Rows}}
+{{template "sprintTask" .}}
 {{end}}
 {{end}}
 
