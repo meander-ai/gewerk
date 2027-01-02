@@ -56,7 +56,7 @@ async function anlegen(e) {
   <section class="mobile-card mobile-sprint-card" aria-label="Sprint {{.View.Name}}">
     <div class="mobile-card-header">
       <h2>{{.View.Name}}</h2>
-      <span class="status-badge {{.MobileTone}}"><span class="status-dot" aria-hidden="true"></span>{{.MobileStatus}}</span>
+      {{template "dsStatus" .MobileBadge}}
     </div>
     <p class="mobile-meta">{{.MobileMeta}}</p>
     <div class="mobile-progress" role="progressbar" aria-label="Sprintfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Progress}}">
@@ -87,7 +87,7 @@ async function anlegen(e) {
         </label>
         {{end}}
       </div>
-      <button type="submit" class="button secondary">Hinzufügen</button>
+      {{template "dsButton" (dsKnopf "submit" "secondary" "Hinzufügen")}}
     </form>
     {{else}}
     <p class="mobile-meta">Keine freien Aufgaben.</p>
@@ -99,7 +99,7 @@ async function anlegen(e) {
       <label class="mobile-value-field"><span>Budget</span><input name="budget" type="number" min="0" step="any" inputmode="decimal" value="{{if .View.BudgetSet}}{{.View.Budget}}{{end}}" placeholder="keins"></label>
       <label class="mobile-value-field"><span>Parallel</span><input name="parallel" type="number" min="1" step="1" value="{{.View.Parallel}}"></label>
     </div>
-    <button type="submit" class="button secondary">Werte speichern</button>
+    {{template "dsButton" (dsKnopf "submit" "secondary" "Werte speichern")}}
   </form>
   {{end}}
   <a class="mobile-problems-link" href="/probleme">
@@ -123,7 +123,7 @@ async function anlegen(e) {
     <span style="width: {{.Progress}}%"></span>
   </div>
   <div class="running-summary">
-    <span class="status-badge info running-state"><span class="status-dot" aria-hidden="true"></span>läuft{{if .View.Started}} seit {{.RunningSince}}{{end}}</span>
+    {{template "dsStatus" .RunningBadge}}
     <div class="running-metrics">
       <div class="metric-card"><span>Kosten</span><strong>{{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}unbekannt{{end}}</strong></div>
       <div class="metric-card"><span>Fortschritt</span><strong>{{.Done}} / {{len .Rows}}</strong></div>
@@ -169,7 +169,7 @@ async function anlegen(e) {
     </div>
   </div>
   <div class="running-summary budget-summary">
-    <span class="status-badge danger budget-status"><span class="status-dot" aria-hidden="true"></span>Kostenlimit</span>
+    {{template "dsStatus" .BudgetBadge}}
     <div class="running-metrics">
       <div class="metric-card"><span>Kosten</span><strong>{{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}unbekannt{{end}}</strong></div>
       <div class="metric-card"><span>Fortschritt</span><strong>{{.Done}} / {{len .Rows}}</strong></div>
@@ -205,11 +205,7 @@ async function anlegen(e) {
 </header>
 <section class="planning-card" aria-label="Sprint planen">
   <div class="planning-setup">
-    <div class="field">
-      <label for="sprint-name">Name</label>
-      <input id="sprint-name" name="sprint-name" type="text" value="{{.View.Name}}" readonly aria-readonly="true" aria-describedby="sprint-name-help">
-      <p class="field-help" id="sprint-name-help">Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.</p>
-    </div>
+    {{template "dsField" .SprintNameFeld}}
     <form class="value-cards" onsubmit="return werte(event)">
       <label class="value-card"><span>Versuche</span><input name="retries" type="number" min="1" step="1" value="{{.View.Retries}}" required></label>
       <label class="value-card"><span>Budget</span><input id="sprint-budget" name="budget" type="number" min="0" step="any" inputmode="decimal" value="{{if .View.BudgetSet}}{{.View.Budget}}{{end}}" placeholder="keins"></label>
@@ -232,7 +228,7 @@ async function anlegen(e) {
   <div class="planning-task-list">
     {{range .Rows}}
     <article class="planning-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
-      <span class="status-badge {{.Tone}}"><span class="status-dot" aria-hidden="true"></span>{{.Status}}</span>
+      {{template "dsStatus" .Badge}}
       <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
       <div class="task-main">
         <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
@@ -266,7 +262,7 @@ async function anlegen(e) {
         </label>
         {{end}}
       </div>
-      <button type="submit" class="button secondary">Ausgewählte hinzufügen</button>
+      {{template "dsButton" (dsKnopf "submit" "secondary" "Ausgewählte hinzufügen")}}
     </form>
   </details>
   {{else}}

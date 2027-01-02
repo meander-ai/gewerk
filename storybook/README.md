@@ -23,9 +23,42 @@ Verbindlich sind [ADR 0034](../docs/adr/0034-design-system-workflow.md) und die
 
 Die Stories verwenden Vanilla HTML/JavaScript statt React. `preview.js` lädt
 die vorhandenen Styles aus `internal/ui/static`; es gibt keine zweite
-produktive CSS-Wahrheit. Gemeinsame CSS beweist jedoch keine Markup-Parität:
-Übergangsweise Storybook-Renderer benötigen strukturelle Tests gegen die
-Go-Templates. Zielbild sind aus den produktiven Templates erzeugte Fixtures.
+produktive CSS-Wahrheit.
+
+## Generierte Fixtures statt JavaScript-Renderer
+
+Button, Feld und Status sind seit dem Fixture-Generator keine
+Übergangsrenderer mehr: Das Markup steht genau einmal in den geteilten
+Partials `dsButton`, `dsField` und `dsStatus` in
+`internal/ui/components.html`. Dieselben Partials rendern
+
+- die **Produktion** (jede Seite über `page()` in `internal/ui/pages.go`;
+  `sprints.html` und `board.html` rufen die Partials auf) und
+- der **Generator** `cmd/fixtures`, der sie mit deterministischen Daten zu
+  `storybook/src/generated/` rendert (je Fixture eine HTML-Datei plus
+  `fixtures.json`).
+
+Die generierten Dateien sind committed, damit der Node-Container ohne Go
+baut. `src/fixtures.js` liest sie; die Controls der Stories wählen Fixtures
+aus, statt Markup in JavaScript zusammenzubauen. `components.js` (die
+Übergangsrenderer) ist entfernt.
+
+Zwei Go-Tests sichern die Verbindung: `TestGenerierteFixturesSindAktuell`
+meldet veraltete oder verwaiste Dateien unter `storybook/src/generated`, und
+`TestFixtureMarkupErscheintInProduktion` prüft, dass Fixture-Markup bei
+gleichen Daten bytegleich in produktiven Seiten erscheint (Anlegen-Knopf des
+Boards, Readonly-Feld und Statuszeile der Sprint-Planung, Kostenlimit der
+mobilen Startkarte). Die Parität gilt dabei nur für die tatsächlich
+renderierten Varianten; Browser-, Responsive- und A11y-Grenzen bleiben in der
+Coverage-Matrix sichtbar.
+
+Nach Änderungen an `internal/ui/components.html`, den Fixture-Daten in
+`internal/ui/fixtures.go` oder den produktiven Aufrufstellen neu erzeugen und
+committen:
+
+```sh
+go run ./cmd/fixtures   # im Repo-Root; Ziel: storybook/src/generated
+```
 
 ## Katalogstand: Foundations und Basiskomponenten
 
@@ -36,9 +69,14 @@ Der Katalog umfasst aktuell 56 Stories:
   `getComputedStyle` aus den produktiven CSS-Variablen gelesen.
 - **8 Button-Stories:** Spielwiese mit Controls, Primary, Secondary, Danger,
   Focus, Disabled, Loading und Light/Dark. Loading ist ausdrücklich Design-first.
+  Alle rendern generierte Fixtures aus dem Partial `dsButton`.
 - **7 Feld-Stories:** Spielwiese, Default, Focus, Error, Disabled, Readonly und
-  Light/Dark. Readonly und Disabled werden nicht vermischt.
-- **8 Status-Stories:** Spielwiese, sechs fachliche States und Light/Dark.
+  Light/Dark. Readonly und Disabled werden nicht vermischt. Alle rendern
+  generierte Fixtures aus dem Partial `dsField`; Playground- und
+  Matrix-Fixtures tragen eigene HTML-IDs für die Docs-Seite.
+- **8 Status-Stories:** Spielwiese, sechs fachliche States und Light/Dark
+  (die Matrix zeigt sieben inklusive `wartet auf Mensch`). Alle rendern
+  generierte Fixtures aus dem Partial `dsStatus` mit produktivem Statustext.
 - **26 Bestandsstories:** 25 Kontext-/Prototyp-Stories und ein Smoke-Test.
 
 `@storybook/addon-docs` liefert die Doku-Seiten, `@storybook/addon-a11y` prüft
@@ -98,7 +136,9 @@ prüfen, ohne Tokens oder Komponentenregeln zu kopieren. `main.test.js` prüft
 Selektoren, Token-Erhalt und Klammerbilanz gegen die echten produktiven Dateien.
 `context.test.js` prüft zusätzlich die Kontrastregeln und dass die dev-seitige
 Datei keine zweiten Komponentenregeln mehr enthält. `components.test.js`
-enthält die strukturellen Gegenproben für Button, Feld und Status.
+prüft die CSS-Token-Bindungen, die Struktur der generierten Fixtures, dass
+die produktiven Templates die geteilten Partials aufrufen (und kein Markup
+wieder inline pflegen) sowie die Story-Controls gegen die Fixture-Liste.
 `foundations.test.js` und `tokens.test.js` sichern Katalognamen, Live-Quellen
 sowie die Übereinstimmung der versionierten Token-Sets mit Light/Dark-CSS.
 
@@ -181,7 +221,7 @@ meldet für alle 30 Stories keine Verstöße gegen `wcag2a`, `wcag2aa` und
 Preview-Iframe geprüft; die Konsole blieb ohne schwere Fehler. Screenshots
 wurden zusätzlich visuell gegengeprüft.
 
-Die npm-Suite umfasst 44 Tests. Ein frischer Node-22-Container nach
+Die npm-Suite umfasst 46 Tests. Ein frischer Node-22-Container nach
 dem `run-dev`-Fallback hat `npm ci`, `npm test` und `npm run build` erfolgreich
 ausgeführt. Der separate `podman build` scheitert auf diesem Host weiterhin am
 dokumentierten Buildah-Overlay-Problem; ein erfolgreicher Image-Bau wird

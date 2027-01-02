@@ -1,15 +1,7 @@
-import { field } from "./components.js";
+import { fixtureHtml, fixtureNames } from "./fixtures.js";
 import { scope, themeMatrix } from "./context.js";
 
-const example = (id, options = {}) => field({
-  id,
-  label: "Sprint-Kennung",
-  value: "oauth-refresh",
-  help: "Eindeutige Kennung der Sprint-Datei.",
-  ...options,
-});
-
-const state = (title, content) => `<section class="ds-catalog-state">
+const section = (title, content) => `<section class="ds-catalog-state">
   <h3>${title}</h3><div class="ds-catalog-field">${content}</div>
 </section>`;
 
@@ -19,78 +11,56 @@ export default {
   parameters: {
     docs: {
       description: {
-        component: "Feld mit Label, Input und Hilfe nach Penpot `01 Components`. Default, Focus, Error und Disabled verwenden produktive Tokens. Readonly ist ein eigener produktiver Anwendungsfall und wird nicht als Disabled dargestellt (Coverage #7–10).",
+        component: "Feld mit Label, Input und Hilfe nach Penpot `01 Components`. Alle Stories rendern ausschließlich Fixtures aus dem geteilten Partial `dsField` in internal/ui/components.html (Generator: cmd/fixtures); in JavaScript steht kein Komponentenkmarkup mehr. Default, Focus, Error und Disabled verwenden produktive Tokens. Readonly ist ein eigener produktiver Anwendungsfall und wird nicht als Disabled dargestellt (Coverage #7–10). Playground- und Matrix-Fixtures tragen eigene HTML-IDs, damit die Docs-Seite keine doppelten IDs zeigt.",
       },
     },
   },
   args: {
-    id: "ds-field-playground",
-    label: "Sprint-Kennung",
-    value: "oauth-refresh",
-    help: "Eindeutige Kennung der Sprint-Datei.",
-    state: "default",
-    readonly: false,
+    fixture: "field-playground-default",
     theme: "dark",
   },
   argTypes: {
-    state: { control: "radio", options: ["default", "error", "disabled"] },
+    fixture: { control: "select", options: fixtureNames("field") },
     theme: { control: "radio", options: ["light", "dark"] },
-    readonly: { control: "boolean" },
-    id: { control: "text" },
-    label: { control: "text" },
-    value: { control: "text" },
-    help: { control: "text" },
   },
-  render: args => scope(`<div class="ds-catalog-field">${field(args)}</div>`, { theme: args.theme }),
+  render: args => scope(`<div class="ds-catalog-field">${fixtureHtml(args.fixture)}</div>`, { theme: args.theme }),
 };
 
 export const Playground = {};
 
 export const Default = {
-  args: { id: "ds-field-default" },
-  parameters: { docs: { description: { story: "Coverage #7. Label, Mono-Input und Hilfe entsprechen den Penpot-Token-Bindungen." } } },
+  args: { fixture: "field-default" },
+  parameters: { docs: { description: { story: "Coverage #7. Label, Mono-Input und Hilfe entsprechen den Penpot-Token-Bindungen; das Markup kommt aus dem Partial `dsField`." } } },
 };
 
 export const Focus = {
-  args: { id: "ds-field-focus" },
+  args: { fixture: "field-focus" },
   play: async ({ canvasElement }) => {
     canvasElement.querySelector("input").focus();
   },
-  parameters: { docs: { description: { story: "Coverage #8. Der echte Input-Fokus zeigt den zweipixeligen Focus-Rahmen." } } },
+  parameters: { docs: { description: { story: "Coverage #8. Der echte Input-Fokus zeigt den zweipixeligen Focus-Rahmen. Focus ist ein Browser-Zustand, keine Template-Variante." } } },
 };
 
 export const Error = {
-  args: {
-    id: "ds-field-error",
-    state: "error",
-    help: "Diese Kennung wird bereits verwendet.",
-  },
-  parameters: { docs: { description: { story: "Coverage #9. `aria-invalid` und `aria-describedby` verbinden Input und Fehlerhilfe." } } },
+  args: { fixture: "field-error" },
+  parameters: { docs: { description: { story: "Coverage #9. `aria-invalid` und `aria-describedby` verbinden Input und Fehlerhilfe im Partial. Weiter design-first: ein produktiver Error-Anwendungsfall fehlt noch." } } },
 };
 
 export const Disabled = {
-  args: {
-    id: "ds-field-disabled",
-    state: "disabled",
-    help: "Dieses Feld ist derzeit nicht verfügbar.",
-  },
-  parameters: { docs: { description: { story: "Coverage #10. Verwendet das native `disabled`-Attribut." } } },
+  args: { fixture: "field-disabled" },
+  parameters: { docs: { description: { story: "Coverage #10. Das Fixture nutzt das native `disabled`-Attribut aus dem Partial; produktiv ist bisher nur der Readonly-Anwendungsfall umgesetzt." } } },
 };
 
 export const Readonly = {
-  args: {
-    id: "ds-field-readonly",
-    readonly: true,
-    help: "Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.",
-  },
-  parameters: { docs: { description: { story: "Produktiver Sonderfall aus `sprints.html`: readonly bleibt fokussierbar und ist nicht disabled." } } },
+  args: { fixture: "field-readonly" },
+  parameters: { docs: { description: { story: "Produktiver Sonderfall aus `sprints.html`: Das Fixture trägt dieselben Daten wie das produktive Sprint-Namensfeld; der Go-Test prüft, dass sein Markup bei einem Sprint \"oauth-refresh\" bytegleich auf der Seite erscheint. Readonly bleibt fokussierbar und ist nicht disabled." } } },
 };
 
 export const LightDark = {
   render: () => themeMatrix(theme => `<div class="ds-catalog-grid">
-    ${state("Default", example(`ds-field-${theme}-default`))}
-    ${state("Error", example(`ds-field-${theme}-error`, { state: "error", help: "Diese Kennung wird bereits verwendet." }))}
-    ${state("Disabled", example(`ds-field-${theme}-disabled`, { state: "disabled", help: "Dieses Feld ist derzeit nicht verfügbar." }))}
+    ${section("Default", fixtureHtml(`field-${theme}-default`))}
+    ${section("Error", fixtureHtml(`field-${theme}-error`))}
+    ${section("Disabled", fixtureHtml(`field-${theme}-disabled`))}
   </div>`),
-  parameters: { docs: { description: { story: "Dieselbe Feldmatrix in beiden produktiven Themes; alle HTML-IDs sind eindeutig." } } },
+  parameters: { docs: { description: { story: "Dieselbe Feldmatrix in beiden produktiven Themes. Die Fixtures je Theme tragen eigene HTML-IDs, damit die Docs-Seite eindeutig bleibt." } } },
 };

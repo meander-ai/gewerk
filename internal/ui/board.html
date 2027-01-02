@@ -49,7 +49,7 @@
       <label for="mobile-neu-titel">Titel
         <input id="mobile-neu-titel" name="title" placeholder="worum es geht, in einer Zeile" required>
       </label>
-      <button type="submit" class="button secondary">Anlegen</button>
+      {{template "dsButton" (dsKnopf "submit" "secondary" "Anlegen")}}
     </form>
   </details>
   {{range .Columns}}
