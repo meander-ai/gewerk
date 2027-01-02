@@ -32,7 +32,7 @@ Kontext-Shell/Controls/Tabs, Sprint-Detail-Hüllen und mobiles Board
 (Partial-Extraktion `boardStranded` + Registry-Szenario), Sprint-Header und
 Leer-Zustand (Partial-Extraktion `sprintheader.html` + Stories
 `sprint-start.stories.js`). Katalogstand:
-**132 Stories / 129 Fixtures** (nachzählen:
+**133 Stories / 129 Fixtures** (nachzählen:
 `grep -c "^export const" storybook/src/*.stories.js`,
 `ls storybook/src/generated/*.html | wc -l`).
 
@@ -47,9 +47,12 @@ App-Shell sind migriert (Stand 2027-01-02). Dauerhaft offen benannte Punkte
 (in der Coverage geführt): Fanout-Zeile der mobilen Board-Karte ohne eigenes
 Fixture, Übergangsrenderer Markdown/Explain sowie bewusste Legacy-/Device-
 Hüllen (Empty/Fehlerhüllen und Takeover-Controls sind dagegen migriert),
-Light-Theme-Kontrast der Live-Pille (blockiert LightDark-Stories der
-Sprint-Header), Legacy-Detailansicht ohne Stories (produktiv erreichbar,
-bewusst Bestand), #out-Feinjusterung 901–1200px.
+Legacy-Detailansicht ohne Stories (produktiv erreichbar, bewusst Bestand).
+**Erledigt mit Paket E (2027-01-02, auf main portiert):** Light-Theme-Kontrast
+der Live-Pille und sechs weitere Kontrastpunkte (blockierte LightDark-Stories
+der Sprint-Header sind seit `HeaderLightDark` nachgeholt) sowie die
+#out-Feinjusterung 901–1200px (vermessen: pixelgenau ausgerichtet, kein Fix
+nötig). Details: Coverage-Abschnitt „Paket E“.
 
 Bewährte Muster aus den fertigen Blöcken:
 

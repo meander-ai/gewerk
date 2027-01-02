@@ -103,6 +103,19 @@
   /* Der Umschlag des Stroms trägt keine eigene Box: main und aside bleiben
      Zellen des Rasters von body. */
   #live { display: contents; }
+
+/* Legacy-#777-Texte auf Seiten ohne Pilot-Scope (Startseite / mit laufendem
+   Sprint, geschlossene Sprint-Detailansichten): kontraststark über den
+   Default-Token (wcag2aa, vorher 4,47:1 auf #fff im Light-Theme). Die Regeln
+   stehen am Ende der Shell-Basis und überschreiben deren #777-Angaben; die
+   body.pilot-Overrides mit höherer Spezifität bleiben unverändert. Sie
+   liegen innerhalb der storybook-shell-Marker, damit sie nicht in den
+   Komponenten-Katalog sickern. */
+nav.leiste .projekt { color: var(--color-text-default); }
+.hint { color: var(--color-text-default); }
+.sprint-aufgabe .state,
+.sprint-aufgabe .runs,
+.sprint-aufgabe .cost { color: var(--color-text-default); }
 /* storybook-shell-ende */
 
 :root {
@@ -421,19 +434,31 @@ body.pilot .live-status::before {
   background: currentColor;
 }
 
+/* Live-Pille: Text kontraststark über den Default-Token; die Semantik
+   tragen Fläche und Statuspunkt (wcag2aa, Muster wie .mobile-problems-link
+   und .stranded-title). Vorher: neutral 4,16:1, success 3,12:1,
+   danger 4,41:1 im Light-Theme. */
 body.pilot .live-status.neutral {
   background: var(--color-surface-sunken);
-  color: var(--color-text-muted);
+  color: var(--color-text-default);
 }
 
 body.pilot .live-status.success {
   background: var(--color-semantic-success-surface);
-  color: var(--color-semantic-success);
+  color: var(--color-text-default);
+}
+
+body.pilot .live-status.success::before {
+  background: var(--color-semantic-success);
 }
 
 body.pilot .live-status.danger {
   background: var(--color-semantic-danger-surface);
-  color: var(--color-semantic-danger);
+  color: var(--color-text-default);
+}
+
+body.pilot .live-status.danger::before {
+  background: var(--color-semantic-danger);
 }
 
 /* Leerzustand und Button-Komponente. */
@@ -1040,13 +1065,15 @@ body.pilot .running-log-hint .status-dot { color: var(--color-live-default); }
    werden mit der Laufansicht geteilt; nur Warnung und Handlungsfluss sind eigen. */
 body.pilot .budget-subtitle-mobile { display: none; }
 
+/* Text kontraststark über den Default-Token; die Danger-Semantik tragen
+   Fläche und linke Kante (wcag2aa, vorher 4,41:1 im Light-Theme). */
 body.pilot .budget-alert {
   position: relative;
   margin-bottom: var(--spacing-5);
   padding: var(--spacing-4) var(--spacing-4) var(--spacing-4) 20px;
   border-radius: var(--radius-md);
   background: var(--color-semantic-danger-surface);
-  color: var(--color-semantic-danger);
+  color: var(--color-text-default);
 }
 
 body.pilot .budget-alert-bar {
@@ -1054,7 +1081,7 @@ body.pilot .budget-alert-bar {
   inset: 0 auto 0 0;
   width: var(--spacing-1);
   border-radius: var(--radius-pill);
-  background: currentColor;
+  background: var(--color-semantic-danger);
 }
 
 body.pilot .budget-alert h2 {
@@ -1872,7 +1899,10 @@ body.pilot .liste a .id {
 
 body.pilot .liste a.on .id { color: var(--color-accent-default); }
 
-body.pilot .liste .leer { color: var(--color-text-faint); font-size: var(--font-size-sm); }
+/* Leer-Platzhalter kontraststark über den Default-Token (wcag2aa, vorher
+   2,41:1 mit text-faint im Light-Theme); die Gedämpftheit trägt die
+   Schriftgröße. */
+body.pilot .liste .leer { color: var(--color-text-default); font-size: var(--font-size-sm); }
 
 /* flex-wrap gegen die Legacy-Anlegezeile ohne Umbruch: Feld und Knopf
    passen bei schmalen Viewports nicht nebeneinander. */
@@ -2023,7 +2053,14 @@ body.pilot .abschnitt h3 .wer {
   font-weight: var(--font-weight-regular);
 }
 
-body.pilot .abschnitt.fehlt h3 .wer { color: var(--color-semantic-warning); }
+/* Text kontraststark über den Default-Token; die Warn-Semantik tragen die
+   gestrichelte Textarea-Kante und das Schriftgewicht (wcag2aa, vorher
+   3,19:1 auf Weiß bzw. 3,05:1 auf Kartenfläche im Light-Theme; Muster wie
+   .richter). */
+body.pilot .abschnitt.fehlt h3 .wer {
+  color: var(--color-text-default);
+  font-weight: var(--font-weight-semibold);
+}
 
 body.pilot .abschnitt textarea {
   width: 100%;

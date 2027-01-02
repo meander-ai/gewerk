@@ -61,33 +61,13 @@ const axeSeiten = new Set(["/", "/sprint/s1", "/board", "/aufgabe/1?tab=kontext"
 
 // Offene Design-Punkte aus der produktiven Browser-Prüfung — dokumentiert in
 // docs/design-system/coverage.md, Abschnitt „Produktive Browser-Prüfung
-// (2027-01-02)“. Es sind Befunde, aber bewusst keine Gate-Verletzungen: Die
-// Farbpaare sind Design-Entscheidungen (Design-Tokens bzw. der bewusste
-// Legacy-Scope der Startseite), keine technischen Defekte; ein eigenmächtiges
-// Umdesignen wäre hier fehl am Platz. Jeder Eintrag nennt Regel, Seiten und
-// Selektor-Muster plus Begründung; Verstöße außerhalb dieser Liste lassen den
-// Test weiterhin fehlschlagen, und die offenen Punkte werden bei jedem Lauf
-// mitausgegeben, statt still zu verschwinden.
-const offeneDesignPunkte = [
-  {
-    regel: "color-contrast",
-    seiten: new Set(["/"]),
-    passt: (ziel) => ziel === ".projekt" || ziel === ".hint" || /^#aufgabe-\d+ > \.(state|runs|cost)$/.test(ziel),
-    grund: "Legacy-Farbe #777 auf #fff (4,47:1) auf der Startseite: / rendert bei laufendem Sprint bewusst ohne Pilot-Scope (sprintDetail: Pilot nur bei direkt geöffneter Detailseite), dort gelten die Legacy-Farben.",
-  },
-  {
-    regel: "color-contrast",
-    seiten: new Set(["/sprint/s1", "/board", "/probleme"]),
-    passt: (ziel) => ziel === ".live-status",
-    grund: "Live-Pille: --color-text-muted #737373 auf --color-surface-sunken #f0f0f0 (4,16:1) — Token-Paar des Pilot-Designs, Änderung ist eine Design-Entscheidung.",
-  },
-  {
-    regel: "color-contrast",
-    seiten: new Set(["/einstellungen/projekt"]),
-    passt: (ziel) => ziel === ".leer",
-    grund: "Leer-Platzhalter: --color-text-faint #a3a3a3 auf #fafafa (2,41:1) — das Faint-Token ist für gedämpften Text gedacht; ob Platzhalter lesbarer sein müssen, ist eine Design-Frage.",
-  },
-];
+// (2027-01-02)“. Die Liste ist seit Paket E (2027-01-02) leer: Alle sieben
+// Kontrastpunkte sind nach dem etablierten Muster behoben (Text über
+// var(--color-text-default), die semantische Farbe trägt Fläche/Form/Punkt;
+// Details und Vorher/Nachher-Verhältnisse in der Coverage). Die Liste bleibt
+// als fail-closed-Mechanismus bestehen: Neue Verstöße außerhalb dieser Liste
+// lassen den Test weiterhin fehlschlagen.
+const offeneDesignPunkte = [];
 
 // istOffenerDesignPunkt sortiert einen axe-Verstoß in „offen (Design)“ oder
 // „Gate“ ein; null heißt Gate-Verletzung.

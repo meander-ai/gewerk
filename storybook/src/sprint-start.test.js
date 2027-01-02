@@ -152,13 +152,16 @@ test("Stories referenzieren vorhandene Fixtures", async () => {
   }
   // Die Controls bieten genau die Fixtures der Komponente.
   assert.deepEqual([...modul.default.argTypes.fixture.options].sort(), [...namen].sort());
-  // Bewusst keine LightDark-/Matrix-Story: ID-tragende Hüllen (empty-title,
-  // sprint-live-status) dürfen nicht doppelt vergeben werden, und die
-  // Live-Pille hat im Light-Theme einen dokumentierten offenen
-  // Kontrastpunkt (coverage.md).
+  // ID-Disziplin bei Matrix-/LightDark-Stories: Die ID-tragenden Hüllen
+  // (empty-title, sprint-live-status) dürfen nicht doppelt vergeben werden.
+  // Seit Paket E (2027-01-02) ist der Light-Theme-Kontrastpunkt der
+  // Live-Pille behoben; die ID-freien Header haben deshalb die gemeinsame
+  // Story HeaderLightDark. Weitere Matrix-/LightDark-Stories sind nicht
+  // vorgesehen.
   const storyNamen = Object.keys(modul).filter(k => k !== "default");
-  assert.ok(!storyNamen.some(n => /lightdark|matrix|alle/i.test(n)),
-    `keine Matrix-/LightDark-Story erwartet, gefunden: ${storyNamen}`);
+  const matrixStories = storyNamen.filter(n => /lightdark|matrix|alle/i.test(n));
+  assert.deepEqual(matrixStories, ["HeaderLightDark"],
+    `nur HeaderLightDark als Matrix-/LightDark-Story erwartet, gefunden: ${matrixStories}`);
   // Playground referenziert ein vorhandenes Fixture.
   assert.ok(namen.includes(modul.default.args.fixture));
 });

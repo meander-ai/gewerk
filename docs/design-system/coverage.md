@@ -4,7 +4,7 @@
 - Designquelle: Penpot-Datei **Startseite Pilot** in `https://design.penpot.app`, live gelesen und synchronisiert; **Designrevision 317** (Token-Sets unverändert seit 307; dazwischen lag ein nicht attribuierbarer externer Zwischenstand 308, siehe „Review-Entscheidungen 2027-01-02“). Davon getrennt steht die versionierte Token-JSON `docs/design-tokens/gewerk.tokens.json` auf **Token-Exportrevision 307** (`source.instance`/`source.revision`)
 - Lokale Zielinstanz: http://127.0.0.1:9001 (Penpot 2.19.6) — die Migration zur lokalen Instanz ist **vorbereitet**, aber noch nicht als erfolgt verbucht; führend bleiben die Cloud-Datei (Designrevision 317) und die Token-JSON (Token-Exportrevision 307), eine lokale Revision wird nicht behauptet (Schrittfolge: [`penpot/README.md`](../../penpot/README.md))
 - Codequelle: Integration von `origin/main` `971dd5a` und `origin/feature/standalone-app` `29e6f21` auf Base `f81fad4` (Merge nach `release/v0.28.0`); die Code-Integration ist erfolgt, Go-UI und volle Go-Suite sind grün
-- Katalogstand: 132 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 44 Kontext/Mobil/Workflow, 8 Sprint-Liste, 7 Sprint-Start, 7 Board, 7 Mobile Startkarte, 7 Sprint-Detail, 12 Mobil Board); 129 generierte Fixtures
+- Katalogstand: 133 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 44 Kontext/Mobil/Workflow, 8 Sprint-Liste, 8 Sprint-Start, 7 Board, 7 Mobile Startkarte, 7 Sprint-Detail, 12 Mobil Board); 129 generierte Fixtures
 - Integrationsnachweis (dieser Merge-Stand): `go run ./cmd/fixtures` erzeugte 129 Fixtures, Storybook-Index nach Build 132 Stories, `npm test` nach Build 165/165 bestanden, `visual/cases.json` 28 Cases; serieller Browser-Gesamtlauf Exit 0 (5/5 Testdateien, davon produktive Go-UI in sechs Breiten und Story-Gate in Desktop/Mobil — eine aggregierte Story-Check-Zahl wurde nicht gesondert ausgezählt) und read-only Visual-Gate Exit 0 (28/28 Cases, 0 fehlgeschlagen, 0 Diagnose, keine Baseline geändert)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md) und [ADR 0037](../adr/0037-lokale-design-werkbank.md); lokale Startanleitung: [`penpot/README.md`](../../penpot/README.md)
 
@@ -2054,6 +2054,68 @@ CI-Gate und kennt nur die 28 Cases); der Light-Theme-Kontrast der Live-Pille
 Design-Review erwartet; die Legacy-Detailansicht hat weiter keine Stories
 (bewusst, siehe Befund oben).
 
+### Paket E: Kontrastfixes, #out-Vermessung und LightDark-Nachzug (2027-01-02, auf main portiert)
+
+Herkunft: Paket E der Seiten-Migration (Branch `feature/standalone-app`,
+Commit `445bcaf`). Nach Nutzerentscheidung vom 2027-01-02 wurde nur dieses
+Paket auf main portiert; die weiteren offenen Commits (D1+D2 `ae90d8d`,
+D3 `92d79fa`) entfielen zugunsten der Morgen-Implementierung auf main
+(Abschnitte „Empty-/Error-Fixtures“, „Gemeinsames KB-Takeover-Skript“,
+„Takeover-Bedienelemente als Partial und Fixtures“) — deren Partial- und
+Fixture-Namen (`ctxEmpty`/`ctxError`, `kb-leer`/`error-kontext`) sind
+damit führend, die D1/D2-Namen (`kontextstates.html`, `kb-empty`,
+`state-error`) existieren auf main nicht.
+
+1. **#out-Vermessung 901–1200px (offener Punkt aus dem App-Shell-Slice):**
+   Mit dem produktiven Browser-Tooling (`TestDemoServe` + WebDriver) bei
+   640/641/900/901/1000/1100/1200/1201/1440px auf `/sprint/s1`, `/board`,
+   `/probleme` und `/` (Legacy) gemessen: **pixelgenaue Rasterausrichtung
+   (Differenz 0,00px) an allen Breiten**, auch bei 15px Scrollbar
+   (`position: fixed` referenziert die Layout-Viewpoint-Kante wie das
+   body-Grid). Beispiele: 901px → Grid `72|514|300`, #out left=72/right=586;
+   1200px → `72|813|300`, left=72/right=885; 1201px → `80|766|340`,
+   left=80/right=846; Legacy `/` 901px → `48|597|256`, left=48/right=645.
+   **Kein Fix nötig** — der Punkt ist vermessen und geschlossen.
+
+2. **Sieben wcag2aa-Kontrastpunkte behoben** (Nutzer-Approval 2027-01-02
+   „alle sieben nach dem gleichen Muster“: Text über
+   `var(--color-text-default)`, die Semantik trägt Fläche/Punkt/Kante):
+
+   | Regel | Vorher (Light) | Nachher | Semantik trägt |
+   |---|---|---|---|
+   | `.live-status.neutral` | 4,16:1 | 13,28:1 | Sunken-Fläche |
+   | `.live-status.success` | 3,12:1 | 14,35:1 | Fläche + Punkt (`::before`-Override) |
+   | `.live-status.danger` | 4,41:1 | 13,83:1 | Fläche + Punkt (`::before`-Override) |
+   | `.budget-alert` | 4,41:1 | 13,83:1 | Fläche + linke Kante (`.budget-alert-bar`-Override) |
+   | `.abschnitt.fehlt h3 .wer` | 3,19:1 / 3,05:1 | 15,13:1 / 14,50:1 | Gestrichelte Textarea-Kante + Schriftgewicht |
+   | `.liste .leer` | 2,41:1 | 14,50:1 | Schriftgröße |
+   | Legacy `#777` (`.projekt`, `.hint`, `.sprint-aufgabe .state/.runs/.cost`) | 4,47:1 | 15,13:1 | neue Regeln am Ende der Shell-Basis |
+
+   Die Legacy-#777-Regeln liegen **innerhalb** der `storybook-shell`-Marker
+   (Review-Fix während der Portierung: außen liegend wären sie unscoped in
+   den Komponenten-Katalog gesickert — die Fehlerklasse aus „Visual-Gate und
+   Shell-Leak“); `main.test.js` prüft das jetzt zusätzlich ab. Gepinnte
+   CSS-Strings unverändert, kein Hex in den neuen Regeln, keine literalen
+   Klammern in Kommentaren.
+
+3. **Ausnahmeliste geleert:** `offeneDesignPunkte` in
+   `storybook/src/browser/produktions-seiten.test.mjs` ist leer; die 102
+   Produktions-Checks laufen mit `axe=[]`/`offen=[]`, fail-closed bleibt
+   (neue Verstöße lassen den Test fehlschlagen).
+
+4. **LightDark-Nachzug:** Neue Story `HeaderLightDark` in
+   `sprint-start.stories.js` über die drei ID-freien Sprint-Start-Fixtures
+   (`sprint-start-header`, `sprint-liste-header`, `sprint-planning-header`);
+   ID-tragende Hüllen (`empty-title`, `sprint-live-status`) bleiben bewusst
+   außen vor. Damit ist der Blocker aus „Nächste Iteration“ #5 aufgehoben.
+   Story-Gate in `stories.test.mjs` entsprechend nachgeführt.
+
+5. **Verifikation auf diesem Portierungs-Stand:** `go build ./...`,
+   `go test ./...` und `go test -tags sqlite ./...` (je 32 Pakete ok),
+   `npm test` 164/164, `npm run build`, `npm run test:visual` 28/28 ohne
+   Baseline-Diff, `npm run test:browser` (Details im PR). Katalogstand
+   danach: **133 Stories / 129 Fixtures** (Build-Index nachgezählt).
+
 ## Nächste Iteration
 
 1. **Entschiedene Designfragen (Designreview 2027-01-02, erledigt):** Das
@@ -2107,13 +2169,15 @@ Design-Review erwartet; die Legacy-Detailansicht hat weiter keine Stories
    Grenze: die 26 Handler in `aufgaben.html`/`board.html`/`detail.html`,
    die 5 Legacy-Inline-Handler im Nicht-Pilot-Zweig von `sprints.html` und
    die onsubmit-Formularhandler.
-5. **Offener Design-Review-Punkt — Live-Pillen-Kontrast:** Die Live-Pille
-   (`.live-status.neutral`) hat im Light-Theme einen Kontrast von 4,16:1
-   (`--color-text-muted` #737373 auf `--color-surface-sunken` #f0f0f0, siehe
-   „Produktive Browser-Prüfung“). Die Korrektur (Token oder Pille) bedarf
-   eines Design-Reviews und wird nicht still mitgeändert; der Punkt
-   blockiert unter anderem eine LightDark-Story der Sprint-Header
-   (Abschnitt „Sprint-Header und Leer-Zustand“).
+5. **Live-Pillen-Kontrast (erledigt mit Paket E, 2027-01-02):** Die sieben
+   Kontrastpunkte inkl. `.live-status.neutral` (vorher 4,16:1) sind nach dem
+   vom Nutzer approvedten Muster behoben (Text über
+   `var(--color-text-default)`, Semantik über Fläche/Punkt/Kante; Details und
+   Vorher/Nachher-Verhältnisse: Abschnitt „Paket E“). Der LightDark-Blocker
+   der Sprint-Header ist damit aufgehoben — die Story `HeaderLightDark`
+   existiert seit Paket E. Offen bleiben die weiteren Gate-Erweiterungen
+   (Light-Theme für ID-tragende Hüllen, weitere Viewports) als eigene
+   Backlog-Aufgaben.
 6. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
    Revision und die Token-JSON aktualisieren; Repository-Builds verändern
    weiterhin keine Penpot-Themes oder Komponenten.
