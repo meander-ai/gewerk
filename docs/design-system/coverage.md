@@ -2,7 +2,7 @@
 
 - Stand: 2027-01-02
 - Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 307
-- Codequelle: Branch `vibe/visual-regression-simplification` auf `vibe/design-system-a11y` (Basis-Merge `f81fad4`, PR #20); Vereinfachung der visuellen Regression als Follow-up-PR auf diese Basis
+- Codequelle: Branch `vibe/design-system-main` nach `main` (Basis `5c4f253`); konsolidierter Design-Stack bis einschließlich PR #21 (Merge `8ef2a40`), zuvor auf `vibe/design-system-a11y`
 - Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
