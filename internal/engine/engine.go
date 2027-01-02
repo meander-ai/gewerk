@@ -179,7 +179,15 @@ func FindRoot(start string) (string, error) {
 		return "", err
 	}
 	for {
-		if st, err := os.Stat(filepath.Join(dir, brand.Dir)); err == nil && st.IsDir() {
+		// Projektmarker ist das Paar aus .gewerk/ UND config.json, nicht das
+		// Verzeichnis allein. Grund (Bug nach v0.27.0): Die zentrale Ablage
+		// heißt ebenfalls .gewerk (~/ .gewerk mit projects.json, active,
+		// projects/), und die Aufwärts-Suche erkannte dadurch das Home-
+		// verzeichnis als Projekt — Migrationen suchten dann
+		// ~/.gewerk/config.json statt der echten Projektpfade. scaffold.Init
+		// schreibt config.json in jedes echte Projekt, daher bleibt die
+		// Präzisierung für alle Bestandspfade wirkungslos.
+		if st, err := os.Stat(filepath.Join(dir, brand.Dir, "config.json")); err == nil && !st.IsDir() {
 			return dir, nil
 		}
 		parent := filepath.Dir(dir)

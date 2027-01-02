@@ -134,3 +134,42 @@ func TestFindRootZentralesProjektIstLadbar(t *testing.T) {
 		t.Fatalf("TasksDir unbrauchbar: %v", err)
 	}
 }
+
+// TestFindRootErkenntZentraleAblageNichtAlsProjekt ist der Regressionstest
+// zum Bug nach v0.27.0: Die zentrale Ablage heißt .gewerk und lag damit im
+// Suchmuster der Projektsuche. Ein Home-Verzeichnis mit Ablage, aber ohne
+// .gewerk/config.json direkt darunter, darf nicht als Projekt erkannt
+// werden — sonst suchten Migrationen ~/.gewerk/config.json.
+func TestFindRootErkenntZentraleAblageNichtAlsProjekt(t *testing.T) {
+	home := t.TempDir()
+	// Die Ablage liegt wie in echt unter home/.gewerk und enthält ein
+	// aktives zentrales Projekt.
+	t.Setenv(brand.EnvHome, filepath.Join(home, brand.Dir))
+	entry, err := workspace.Create("demo", "", func() time.Time {
+		return time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(brand.EnvRoot, "")
+
+	// Von home aus gesucht darf nicht home selbst herauskommen, sondern
+	// über den Fallback das aktive zentrale Projekt.
+	got, err := FindRoot(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == home {
+		t.Fatalf("home wurde als projekt erkannt (bug): %q", got)
+	}
+	if got != entry.Root {
+		t.Fatalf("FindRoot = %q, erwartet zentrales projekt %q", got, entry.Root)
+	}
+
+	// Ohne aktives Projekt bleibt es beim ehrlichen NOT_INITIALIZED statt
+	// eines Phantom-Projekts im Home.
+	t.Setenv(brand.EnvHome, t.TempDir())
+	if _, err := FindRoot(home); code(t, err) != CodeNotInitialized {
+		t.Fatalf("ohne aktives projekt: fehler = %v, erwartet %s", err, CodeNotInitialized)
+	}
+}
