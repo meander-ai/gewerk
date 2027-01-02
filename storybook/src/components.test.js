@@ -9,29 +9,144 @@ const mobile = read("../../internal/ui/static/mobile.css");
 const generated = JSON.parse(read("./generated/fixtures.json"));
 const fixtures = generated.fixtures;
 
-function regelKoerper(css, selector) {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const rule = css.match(new RegExp(`^[ \\t]*${escaped}\\s*(?:,[\\s\\S]*?)?\\{([^}]*)\\}`, "m"));
-  return rule ? rule[1] : null;
+// Minimaler CSS-Parser für die vorhandenen produktiven Dateien: Er zerlegt
+// Regel-/Selektorlisten vollständig (gruppierte Selektoren in jeder
+// Position und Regeln in verschachtelten Media-Blöcken), statt per Regex
+// nur den ersten Treffer am Zeilenanfang zu finden. So dürfen die
+// Negativproben gruppierte Alt-Regeln nicht übersehen.
+function splitSelektoren(prelude) {
+  const teile = [];
+  let tiefe = 0;
+  let start = 0;
+  for (let i = 0; i < prelude.length; i += 1) {
+    const zeichen = prelude[i];
+    if (zeichen === '"' || zeichen === "'") {
+      const ende = prelude.indexOf(zeichen, i + 1);
+      i = ende === -1 ? prelude.length : ende;
+      continue;
+    }
+    if (zeichen === "(" || zeichen === "[") tiefe += 1;
+    else if (zeichen === ")" || zeichen === "]") tiefe -= 1;
+    else if (zeichen === "," && tiefe === 0) {
+      teile.push(prelude.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  teile.push(prelude.slice(start).trim());
+  return teile.filter(teil => teil.length > 0);
 }
 
-// optionale Deklarationsabfrage für Negativproben: null, wenn die Regel
-// oder die Property fehlt (beides bedeutet "keine Deklaration").
-function optionalDeclaration(css, selector, property) {
-  const koerper = regelKoerper(css, selector);
-  if (koerper === null) return null;
+// Liest ab position (zeigt auf "{") einen Block bis zur passenden "}"
+// (Klammerzählung ab tiefe 1 für die öffnende Klammer; Kommentare und
+// Strings werden übersprungen).
+function liesBlock(text, position) {
+  let tiefe = 1;
+  let pos = position + 1;
+  const start = pos;
+  while (pos < text.length) {
+    const zeichen = text[pos];
+    if (zeichen === "/" && text[pos + 1] === "*") {
+      const ende = text.indexOf("*/", pos + 2);
+      pos = ende === -1 ? text.length : ende + 2;
+      continue;
+    }
+    if (zeichen === '"' || zeichen === "'") {
+      const ende = text.indexOf(zeichen, pos + 1);
+      pos = ende === -1 ? text.length : ende + 1;
+      continue;
+    }
+    if (zeichen === "{") tiefe += 1;
+    else if (zeichen === "}") {
+      tiefe -= 1;
+      if (tiefe === 0) return { inhalt: text.slice(start, pos), ende: pos + 1 };
+    }
+    pos += 1;
+  }
+  return { inhalt: text.slice(start), ende: text.length };
+}
+
+function parseEbene(text, media, regeln) {
+  let pos = 0;
+  while (pos < text.length) {
+    for (;;) {
+      while (pos < text.length && /\s/.test(text[pos])) pos += 1;
+      if (text.startsWith("/*", pos)) {
+        const ende = text.indexOf("*/", pos + 2);
+        pos = ende === -1 ? text.length : ende + 2;
+      } else break;
+    }
+    if (pos >= text.length) return;
+    // Prelude bis "{", ";" oder "}" auf Klammerebene 0 lesen.
+    const start = pos;
+    let tiefe = 0;
+    for (; pos < text.length; pos += 1) {
+      const zeichen = text[pos];
+      if (zeichen === '"' || zeichen === "'") {
+        const ende = text.indexOf(zeichen, pos + 1);
+        pos = ende === -1 ? text.length : ende;
+        continue;
+      }
+      if (zeichen === "(" || zeichen === "[") tiefe += 1;
+      else if (zeichen === ")" || zeichen === "]") tiefe -= 1;
+      else if (tiefe === 0 && (zeichen === "{" || zeichen === "}" || zeichen === ";")) break;
+    }
+    const prelude = text.slice(start, pos).trim();
+    const stop = text[pos];
+    if (stop === ";" || stop === "}") { pos += 1; continue; }
+    if (stop !== "{") return; // Dateiende ohne Block
+    const block = liesBlock(text, pos);
+    pos = block.ende;
+    if (prelude.startsWith("@media")) {
+      // Verschachtelte Media-Regeln rekursiv auswerten.
+      parseEbene(block.inhalt, [...media, prelude], regeln);
+    } else if (!prelude.startsWith("@")) {
+      regeln.push({ selektoren: splitSelektoren(prelude), koerper: block.inhalt, media });
+    }
+    // Andere At-Rules (@font-face, @keyframes, ...) haben keine
+    // Selektorliste und werden übersprungen.
+  }
+}
+
+const regelCache = new Map();
+
+// Alle Regeln in Dateireihenfolge, deren Selektorliste den exakten
+// Selektor enthält — auch als zweites oder späteres Listenelement und
+// auch innerhalb von Media-Blöcken.
+function regelnFuer(css, selector) {
+  if (!regelCache.has(css)) {
+    const regeln = [];
+    parseEbene(css, [], regeln);
+    regelCache.set(css, regeln);
+  }
+  return regelCache.get(css).filter(regel => regel.selektoren.includes(selector));
+}
+
+function declarationInRegel(koerper, property) {
   const entry = koerper.split(";").map(part => part.trim())
     .find(part => part.startsWith(`${property}:`));
   return entry ? entry.slice(property.length + 1).trim() : null;
 }
 
 function declaration(css, selector, property) {
-  const koerper = regelKoerper(css, selector);
-  assert.ok(koerper !== null, `CSS-Regel fehlt: ${selector}`);
-  const entry = koerper.split(";").map(part => part.trim())
-    .find(part => part.startsWith(`${property}:`));
-  assert.ok(entry, `${property} fehlt in ${selector}`);
-  return entry.slice(property.length + 1).trim();
+  const regeln = regelnFuer(css, selector);
+  assert.ok(regeln.length > 0, `CSS-Regel fehlt: ${selector}`);
+  for (const regel of regeln) {
+    const wert = declarationInRegel(regel.koerper, property);
+    if (wert !== null) return wert;
+  }
+  assert.fail(`${property} fehlt in ${selector}`);
+}
+
+// Optionale Deklarationsabfrage für Negativproben: null, wenn KEINE der
+// passenden Regeln die Property deklariert (Regel oder Property fehlt —
+// beides bedeutet "keine Deklaration"). Es werden alle passenden Regeln
+// geprüft, nicht nur die erste.
+function optionalDeclaration(css, selector, property) {
+  for (const regel of regelnFuer(css, selector)) {
+    const wert = declarationInRegel(regel.koerper, property);
+    if (wert !== null) return wert;
+  }
+  return null;
 }
 
 function hexColors(source) {
@@ -107,6 +222,100 @@ test("Summary-Metrikwerte nutzen die generische kontraststarke Textfarbe", () =>
     null,
     "Success-Spezialselektor trägt wieder ein color",
   );
+});
+
+test("CSS-Parser: Blockgrenzen bei aufeinanderfolgenden Regeln und Media-Verschachtelung", () => {
+  // Direktprobe für liesBlock/parseEbene: Die Blockgrenze muss exakt die
+  // passende schließende Klammer treffen — zwei aufeinanderfolgende Regeln
+  // dürfen nicht verschmelzen, eine Media-Regel muss rekursiv gelesen
+  // werden und die Regel danach wieder auf oberster Ebene liegen.
+  const css = [
+    ".a { color: rot; }",
+    ".b, .c { color: blau; }",
+    "@media (max-width: 640px) {",
+    "  .d { color: gruen; }",
+    "  .e { color: gelb; }",
+    "}",
+    ".f { color: lila; }",
+  ].join("\n");
+  const regeln = [];
+  parseEbene(css, [], regeln);
+  assert.deepEqual(
+    regeln.map(regel => regel.selektoren),
+    [[".a"], [".b", ".c"], [".d"], [".e"], [".f"]],
+    "Regelgrenzen und Selektorlisten müssen exakt gelesen werden",
+  );
+  assert.equal(declarationInRegel(regeln[0].koerper, "color"), "rot");
+  assert.equal(declarationInRegel(regeln[1].koerper, "color"), "blau");
+  assert.equal(declarationInRegel(regeln[2].koerper, "color"), "gruen");
+  assert.equal(declarationInRegel(regeln[3].koerper, "color"), "gelb");
+  assert.equal(declarationInRegel(regeln[4].koerper, "color"), "lila");
+  assert.deepEqual(regeln[2].media, ["@media (max-width: 640px)"]);
+  assert.deepEqual(regeln[4].media, [], "Regel nach dem Media-Block liegt wieder auf oberster Ebene");
+  // liesBlock direkt: Inhalt ohne die äußerste Klammer, Ende direkt hinter
+  // der passenden schließenden Klammer (nicht erst am Dateiende).
+  const block = liesBlock(css, css.indexOf("{"));
+  assert.equal(block.inhalt.trim(), "color: rot;");
+  assert.equal(css[block.ende], "\n", "Blockende muss direkt hinter der passenden } liegen");
+});
+
+test("CSS-Selektorlisten: Negativproben erkennen direkte und gruppierte Alt-Regeln (Mutationsproben)", () => {
+  const faelle = [
+    {
+      name: "running-status direkt",
+      selector: "body.pilot .running-status.info",
+      wert: "var(--color-semantic-info)",
+      mutation: "body.pilot .running-status.info { color: var(--color-semantic-info); }",
+    },
+    {
+      name: "running-status gruppiert (Ziel zuerst)",
+      selector: "body.pilot .running-status.info",
+      wert: "var(--color-semantic-info)",
+      mutation: "body.pilot .running-status.info, body.pilot .running-status.warning { color: var(--color-semantic-info); }",
+    },
+    {
+      name: "running-status gruppiert (Ziel danach)",
+      selector: "body.pilot .running-status.info",
+      wert: "var(--color-semantic-info)",
+      mutation: "body.pilot .status-badge, body.pilot .running-status.info { color: var(--color-semantic-info); }",
+    },
+    {
+      name: "running-status in Media-Regel",
+      selector: "body.pilot .running-status.info",
+      wert: "var(--color-semantic-info)",
+      mutation: "@media (max-width: 640px) { body.pilot .running-status.info { color: var(--color-semantic-info); } }",
+    },
+    {
+      name: "Summary direkt",
+      selector: "body.pilot .ctx-metric.ctx-success dd",
+      wert: "var(--color-semantic-success)",
+      mutation: "body.pilot .ctx-metric.ctx-success dd { color: var(--color-semantic-success); }",
+    },
+    {
+      name: "Summary gruppiert (Ziel danach)",
+      selector: "body.pilot .ctx-metric.ctx-success dd",
+      wert: "var(--color-semantic-success)",
+      mutation: "body.pilot .ctx-metric dt, body.pilot .ctx-metric.ctx-success dd { color: var(--color-semantic-success); }",
+    },
+  ];
+  for (const { name, selector, wert, mutation } of faelle) {
+    // Ausgangsbestand: Die Negativprobe ist grün (keine Deklaration).
+    assert.equal(
+      optionalDeclaration(app, selector, "color"),
+      null,
+      `${name}: Ausgangsbestand muss sauber sein`,
+    );
+    // Positive Mutationsprobe: Mit wieder eingefügter Alt-Regel MUSS die
+    // Probe den Wert finden — sonst wäre die Negativprobe wirkungslos.
+    // Das gilt auch für gruppierte Selektorlisten (Ziel an jeder Position)
+    // und für Regeln in verschachtelten Media-Blöcken.
+    const mutiert = `${app}\n${mutation}\n`;
+    assert.equal(
+      optionalDeclaration(mutiert, selector, "color"),
+      wert,
+      `${name}: Mutation muss erkannt werden`,
+    );
+  }
 });
 
 test("Generierte Button-Fixtures bilden die Partial-Struktur ab", () => {

@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { PNG } from "pngjs";
 import {
   baselinesVerzeichnis,
+  exitEntscheidung,
+  fallStatus,
   htmlReport,
   loadCases,
   loadManifest,
   maxCases,
   minCases,
   pngProbleme,
+  pruefeArgumente,
   sha256,
   storyUrl,
   storybookIndex,
@@ -173,4 +178,165 @@ test("Visual: HTML-Bericht enthält Cases, Status und Grenze", () => {
   assert.match(html, /zweiter-case/);
   assert.match(html, /Penpot- oder Go-Parität/);
   assert.match(html, /42 Pixel/);
+});
+
+test("Visual: Manifest-Schwellen werden exakt gegen cases.json geprüft (Mutationsproben)", () => {
+  const manifest = loadManifest();
+  assert.ok(manifest, "manifest.json fehlt");
+  assert.deepEqual(validateManifest(manifest, casesDoc), [], "Ausgangsmanifest muss valide sein");
+  const mutationen = [
+    ["diffSchwelle: 1", fall => { fall.diffSchwelle = 1; }],
+    ["pixelmatchSchwelle: 1", fall => { fall.pixelmatchSchwelle = 1; }],
+    ["diffSchwelle: 0", fall => { fall.diffSchwelle = 0; }],
+    ["diffSchwelle abweichend (0.5)", fall => { fall.diffSchwelle = 0.5; }],
+    ["pixelmatchSchwelle abweichend (0.2)", fall => { fall.pixelmatchSchwelle = 0.2; }],
+    ["diffSchwelle: NaN", fall => { fall.diffSchwelle = Number.NaN; }],
+    ["pixelmatchSchwelle: Infinity", fall => { fall.pixelmatchSchwelle = Number.POSITIVE_INFINITY; }],
+    ["diffSchwelle: String", fall => { fall.diffSchwelle = "0.001"; }],
+    ["pixelmatchSchwelle fehlt", fall => { delete fall.pixelmatchSchwelle; }],
+  ];
+  for (const [name, mutiere] of mutationen) {
+    const manipuliert = JSON.parse(JSON.stringify(manifest));
+    mutiere(manipuliert.cases["button-matrix-light"]);
+    const probleme = validateManifest(manipuliert, casesDoc);
+    assert.ok(probleme.length > 0, `Mutation "${name}" muss abgelehnt werden`);
+    assert.ok(
+      probleme.some(p => p.includes("button-matrix-light")),
+      `Mutation "${name}" muss dem Case zugeordnet sein: ${JSON.stringify(probleme)}`,
+    );
+  }
+});
+
+test("Visual: Ungültige Manifeste werden abgelehnt (Mutationsproben)", () => {
+  const manifest = loadManifest();
+  assert.ok(manifest, "manifest.json fehlt");
+  const faelle = [
+    ["Case-Eintrag fehlt", m => { delete m.cases["button-matrix-light"]; }],
+    ["unbekannte Version", m => { m.version = 99; }],
+    ["Referenzumgebung fehlt", m => { delete m.referenzumgebung; }],
+    ["sha256-Format ungültig", m => { m.cases["button-matrix-light"].sha256 = "z".repeat(64); }],
+    ["StoryId weicht ab", m => { m.cases["button-matrix-light"].storyId = "components-button--playground"; }],
+  ];
+  for (const [name, mutiere] of faelle) {
+    const manipuliert = JSON.parse(JSON.stringify(manifest));
+    mutiere(manipuliert);
+    assert.ok(validateManifest(manipuliert, casesDoc).length > 0, `Mutation "${name}" muss abgelehnt werden`);
+  }
+});
+
+test("Visual: Per-Case-Umgebung muss zur Referenz passen (kein Mischmanifest)", () => {
+  const manifest = loadManifest();
+  assert.ok(manifest, "manifest.json fehlt");
+  const chromium = JSON.parse(JSON.stringify(manifest));
+  chromium.cases["button-matrix-light"].umgebung.chromium = "999.0.0.0";
+  assert.ok(
+    validateManifest(chromium, casesDoc).some(p => p.includes("umgebung.chromium") && p.includes("Mischmanifest")),
+    "abweichende per-Case-Chromium-Version muss als Mischmanifest gemeldet werden",
+  );
+  const dpr = JSON.parse(JSON.stringify(manifest));
+  dpr.cases["button-matrix-light"].umgebung.dpr = 2;
+  assert.ok(validateManifest(dpr, casesDoc).length > 0, "abweichende per-Case-DPR muss abgelehnt werden");
+  const os = JSON.parse(JSON.stringify(manifest));
+  os.cases["feld-matrix-dark"].umgebung.os = "Anderes OS";
+  assert.ok(
+    validateManifest(os, casesDoc).some(p => p.includes("feld-matrix-dark") && p.includes("umgebung.os")),
+    "abweichende per-Case-OS muss dem Case zugeordnet gemeldet werden",
+  );
+});
+
+test("Visual: --allow-env-change nur bei vollständiger Neuaufnahme (Argumentprüfung)", () => {
+  const caseIds = casesDoc.cases.map(fall => fall.id);
+  const basis = { update: true, allowEnvChange: false, only: [], manifestVorhanden: true, caseIds };
+  assert.deepEqual(pruefeArgumente(basis), [], "normales vollständiges Update muss erlaubt sein");
+  assert.deepEqual(
+    pruefeArgumente({ ...basis, only: ["button-matrix-light"] }),
+    [],
+    "--only ohne Env-Wechsel muss erlaubt sein",
+  );
+  assert.ok(
+    pruefeArgumente({ ...basis, allowEnvChange: true, only: ["button-matrix-light"] }).length > 0,
+    "--allow-env-change mit --only muss abgelehnt werden (Mischmanifest)",
+  );
+  assert.ok(
+    pruefeArgumente({ ...basis, update: false, allowEnvChange: true }).length > 0,
+    "--allow-env-change ohne --update muss abgelehnt werden",
+  );
+  assert.deepEqual(
+    pruefeArgumente({ ...basis, allowEnvChange: true }),
+    [],
+    "--allow-env-change bei vollständigem Update muss erlaubt sein",
+  );
+  assert.ok(
+    pruefeArgumente({ ...basis, manifestVorhanden: false, only: ["button-matrix-light"] }).length > 0,
+    "erstes Update ohne Manifest mit --only muss abgelehnt werden",
+  );
+  assert.ok(
+    pruefeArgumente({ ...basis, only: ["gibt-es-nicht"] }).some(p => p.includes("gibt-es-nicht")),
+    "unbekannte --only-IDs müssen abgelehnt werden",
+  );
+});
+
+test("Visual: pngProbleme prüft den PNG-Bestand mengengleich (Negativtests im Temp-Verzeichnis)", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "visual-png-"));
+  try {
+    const png = PNG.sync.write(festesPng(4, 4, [10, 20, 30]));
+    writeFileSync(join(tmp, "a.png"), png);
+    const manifest = { cases: { a: { datei: "a.png", sha256: sha256(png) } } };
+    assert.deepEqual(pngProbleme(manifest, `${tmp}/`), [], "mengengleiches Bestand muss sauber sein");
+
+    // Negativtest: zusätzliches PNG ohne Manifest-Referenz ist ein Fehler.
+    writeFileSync(join(tmp, "b.png"), png);
+    const mitZusatz = pngProbleme(manifest, `${tmp}/`);
+    assert.ok(mitZusatz.some(p => p.includes("b.png") && p.includes("Verwaist")),
+      `zusätzliches PNG muss gemeldet werden: ${JSON.stringify(mitZusatz)}`);
+    rmSync(join(tmp, "b.png"));
+
+    // Negativtest: fehlendes PNG ist ein Fehler.
+    rmSync(join(tmp, "a.png"));
+    const mitFehlend = pngProbleme(manifest, `${tmp}/`);
+    assert.ok(mitFehlend.some(p => p.includes("a.png") && p.includes("fehlt")),
+      `fehlendes PNG muss gemeldet werden: ${JSON.stringify(mitFehlend)}`);
+
+    // Negativtest: Hash-Mismatch ist ein Fehler.
+    writeFileSync(join(tmp, "a.png"), PNG.sync.write(festesPng(4, 4, [99, 99, 99])));
+    assert.ok(pngProbleme(manifest, `${tmp}/`).some(p => p.includes("SHA-256")),
+      "Hash-Mismatch muss gemeldet werden");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("Visual: Fail-closed-Gate — Status- und Exit-Entscheidung (browserfrei)", () => {
+  // Pixel-Diff auf dem Referenzhost ist ein harter Fehler (Exit 1).
+  assert.equal(fallStatus({ pixelProblem: true }, true), "fehler");
+  assert.deepEqual(exitEntscheidung([{ id: "a", status: "fehler" }]), { fehler: ["a"], exitCode: 1 });
+  // Pixel-Diff auf einem Diagnosehost ist nur Diagnose (Exit 0).
+  assert.equal(fallStatus({ pixelProblem: true }, false), "diagnose");
+  assert.equal(exitEntscheidung([{ id: "a", status: "diagnose" }]).exitCode, 0);
+  assert.equal(exitEntscheidung([{ id: "a", status: "ok" }, { id: "b", status: "diagnose" }]).exitCode, 0);
+  // Technischer Fehler bleibt auf dem Diagnosehost ein Fehler (Exit 1).
+  assert.equal(fallStatus({ technischerFehler: "Timeout" }, false), "fehler");
+  assert.equal(fallStatus({ technischerFehler: "Timeout" }, true), "fehler");
+  assert.equal(
+    exitEntscheidung([{ id: "a", status: "diagnose" }, { id: "b", status: "fehler" }]).exitCode,
+    1,
+    "technischer Fehler darf nicht durch Diagnose-Status verdeckt werden",
+  );
+  // Fehlerfreier Lauf.
+  assert.equal(fallStatus({ pixelProblem: false }, true), "ok");
+  assert.equal(fallStatus({}, false), "ok");
+  assert.deepEqual(exitEntscheidung([{ id: "a", status: "ok" }]), { fehler: [], exitCode: 0 });
+  assert.deepEqual(exitEntscheidung([]), { fehler: [], exitCode: 0 });
+});
+
+test("Visual: kein implizites Update durch npm test oder Build", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  for (const skript of ["test", "build", "test:browser"]) {
+    assert.ok(
+      !/visual\/run\.mjs|update:visual|--update/.test(pkg.scripts[skript] ?? ""),
+      `Skript "${skript}" darf keine Baselines erzeugen oder verändern: ${pkg.scripts[skript]}`,
+    );
+  }
+  assert.match(pkg.scripts["test:visual"], /visual\/run\.mjs/, "test:visual muss den Runner aufrufen");
+  assert.match(pkg.scripts["update:visual"], /--update/, "update:visual muss ausdrücklich --update übergeben");
 });

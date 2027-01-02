@@ -6,3 +6,4 @@
 /storybook/node_modules/
 /storybook/storybook-static/
 /storybook/.visual-output/
+/storybook/visual/.staging/
