@@ -1,0 +1,17 @@
+{
+  "name": "gewerk-ui-design-workbench",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Nur Entwicklung: Penpot-Komponenten in Storybook vor der Go-Implementierung abgleichen.",
+  "scripts": {
+    "dev": "storybook dev --port 6006",
+    "build": "storybook build --output-dir storybook-static",
+    "test": "node --test .storybook/main.test.js src/context.test.js"
+  },
+  "devDependencies": {
+    "@storybook/html-vite": "11.1.2",
+    "storybook": "11.1.2",
+    "vite": "8.4.6"
+  }
+}

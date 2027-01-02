@@ -101,10 +101,10 @@
 <link rel="stylesheet" href="/static/app.css">
 <link rel="stylesheet" href="/static/mobile.css">
 
-<body{{if .Pilot}} class="pilot"{{end}}{{if .Mobile}} data-mobile="{{.Mobile}}"{{end}} hx-ext="sse">
+<body{{if .Pilot}} class="pilot{{if .Kontext}} kontext{{end}}"{{end}}{{if .Mobile}} data-mobile="{{.Mobile}}"{{end}} hx-ext="sse">
 <header class="mobile-kopf">
   <a class="mobile-marke" href="/" aria-label="Startseite">g</a>
-  <span class="mobile-titel">{{if eq .Nav "board"}}Board{{else}}{{.Brand}}{{end}}</span>
+  <span class="mobile-titel">{{if .Kontext}}Kontext{{else if eq .Nav "board"}}Board{{else}}{{.Brand}}{{end}}</span>
   <details class="mobile-menu">
     <summary aria-label="Weitere Navigation">☰</summary>
     <div class="mobile-menu-panel">
@@ -135,7 +135,7 @@
 <main id="inhalt" data-mobile-scope="{{.Mobile}}"{{if .Live}}
       hx-get="{{.Pfad}}" hx-select="#inhalt" hx-target="this" hx-swap="outerHTML"
       hx-trigger="sse:log[darfAktualisieren()]"{{end}}>
-{{if .Err}}<div class="err">{{.Err}}</div>{{end}}
+{{if and .Err (not .Kontext)}}<div class="err">{{.Err}}</div>{{end}}
 {{end}}
 
 {{define "fuss"}}

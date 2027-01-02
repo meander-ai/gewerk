@@ -1057,3 +1057,202 @@ body.pilot .budget-actions { justify-content: space-between; }
     transition: none !important;
   }
 }
+
+/* Message-/KB-Kontext nach Penpot "03 Kontext". */
+body.pilot .ctx-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
+body.pilot .ctx-mono { font-family: var(--font-family-mono); }
+body.pilot .ctx-info { --ctx-tone: var(--color-semantic-info); --ctx-tone-surface: var(--color-semantic-info-surface); --ctx-text: var(--color-semantic-info); }
+body.pilot .ctx-warning { --ctx-tone: var(--color-semantic-warning); --ctx-tone-surface: var(--color-semantic-warning-surface); --ctx-text: var(--color-text-default); }
+body.pilot .ctx-success { --ctx-tone: var(--color-semantic-success); --ctx-tone-surface: var(--color-semantic-success-surface); --ctx-text: var(--color-text-default); }
+body.pilot .ctx-error { --ctx-tone: var(--color-semantic-danger); --ctx-tone-surface: var(--color-semantic-danger-surface); --ctx-text: var(--color-text-default); }
+body.pilot .ctx-meta {
+  display: block;
+  color: var(--ctx-text, var(--color-text-muted));
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 18px;
+  letter-spacing: .02em;
+}
+body.pilot .ctx-badge {
+  display: inline-flex; min-height: 28px; align-items: center; justify-content: center;
+  flex: 0 0 auto; padding: 4px 12px; border-radius: var(--radius-pill);
+  background: var(--ctx-tone-surface); color: var(--ctx-text, var(--ctx-tone));
+  font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold);
+  line-height: 18px; white-space: nowrap;
+}
+
+body.pilot .ctx-message {
+  width: 720px; max-width: 100%; min-height: 176px; padding: 16px 20px 14px;
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-left: var(--spacing-1) solid var(--ctx-tone);
+  border-radius: var(--radius-lg); background: var(--color-surface-raised);
+}
+body.pilot .ctx-message-header { display: flex; min-height: 28px; align-items: center; justify-content: space-between; gap: 12px; }
+body.pilot .ctx-message h3 {
+  margin: 12px 0 8px; font-size: var(--font-size-base); font-weight: var(--font-weight-semibold);
+  line-height: 1.45; overflow-wrap: anywhere;
+}
+body.pilot .ctx-message p { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.5; overflow-wrap: anywhere; }
+body.pilot .ctx-message footer { display: block; margin-top: 12px; color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
+body.pilot .ctx-message.ctx-compact { min-height: 112px; padding-top: 12px; padding-bottom: 12px; }
+body.pilot .ctx-message.ctx-compact h3 { margin: 8px 0; }
+body.pilot .ctx-message.ctx-compact footer { margin-top: 8px; }
+
+body.pilot .ctx-kb {
+  display: flex; width: 360px; max-width: 100%; min-height: 224px; flex-direction: column;
+  padding: 14px 16px 16px; border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg); background: var(--color-surface-raised);
+}
+body.pilot .ctx-kb.selected { border-color: var(--color-accent-default); background: var(--color-accent-surface); }
+body.pilot .ctx-kb.ctx-already { background: var(--color-semantic-success-surface); }
+body.pilot .ctx-kb-header { display: flex; min-height: 28px; align-items: center; justify-content: space-between; gap: 8px; }
+body.pilot .ctx-kb h3 {
+  margin: 16px 0 8px; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold);
+  line-height: 1.45; overflow-wrap: anywhere;
+}
+body.pilot .ctx-kb p { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.45; overflow-wrap: anywhere; }
+/* Auf Akzent- und Success-Flächen reicht muted im Light-Theme nicht für
+   kleine Texte. Default ist dafür ein vorhandener produktiver Token. */
+body.pilot .ctx-kb.selected p,
+body.pilot .ctx-kb.ctx-already p { color: var(--color-text-default); }
+body.pilot .ctx-kb-footer {
+  display: flex; min-height: 44px; align-items: center; gap: 8px; margin-top: auto;
+  padding-top: 12px; border-top: var(--border-width-thin) solid var(--color-border-default);
+}
+body.pilot .ctx-kb-input { width: 20px; height: 20px; flex: 0 0 auto; margin: 0; accent-color: var(--color-accent-default); }
+body.pilot .ctx-kb-footer label { font-size: var(--font-size-sm); line-height: 20px; }
+body.pilot .ctx-already-footer {
+  margin-top: auto; padding-top: 12px; color: var(--color-text-default);
+  font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); line-height: 20px;
+}
+
+body.pilot .ctx-state {
+  position: relative; width: 720px; max-width: 100%; min-height: 160px; padding: 16px 20px;
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-left: var(--spacing-1) solid var(--ctx-tone, var(--color-border-default));
+  border-radius: var(--radius-lg); background: var(--color-surface-raised);
+}
+body.pilot .ctx-state h3 { margin: 0 0 8px; font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); line-height: 26px; }
+body.pilot .ctx-state p { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.5; }
+body.pilot .ctx-state footer { display: block; margin-top: 16px; color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
+body.pilot .ctx-loading { padding-bottom: 4px; }
+body.pilot .ctx-loading .ctx-meta { color: var(--color-text-muted); }
+body.pilot .ctx-skeleton { display: block; height: 18px; margin-top: 12px; border-radius: var(--radius-sm); background: var(--color-surface-sunken); }
+body.pilot .ctx-loading .ctx-meta + .ctx-skeleton { margin-top: 16px; }
+body.pilot .ctx-loading footer { margin-top: 10px; line-height: 16px; }
+body.pilot .ctx-state.ctx-error { display: flex; flex-direction: column; border: var(--border-width-thin) solid var(--color-semantic-danger); background: var(--color-semantic-danger-surface); }
+body.pilot .ctx-state.ctx-error p,
+body.pilot .ctx-state.ctx-error footer,
+body.pilot .ctx-error h3 { color: var(--color-text-default); }
+body.pilot .ctx-error-actions { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-top: auto; padding-top: 16px; }
+body.pilot .ctx-error-actions footer { flex: 1 1 180px; min-width: 0; max-width: none; margin: 0; overflow-wrap: anywhere; }
+body.pilot .ctx-error-actions .ctx-retry { position: static; flex: 0 0 auto; margin: 0 0 0 auto; }
+
+body.pilot .ctx-summary {
+  width: 720px; max-width: 100%; min-height: 128px; padding: 14px 20px;
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg); background: var(--color-surface-raised);
+}
+body.pilot .ctx-summary header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+body.pilot .ctx-summary h3 { margin: 0; font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); line-height: 26px; }
+body.pilot .ctx-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 12px 0 0; }
+body.pilot .ctx-metric { display: flex; min-width: 0; flex-direction: column-reverse; }
+body.pilot .ctx-metric dd { margin: 0; color: var(--color-text-default); font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); line-height: 30px; }
+body.pilot .ctx-metric dt { color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 20px; }
+body.pilot .ctx-metric.ctx-success dd { color: var(--color-semantic-success); }
+body.pilot .ctx-summary-footer { margin-top: 8px; color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
+
+body.pilot .ctx-takeover {
+  width: 720px; max-width: 100%; min-height: 280px; padding: 20px 24px;
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg); background: var(--color-surface-raised);
+}
+body.pilot .ctx-takeover h3 { margin: 0 0 8px; font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); line-height: 30px; }
+body.pilot .ctx-takeover p { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.5; }
+body.pilot .ctx-takeover pre {
+  min-height: 112px; margin: 16px 0 0; padding: 14px 16px; border-radius: var(--radius-md);
+  background: var(--color-surface-sunken); color: var(--color-text-default);
+  font-size: var(--font-size-sm); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+body.pilot .ctx-takeover footer { display: block; margin-top: 16px; color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
+
+body.pilot .ctx-eyebrow { margin: 0 0 8px; color: var(--color-text-muted); font-family: var(--font-family-mono); font-size: var(--font-size-xs); letter-spacing: .04em; }
+body.pilot .ctx-subtitle { margin: 8px 0 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+body.pilot .ctx-desktop { width: 1200px; max-width: 100%; min-height: 1120px; margin: 0 auto; padding: 28px 40px 40px; }
+body.pilot .ctx-desktop h1 { margin: 0; font-size: var(--font-size-display); font-weight: var(--font-weight-bold); line-height: 40px; letter-spacing: -.02em; }
+body.pilot .ctx-desktop-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+body.pilot .ctx-controls { display: flex; align-items: flex-end; justify-content: flex-end; flex-wrap: wrap; gap: 16px; }
+body.pilot .ctx-control {
+  display: flex; width: 150px; min-height: 64px; flex-direction: column; gap: 8px; padding: 8px 12px;
+  border: var(--border-width-thin) solid var(--color-border-default); border-radius: var(--radius-md);
+  background: var(--color-surface-raised); color: var(--color-text-default);
+}
+body.pilot .ctx-control span { color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
+body.pilot .ctx-control select { width: 100%; border: 0; background: transparent; color: var(--color-text-default); font-family: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); line-height: 22px; }
+body.pilot .ctx-mobile-link { min-width: 80px; min-height: 36px; padding: 6px 12px; font-size: var(--font-size-xs); }
+body.pilot .ctx-tabs { display: flex; gap: 20px; margin-top: 24px; border-bottom: var(--border-width-thin) solid var(--color-border-default); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+body.pilot .ctx-tabs span { display: block; padding: 8px 0 12px; }
+body.pilot .ctx-tabs .on { color: var(--color-semantic-info); font-weight: var(--font-weight-semibold); box-shadow: inset 0 -2px var(--color-accent-default); }
+body.pilot .ctx-desktop-grid { display: grid; grid-template-columns: minmax(0, 720px) minmax(0, 360px); align-items: start; justify-content: space-between; gap: 40px; margin-top: 24px; }
+body.pilot .ctx-desktop-grid > * { min-width: 0; }
+body.pilot .ctx-section-heading { display: flex; min-height: 30px; align-items: center; justify-content: space-between; gap: 12px; }
+body.pilot .ctx-section-heading h2 { margin: 0; font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); line-height: 30px; }
+body.pilot .ctx-section-heading p { margin: 4px 0 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+body.pilot .ctx-section-heading > span { color: var(--color-text-muted); font-size: var(--font-size-xs); white-space: nowrap; }
+body.pilot .ctx-footnote { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
+body.pilot .ctx-takeover-button { align-self: center; min-width: 180px; }
+body.pilot .ctx-takeover-button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Kontext-Shell und produktive Ergänzungen. */
+body.pilot.kontext { grid-template-columns: 80px minmax(0, 1fr); }
+body.pilot.kontext aside#probleme { display: none; }
+body.pilot.kontext .zwei { display: block; }
+body.pilot.kontext .liste { display: none; }
+body.pilot.kontext .inhalt { width: 100%; }
+body.pilot.kontext main#inhalt { max-width: none; }
+body.pilot .ctx-desktop-link { display: none; }
+body.pilot .ctx-tabs a { display: block; padding: 8px 0 12px; color: inherit; text-decoration: none; }
+body.pilot .ctx-message p { white-space: pre-wrap; }
+body.pilot .ctx-markdown {
+  display: block; max-width: 100%; margin: 0; padding: 16px 20px;
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg); background: var(--color-surface-raised);
+  color: var(--color-text-default); font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm); line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+body.pilot .ctx-takeover-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 720px)); gap: 40px; margin-top: 24px; }
+body.pilot .ctx-takeover-grid > * { min-width: 0; }
+body.pilot .ctx-takeover-grid > section > h2 { margin: 0 0 8px; font-size: var(--font-size-xs); }
+/* Die Einzelspalte muss nach beiden Grid-Grundregeln stehen, damit sie auch
+   die gleich spezifische Takeover-Variante zuverlässig überschreibt. */
+body.pilot .ctx-single { grid-template-columns: minmax(0, 1fr); }
+body.pilot .ctx-interactive { display: grid; max-width: 1520px; gap: 24px; margin: 0 auto; }
+body.pilot .ctx-interactive > .ctx-stack { max-width: 360px; }
+body.pilot .ctx-interactive-panel { display: grid; gap: 24px; padding-top: 24px; border-top: var(--border-width-thin) solid var(--color-border-default); }
+body.pilot .ctx-interactive-panel[hidden] { display: none !important; }
+
+@media (max-width: 1100px) {
+  body.pilot .ctx-desktop-header { flex-direction: column; }
+  body.pilot .ctx-controls { justify-content: flex-start; }
+  body.pilot .ctx-desktop-grid { grid-template-columns: minmax(0, 1fr); }
+  body.pilot .ctx-desktop { min-height: 0; }
+  body.pilot .ctx-takeover-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 1200px) {
+  body.pilot.kontext { grid-template-columns: 72px minmax(0, 1fr); }
+}
+
+@media (max-width: 900px) {
+  body.pilot.kontext { grid-template-columns: 64px minmax(0, 1fr); }
+}
+
+@media (max-width: 700px) {
+  body.pilot .ctx-desktop { padding: 20px; }
+  body.pilot .ctx-control { min-width: 130px; flex: 1; }
+}
+
+@media (max-width: 640px) {
+  body.pilot.kontext { display: block; grid-template-columns: none; }
+}

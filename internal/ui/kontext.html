@@ -1,0 +1,223 @@
+{{define "ctxMessage"}}
+<article class="ctx-message ctx-{{.Tone}}{{if .Compact}} ctx-compact ctx-mobile-compact{{end}} ctx-mobile">
+  <header class="ctx-message-header">
+    <span class="ctx-meta">{{.Meta}}</span>
+    {{if .Badge}}<span class="ctx-badge ctx-{{.Tone}}">{{.Badge}}</span>{{end}}
+  </header>
+  <h3 class="{{if .TitleMono}}ctx-mono{{end}}">{{.Title}}</h3>
+  {{if .Body}}<p>{{.Body}}</p>{{end}}
+  <footer>{{.Footer}}</footer>
+</article>
+{{end}}
+
+{{define "ctxTakeover"}}
+<section class="ctx-takeover">
+  <h3>{{.Title}}</h3>
+  <p>{{.Body}}</p>
+  <pre class="ctx-mono"><code data-takeover-code data-mode="{{.Mode}}">{{.Code}}</code></pre>
+  <footer>{{.Footer}}</footer>
+</section>
+{{end}}
+
+{{define "kontext"}}
+<div class="ctx-desktop" data-kontext-root>
+  <header class="ctx-desktop-header">
+    <div>
+      <p class="ctx-eyebrow">AUFGABE / KONTEXT</p>
+      <h1>#{{.ID}} · {{.Title}}</h1>
+      <p class="ctx-subtitle">Spalte {{.State}} · Rolle {{.Role}} · {{if eq .Format "messages"}}serielle Message-Liste{{else}}Markdown-Serialisierung{{end}}</p>
+    </div>
+    {{if .Roles}}
+    <form class="ctx-controls" method="get" action="/aufgabe/{{.ID}}">
+      <input type="hidden" name="tab" value="kontext">
+      {{if .Desktop}}<input type="hidden" name="desktop" value="1">{{end}}
+      <label class="ctx-control" for="ctx-role"><span>ROLLE</span>
+        <select id="ctx-role" name="role" onchange="this.form.submit()">
+          {{range .Roles}}<option value="{{.}}"{{if eq . $.Role}} selected{{end}}>{{.}}</option>{{end}}
+        </select>
+      </label>
+      <label class="ctx-control" for="ctx-format"><span>FORMAT</span>
+        <select id="ctx-format" name="format" onchange="this.form.submit()">
+          <option value="messages"{{if eq .Format "messages"}} selected{{end}}>Messages</option>
+          <option value="markdown"{{if eq .Format "markdown"}} selected{{end}}>Markdown</option>
+        </select>
+      </label>
+      <label class="ctx-control" for="ctx-explain"><span>SICHT</span>
+        <select id="ctx-explain" name="explain" onchange="if (this.value) { this.form.elements.format.value = 'markdown'; } this.form.submit()">
+          <option value=""{{if not .Explain}} selected{{end}}>Prompt</option>
+          <option value="1"{{if .Explain}} selected{{end}}>Warum</option>
+        </select>
+      </label>
+      <a class="button secondary ctx-desktop-link" href="{{kontextURL . true}}">Desktop</a>
+      <noscript><button type="submit">Anzeigen</button></noscript>
+    </form>
+    {{end}}
+  </header>
+
+  <nav class="ctx-tabs" aria-label="Aufgabenbereiche">
+    <a href="/aufgabe/{{.ID}}">Verlauf</a>
+    <a href="/aufgabe/{{.ID}}?tab=text">Beschreibung</a>
+    <a class="on" aria-current="page" href="{{kontextURL . false}}">Kontext</a>
+  </nav>
+
+  {{if not .Roles}}
+    <section class="ctx-state ctx-info" role="status">
+      <h3>Keine Rolle definiert</h3>
+      <p>Ohne eine Rolle gibt es keinen Kontext zu rendern.</p>
+      <footer>Die Rolle kann unter <a href="/einstellungen/agent">Agenten</a> eingerichtet werden.</footer>
+    </section>
+  {{else if .Err}}
+    <section class="ctx-state ctx-error" role="alert">
+      <h3>Kontext konnte nicht geladen werden</h3>
+      <p>{{.Err}}</p>
+      <div class="ctx-error-actions">
+        <footer>Lesender Zugriff · keine Änderung am Projekt</footer>
+        <a class="button primary ctx-retry" href="{{kontextURL . false}}">Erneut versuchen</a>
+      </div>
+    </section>
+  {{else if .View}}
+    <div class="ctx-desktop-grid{{if .Explain}} ctx-single{{end}}">
+      <div class="ctx-stack">
+        {{if .Explain}}
+          <div class="ctx-section-heading"><h2>Warum dieser Kontext</h2><span>EXPLAIN</span></div>
+          <pre class="ctx-markdown">{{.Report}}</pre>
+          <p class="ctx-footnote">Der Bericht erklärt die Registry-Entscheidungen; er ist keine zweite Kontextquelle.</p>
+        {{else}}
+          <section class="ctx-summary ctx-mobile" aria-label="Kontextübersicht">
+            <header><h3>Kontextübersicht</h3><span class="ctx-badge ctx-info">{{if eq .Format "messages"}}MESSAGES{{else}}BLOCKS{{end}}</span></header>
+            <dl class="ctx-metrics">
+              <div class="ctx-metric"><dt>Token gesamt</dt><dd>~{{.Tokens}}</dd></div>
+              <div class="ctx-metric ctx-success"><dt>im Cache-Präfix</dt><dd>~{{.StableTokens}}</dd></div>
+              {{if eq .Format "messages"}}
+              <div class="ctx-metric"><dt>Messages</dt><dd>{{.MessageCount}}</dd></div>
+              {{else}}
+              <div class="ctx-metric"><dt>Blöcke</dt><dd>{{.BlockCount}}</dd></div>
+              {{end}}
+            </dl>
+            <footer class="ctx-summary-footer">Cache-Präfix zusammenhängend</footer>
+          </section>
+          <p class="ctx-footnote">Spalte {{.View.State}} · ~{{.Tokens}} Token, davon ~{{.StableTokens}} im cachefähigen Präfix.</p>
+
+          {{if eq .Format "messages"}}
+          <div class="ctx-section-heading"><h2>Message-Liste</h2><span>{{.MessageCount}} EINTRÄGE</span></div>
+          <div class="ctx-stack">
+            {{range .Messages}}{{template "ctxMessage" .}}{{end}}
+          </div>
+          {{else}}
+          <div class="ctx-section-heading"><h2>Block-Liste</h2><span>{{.BlockCount}} EINTRÄGE</span></div>
+          <pre class="ctx-markdown">{{.View.Markdown}}</pre>
+          {{end}}
+          <p class="ctx-footnote">Dieselbe Blockliste · Markdown und Messages bleiben austauschbar</p>
+        {{end}}
+      </div>
+
+      {{if not .Explain}}
+      <aside class="ctx-stack">
+        <div class="ctx-section-heading"><div><h2>KB-Vorschläge</h2>{{if .KB}}<p>{{len .KB.Suggestions}} neu · {{len .KB.AlreadyInContext}} bereits im Kontext</p>{{end}}</div></div>
+        {{if .KBError}}
+          <section class="ctx-state ctx-error" role="alert">
+            <h3>KB-Vorschläge konnten nicht geladen werden</h3>
+            <p>{{.KBError}}</p>
+            <div class="ctx-error-actions">
+              <footer>Lesender Zugriff · keine Änderung am Projekt</footer>
+              <a class="button primary ctx-retry" href="{{kontextURL . false}}">Erneut versuchen</a>
+            </div>
+          </section>
+        {{else if .KB}}
+          {{range $index, $suggestion := .KB.Suggestions}}
+          <article class="ctx-kb ctx-info" data-kb-card data-path="{{$suggestion.Path}}" data-yaml="{{yaml $suggestion.Path}}">
+            <header class="ctx-kb-header">
+              <span class="ctx-meta">KB-VORSCHLAG</span>
+              <span class="ctx-badge ctx-info">SCORE {{$suggestion.Score}}</span>
+            </header>
+            <h3 class="ctx-mono">{{$suggestion.Path}}</h3>
+            <p>{{$suggestion.Reason}}</p>
+            <footer class="ctx-kb-footer">
+              <input class="ctx-kb-input" id="ctx-kb-{{$index}}" type="checkbox">
+              <label for="ctx-kb-{{$index}}">Für Übernahme auswählen</label>
+            </footer>
+          </article>
+          {{end}}
+          {{range .KB.AlreadyInContext}}
+          <article class="ctx-kb ctx-success ctx-already" data-kb-card data-path="{{.Path}}">
+            <header class="ctx-kb-header"><span class="ctx-meta">BEREITS IM KONTEXT{{if .ContextVia}} · {{upper .ContextVia}}{{end}}</span></header>
+            <h3 class="ctx-mono">{{.Path}}</h3>
+            <p>{{.Reason}}</p>
+            <footer class="ctx-already-footer">Kein Übernehmen nötig</footer>
+          </article>
+          {{end}}
+          {{if and (not .KB.Suggestions) (not .KB.AlreadyInContext)}}
+          <section class="ctx-state ctx-info" role="status">
+            <h3>Keine KB-Vorschläge</h3>
+            <p>Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.</p>
+            <footer>Normaler Leerzustand · der Kontext bleibt sichtbar.</footer>
+          </section>
+          {{end}}
+          {{if .KB.AlreadyReferenced}}
+          <p class="ctx-footnote">Bereits in <code>kb:</code> referenziert: {{range $i, $path := .KB.AlreadyReferenced}}{{if $i}}, {{end}}<code>{{$path}}</code>{{end}}</p>
+          {{end}}
+          {{if .KB.Suggestions}}
+            {{if .TakeoverMode}}
+            <button class="button primary ctx-takeover-button" type="button" data-action="takeover" disabled>Vorschau vorbereiten (0)</button>
+            <section class="ctx-interactive-panel" data-takeover-panel hidden>
+              <button class="button secondary" type="button" data-action="back">Zurück</button>
+              <div class="ctx-takeover-grid ctx-single">{{template "ctxTakeover" .Takeover}}</div>
+              <p class="ctx-footnote">Modus laut Registry: {{.TakeoverMode}} · keine automatische Änderung der Task-Datei.</p>
+            </section>
+            <p class="ctx-footnote">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>
+            {{else}}
+            <p class="ctx-footnote" role="alert">Keine Übernahmvorschau: Der Registry-Modus fehlt oder ist unbekannt.</p>
+            {{end}}
+          {{end}}
+        {{end}}
+      </aside>
+      {{end}}
+    </div>
+  {{else}}
+    <section class="ctx-state ctx-info" role="status">
+      <h3>Kontext ist nicht verfügbar</h3>
+      <p>Die Registry hat keinen Kontext geliefert. Bitte Auswahl und Projektkonfiguration prüfen.</p>
+      <footer>Es wurde kein alternativer Kontext aus Markdown rekonstruiert.</footer>
+    </section>
+  {{end}}
+</div>
+<script>
+(() => {
+  const root = document.querySelector('[data-kontext-root]');
+  if (!root) return;
+  const button = root.querySelector('[data-action="takeover"]');
+  const panel = root.querySelector('[data-takeover-panel]');
+  if (!button || !panel) return;
+  const cards = [...root.querySelectorAll('[data-kb-card]')].filter(card => card.querySelector('.ctx-kb-input'));
+  const codes = [...root.querySelectorAll('[data-takeover-code]')];
+  const update = () => {
+    const selected = cards.filter(card => card.querySelector('.ctx-kb-input').checked);
+    button.textContent = `Vorschau vorbereiten (${selected.length})`;
+    button.disabled = selected.length === 0;
+    cards.forEach(card => card.classList.toggle('selected', card.querySelector('.ctx-kb-input').checked));
+    codes.forEach(code => {
+      if (code.dataset.mode === 'create') {
+        code.textContent = selected.length
+          ? 'kb:\n' + selected.map(card => `  - ${card.dataset.yaml}`).join('\n')
+          : 'kb: []';
+      } else {
+        code.textContent = selected.length
+          ? 'Neue Pfade (nicht automatisch geschrieben):\n' + selected.map(card => `- ${card.dataset.yaml}`).join('\n')
+          : 'Keine neuen Pfade ausgewählt.';
+      }
+    });
+  };
+  cards.forEach(card => card.querySelector('.ctx-kb-input').addEventListener('change', update));
+  button.addEventListener('click', () => {
+    panel.hidden = false;
+    panel.scrollIntoView({block: 'start'});
+  });
+  const back = root.querySelector('[data-action="back"]');
+  if (back) back.addEventListener('click', () => {
+    panel.hidden = true;
+    button.focus();
+  });
+  update();
+})();
+</script>
+{{end}}
