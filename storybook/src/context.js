@@ -11,13 +11,6 @@
 // Produktion unter /static/ ausliefert.
 import { fixtureHtml } from "./fixtures.js";
 
-let serial = 0;
-
-function nextId(prefix) {
-  serial += 1;
-  return `${prefix}-${serial}`;
-}
-
 // escapeHtml dient allein dem Foundations-Katalog (Token-Namen/-Werte aus
 // gelesenen Quellen); Komponentenkmarkup wird damit nicht gebaut.
 export function escapeHtml(value) {
@@ -95,15 +88,17 @@ export function kbInteractive() {
 }
 
 // desktopPrototype ist eine Prototyp-Hülle, die generierte Fixtures
-// kombiniert. Controls und Tabs bleiben dokumentierte Übergangsrenderer und
-// bilden die produktiven GET-Formulare nicht nach. Die KB-Karten starten wie
-// in der Produktion ungecheckt (Initial-Fixtures); der Selected-Beispielstate
-// bleibt allein der ausdrücklich benannten SelectedBeispiel-Story
-// vorbehalten, damit Hülle und disabled Button „Vorschau vorbereiten (0)“
-// zusammenpassen.
+// kombiniert. Controls und Tabs kommen seit der Partial-Migration bytegleich
+// aus den geteilten Go-Partials ctxControls und ctxTabs (Generierte Fixtures
+// kontext-controls/kontext-tabs) — dieselbe Quelle wie die Produktion, kein
+// nachgebautes Formular-/Navigations-Markup mehr. Der Takeover-Bedienblock
+// kommt wie in kbInteractive aus dem Controls-Fixture des Partials
+// ctxTakeoverControls inklusive produktiver Fußzeile. Die KB-Karten starten
+// wie in der Produktion ungecheckt (Initial-Fixtures); der
+// Selected-Beispielstate bleibt allein der ausdrücklich benannten
+// SelectedBeispiel-Story vorbehalten, damit Hülle und disabled Button
+// „Vorschau vorbereiten (0)“ zusammenpassen.
 export function desktopPrototype() {
-  const roleId = nextId("ctx-role");
-  const formatId = nextId("ctx-format");
   return `<div class="ctx-desktop">
     <header class="ctx-desktop-header">
       <div>
@@ -111,13 +106,9 @@ export function desktopPrototype() {
         <h1>#${taskFixture.id} · ${taskFixture.title}</h1>
         <p class="ctx-subtitle">Spalte ${taskFixture.state} · Rolle ${taskFixture.role} · serielle Message-Liste</p>
       </div>
-      <div class="ctx-controls">
-        <label class="ctx-control" for="${roleId}"><span>ROLLE</span><select id="${roleId}"><option>${taskFixture.role}</option></select></label>
-        <label class="ctx-control" for="${formatId}"><span>FORMAT</span><select id="${formatId}"><option>Messages</option><option>Markdown</option></select></label>
-        <button class="button primary ctx-mobile-link" type="button">Mobil</button>
-      </div>
+      ${fixtureHtml("kontext-controls")}
     </header>
-    <nav class="ctx-tabs" aria-label="Aufgabenbereiche"><span>Verlauf</span><span>Beschreibung</span><span class="on" aria-current="page">Kontext</span></nav>
+    ${fixtureHtml("kontext-tabs")}
     <div class="ctx-desktop-grid">
       <div class="ctx-stack">
         ${fixtureHtml("summary-messages")}
@@ -135,8 +126,7 @@ export function desktopPrototype() {
         ${fixtureHtml("kb-vorschlag")}
         ${fixtureHtml("kb-vorschlag-zweit")}
         ${fixtureHtml("kb-already")}
-        <button class="button primary ctx-takeover-button" type="button" disabled>Vorschau vorbereiten (0)</button>
-        <p class="ctx-footnote">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>
+        ${fixtureHtml("takeover-controls-create-initial")}
       </aside>
     </div>
   </div>`;

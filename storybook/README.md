@@ -38,7 +38,10 @@ gilt dasselbe für die Chrome- und Kontext-Partials: `mobileKopf` und
 `internal/ui/kontext.html` (die beiden letzteren mit typisierten Daten aus
 `kontext.go`; `ctxTakeoverControls` mit `ctxTakeoverControlsDaten` für Modus
 und Takeover-Vorschau — der vollständige Takeover-Bedienblock mit Button,
-Panel, Zurück-Knopf, Modus-Hinweis und Fußzeile). Seit der
+Panel, Zurück-Knopf, Modus-Hinweis und Fußzeile). Seit der Partial-Migration
+der Prototyp-Hüllen kommen `ctxControls` (GET-Formular mit Rollen-/Format-/
+Sichtwechsel) und `ctxTabs` (Aufgabenbereiche-Navigation) mit
+`ctxControlsDaten`/`ctxTabsDaten` hinzu. Seit der
 Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
 `internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
 expliziter `Mode=planning|running`). Dieselben Partials rendern
@@ -162,7 +165,10 @@ Sprintzeilen-Parität und dem A11y-Nachzug):
   CreateLightDark/AppendLightDark (je genau ein Modus) — Fixtures aus
   `ctxTakeover`.
 - **Prototypen** (4): Desktop, DesktopLight, Mobile, MobileLight — Hüllen, die
-  generierte Fixtures kombinieren; Controls, Tabs, Titelzeile und Device-Rahmen
+  generierte Fixtures kombinieren; Controls und Tabs der Desktop-Hülle kommen
+  seit der Partial-Migration aus den Fixtures der Partials
+  `ctxControls`/`ctxTabs`, der Takeover-Bedienblock aus dem Controls-Fixture
+  von `ctxTakeoverControls`; Titelzeile und Device-Rahmen der Mobil-Hülle
   bleiben dokumentierte Übergangsrenderer. Die KB-Karten starten wie produktiv
   ungecheckt (Initial-Fixtures), Selected bleibt `SelectedBeispiel` vorbehalten.
 - **Sprintzeile** (10, Titel `Components / Sprintzeile`): Playground, Bereit,
@@ -642,16 +648,17 @@ keine produktiven Go-Breakpoint-Tests.
   `/static/` aus, Storybook importiert dieselbe Datei; verhaltenstestet in
   `kb-interaktion.test.js` und im echten Browser gegen den Build). Verbleiben
   die Prototyp-Hüllen `desktopPrototype()` und `mobilePrototype()`: Controls
-  und Tabs haben produktive Gegenstellen in `kontext.html`, werden aber nicht
-  nachgebildet; `ctx-device`, `ctx-mobile-content` und
+  und Tabs der Desktop-Hülle bilden seit der Partial-Migration die
+  produktiven Gegenstellen in `kontext.html` über die Partials
+  `ctxControls`/`ctxTabs` und deren Fixtures nach, der Takeover-Bedienblock
+  kommt aus dem Controls-Fixture; `ctx-device`, `ctx-mobile-content` und
   `ctx-mobile-title-row` sind reine Storybook-Device-Hüllen ohne produktive
   Gegenstelle (bewusst keine ungenutzten Go-Partials dafür). Der
   Takeover-Bedienblock ist seit der Controls-Migration **in der
   Partial-Parität** (`ctxTakeoverControls` mit generierten Fixtures;
   `kbInteractive()` und die Interaktions-Testhüllen kombinieren nur noch
   Root/Karten mit dem Fixture). Knöpfe mit `onclick`/`data-action` bleiben
-  ansonsten wie in der Produktion außerhalb der Partial-Parität — etwa der
-  statische Prototyp-Button in `desktopPrototype()` (ohne Panel) und die
+  ansonsten wie in der Produktion außerhalb der Partial-Parität — etwa die
   übrigen `onclick`-Formen.
 - **SSR-Cold-Start (entschieden 2027-01-02, bewusste Grenze):** Das
   Browser-eigene Ladeverhalten beim kalten Start wird akzeptiert; der

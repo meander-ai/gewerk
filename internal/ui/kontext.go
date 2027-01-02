@@ -307,6 +307,46 @@ func (d aufgabenData) CtxTakeoverControlsDaten() ctxTakeoverControlsDaten {
 	return ctxTakeoverControlsDaten{TakeoverMode: d.TakeoverMode, Takeover: d.Takeover}
 }
 
+// ctxControlsDaten speist das Partial ctxControls (kontext.html): das
+// produktive GET-Formular mit Rollen-, Format- und Sichtwechsel. Die
+// Desktop-URL wird vorab über denselben produktiven Pfad berechnet wie der
+// ausdrückliche Desktop-Link (kontextURL mit forceDesktop); Produktion und
+// Fixture-Generator füllen dieselben Felder.
+type ctxControlsDaten struct {
+	ID         string   `json:"id"`
+	Roles      []string `json:"roles"`
+	Role       string   `json:"role"`
+	Format     string   `json:"format"`
+	Explain    bool     `json:"explain"`
+	Desktop    bool     `json:"desktop"`
+	DesktopURL string   `json:"desktopUrl"`
+}
+
+// CtxControlsDaten speist das Partial ctxControls mit genau den produktiven
+// Auswahlwerten der Kontextseite. Das Partial selbst trägt die
+// Rollen-Guard nicht — die Aufrufstelle behält {{if .Roles}} wie bisher.
+func (d aufgabenData) CtxControlsDaten() ctxControlsDaten {
+	return ctxControlsDaten{
+		ID: d.ID, Roles: d.Roles, Role: d.Role, Format: d.Format,
+		Explain: d.Explain, Desktop: d.Desktop, DesktopURL: kontextURL(d, true),
+	}
+}
+
+// ctxTabsDaten speist das Partial ctxTabs (kontext.html): die
+// Aufgabenbereiche-Navigation mit Verlauf, Beschreibung und dem aktiven
+// Kontext-Link. Die Kontext-URL erhält den vollständigen View-State über
+// denselben produktiven Pfad wie Retry und Desktop-Link.
+type ctxTabsDaten struct {
+	ID         string `json:"id"`
+	KontextURL string `json:"kontextUrl"`
+}
+
+// CtxTabsDaten speist das Partial ctxTabs mit der Aufgaben-ID und der
+// produktiven Kontext-URL ohne Desktop-Erzwingung.
+func (d aufgabenData) CtxTabsDaten() ctxTabsDaten {
+	return ctxTabsDaten{ID: d.ID, KontextURL: kontextURL(d, false)}
+}
+
 // kontextGleicherStand verhindert, dass ein erkennbarer Task-, Rollen- oder
 // Spaltenwechsel zwischen den beiden lesenden Registry-Aufrufen still zu einer
 // gemischten Sicht und einer irreführenden Übernahme wird. Dokument- und

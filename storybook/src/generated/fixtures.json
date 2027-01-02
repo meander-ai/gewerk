@@ -429,6 +429,31 @@
         "inputId": "ctx-kb-1"
       }
     },
+    "kontext-controls": {
+      "component": "kontext",
+      "partial": "ctxControls",
+      "html": "<form class=\"ctx-controls\" method=\"get\" action=\"/aufgabe/104\">\n      <input type=\"hidden\" name=\"tab\" value=\"kontext\">\n      <input type=\"hidden\" name=\"desktop\" value=\"1\">\n      <label class=\"ctx-control\" for=\"ctx-role\"><span>ROLLE</span>\n        <select id=\"ctx-role\" name=\"role\" onchange=\"this.form.submit()\">\n          <option value=\"dev\" selected>dev</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-format\"><span>FORMAT</span>\n        <select id=\"ctx-format\" name=\"format\" onchange=\"this.form.submit()\">\n          <option value=\"messages\" selected>Messages</option>\n          <option value=\"markdown\">Markdown</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-explain\"><span>SICHT</span>\n        <select id=\"ctx-explain\" name=\"explain\" onchange=\"if (this.value) { this.form.elements.format.value = 'markdown'; } this.form.submit()\">\n          <option value=\"\" selected>Prompt</option>\n          <option value=\"1\">Warum</option>\n        </select>\n      </label>\n      <a class=\"button secondary ctx-desktop-link\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Desktop</a>\n      <noscript><button type=\"submit\">Anzeigen</button></noscript>\n    </form>",
+      "data": {
+        "id": "104",
+        "roles": [
+          "dev"
+        ],
+        "role": "dev",
+        "format": "messages",
+        "explain": false,
+        "desktop": true,
+        "desktopUrl": "/aufgabe/104?desktop=1&format=messages&role=dev&tab=kontext"
+      }
+    },
+    "kontext-tabs": {
+      "component": "kontext",
+      "partial": "ctxTabs",
+      "html": "<nav class=\"ctx-tabs\" aria-label=\"Aufgabenbereiche\">\n    <a href=\"/aufgabe/104\">Verlauf</a>\n    <a href=\"/aufgabe/104?tab=text\">Beschreibung</a>\n    <a class=\"on\" aria-current=\"page\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Kontext</a>\n  </nav>",
+      "data": {
+        "id": "104",
+        "kontextUrl": "/aufgabe/104?desktop=1&format=messages&role=dev&tab=kontext"
+      }
+    },
     "loading": {
       "component": "loading",
       "partial": "ctxLoading",

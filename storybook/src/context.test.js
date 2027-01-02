@@ -95,7 +95,14 @@ test("Desktop-Prototyp startet mit ungecheckten KB-Karten und disabled Button", 
   assert.doesNotMatch(html, /checked/, "Prototyp darf keine vorausgewählte KB-Karte zeigen");
   assert.doesNotMatch(html, /ctx-kb ctx-\w+ selected/, "Prototyp darf keine selected-Karte zeigen");
   assert.match(html, /Vorschau vorbereiten \(0\)/);
-  assert.match(html, /ctx-takeover-button" type="button" disabled/);
+  // Bedienblock, Controls und Tabs kommen seit der Partial-Migration
+  // bytegleich aus den generierten Fixtures der geteilten Go-Partials —
+  // keine Inline-Kopien mehr in der Hülle.
+  assert.ok(html.includes(fixtureHtml("takeover-controls-create-initial")), "Takeover-Controls-Fixture fehlt");
+  assert.ok(html.includes(fixtureHtml("kontext-controls")), "Controls-Fixture fehlt");
+  assert.ok(html.includes(fixtureHtml("kontext-tabs")), "Tabs-Fixture fehlt");
+  assert.doesNotMatch(html, /<div class="ctx-controls">/, "Inline-Controls-Attrappe darf nicht mehr vorkommen");
+  assert.doesNotMatch(html, /<span>Verlauf<\/span>/, "Inline-Tabs-Attrappe darf nicht mehr vorkommen");
   // Zwei ungecheckte Vorschläge plus Already-Karte aus Initial-Fixtures.
   assert.ok(html.includes(fixtureHtml("kb-vorschlag")), "erster Vorschlag fehlt");
   assert.ok(html.includes(fixtureHtml("kb-vorschlag-zweit")), "zweiter ungecheckter Vorschlag fehlt");

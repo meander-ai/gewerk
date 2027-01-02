@@ -78,6 +78,7 @@ func TestFixtureNamenSindEindeutig(t *testing.T) {
 			"ctxMessage", "ctxTakeover", "ctxTakeoverControls", "ctxErrorActions", "ctxSummary",
 			"ctxKBSuggestion", "ctxKBAlready", "ctxLoading",
 			"ctxEmpty", "ctxError",
+			"ctxControls", "ctxTabs",
 			"sprintTask":
 		default:
 			t.Errorf("Fixture %s nutzt unbekanntes Partial %q", f.name, f.partial)
@@ -256,6 +257,66 @@ func TestKontextTakeoverControlsPartialIstEinzigeMarkupQuelle(t *testing.T) {
 	)
 	if !aufrufImModusZweig.MatchString(kontextHTML) {
 		t.Error("kontext.html: ctxTakeoverControls muss im TakeoverMode-Zweig aufgerufen werden")
+	}
+}
+
+// TestKontextControlsTabsFixturesErscheinenInProduktion prüft die
+// Byte-Parität der Controls- und Tabs-Fixtures (Partials ctxControls und
+// ctxTabs) gegen die produktive Desktop-Kontextseite desselben
+// Testprojekts: Formular mit Rollen-/Format-/Sichtwechsel, Desktop-Link und
+// noscript-Fallback sowie die Aufgabenbereiche-Navigation müssen bytegleich
+// aus den Fixtures in der Seite erscheinen.
+func TestKontextControlsTabsFixturesErscheinenInProduktion(t *testing.T) {
+	// Kein t.Parallel: server(t) setzt Umgebungsvariablen.
+	s, _ := kontextFixtureServer(t, false)
+	seite := seite(t, s, "/aufgabe/104?tab=kontext&role=dev&format=messages&desktop=1")
+	for _, name := range []string{"kontext-controls", "kontext-tabs"} {
+		if want := fixtureHTML(t, name); !strings.Contains(seite, want) {
+			t.Errorf("Desktop-Kontextseite enthält Fixture %s nicht bytegleich", name)
+		}
+	}
+	// Das Formular steht genau einmal (Partial-Nutzung, keine Inline-Kopie).
+	if got := strings.Count(seite, `<form class="ctx-controls"`); got != 1 {
+		t.Errorf("Desktop-Kontextseite: ctx-controls-Formular = %d, erwartet genau 1", got)
+	}
+	if got := strings.Count(seite, `<nav class="ctx-tabs"`); got != 1 {
+		t.Errorf("Desktop-Kontextseite: ctx-tabs-Navigation = %d, erwartet genau 1", got)
+	}
+}
+
+// TestKontextControlsTabsPartialSindEinzigeMarkupQuelle prüft auf
+// Template-Quelltextebene, dass Formular und Navigation genau einmal als
+// Partial definiert und produktiv aufgerufen werden — das Markup steht nur
+// noch im Define, nicht mehr inline an der Aufrufstelle.
+func TestKontextControlsTabsPartialSindEinzigeMarkupQuelle(t *testing.T) {
+	t.Parallel()
+	for _, want := range []string{
+		`{{- define "ctxControls"}}`,
+		`{{- define "ctxTabs"}}`,
+		`{{template "ctxControls" .CtxControlsDaten}}`,
+		`{{template "ctxTabs" .CtxTabsDaten}}`,
+	} {
+		if got := strings.Count(kontextHTML, want); got != 1 {
+			t.Errorf("kontext.html: %q = %d, erwartet genau 1", want, got)
+		}
+	}
+	// Formular- und Navigations-Markup steht nur noch im Define.
+	for _, markup := range []string{
+		`<form class="ctx-controls" method="get"`,
+		`<nav class="ctx-tabs" aria-label="Aufgabenbereiche">`,
+		`<a class="button secondary ctx-desktop-link" href="{{.DesktopURL}}">Desktop</a>`,
+		`<a class="on" aria-current="page" href="{{.KontextURL}}">Kontext</a>`,
+	} {
+		if got := strings.Count(kontextHTML, markup); got != 1 {
+			t.Errorf("kontext.html: %q = %d, erwartet genau 1 (nur im Partial)", markup, got)
+		}
+	}
+	// Der Controls-Aufruf steht weiterhin in der Rollen-Guard.
+	aufrufInRollenGuard := regexp.MustCompile(
+		`\{\{if \.Roles\}\}\s*\{\{template "ctxControls" \.CtxControlsDaten\}\}\s*\{\{end\}\}`,
+	)
+	if !aufrufInRollenGuard.MatchString(kontextHTML) {
+		t.Error("kontext.html: ctxControls muss in der Rollen-Guard aufgerufen werden")
 	}
 }
 
