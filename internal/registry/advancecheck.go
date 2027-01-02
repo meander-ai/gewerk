@@ -88,6 +88,12 @@ func advanceCheckFrom(in io.Reader, getenv func(string) string) (*AdvanceCheck, 
 	if err != nil {
 		return deny("der Strom ist unlesbar: %v", err)
 	}
+	if len(rep.Unparsed) > 0 {
+		// Unlesbare Ereignisse bedeuten: Usage, Modell und Kosten sind
+		// unvollständig erfasst. Auf unvollständiger Grundlage wird nicht
+		// advance — „unbekannt ist nicht null".
+		return deny("%d message_end-Ereignisse unlesbar — Usage, Modell- und Budgetprüfung wäre unvollständig", len(rep.Unparsed))
+	}
 	if len(rep.Usage) == 0 {
 		return deny("der Strom enthält keinen Modellaufruf (message_end mit role assistant) — ohne Aufrufe ist nichts prüfbar")
 	}

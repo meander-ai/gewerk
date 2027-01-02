@@ -101,6 +101,15 @@ func TestAdvanceCheck(t *testing.T) {
 			wantMsg:  "overloaded",
 		},
 		{
+			name: "unlesbares message_end verweigert (Usage wäre unvollständig)",
+			stream: piStrom(
+				piAufruf("anthropic/claude-opus-5-5", "", cost, "", ""),
+				`{"type":"message_end","message":{"role":"assistant","model":"m","usage":{"input":100,"output":10,"cost":0.001}}}`),
+			env:      map[string]string{},
+			wantCode: engine.CodeAdvanceDenied,
+			wantMsg:  "unlesbar",
+		},
+		{
 			name:   "kaputte Zeilen werden tolerant übersprungen",
 			stream: piStrom("{kaputt", piAufruf("anthropic/claude-opus-5-5", "", cost, "", "")),
 			env:    map[string]string{},
