@@ -245,6 +245,37 @@ gegen den gebauten Storybook aus, `src/browser/loading.test.mjs` lädt den
 Modul-Bootstrap auf einer Fehlerseite mit (Testserver liefert dasselbe
 Modul unter `/static/` aus).
 
+Seit dem Sprint-Aktionen-Cleanup (Stack auf PR #30) gilt dasselbe Prinzip
+für die Sprint-Knopf-Aktionen: Sie liegen genau einmal als browserfähiges
+ES-Modul unter `internal/ui/static/sprint-actions.mjs` (`sprintAktion`,
+`bindSprintActions`, `installSprintAktionCompat`).
+
+- **Modulquelle/Import-Richtung Produktion:** `internal/ui/static.go`
+  bettet das Modul über `static/*.mjs` ein und liefert es unter
+  `/static/sprint-actions.mjs` mit `text/javascript; charset=utf-8` aus;
+  der Modul-Bootstrap in `internal/ui/sprints.html` importiert von dort
+  (`import { bindSprintActions, installSprintAktionCompat } from
+  "/static/sprint-actions.mjs"`) und bindet die `data-sprint-action`-Knöpfe
+  der Pilot-/Mobile-Pfade per Event-Delegation am `document`
+  (WeakSet-idempotent gegen htmx/SSE-Swaps). `installSprintAktionCompat`
+  stellt das globale `aktion` für die unangetasteten Legacy-Inline-
+  Handler über dasselbe Modul bereit — keine zweite Aktionslogik.
+- **Modulquelle/Import-Richtung Storybook:** `src/sprint-actions.test.js`
+  (jsdom) und `src/browser/sprint-actions.test.mjs` (WebDriver)
+  importieren exakt `../../internal/ui/static/sprint-actions.mjs`; der
+  Browser-Test lädt zusätzlich den produktiven Bootstrap wörtlich aus
+  `sprints.html` und lässt den Testserver dasselbe Modul unter `/static/`
+  ausliefern. Es gibt keine Storybook-Kopie; `.mjs` hält die
+  Node-Paketgrenze, `server.fs.allow = [".."]` den Vite-Outside-Root-Pfad
+  (im Container real über `/@fs/…` geprüft).
+- **Scope:** Nur die Pilot-/Design-System-Mobile-Handler sind migriert
+  (10 von 15 `onclick`-Vorkommen in `sprints.html`); die 5
+  Legacy-Inline-Handler, die 26 Handler in `aufgaben.html`/`board.html`/
+  `detail.html` und die onsubmit-Formularhandler bleiben bewusst
+  unverändert (Details und Scope-Tabelle in der
+  [Coverage](../docs/design-system/coverage.md), Abschnitt „Gemeinsame
+  Sprint-Aktionen“).
+
 ## CSS-Scopes ohne zweite CSS-Wahrheit
 
 `.storybook/main.js` transformiert die vorhandenen CSS-Dateien **nur im
@@ -322,7 +353,7 @@ wie von `jsdom@31.3.0` verlangt und in `package.json#engines` hinterlegt; das
 Container-Image ist auf `node:22.24.0-bookworm-slim` gepinnt):
 
 ```sh
-npm test          # 96 Tests, inklusive jsdom-Integrationstests und visueller Unit-Tests
+npm test          # 105 Tests (104 bestanden, 1 ohne Build übersprungen), inklusive jsdom-Integrationstests und visueller Unit-Tests
 npm run build
 ```
 
@@ -331,7 +362,7 @@ Optionale Browser-Tests auf einem Host mit Chromium + chromedriver
 grün bleibt; zuvor `npm run build` ausführen):
 
 ```sh
-npm run test:browser     # src/browser/: KB-Interaktion im Build + verzögerter Loading-Test (mit Modul-Bootstrap) + Story-Pass (44 IDs/88 Checks erzwungen)
+npm run test:browser     # src/browser/: KB-Interaktion im Build + verzögerter Loading-Test (mit Modul-Bootstrap) + Sprint-Aktionen (produktiver Modul-Bootstrap aus sprints.html) + Story-Pass (44 IDs/88 Checks erzwungen)
 npm run test:visual      # read-only Gate: Pixelvergleich der 22 Cases gegen die committeten Baselines
 npm run candidate:visual # Aufnahmen + Kandidat-Manifest + Kontaktbogen nur unter .visual-output/candidates/
 ```
@@ -478,6 +509,34 @@ entfernt (`podman ps -a` leer). Der produktive Render-Diff gegen `238ea72`
 Skript-Ersatz (Inline-IIFE → Modul-Bootstrap), der Rest ist byte-identisch
 — Details und Grenzen in der
 [Coverage](../docs/design-system/coverage.md).
+
+Für den Sprint-Aktionen-Cleanup (Branch
+`vibe/cleanup-pilot-sprint-actions`, Stack auf PR #30 Head `4c51721` /
+`main` `4afd7fa`): `npm test` **105 Tests, 104 bestanden, 0 fehlgeschlagen,
+1 ohne Build übersprungen** (Referenz PR #30: 97/97; +8 jsdom-Tests in
+`src/sprint-actions.test.js`), `npm run build` erfolgreich,
+`npm run test:browser` **4/4** (Referenz 3/3) — Story-Pass unverändert
+**44 IDs/88 Checks** ohne Befund, Loading- und KB-Interaktion unverändert,
+neu `src/browser/sprint-actions.test.mjs` mit echten Chromium-Klicks gegen
+den produktiven Modul-Bootstrap (start/stop/close, remove/retry mit task,
+Sprintname nach simuliertem SSE-Swap, Fehlerfall, keine Doppelbindung,
+Legacy-Inline-Handler über die Kompatibilität; post/done gemockt).
+`npm run test:visual` **22/22** ohne Pixel-Diff, `npm run
+candidate:visual -- --only button-matrix-light` Exit 0, `npm audit
+--audit-level=high` **0 Vulnerabilities**, alle **23 Baseline-Dateien**
+(22 PNGs + `manifest.json`) vorher/nachher SHA-256-identisch. Im frischen
+Container (`node:22.24.0-bookworm-slim`, Node v22.24.0, frisches
+npm-Volume, vfs-Fallback) liefen `npm ci`, `npm run build` und **105/105
+Tests**; die Import-Richtung außerhalb des Roots ist dort real abgedeckt
+(Dev-Server liefert `/@fs/workspace/internal/ui/static/sprint-actions.mjs`
+mit HTTP 200/`text/javascript`, Modul-Kern byte-identisch). Container
+danach gestoppt und entfernt (`podman ps -a` leer); Port 6007 statt 6006,
+weil 6006 von einem fremden Container belegt war. Der produktive
+Render-Diff gegen `4c51721` über acht Sprint-Szenarien zeigt ausschließlich
+die beabsichtigten Handler-/Skriptänderungen (nicht byte-identisch) —
+Details, Scope-Tabelle und Grenzen in der
+[Coverage](../docs/design-system/coverage.md), Abschnitt „Gemeinsame
+Sprint-Aktionen“.
 
 ## Visuelle Regression
 

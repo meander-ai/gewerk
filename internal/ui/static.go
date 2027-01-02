@@ -30,8 +30,9 @@ func staticHandler() http.Handler {
 		}
 		switch {
 		case strings.HasSuffix(name, ".js"), strings.HasSuffix(name, ".mjs"):
-			// .mjs ist das gemeinsame ES-Modul (kb-interactive.mjs); Browser
-			// akzeptieren es nur mit einem JavaScript-MIME-Type.
+			// .mjs sind die gemeinsamen ES-Module (kb-interactive.mjs,
+			// sprint-actions.mjs); Browser akzeptieren sie nur mit einem
+			// JavaScript-MIME-Type.
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			w.Header().Set("Cache-Control", "max-age=86400")
 		case strings.HasSuffix(name, ".css"):

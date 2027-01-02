@@ -201,7 +201,7 @@ func TestMobileStartkarteLesenUndAktionen(t *testing.T) {
 			t.Errorf("mobile Startkarte: fehlt %q", want)
 		}
 	}
-	for _, nein := range []string{"5.00 EUR", "#3 Freie Aufgabe · backlog", "aktion('stop')"} {
+	for _, nein := range []string{"5.00 EUR", "#3 Freie Aufgabe · backlog", `data-sprint-action="stop"`, "onclick="} {
 		if strings.Contains(mobile, nein) {
 			t.Errorf("mobile Startkarte enthält unerwartet %q", nein)
 		}
@@ -226,7 +226,7 @@ func TestMobileStartOpenUndLaufend(t *testing.T) {
 		t.Fatal(err)
 	}
 	mobile := mobileTeil(t, seite(t, s, "/"), "start")
-	for _, want := range []string{"aktion('start')", "mobile-add-card", "mobile-values-card", "offen"} {
+	for _, want := range []string{`data-sprint-action="start"`, "mobile-add-card", "mobile-values-card", "offen"} {
 		if !strings.Contains(mobile, want) {
 			t.Errorf("offener mobiler Sprint: fehlt %q", want)
 		}
@@ -234,12 +234,12 @@ func TestMobileStartOpenUndLaufend(t *testing.T) {
 
 	sprintLock(t, root, "s1")
 	mobile = mobileTeil(t, seite(t, s, "/"), "start")
-	for _, want := range []string{"aktion('stop')", "Anhalten", "läuft"} {
+	for _, want := range []string{`data-sprint-action="stop"`, "Anhalten", "läuft"} {
 		if !strings.Contains(mobile, want) {
 			t.Errorf("laufender mobiler Sprint: fehlt %q", want)
 		}
 	}
-	for _, nein := range []string{"mobile-add-card", "mobile-values-card", "aktion('start')"} {
+	for _, nein := range []string{"mobile-add-card", "mobile-values-card", `data-sprint-action="start"`, "onclick="} {
 		if strings.Contains(mobile, nein) {
 			t.Errorf("laufender mobiler Sprint enthält Planungselement %q", nein)
 		}
