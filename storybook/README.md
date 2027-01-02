@@ -130,7 +130,8 @@ Sprintzeilen-Parität und dem A11y-Nachzug):
   Scope `data-mobile`.
 - **KB** (5): VorschlagInitial, SelectedBeispiel (ausdrücklicher
   Nach-Interaktionsstate), AlreadyInContext, InteraktionCreate (genau ein
-  Modus, produktiver Leerstart), Light/Dark — Fixtures aus `ctxKBSuggestion`/
+  Modus, produktiver Leerstart; Bindung aus dem gemeinsamen Modul
+  `internal/ui/static/kb-interactive.mjs`), Light/Dark — Fixtures aus `ctxKBSuggestion`/
   `ctxKBAlready`; `data-yaml` ist der kanonische Übernahmeswert.
 - **States** (6): Loading (Reload-/Navigationsindikator aus `ctxLoading`,
   produktiv versteckt), Empty (Fixture `kb-leer` aus dem Partial `ctxEmpty`
@@ -169,14 +170,58 @@ Takeover mit einem Reload-Hinweis. Ein atomarer Snapshot über gleichzeitige
 Dokument- oder Config-Änderungen wird nicht behauptet; bei parallelen Änderungen
 ist vor der manuellen Übernahme neu zu laden.
 
-`src/context.js` enthält Scope-Helfer, die Interaktions-Bindung
-(`bindKbInteractive`, gespiegelt zum produktiven Skript in `kontext.html`) und
-die dokumentierten Übergangsrenderer/Hüllen; das Komponentenkmarkup kommt aus
-den generierten Fixtures. `src/context.css` enthält nur noch Storybook-Matrix,
-Story-Scopes und die Rahmen der Prototypen und Mobil-Stories
+`src/context.js` enthält Scope-Helfer und die dokumentierten
+Übergangsrenderer/Hüllen; das Komponentenkmarkup kommt aus den generierten
+Fixtures. Die KB-Takeover-Interaktion ist **nicht** mehr hier gespiegelt:
+`bindKbInteractive` steht genau einmal im gemeinsamen ES-Modul
+`internal/ui/static/kb-interactive.mjs` (siehe nächster Abschnitt).
+`src/context.css` enthält nur noch Storybook-Matrix, Story-Scopes und die
+Rahmen der Prototypen und Mobil-Stories
 (`.story-mobile-frame`). Die Komponentenregeln selbst liegen in
 `internal/ui/static/app.css` und `mobile.css`; sämtliche Farben, Fonts, Radien
 und Abstands-Tokens kommen aus den produktiven CSS-Variablen.
+
+## Gemeinsames Interaktions-Skript: eine Quelle für Produktion und Storybook
+
+Die KB-Takeover-Interaktion liegt genau einmal als browserfähiges ES-Modul
+unter `internal/ui/static/kb-interactive.mjs` (`export function
+bindKbInteractive(root)`):
+
+- **Produktion (Go-only):** `internal/ui/static.go` bettet das Modul über
+  `static/*.mjs` ein und liefert es unter `/static/kb-interactive.mjs` mit
+  `text/javascript; charset=utf-8` aus. `internal/ui/kontext.html` enthält
+  statt der früheren Inline-IIFE nur noch einen kleinen Modul-Bootstrap
+  (`import { bindKbInteractive } from "/static/kb-interactive.mjs"`,
+  Root-Lookup, Aufruf). Das separate Loading-Skript bleibt ein
+  eigenständiges klassisches Inline-Skript vor dem Bootstrap.
+- **Storybook importiert exakt diese Datei** — `src/kb.stories.js` und
+  `src/kb-interaktion.test.js` nutzen
+  `../../internal/ui/static/kb-interactive.mjs`; die frühere Spiegelung in
+  `src/context.js` ist entfernt. Es gibt keine zweite Kopie des Skripts
+  unter Storybook, und npm/Vite gelangen nicht in das Go-Binary oder
+  produktive Schreibpfade.
+- **Paketgrenze:** Die Endung `.mjs` ist bewusst gewählt — die Datei liegt
+  außerhalb des `storybook`-Package-Scopes (kein Root-`package.json`), wo
+  Node eine `.js`-Datei als CommonJS behandeln würde. `.mjs` ist für Node
+  (jsdom-Tests), Vite und Browser gleichermaßen eindeutiges ESM.
+- **Vite/Dev-Server:** `viteFinal` in `.storybook/main.js` setzt bereits
+  `server.fs.allow = [".."]` (Repo-Root); der Import außerhalb des
+  Storybook-Roots funktioniert im Build und im Dev-Server (der Dev-Server
+  schreibt ihn auf `/@fs/…` um und liefert das Modul mit HTTP 200/
+  `text/javascript` aus — im Host und im Container nachweislich geprüft).
+  Nach Änderungen an `.storybook/main.js` den Dev-Container neu starten.
+
+Verhalten und Tests: Die jsdom-Integrationstests in
+`kb-interaktion.test.js` laufen unverändert fachlich gegen das gemeinsame
+Modul (plus gezielte Fälle für fehlende Bindungsziele);
+`loading-interaktion.test.js` prüft die neue Template-Struktur
+(Loading-Skript vor dem Modul-Bootstrap) und bildet den Bootstrap mit der
+importierten Funktion nach, weil jsdom keine Modul-Skripte ausführt. Der
+echte Modul-Ladepfad ist über die Browser-Tests abgedeckt:
+`src/browser/kb-interaktion.test.mjs` führt die Interaktion in Chromium
+gegen den gebauten Storybook aus, `src/browser/loading.test.mjs` lädt den
+Modul-Bootstrap auf einer Fehlerseite mit (Testserver liefert dasselbe
+Modul unter `/static/` aus).
 
 ## CSS-Scopes ohne zweite CSS-Wahrheit
 
@@ -255,7 +300,7 @@ wie von `jsdom@31.3.0` verlangt und in `package.json#engines` hinterlegt; das
 Container-Image ist auf `node:22.24.0-bookworm-slim` gepinnt):
 
 ```sh
-npm test          # 92 Tests, inklusive jsdom-Integrationstests und visueller Unit-Tests
+npm test          # 94 Tests, inklusive jsdom-Integrationstests und visueller Unit-Tests
 npm run build
 ```
 
@@ -264,7 +309,7 @@ Optionale Browser-Tests auf einem Host mit Chromium + chromedriver
 grün bleibt; zuvor `npm run build` ausführen):
 
 ```sh
-npm run test:browser     # src/browser/: verzögerter Loading-Test + Story-Pass (44 IDs/88 Checks erzwungen)
+npm run test:browser     # src/browser/: KB-Interaktion im Build + verzögerter Loading-Test (mit Modul-Bootstrap) + Story-Pass (44 IDs/88 Checks erzwungen)
 npm run test:visual      # read-only Gate: Pixelvergleich der 22 Cases gegen die committeten Baselines
 npm run candidate:visual # Aufnahmen + Kandidat-Manifest + Kontaktbogen nur unter .visual-output/candidates/
 ```
@@ -364,9 +409,12 @@ ignorierten Output zur manuellen Übernahme per Git. `npm run test:visual`
 danach **22/22 grün**, `npm run test:browser` weiterhin **88 Checks**
 ohne Befund.
 
-Die npm-Suite umfasst **92 Tests** (davon jsdom-Integrationstests für die
-KB-Interaktion, die produktive Loading-Bindung inklusive Modifier-Fällen,
-die strukturelle Sprintzeilen-Gegenprobe, die Partial-/Fixture-Prüfungen der
+Die npm-Suite umfasst **94 Tests** (davon jsdom-Integrationstests für die
+KB-Interaktion gegen das gemeinsame Modul inklusive gezielter Fälle für
+fehlende Bindungsziele, ein Regressionstest für die `fs.allow`-Freigabe
+des Outside-Root-Imports, die produktive Loading-Bindung inklusive
+Modifier-Fällen, die strukturelle Sprintzeilen-Gegenprobe, die
+Partial-/Fixture-Prüfungen der
 Empty-/Error-Hüllen und die browserfreien Unit-Tests
 der visuellen Regression inklusive Mutationsproben für Schwellen,
 Manifeste, Umgebungen, strikte Argumente, den flachen PNG-Bestand und die
@@ -378,11 +426,36 @@ importiert es), `pngjs` auf **8.0.0**, `pixelmatch` auf **8.0.0** und
 `npm audit --audit-level=high` meldet **0 Vulnerabilities**. Ein frischer
 Node-22-Container ohne Go nach dem `run-dev`-Fallback (gepinntes Image
 `node:22.24.0-bookworm-slim`, Node v22.24.0, frisches npm-Volume) hat
-`npm ci`, `npm run build` und **92/92 Tests** erfolgreich ausgeführt und
+`npm ci`, `npm run build` und **94/94 Tests** erfolgreich ausgeführt und
 wurde danach gestoppt. Der separate `podman build`
 scheitert auf diesem Host weiterhin am dokumentierten Buildah-Overlay-
 Problem; ein erfolgreicher Image-Bau wird daher nicht behauptet. Penpot
 und der Token-Export stehen auf **Revision 307**.
+
+Für die Migration auf das gemeinsame KB-Skript (Branch
+`vibe/design-system-shared-kb-script`, Basis `238ea72`/PR #23): `npm test`
+**94/94**, `npm run build` erfolgreich (Modul-Code nachweislich im
+kb.stories-Chunk), `npm run test:browser` **3/3** — Story-Pass unverändert
+**44 IDs/88 Checks** ohne Befund, Loading-Test jetzt mit aus `/static/`
+geladenem Modul-Bootstrap auf der Fehlerseite und neu der
+Chromium-Interaktionstest `src/browser/kb-interaktion.test.mjs` gegen den
+gebauten Storybook (Initialzustand, Auswahl → Button/Code/selected, Panel
+öffnen, Zurück mit Fokus, Abwahl → Leerzustand). Der Dev-Server liefert das
+gemeinsame Modul außerhalb des Storybook-Roots über `/@fs/…` mit HTTP 200/
+`text/javascript` aus (Host und Container geprüft; Browser-Gegenprobe am
+Dev-Server: Auswahl ändert Button und Code). `npm run test:visual`
+**22/22** ohne Pixel-Diff, `npm run candidate:visual -- --only
+button-matrix-light` Exit 0, alle **23 Baseline-Dateien** (22 PNGs +
+`manifest.json`) vorher/nachher SHA-256-identisch. Im frischen Container
+(Node v22.24.0, frisches npm-Volume) liefen `npm ci`, `npm run build` und
+**94/94 Tests**; die Import-Richtung außerhalb des Roots ist dort real
+abgedeckt (Dev-Server im Container liefert `/@fs/workspace/internal/ui/
+static/kb-interactive.mjs` mit HTTP 200). Container danach gestoppt und
+entfernt (`podman ps -a` leer). Der produktive Render-Diff gegen `238ea72`
+über sieben Kontext-Szenarien zeigt ausschließlich den beabsichtigten
+Skript-Ersatz (Inline-IIFE → Modul-Bootstrap), der Rest ist byte-identisch
+— Details und Grenzen in der
+[Coverage](../docs/design-system/coverage.md).
 
 ## Visuelle Regression
 
@@ -543,15 +616,22 @@ keine produktiven Go-Breakpoint-Tests.
 - Die Go-Implementierung verwendet dieselben produktiven Styles und
   Registry-Kommandos; Storybook bleibt davon getrennt und ist kein Apply- oder
   Produktionspfad.
-- **Verbleibende Übergangsrenderer (ehrlich benannt):** `empty()` und
-  `errorState()` in `src/context.js` sind entfernt — KB-Leerzustand und
-  Fehlerhüllen rendern aus den Partialen `ctxEmpty`/`ctxError` beziehungsweise
-  ihren generierten Fixtures. Verbleiben die Prototyp-Hüllen
-  `desktopPrototype()` und `mobilePrototype()` (Controls, Tabs, Titelzeile,
-  Device-Rahmen) sowie `bindKbInteractive` als storybook-seitige Spiegelung
-  des produktiven Takeover-Skripts (verhaltenstestet in
-  `kb-interaktion.test.js`). Knöpfe mit `data-action` bleiben wie in der
-  Produktion außerhalb der Partial-Parität.
+- **Verbleibende Übergangsrenderer (ehrlich benannt, differenziert):**
+  `empty()` und `errorState()` in `src/context.js` sind entfernt —
+  KB-Leerzustand und Fehlerhüllen rendern aus den Partialen
+  `ctxEmpty`/`ctxError` beziehungsweise ihren generierten Fixtures.
+  `bindKbInteractive` ist **keine storybook-seitige Spiegelung mehr**: Die
+  Interaktion steht genau einmal im gemeinsamen Modul
+  `internal/ui/static/kb-interactive.mjs` (Produktion liefert es unter
+  `/static/` aus, Storybook importiert dieselbe Datei; verhaltenstestet in
+  `kb-interaktion.test.js` und im echten Browser gegen den Build). Verbleiben
+  die Prototyp-Hüllen `desktopPrototype()` und `mobilePrototype()`: Controls
+  und Tabs haben produktive Gegenstellen in `kontext.html`, werden aber nicht
+  nachgebildet; `ctx-device`, `ctx-mobile-content` und
+  `ctx-mobile-title-row` sind reine Storybook-Device-Hüllen ohne produktive
+  Gegenstelle (bewusst keine ungenutzten Go-Partials dafür). Knöpfe mit
+  `data-action` bleiben wie in der Produktion außerhalb der
+  Partial-Parität.
 - **Offene Designfragen (nicht als gelöst behauptet):** Summary-Footer in
   Penpot (Desktop mit oder ohne Footer) und der SSR-Cold-Start beim Loading
   (der implementierte Indikator deckt nur Reload/Navigation ab). Die früheren

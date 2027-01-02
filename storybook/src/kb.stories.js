@@ -1,5 +1,7 @@
 import { fixtureHtml } from "./fixtures.js";
-import { bindKbInteractive, kbInteractive, scope, themeMatrix } from "./context.js";
+import { kbInteractive, scope, themeMatrix } from "./context.js";
+// Dieselbe Datei, die die Produktion unter /static/ ausliefert — keine Kopie.
+import { bindKbInteractive } from "../../internal/ui/static/kb-interactive.mjs";
 
 export default { title: "Kontext / KB" };
 
