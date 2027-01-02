@@ -1,0 +1,532 @@
+{
+  "version": 1,
+  "referenzumgebung": {
+    "os": "Manjaro Linux",
+    "arch": "x86_64",
+    "chromium": "159.0.8154.112",
+    "chromedriver": "159.0.8154.112",
+    "dpr": 1,
+    "hinweis": "Baseline-Referenz: Pixel-Diffs sind nur auf dieser Umgebung ein Gate; abweichende Hosts erzeugen Diagnose-Reports. Baseline-Updates nur hier oder ausdrücklich mit --allow-env-change."
+  },
+  "cases": {
+    "foundations-farben-light": {
+      "storyId": "foundations-tokens--farben-light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "foundations-farben-light.png",
+      "sha256": "ffdf7c46d83205c00ad500eee7210fd5fa9f49b5883ba4d8cf0d5c922b8e0d18",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "foundations-farben-dark": {
+      "storyId": "foundations-tokens--farben-light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "datei": "foundations-farben-dark.png",
+      "sha256": "42ac5d1f962e51644ee784b089982b5cff15cf409adeb1c4b89293b553465a6b",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "button-matrix-light": {
+      "storyId": "components-button--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "button-matrix-light.png",
+      "sha256": "73ed4f8ffc2c85a1ac7815e405672ddf59616170f49badedf1863a450df544e0",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "button-matrix-dark": {
+      "storyId": "components-button--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "datei": "button-matrix-dark.png",
+      "sha256": "d17f484dce9675374805c8da329473c18966b9fcbe5ee09aa4cbf0cbc9ef30ad",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "button-matrix-mobil-light": {
+      "storyId": "components-button--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "mobil",
+        "width": 390,
+        "height": 844
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "button-matrix-mobil-light.png",
+      "sha256": "942e48103af646a21910f842b1369e95babe9883d5fa3532665c416611d213f2",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "button-matrix-mobil-dark": {
+      "storyId": "components-button--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": {
+        "name": "mobil",
+        "width": 390,
+        "height": 844
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "datei": "button-matrix-mobil-dark.png",
+      "sha256": "65160b6c3d32ceea4891072e7215019ed5bf3ed5f8162900cf795141ff27d362",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "button-focus-light": {
+      "storyId": "components-button--focus",
+      "args": {
+        "theme": "light"
+      },
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-scope",
+      "datei": "button-focus-light.png",
+      "sha256": "eb5bf98703d992316d77b1e6d37835da6e9867a2c72bc5e00e9a2813dff3b011",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "button-focus-dark": {
+      "storyId": "components-button--focus",
+      "args": {
+        "theme": "dark"
+      },
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-scope",
+      "datei": "button-focus-dark.png",
+      "sha256": "371a8ef3226d05cb7a1081856effb9ae2e426bf33df67e7a6a95a7e4aa6dfeff",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "feld-matrix-light": {
+      "storyId": "components-feld--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "feld-matrix-light.png",
+      "sha256": "59a9ad4af5fce8be603b629aa14ad510219e14f445d79d59da661723004bd8ca",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "feld-matrix-dark": {
+      "storyId": "components-feld--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "datei": "feld-matrix-dark.png",
+      "sha256": "d437b27e5f83eafaed93c804f7f9a0a8bdaabb4a6ebc58c724f0bbfa25159e2a",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "feld-focus-light": {
+      "storyId": "components-feld--focus",
+      "args": {
+        "theme": "light"
+      },
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-scope",
+      "datei": "feld-focus-light.png",
+      "sha256": "a4be320d67a68d47117751d6eaa29b168df913f30ce39070f81fe5637e115869",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "feld-focus-dark": {
+      "storyId": "components-feld--focus",
+      "args": {
+        "theme": "dark"
+      },
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-scope",
+      "datei": "feld-focus-dark.png",
+      "sha256": "f0e4aef346d12a3fddd0e6404ee821eebc6ac5fa67bfc10b4d1e1e622c6f762d",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "feld-readonly-light": {
+      "storyId": "components-feld--readonly",
+      "args": {
+        "theme": "light"
+      },
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-scope",
+      "datei": "feld-readonly-light.png",
+      "sha256": "607da5433fe3f5b568137c5aeee0225faf9c744d225c1ce799c1bbca1719aacb",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "feld-readonly-dark": {
+      "storyId": "components-feld--readonly",
+      "args": {
+        "theme": "dark"
+      },
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-scope",
+      "datei": "feld-readonly-dark.png",
+      "sha256": "ed0b71a518970b489802f268ed316d811635ce1c53c6590bee59ab4d1f1f8304",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "status-matrix-light": {
+      "storyId": "components-status--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "status-matrix-light.png",
+      "sha256": "a104cb143ad712c173b90b15913e274f88e27b94ae4096719aa87c1cc393f00a",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "status-matrix-dark": {
+      "storyId": "components-status--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "datei": "status-matrix-dark.png",
+      "sha256": "c07f9c5db3d7096ca01135bc9ccab42dac0db4926ed96294a1fda63cbc76bb7e",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "sprintzeile-matrix-light": {
+      "storyId": "components-sprintzeile--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "sprintzeile-matrix-light.png",
+      "sha256": "6baa31f41680743a0c921f708a079b39efcd3a4dd1638549c92920af85eeade8",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "sprintzeile-matrix-dark": {
+      "storyId": "components-sprintzeile--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "datei": "sprintzeile-matrix-dark.png",
+      "sha256": "eff37a3f122801948069cc0ca76615024053a45012c89b70adfe1db30472e3ea",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "kontext-states-light": {
+      "storyId": "kontext-states--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "kontext-states-light.png",
+      "sha256": "07dbc72ed12b7d114a0514dad369bfe3b3846a636d226b197e3b628ee36bfaf9",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "kontext-states-dark": {
+      "storyId": "kontext-states--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "datei": "kontext-states-dark.png",
+      "sha256": "3065a8a57444223c5d73eb6f55c86fa7cdbf52584635625feec2431f6e8d362e",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "takeover-create-light": {
+      "storyId": "kontext-takeover--create-light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "takeover-create-light.png",
+      "sha256": "3b7ec00066fdd9b5e57944394acb2684da6597b858790b592519f1650fac5b81",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "takeover-create-dark": {
+      "storyId": "kontext-takeover--create-light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "datei": "takeover-create-dark.png",
+      "sha256": "2e30bb2798fb91b792653760b7e822c53ea579208d01276e87a39e77254fdc51",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    }
+  },
+  "erzeugt": "2027-01-02T10:23:00.576Z"
+}

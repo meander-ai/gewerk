@@ -76,7 +76,8 @@ go run ./cmd/fixtures   # im Repo-Root; Ziel: storybook/src/generated
 
 ## Katalogstand: Foundations und Basiskomponenten
 
-Der Katalog umfasst aktuell 64 Stories:
+Der Katalog umfasst aktuell **75 Stories**: 30 Foundations/Button/Feld/Status,
+34 Kontext/Mobil, 10 Sprintzeilen und 1 Workflow-Smoke-Test.
 
 - **7 Foundations:** Farben in Light/Dark, Font-Familien, -Größen und -Gewichte,
   Spacing sowie Radien und Rahmenbreiten. Alle Werte werden zur Laufzeit mit
@@ -91,8 +92,10 @@ Der Katalog umfasst aktuell 64 Stories:
 - **8 Status-Stories:** Spielwiese, sechs fachliche States und Light/Dark
   (die Matrix zeigt sieben inklusive `wartet auf Mensch`). Alle rendern
   generierte Fixtures aus dem Partial `dsStatus` mit produktivem Statustext.
-- **33 Kontext-/Mobil-Stories** (siehe nächster Abschnitt) plus ein
-  Container-Smoke-Test.
+- **10 Sprintzeilen-Stories** (Titel `Components / Sprintzeile`, Details im
+  nächsten Abschnitt).
+- **34 Kontext-/Mobil-Stories** (siehe nächster Abschnitt) plus ein
+  Container-Smoke-Test (`Design Workflow`).
 
 `@storybook/addon-docs` liefert die Doku-Seiten, `@storybook/addon-a11y` prüft
 die Stories mit axe-core; Controls ist in Storybook 11 Core. Telemetrie ist in
@@ -105,8 +108,9 @@ Tokens; `tokens.test.js` vergleicht sie mit CSS und Katalog.
 Die Penpot-Datei **Startseite Pilot**, Seite **03 Kontext**, enthält 15 neue
 Hauptkomponenten sowie Desktop-, Mobile- und Takeover-Prototypen mit fünf
 Navigationsinteraktionen und zwei Flows. Die Storybook-Seite bildet diesen Stand
-mit 33 ProduktStories plus einem Container-Smoke-Test ab (Stand nach den
-Kontext-/Mobile-Drift-Korrekturen):
+mit **44 ProduktStories** (34 Kontext/Mobil plus 10 Sprintzeilen) plus dem
+Container-Smoke-Test ab (Stand nach den Kontext-/Mobile-Drift-Korrekturen, der
+Sprintzeilen-Parität und dem A11y-Nachzug):
 
 - **Mobil / Kopf** (3): MobileKopfKontext, MobileKopfBoard, Light/Dark — aus dem
   Partial `mobileKopf` (produktive Marke als Startlink, Menü ADR/Einrichten).
@@ -224,7 +228,11 @@ make PODMAN_FLAGS="--storage-driver=vfs --root /tmp/gewerk-podman-storage" run-d
 ```
 
 `run-dev` braucht keinen Image-Build: Es mountet das Repo-Root in das offizielle
-Node-Image und führt dort `npm ci && npm run dev` aus. Der Fallback umgeht damit
+Node-Image und führt dort `npm ci && npm run dev` aus. Das Basis-Image ist in
+`Makefile` (`BASE_IMAGE`) und `Dockerfile` (`FROM`) auf
+**`node:22.24.0-bookworm-slim`** gepinnt — `jsdom@31.3.0` verlangt Node
+`^22.22.2 || ^24.15.0 || >=26.0.0`, ein floating `node:22`-Tag wäre dazu zu
+breit. Der Fallback umgeht damit
 sowohl den nicht verfügbaren Overlay-Treiber als auch Buildahs Kontext-Mount.
 `--network=host` umgeht das auf diesem Host fehlende `/dev/net/tun`; Storybook
 bindet ausdrücklich nur an `127.0.0.1:6006`.
@@ -234,10 +242,12 @@ npm-Volume; das ist nur für einen bewussten Neuaufbau nötig.
 
 ## Prüfen
 
-Mit installierten npm-Abhängigkeiten (Node 22 oder neuer):
+Mit installierten npm-Abhängigkeiten (Node `^22.22.2 || ^24.15.0 || >=26.0.0`,
+wie von `jsdom@31.3.0` verlangt und in `package.json#engines` hinterlegt; das
+Container-Image ist auf `node:22.24.0-bookworm-slim` gepinnt):
 
 ```sh
-npm test          # 71 Tests, inklusive jsdom-Integrationstests
+npm test          # 81 Tests, inklusive jsdom-Integrationstests und visueller Unit-Tests
 npm run build
 ```
 
@@ -246,8 +256,12 @@ Optionale Browser-Tests auf einem Host mit Chromium + chromedriver
 grün bleibt; zuvor `npm run build` ausführen):
 
 ```sh
-npm run test:browser   # src/browser/: verzögerter Loading-Test + Story-Pass
+npm run test:browser   # src/browser/: verzögerter Loading-Test + Story-Pass (44 IDs/88 Checks erzwungen)
+npm run test:visual    # Pixelvergleich der 22 Cases gegen die committeten Baselines
 ```
+
+`npm run test:visual` und `npm run update:visual` sind Host-Commands mit
+Chromium/ChromeDriver; Details steht im Abschnitt „Visuelle Regression“.
 
 Im laufenden projektbezogenen Container entsprechen die ausgeführten Checks:
 
@@ -304,15 +318,113 @@ Checks** ohne Overflow, doppelte IDs, schwere Konsolenfehler oder axe-
 Verstöße. Der Browser-Test enthält jetzt **keine Axe-Allowlist mehr**; alle
 88 axe-Felder waren leer.
 
-Die npm-Suite umfasst **71 Tests** (davon jsdom-Integrationstests für die
-KB-Interaktion, die produktive Loading-Bindung inklusive Modifier-Fällen und
-die strukturelle Sprintzeilen-Gegenprobe). `jsdom` ist exakt auf **31.3.0**
-gepinnt; `npm audit --audit-level=high` meldet **0 Vulnerabilities**. Ein
-frischer Node-22-Container ohne Go nach dem `run-dev`-Fallback hat `npm ci`,
-**71/71 Tests** und `npm run build` erfolgreich ausgeführt. Der separate
-`podman build` scheitert auf diesem Host weiterhin am dokumentierten
-Buildah-Overlay-Problem; ein erfolgreicher Image-Bau wird daher nicht
-behauptet. Penpot und der Token-Export stehen auf **Revision 307**.
+Für die visuelle Regression und den Review-Nachzug (2027-01-02, gleiche
+Infrastruktur, Details im nächsten Abschnitt): `npm run test:visual` verglich
+**22 Cases** gegen die committeten Baselines — **22/22 ohne Pixel-Diff**;
+zwei unabhängige Baseline-Erzeugungen lieferten **22/22 identische
+SHA-256** (deterministische Aufnahme). Die Negativprobe wurde end-to-end
+ausgeführt: Eine manipulierte Baseline (mit angepasstem Manifest-Hash)
+ließ den Command mit Exit 1 und 1495 Diff-Pixeln (0,58 % über der 0,1-%-
+Schwelle) fehlschlagen; Diff-PNG und Report wurden geschrieben, die
+committeten Baselines blieben unverändert. Der Story-Pass erzwingt jetzt
+per `assert.deepEqual` die feste Liste der **44 Story-IDs** und
+`befunde.length === 88`; schwere Konsolenmeldungen werden vollständig
+statt nur als Anzahl geloggt und in die Assertion-Meldung aufgenommen.
+Review-Fixes: Negativproben gegen die alten `running-status`-Elternregeln
+und die entfernte redundante Summary-Spezialregel (Mutationsprobe:
+beide Tests schlagen bei wieder eingefügter Alt-Regel fehl); die
+Spezialregel `.ctx-metric.ctx-success dd` wurde als deklarativ redundant
+entfernt — `npm run test:visual` blieb danach 22/22 grün (visuell neutral
+bewiesen). Node-Image auf `node:22.24.0-bookworm-slim` gepinnt.
+
+Die npm-Suite umfasst **81 Tests** (davon jsdom-Integrationstests für die
+KB-Interaktion, die produktive Loading-Bindung inklusive Modifier-Fällen,
+die strukturelle Sprintzeilen-Gegenprobe und die browserfreien Unit-Tests
+der visuellen Regression). `jsdom` ist exakt auf **31.3.0** gepinnt,
+`axe-core` auf **4.14.1** (direkte Dev-Dependency, der Browser-Test
+importiert es), `pngjs` auf **8.0.0** und `pixelmatch` auf **8.0.0**;
+`npm audit --audit-level=high` meldet **0 Vulnerabilities**. Ein frischer
+Node-22-Container ohne Go nach dem `run-dev`-Fallback (gepinntes Image
+`node:22.24.0-bookworm-slim`) hat `npm ci`, **81/81 Tests** und
+`npm run build` erfolgreich ausgeführt. Der separate `podman build`
+scheitert auf diesem Host weiterhin am dokumentierten Buildah-Overlay-
+Problem; ein erfolgreicher Image-Bau wird daher nicht behauptet. Penpot
+und der Token-Export stehen auf **Revision 307**.
+
+## Visuelle Regression
+
+Die visuelle Regression ist eine **pragmatische, manuell reviewte
+Allowlist** gegen den statischen Storybook-Build — kein Test-Runner-Framework.
+Sie nutzt die vorhandene WebDriver-Strecke (`src/browser/webdriver.mjs`,
+lokaler Chromium + chromedriver, kein Selenium/Playwright) und vergleicht
+PNGs mit `pngjs`/`pixelmatch` (beide exakt gepinnt).
+
+**Commands** (Host mit Chromium/ChromeDriver, zuvor `npm run build`):
+
+```sh
+npm run test:visual    # Vergleich gegen die committeten Baselines
+npm run update:visual  # Baselines + Manifest NEU schreiben (ausdrücklicher Eingriff)
+```
+
+`update:visual` ist der **einzige** Pfad, der Baselines erzeugt oder
+verändert — niemals implizit bei `npm test`, `npm run build` oder einem
+Diff. Optionen: `--only <case-id>` (einzelner Case; beim ersten Update ohne
+Manifest nicht erlaubt) und `--allow-env-change` (bewusster Wechsel der
+Referenzumgebung, wird im Manifest festgehalten). Vor dem Committen der
+Baselines ist der Kontaktbogen unter `storybook/.visual-output/`
+(ignored) sichtzuprüfen; auffällige Rendering-Artefakte dürfen nicht
+einfach als Baseline akzeptiert werden.
+
+**Cases:** `visual/cases.json` definiert **22 Cases** als kleine Allowlist
+(bewusst keine Story-Permutation, keine Playgrounds, kein Docs-/Manager-
+Chrome, keine animierten Zustände als eigene Baseline):
+
+- Foundations Farben Light/Dark (Desktop)
+- Button-Matrix Light/Dark (Desktop und Mobil 390×844)
+- Button-Focus Light/Dark, Feld-Focus Light/Dark (echter Fokus via
+  Play-Funktion, Desktop)
+- Feld-Matrix Light/Dark, Feld-Readonly Light/Dark (Desktop)
+- Status-Matrix Light/Dark, Sprintzeilen-Matrix Light/Dark (Desktop)
+- Kontext-States Light/Dark, Takeover-Create Light/Dark (Desktop)
+
+Feste Bedingungen: Viewports **1440×1000** (Desktop) und **390×844**
+(Mobil), **DPR 1**, explizite Themes (Matrix-Zelle oder `args=theme:…`).
+Die Aufnahme wartet auf Render (bei Fokus-Cases auf den echten Fokus),
+`document.fonts.ready` und zwei Frames; Animationen/Transitions werden per
+injiziertem CSS deaktiviert. Erfasst wird der Selektorbereich per
+CDP-Clip (`Page.captureScreenshot`).
+
+**Baselines:** `visual/baselines/` mit `manifest.json`. Das Manifest hält je
+Case: Case-ID, Story-ID, Args/Theme, Viewport, Selektor, SHA-256,
+Chromium-/ChromeDriver-Version, OS-/Referenzumgebung, DPR und Diff-Schwelle
+(pixelmatch-Farbschwelle 0,1; erlaubte Diff-Rate 0,1 % der Pixel).
+
+**Referenzumgebung:** Die Baselines wurden auf **Manjaro Linux (x86_64) mit
+Chromium 159.0.8154.112 und ChromeDriver 159.0.8154.112, DPR 1** erzeugt und
+sind im Manifest vollständig benannt. Nur auf dieser Umgebung ist ein
+Pixel-Diff ein harter Fehler (Gate). **Abweichende Hosts erzeugen nur
+Diagnose-Reports** (Status „diagnose", Exit 0 bei reinen Pixel-Abweichungen;
+technische Fehler wie fehlende Baselines schlagen weiterhin fehl) — es gibt
+bewusst **kein CI-Pixel-Gate** mit unausgesprochener Browserumgebung.
+Baseline-Updates sind der festgelegten Referenzumgebung vorbehalten.
+
+**Berichte:** `storybook/.visual-output/` (gitignored) enthält je Case
+`*.actual.png`, bei Abweichungen `*.diff.png`, sowie `report.json` und
+`report.html` (Kontaktbogen); `update:visual` schreibt zusätzlich
+`kontaktbogen.html` über den neuen Baselines.
+
+**Unit-Tests ohne Browser:** `src/visual.test.js` (Teil von `npm test`,
+läuft auch im Node-Container ohne Chromium/Go/Penpot) prüft Case-/Manifest-
+Konsistenz, eindeutige IDs, vorhandene PNGs mit passendem SHA-256, die
+Schwelllogik und Negativproben (synthetische PNGs sowie eine im Speicher
+veränderte echte Baseline). Die Story-ID-Existenz gegen den Build wird
+geprüft, sobald `storybook-static/index.json` vorliegt.
+
+**Grenzen:** Ein grüner Pixelvergleich beweist nur die Übereinstimmung mit
+der freigegebenen Storybook-Baseline, **nicht** Penpot- oder Go-Parität.
+Chromium-only, statische States, DPR 1: keine Cross-Browser-, Animations-,
+Tastatur- oder Screenreader-Prüfung. Storybook-CSS-Transformation ersetzt
+keine produktiven Go-Breakpoint-Tests.
 
 ## Grenzen
 
@@ -344,3 +456,7 @@ behauptet. Penpot und der Token-Export stehen auf **Revision 307**.
 - Doppel-IDs auf der Docs-Seite sind weiterhin möglich, wenn mehrere Stories
   dasselbe Fixture mit fester HTML-ID rendern (wie bereits zuvor bei den
   Button-Playground-Fixtures); Matrix-Fixtures tragen deshalb eigene IDs.
+- Die visuelle Regression (22 Cases) pinnt nur den Storybook-Stand gegen die
+  committeten Baselines der benannten Referenzumgebung; sie ersetzt keine
+  Penpot-/Go-Paritätsprüfung, keine Cross-Browser- oder Interaktionsprüfung
+  und ist bewusst kein CI-Gate (Details im Abschnitt „Visuelle Regression“).

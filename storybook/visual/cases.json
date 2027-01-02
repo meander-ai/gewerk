@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "beschreibung": "Manuell reviewte Allowlist für die visuelle Regression. Bewusst klein: keine Story-Permutation, keine Playgrounds, kein Docs-/Manager-Chrome, keine animierten Zustände als eigene Baseline. Matrix-Stories werden pro Theme-Zelle erfasst (Selektor auf .story-matrix-cell), Einzel-Stories über Args theme=light|dark am .story-scope. Fokus-Cases warten zusätzlich auf den echten Fokus im erfassten Element.",
+  "viewports": {
+    "desktop": { "width": 1440, "height": 1000 },
+    "mobil": { "width": 390, "height": 844 }
+  },
+  "dpr": 1,
+  "pixelmatchSchwelle": 0.1,
+  "diffSchwelle": 0.001,
+  "cases": [
+    {
+      "id": "foundations-farben-light",
+      "storyId": "foundations-tokens--farben-light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Foundations Farb-Tokens mit live gelesenen Werten, Light-Zelle"
+    },
+    {
+      "id": "foundations-farben-dark",
+      "storyId": "foundations-tokens--farben-light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "beschreibung": "Foundations Farb-Tokens mit live gelesenen Werten, Dark-Zelle"
+    },
+    {
+      "id": "button-matrix-light",
+      "storyId": "components-button--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Button-Matrix (Primary/Secondary/Danger/Disabled/Loading), Light-Zelle"
+    },
+    {
+      "id": "button-matrix-dark",
+      "storyId": "components-button--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "beschreibung": "Button-Matrix, Dark-Zelle"
+    },
+    {
+      "id": "button-matrix-mobil-light",
+      "storyId": "components-button--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "mobil",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Button-Matrix auf 390px (einspaltiges Grid), Light-Zelle"
+    },
+    {
+      "id": "button-matrix-mobil-dark",
+      "storyId": "components-button--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": "mobil",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "beschreibung": "Button-Matrix auf 390px, Dark-Zelle"
+    },
+    {
+      "id": "button-focus-light",
+      "storyId": "components-button--focus",
+      "args": { "theme": "light" },
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-scope",
+      "fokus": true,
+      "beschreibung": "Button Primary mit echtem Tastaturfokus (Play-Funktion), Light"
+    },
+    {
+      "id": "button-focus-dark",
+      "storyId": "components-button--focus",
+      "args": { "theme": "dark" },
+      "theme": "dark",
+      "viewport": "desktop",
+      "selector": ".story-scope",
+      "fokus": true,
+      "beschreibung": "Button Primary mit echtem Tastaturfokus, Dark"
+    },
+    {
+      "id": "feld-matrix-light",
+      "storyId": "components-feld--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Feld-Matrix (Default/Error/Disabled), Light-Zelle"
+    },
+    {
+      "id": "feld-matrix-dark",
+      "storyId": "components-feld--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "beschreibung": "Feld-Matrix, Dark-Zelle"
+    },
+    {
+      "id": "feld-focus-light",
+      "storyId": "components-feld--focus",
+      "args": { "theme": "light" },
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-scope",
+      "fokus": true,
+      "beschreibung": "Feld mit echtem Input-Fokus (zweipixeliger Focus-Rahmen), Light"
+    },
+    {
+      "id": "feld-focus-dark",
+      "storyId": "components-feld--focus",
+      "args": { "theme": "dark" },
+      "theme": "dark",
+      "viewport": "desktop",
+      "selector": ".story-scope",
+      "fokus": true,
+      "beschreibung": "Feld mit echtem Input-Fokus, Dark"
+    },
+    {
+      "id": "feld-readonly-light",
+      "storyId": "components-feld--readonly",
+      "args": { "theme": "light" },
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-scope",
+      "beschreibung": "Readonly-Feld (produktiver Sonderfall aus sprints.html), Light"
+    },
+    {
+      "id": "feld-readonly-dark",
+      "storyId": "components-feld--readonly",
+      "args": { "theme": "dark" },
+      "theme": "dark",
+      "viewport": "desktop",
+      "selector": ".story-scope",
+      "beschreibung": "Readonly-Feld, Dark"
+    },
+    {
+      "id": "status-matrix-light",
+      "storyId": "components-status--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Status-Matrix aller sieben fachlichen States, Light-Zelle"
+    },
+    {
+      "id": "status-matrix-dark",
+      "storyId": "components-status--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "beschreibung": "Status-Matrix, Dark-Zelle"
+    },
+    {
+      "id": "sprintzeile-matrix-light",
+      "storyId": "components-sprintzeile--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Sprintzeilen-Modusmatrix (sechs States x beide Modi), Light-Zelle"
+    },
+    {
+      "id": "sprintzeile-matrix-dark",
+      "storyId": "components-sprintzeile--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "beschreibung": "Sprintzeilen-Modusmatrix, Dark-Zelle"
+    },
+    {
+      "id": "kontext-states-light",
+      "storyId": "kontext-states--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Kontext-States (Loading/Empty/Error/Summary), Light-Zelle; Empty und Fehlerhülle sind dokumentierte Übergangsrenderer"
+    },
+    {
+      "id": "kontext-states-dark",
+      "storyId": "kontext-states--light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "beschreibung": "Kontext-States, Dark-Zelle"
+    },
+    {
+      "id": "takeover-create-light",
+      "storyId": "kontext-takeover--create-light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Takeover Create Initialstate (produktiver Leerstart), Light-Zelle"
+    },
+    {
+      "id": "takeover-create-dark",
+      "storyId": "kontext-takeover--create-light-dark",
+      "args": {},
+      "theme": "dark",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
+      "beschreibung": "Takeover Create Initialstate, Dark-Zelle"
+    }
+  ]
+}

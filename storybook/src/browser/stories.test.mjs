@@ -15,7 +15,11 @@ const staticDir = new URL("../../storybook-static/", import.meta.url).pathname;
 const axeQuelle = readFileSync(new URL("../../node_modules/axe-core/axe.min.js", import.meta.url), "utf8");
 const index = JSON.parse(readFileSync(new URL("../../storybook-static/index.json", import.meta.url), "utf8"));
 
-// Geänderte und neue Stories dieses Branch.
+// Geänderte und neue Stories dieses Branch. Die Titelauswahl wird gegen eine
+// feste Liste der aktuell 44 Story-IDs gegengerechnet (Story-Gate): Neue oder
+// entfernte Stories unter diesen Titeln lassen den Test fehlschlagen, statt
+// still mitgezählt zu werden; die dokumentierten 88 Checks (44 × Desktop/
+// Mobil) werden ebenfalls erzwungen.
 const titles = [
   "Mobil / Kopf",
   "Mobil / Navigation",
@@ -25,6 +29,52 @@ const titles = [
   "Kontext / States",
   "Kontext / Prototypen",
   "Components / Sprintzeile",
+];
+const erwarteteStoryIds = [
+  "components-sprintzeile--bereit",
+  "components-sprintzeile--fertig",
+  "components-sprintzeile--laeuft",
+  "components-sprintzeile--light-dark",
+  "components-sprintzeile--modus-matrix",
+  "components-sprintzeile--playground",
+  "components-sprintzeile--wartet",
+  "components-sprintzeile--wartet-auf-mensch",
+  "components-sprintzeile--zurueckgestellt-lauf",
+  "components-sprintzeile--zurueckgestellt-planung",
+  "kontext-kb--already-in-context",
+  "kontext-kb--interaktion-create",
+  "kontext-kb--light-dark",
+  "kontext-kb--selected-beispiel",
+  "kontext-kb--vorschlag-initial",
+  "kontext-message--light-dark",
+  "kontext-message--mobile-kompakt",
+  "kontext-message--mobile-varianten",
+  "kontext-message--rolle-auftrag",
+  "kontext-message--system-stable",
+  "kontext-message--user-fluechtig",
+  "kontext-prototypen--desktop",
+  "kontext-prototypen--desktop-light",
+  "kontext-prototypen--mobile",
+  "kontext-prototypen--mobile-light",
+  "kontext-states--empty",
+  "kontext-states--error",
+  "kontext-states--light-dark",
+  "kontext-states--loading",
+  "kontext-states--summary",
+  "kontext-states--summary-mobile",
+  "kontext-takeover--append-beispiel",
+  "kontext-takeover--append-initial",
+  "kontext-takeover--append-light-dark",
+  "kontext-takeover--create-beispiel",
+  "kontext-takeover--create-initial",
+  "kontext-takeover--create-light-dark",
+  "kontext-takeover--takeover-mode-matrix",
+  "mobil-kopf--light-dark",
+  "mobil-kopf--mobile-kopf-board",
+  "mobil-kopf--mobile-kopf-kontext",
+  "mobil-navigation--navigation-aufgaben-aktiv-kontext",
+  "mobil-navigation--navigation-board-aktiv",
+  "mobil-navigation--navigation-sprint-aktiv",
 ];
 const stories = Object.values(index.entries)
   .filter(entry => entry.type === "story" && titles.includes(entry.title))
@@ -77,7 +127,11 @@ const checkScript = `
 `;
 
 test("Browser: geänderte Stories in Desktop und Mobil (Overflow, IDs, Konsole, axe)", async t => {
-  assert.ok(stories.length >= 30, `erwartet mindestens 30 geänderte Stories, gefunden: ${stories.length}`);
+  assert.deepEqual(
+    stories.map(story => story.id).sort(),
+    erwarteteStoryIds,
+    "Story-Gate: Die Menge der geprüften Stories weicht von der festen Liste ab (bewusst pflegen)",
+  );
   const { server, port } = await startStaticServer();
   const { proc, base } = await startChromedriver(9516);
   const session = await newSession(base);
@@ -131,11 +185,13 @@ test("Browser: geänderte Stories in Desktop und Mobil (Overflow, IDs, Konsole, 
     }
   }
 
+  assert.equal(befunde.length, 88, `erwartet 88 Checks (44 Stories × Desktop/Mobil), gefunden: ${befunde.length}`);
   const probleme = befunde.filter(b =>
     b.overflowX || b.dupes.length > 0 || b.axe.length > 0 || b.konsole.length > 0);
   for (const b of befunde) {
     const markierung = probleme.includes(b) ? "BEfund" : "ok";
-    console.log(`${markierung} ${b.story} [${b.label}] overflow=${b.overflowX} (${b.scrollWidth}/${b.clientWidth}) dupes=${JSON.stringify(b.dupes)} axe=${JSON.stringify(b.axe.map(v => ({ id: v.id, nodes: v.nodes.map(n => `${n.ziel} [theme=${n.theme}]`) })))} konsole=${b.konsole.length}`);
+    console.log(`${markierung} ${b.story} [${b.label}] overflow=${b.overflowX} (${b.scrollWidth}/${b.clientWidth}) dupes=${JSON.stringify(b.dupes)} axe=${JSON.stringify(b.axe.map(v => ({ id: v.id, nodes: v.nodes.map(n => `${n.ziel} [theme=${n.theme}]`) })))} konsole=${JSON.stringify(b.konsole)}`);
   }
-  assert.deepEqual(probleme.map(b => `${b.story} [${b.label}]`), [], "Befunde siehe Ausgabe oben");
+  const details = probleme.map(b => `${b.story} [${b.label}] overflow=${b.overflowX} dupes=${JSON.stringify(b.dupes)} axe=${JSON.stringify(b.axe)} konsole=${JSON.stringify(b.konsole)}`);
+  assert.deepEqual(probleme.map(b => `${b.story} [${b.label}]`), [], `Befunde:\n${details.join("\n")}`);
 });
