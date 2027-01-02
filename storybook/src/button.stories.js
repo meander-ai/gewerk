@@ -40,7 +40,7 @@ export const SecondaryDefault = {
 
 export const DangerDefault = {
   args: { fixture: "button-danger" },
-  parameters: { docs: { description: { story: "Coverage #6. Die semantische Danger-Fläche ist als produktive CSS-Klasse und als Fixture vorhanden; ihre fachlichen Einsatzorte werden weiterhin in der Matrix geführt." } } },
+  parameters: { docs: { description: { story: "Coverage #6. Designreserve seit 2027-01-02: Die CSS-Klasse `.button.danger` ist vorhanden, aber es gibt keinen produktiven `.button.danger` in den top-level UI-Templates. Das Fixture-Label „Sprint schließen“ ist ein Katalogbeispiel, kein belegter Produktivfall — produktive Close-Aktionen nutzen `.running-close` oder `.button.secondary`. Keine Paritätsbehauptung." } } },
 };
 
 export const Focus = {
@@ -58,7 +58,7 @@ export const Disabled = {
 
 export const Loading = {
   args: { fixture: "button-primary-loading" },
-  parameters: { docs: { description: { story: "Coverage #4. `aria-busy` kennzeichnet den ladenden Zustand im Partial. Es gibt noch keine produktive Aktion, die diesen State verwendet; die Story ist daher keine Paritätsbehauptung." } } },
+  parameters: { docs: { description: { story: "Coverage #4. Designreserve seit 2027-01-02: `aria-busy` kennzeichnet den ladenden Zustand im Partial, aber kein produktiver Button verwendet ihn — produktiv existiert der separate Seitenindikator `data-ctx-loading`. Die Story ist keine Paritätsbehauptung." } } },
 };
 
 export const LightDark = {

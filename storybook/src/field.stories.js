@@ -43,12 +43,12 @@ export const Focus = {
 
 export const Error = {
   args: { fixture: "field-error" },
-  parameters: { docs: { description: { story: "Coverage #9. `aria-invalid` und `aria-describedby` verbinden Input und Fehlerhilfe im Partial. Weiter design-first: ein produktiver Error-Anwendungsfall fehlt noch." } } },
+  parameters: { docs: { description: { story: "Coverage #9. Designreserve seit 2027-01-02: `aria-invalid` und `aria-describedby` verbinden Input und Fehlerhilfe im Partial; ein produktiver Error-Anwendungsfall existiert nicht (kein `.field.error`/`aria-invalid` außerhalb components.html/Fixtures). Keine Paritätsbehauptung." } } },
 };
 
 export const Disabled = {
   args: { fixture: "field-disabled" },
-  parameters: { docs: { description: { story: "Coverage #10. Das Fixture nutzt das native `disabled`-Attribut aus dem Partial; produktiv ist bisher nur der Readonly-Anwendungsfall umgesetzt." } } },
+  parameters: { docs: { description: { story: "Coverage #10. Designreserve seit 2027-01-02: Das Fixture nutzt das native `disabled`-Attribut aus dem Partial; ein produktiv disabled Textfeld existiert nicht. Der Readonly-Anwendungsfall ist dagegen real und byte-paritätstestet." } } },
 };
 
 export const Readonly = {
