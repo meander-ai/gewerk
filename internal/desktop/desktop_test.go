@@ -16,7 +16,7 @@ import (
 // umgebung isoliert die zentrale Ablage und die globalen Overrides je Test.
 // Ohne das würde die Hülle in die echte Ablage schreiben oder ein geerbtes
 // GEWERK_ROOT die Projektwahl korrumpieren — genau die Fälle, die
-// neutralisiereUmgebung zur Laufzeit abfängt.
+// NeutralisiereUmgebung zur Laufzeit abfängt.
 func umgebung(t *testing.T) *App {
 	t.Helper()
 	home := t.TempDir()
@@ -161,7 +161,7 @@ func TestDelegationTrenntDieProjekte(t *testing.T) {
 func TestNeutralisiereUmgebungRaemtGlobaleOverridesAb(t *testing.T) {
 	t.Setenv(brand.EnvRoot, "/irgend/ein/repo")
 	t.Setenv("GEWERK_WORKSPACE", "/irgend/ein/code")
-	neutralisiereUmgebung()
+	NeutralisiereUmgebung()
 	if got := os.Getenv(brand.EnvRoot); got != "" {
 		t.Errorf("GEWERK_ROOT = %q", got)
 	}
