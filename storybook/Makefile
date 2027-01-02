@@ -1,7 +1,7 @@
 PODMAN ?= podman
 PODMAN_FLAGS ?=
 IMAGE ?= gewerk-storybook:dev
-BASE_IMAGE ?= docker.io/library/node:22-bookworm-slim
+BASE_IMAGE ?= docker.io/library/node:22.24.0-bookworm-slim
 CONTAINER ?= gewerk-storybook
 ROOT := $(abspath $(CURDIR)/..)
 WORKDIR := /workspace/storybook

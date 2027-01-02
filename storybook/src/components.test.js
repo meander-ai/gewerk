@@ -9,11 +9,26 @@ const mobile = read("../../internal/ui/static/mobile.css");
 const generated = JSON.parse(read("./generated/fixtures.json"));
 const fixtures = generated.fixtures;
 
-function declaration(css, selector, property) {
+function regelKoerper(css, selector) {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const rule = css.match(new RegExp(`^[ \\t]*${escaped}\\s*(?:,[\\s\\S]*?)?\\{([^}]*)\\}`, "m"));
-  assert.ok(rule, `CSS-Regel fehlt: ${selector}`);
-  const entry = rule[1].split(";").map(part => part.trim())
+  return rule ? rule[1] : null;
+}
+
+// optionale Deklarationsabfrage für Negativproben: null, wenn die Regel
+// oder die Property fehlt (beides bedeutet "keine Deklaration").
+function optionalDeclaration(css, selector, property) {
+  const koerper = regelKoerper(css, selector);
+  if (koerper === null) return null;
+  const entry = koerper.split(";").map(part => part.trim())
+    .find(part => part.startsWith(`${property}:`));
+  return entry ? entry.slice(property.length + 1).trim() : null;
+}
+
+function declaration(css, selector, property) {
+  const koerper = regelKoerper(css, selector);
+  assert.ok(koerper !== null, `CSS-Regel fehlt: ${selector}`);
+  const entry = koerper.split(";").map(part => part.trim())
     .find(part => part.startsWith(`${property}:`));
   assert.ok(entry, `${property} fehlt in ${selector}`);
   return entry.slice(property.length + 1).trim();
@@ -69,15 +84,28 @@ test("Running-Status trennt kontraststarken Text vom semantischen Punkt", () => 
   };
   for (const [tone, dotColor] of Object.entries(tones)) {
     assert.equal(declaration(app, `body.pilot .running-status.${tone} .status-dot`, "color"), dotColor);
+    // Negativprobe: Die alte Elternregel `body.pilot .running-status.${tone}
+    // { color: ... }` darf nicht wieder auftauchen — die semantische Farbe
+    // trägt ausschließlich der Punkt, der Text bleibt kontraststark.
+    assert.equal(
+      optionalDeclaration(app, `body.pilot .running-status.${tone}`, "color"),
+      null,
+      `${tone}: Elternselektor trägt noch ein color (alte Regel wieder eingeführt?)`,
+    );
   }
   assert.equal(declaration(app, "body.pilot .running-status", "color"), "var(--color-text-default)");
 });
 
-test("Summary-Cache-Präfix erbt die kontraststarke Kontext-Textfarbe", () => {
-  assert.equal(declaration(app, "body.pilot .ctx-success", "--ctx-text"), "var(--color-text-default)");
+test("Summary-Metrikwerte nutzen die generische kontraststarke Textfarbe", () => {
+  assert.equal(declaration(app, "body.pilot .ctx-metric dd", "color"), "var(--color-text-default)");
+  // Negativprobe: Am Success-Spezialselektor steht kein color mehr; die
+  // entfernte Spezialregel (deklarativ redundant zur generischen dd-Regel)
+  // darf nicht wieder auftauchen. Der Browser-Axe-Lauf (npm run test:browser)
+  // bleibt der Verhaltensnachweis.
   assert.equal(
-    declaration(app, "body.pilot .ctx-metric.ctx-success dd", "color"),
-    "var(--ctx-text, var(--color-text-default))",
+    optionalDeclaration(app, "body.pilot .ctx-metric.ctx-success dd", "color"),
+    null,
+    "Success-Spezialselektor trägt wieder ein color",
   );
 });
 

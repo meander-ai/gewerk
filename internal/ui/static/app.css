@@ -1238,9 +1238,6 @@ body.pilot .ctx-metrics { display: grid; grid-template-columns: repeat(3, minmax
 body.pilot .ctx-metric { display: flex; min-width: 0; flex-direction: column-reverse; }
 body.pilot .ctx-metric dd { margin: 0; color: var(--color-text-default); font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); line-height: 30px; }
 body.pilot .ctx-metric dt { color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 20px; }
-/* Der Cache-Präfix bleibt als Text kontraststark; die semantische Klasse
-   steuert über --ctx-text weiterhin die gemeinsame Kontext-Farblogik. */
-body.pilot .ctx-metric.ctx-success dd { color: var(--ctx-text, var(--color-text-default)); }
 body.pilot .ctx-summary-footer { margin-top: 8px; color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
 
 body.pilot .ctx-takeover {

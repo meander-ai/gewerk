@@ -5,3 +5,4 @@
 .superpowers/
 /storybook/node_modules/
 /storybook/storybook-static/
+/storybook/.visual-output/

@@ -2,7 +2,7 @@
 
 - Stand: 2027-01-02
 - Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 307
-- Codequelle: Stacked Branch `vibe/design-system-a11y` auf PR #17 (`415b33a`) plus aktuelle Arbeitsänderung
+- Codequelle: Stacked Branch `vibe/visual-regression-setup` auf `vibe/design-system-a11y` (PR #18, Basis `213ba56`); Review-Nachzug und visuelle Regression in Commit `a5bda05cb660553bcac173fe7ef01003e448a7e5`, dieser Eintrag im folgenden Doku-Commit
 - Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
@@ -257,7 +257,7 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
 - Fehlt ein produktiver State, wird er in Storybook als **offen** markiert und
   nicht durch eine erfundene zweite Designwahrheit versteckt.
 
-### Erster Penpot-Sync verifiziert am 2027-01-02
+### Erster Penpot-Sync verifiziert am 2027-01-02 (historisch)
 
 - Fresh Read nach den Änderungen: Revision 301, 18 Library-Einträge davon
   9 Variant-Gruppen; alle sechs Status-Tokentripel exakt wie oben.
@@ -266,7 +266,7 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
 - Theme-Umschaltung mit Messwerten: Light Fertig `#ecfdf3` / Text `#262626`;
   Dark Fertig `#143024` / Text `#f3f4f6`; abschließend erneut Light aktiv.
 
-### A11y-Sync verifiziert am 2027-01-02
+### A11y-Sync verifiziert am 2027-01-02 (historisch)
 
 - Fresh Read auf Revision **307**: Alle fünf Sprintzeilen besitzen exakt das
   erwartete Punkt-/Text-Tokenpaar; `Summary Stable` ist ebenfalls auf
@@ -278,7 +278,11 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
 - Prototype-Erhalt erneut bestätigt: **7 Flows, 37 Interaktionen, 37
   `navigate-to`-Aktionen und 0 fehlende Ziele**.
 
-## Verifikation am 2027-01-02
+## Verifikation am 2027-01-02 (historische Einzelstände)
+
+Die folgenden Abschnitte sind datierte historische Einzelstände. Verbindlich
+für den aktuellen Stand ist der Abschnitt „Visuelle Regression und
+Review-Nachzug“ weiter unten.
 
 - `npm test`: 44 Tests bestanden; `npm run build`: erfolgreich.
 - `go test ./...`: vollständig bestanden, einschließlich der neuen
@@ -292,7 +296,7 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
   erfolgreich. Der separate Image-Bau ist am Buildah-Overlay des Hosts
   gescheitert und wird nicht als verifiziert ausgegeben.
 
-### Fixture-Generator (nachgereicht am 2027-01-02)
+### Fixture-Generator (nachgereicht am 2027-01-02, historisch)
 
 - `go test ./...`: vollständig bestanden (28 Pakete), einschließlich
   `TestGenerierteFixturesSindAktuell` (Veraltet-Erkennung auch negativ
@@ -313,7 +317,7 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
   drei nur in Whitespace verschieden (Feld-Block-Einrückung, eine führende
   Leerzeile aus `components.html`); kompaktiert alle identisch.
 
-### Kontext-/Mobile-Drift-Korrekturen (2027-01-02)
+### Kontext-/Mobile-Drift-Korrekturen (2027-01-02, historisch)
 
 - `go test ./...`: vollständig bestanden, einschließlich der neuen Tests
   `TestMobileNavigationGenauEinAktiverLink` (genau ein aktiver mobiler Link
@@ -405,12 +409,16 @@ Kontrastbefunde behoben und die Allowlist entfernt hat.
   hostseitig am Buildah-Overlay blockiert und wird nicht als erfolgreich
   ausgegeben.
 
-### A11y-Nachzug und Dependency-Audit (aktueller Stand)
+### A11y-Nachzug und Dependency-Audit (historischer Stand PR #18)
 
 - `internal/ui/static/app.css`: `running-status` verwendet jetzt
   `color-text-default` für den Text und semantische Tokens nur am Punkt;
-  die Cache-Präfix-Metrik erbt `var(--ctx-text, var(--color-text-default))`.
-  Zwei strukturelle Regressionstests sichern beide Regeln.
+  die Cache-Präfix-Metrik erbte damals `var(--ctx-text, var(--color-text-default))`
+  über eine Spezialregel. **Nachzug:** Diese Spezialregel
+  (`.ctx-metric.ctx-success dd`) wurde im folgenden Review-Nachzug als
+  deklarativ redundant zur generischen `.ctx-metric dd`-Regel entfernt
+  (visuell neutral, per `npm run test:visual` bewiesen); siehe nächster
+  Abschnitt. Zwei strukturelle Regressionstests sicherten beide Regeln.
 - `storybook/src/browser/stories.test.mjs` enthält **keine Axe-Allowlist
   mehr**. Nach `npm ci` und dem Update auf exakt `jsdom@31.3.0` wurden
   `npm test` (**71/71**), `npm run build` und `npm run test:browser`
@@ -428,6 +436,69 @@ Kontrastbefunde behoben und die Allowlist entfernt hat.
 - Penpot Revision **307** und Token-JSON sind synchronisiert; die 49 Tokenwerte
   je Set blieben unverändert. Dark/Light sowie 7 Flows mit 37 Navigationen
   wurden nach dem Abgleich erneut gemessen.
+
+### Visuelle Regression und Review-Nachzug (aktueller Stand)
+
+- **Visuelle Regression:** `storybook/visual/cases.json` definiert eine
+  manuell reviewte Allowlist von **22 Cases** (Foundations Farben Light/Dark;
+  Button-Matrix Light/Dark auf Desktop und Mobil; Button-/Feld-Focus und
+  Feld-Readonly Light/Dark; Feld-/Status-/Sprintzeilen-Matrix Light/Dark;
+  Kontext-States und Takeover-Create Light/Dark). Feste Bedingungen:
+  1440×1000 und 390×844, DPR 1, explizite Themes; keine Playgrounds, kein
+  Docs-/Manager-Chrome, keine animierten Zustände als Baseline.
+- **Technik:** `npm run test:visual` gegen den statischen Build über die
+  vorhandene WebDriver-Strecke (`src/browser/webdriver.mjs`, Chromium +
+  chromedriver, kein Selenium/Playwright); PNG-Vergleich mit exakt gepinntem
+  `pngjs@8.0.0`/`pixelmatch@8.0.0`; `axe-core@4.14.1` ist jetzt direkte
+  Dev-Dependency (der Browser-Test importiert es bereits). Aufnahme wartet
+  auf Render, Fonts und zwei Frames, deaktiviert Animationen/Transitions.
+  Baselines unter `storybook/visual/baselines/` mit `manifest.json`
+  (Case-ID, Story-ID, Args/Theme, Viewport, Selektor, SHA-256,
+  Chromium-/ChromeDriver-Version, OS/Referenzumgebung, DPR, Diff-Schwelle);
+  Actual/Diff/JSON-/HTML-Report unter `storybook/.visual-output/` (ignored).
+  Updates nur über ausdrückliches `npm run update:visual` — niemals implizit.
+- **Referenzumgebung** (im Manifest vollständig benannt): Manjaro Linux
+  x86_64, Chromium 159.0.8154.112, ChromeDriver 159.0.8154.112, DPR 1. Nur
+  auf dieser Umgebung ist ein Pixel-Diff ein Gate; abweichende Hosts erzeugen
+  nur Diagnose-Reports, Baseline-Updates sind der Referenzumgebung
+  vorbehalten (`--allow-env-change` für einen bewussten Wechsel). Bewusst
+  **kein CI-Pixel-Gate**.
+- **Nachweise:** `npm run test:visual` **22/22** ohne Pixel-Diff; zwei
+  unabhängige Baseline-Erzeugungen mit **22/22 identischen SHA-256**
+  (deterministische Aufnahme); Negativprobe end-to-end ausgeführt
+  (manipulierte Baseline mit angepasstem Manifest-Hash → Exit 1, 1495
+  Diff-Pixel = 0,58 % über der 0,1-%-Schwelle, Diff-PNG und Report
+  geschrieben, committete Baselines unverändert); browserfreie Unit-Tests
+  inkl. Negativproben in `src/visual.test.js` (Teil von `npm test`).
+- **Review-Nachzug zu PR #18:** (a) Story-Gate: `stories.test.mjs` erzwingt
+  per `assert.deepEqual` die feste Liste der **44 Story-IDs** und
+  `befunde.length === 88`. (b) Running-Status: optionale Deklarationsabfrage
+  plus Negativprobe je Ton, dass am Elternselektor kein `color` mehr steht.
+  (c) Node-Engine: `package.json#engines` auf `^22.22.2 || ^24.15.0 || >=26.0.0`
+  (jsdom 31.3.0); `Makefile`/`Dockerfile` auf `node:22.24.0-bookworm-slim`
+  gepinnt. (d) Summary-Redundanz: Spezialregel `.ctx-metric.ctx-success dd`
+  entfernt (deklarativ redundant), Test durch Generisch-Regel-Prüfung plus
+  Negativprobe ersetzt; `npm run test:visual` danach weiter 22/22 grün
+  (visuell neutral bewiesen). (e) Konsolendiagnose: schwere Meldungen werden
+  vollständig geloggt und in die Assertion-Meldung aufgenommen. (f)
+  Katalog/Doku: Story-Zahlen auf **75** (30 Foundations/Button/Feld/Status,
+  34 Kontext/Mobil, 10 Sprintzeilen, 1 Workflow) korrigiert und historische
+  Stände eindeutig getrennt.
+- **Mutationsproben:** Beide neuen Negativproben (Running-Status-Elternregel,
+  Summary-Spezialselektor) schlagen fehl, wenn die alten Regeln lokal wieder
+  eingefügt werden; die Probe wurde zurückgenommen.
+- **Verifikation dieses Standes:** `env -u LD_LIBRARY_PATH /usr/bin/go test
+  ./...` bestanden; `npm test` **81/81**, `npm run build`,
+  `npm run test:browser` **2/2** (44 IDs/88 Checks erzwungen),
+  `npm run test:visual` **22/22**; `npm audit --audit-level=high`
+  **0 Vulnerabilities**; frischer Node-22-Container ohne Go (gepinntes
+  `node:22.24.0-bookworm-slim`) über den `run-dev`-vfs-Fallback: `npm ci`,
+  **81/81 Tests** und `npm run build` erfolgreich, danach gestoppt. Der
+  separate Image-Bau bleibt hostseitig blockiert und wird nicht als
+  erfolgreich ausgegeben.
+- **Grenze:** Grün bei der visuellen Regression beweist nur die
+  Übereinstimmung mit der Storybook-Baseline, nicht Penpot- oder Go-Parität.
+  Penpot Revision **307** und die bisherigen Nachweise bleiben unverändert.
 
 ## Nächste Iteration
 
