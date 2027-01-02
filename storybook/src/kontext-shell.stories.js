@@ -12,7 +12,11 @@ import { scope, themeMatrix } from "./context.js";
 // Aufgabe 104 „OAuth Refresh“, Rolle dev, Spalte backlog); die URLs entstehen
 // über denselben Helfer wie in der Produktion (kontextURL). Der Wrapper
 // div.ctx-desktop ist nur die Scope-Hülle wie in der Produktion, kein
-// Komponentenmarkup.
+// Komponentenmarkup. Die Hüllen tragen produktive IDs (ctx-role/ctx-format/
+// ctx-explain im Header mit Roles und in allen Controls-Varianten); wie beim
+// Sprint-Detail-Slice und beim Mobil Board gibt es deshalb bewusst keine
+// kombinierende Matrix- oder LightDark-Story über den ID-tragenden Hüllen —
+// doppelt vergebene IDs wären ein Befund, kein Katalogfeature.
 const shellScope = (html, theme) => scope(`<div class="ctx-desktop">${html}</div>`, { theme });
 
 export default {
@@ -65,15 +69,29 @@ export const TabsKontextAktiv = {
   parameters: { docs: { description: { story: "Tabs-Navigation „Aufgabenbereiche“ mit Verlauf, Beschreibung und dem aktiven Kontext-Link (class ‚on‘, aria-current=\"page\"); die Kontext-URL erhält den View-State über kontextURL." } } },
 };
 
-const matrixHtml = () => fixtureNames("kontext-shell").map(name =>
+// ID-tragende Fixtures bleiben bewusst aus den Matrizen draußen: Header mit
+// Roles und die drei Controls-Varianten tragen ctx-role/ctx-format/ctx-explain,
+// die in einer kombinierenden Matrix oder LightDark-Zelle doppelt vergeben
+// wären. Sie haben eigene Stories (ShellHeader, ControlsPrompt,
+// ControlsExplain, ControlsDesktop); Matrix und LightDark zeigen die
+// ID-freien Zustände (Header ohne Rollen, Tabs).
+const idTragend = new Set([
+  "kontext-shell-header",
+  "kontext-shell-controls",
+  "kontext-shell-controls-explain",
+  "kontext-shell-controls-desktop",
+]);
+const matrixNamen = () => fixtureNames("kontext-shell").filter(name => !idTragend.has(name));
+
+const matrixHtml = () => matrixNamen().map(name =>
   `<section class="ds-catalog-state"><h3>${name}</h3>${fixtureHtml(name)}</section>`).join("");
 
 export const AlleZustaende = {
   render: () => shellScope(matrixHtml(), "dark"),
-  parameters: { docs: { description: { story: "Alle sechs Shell-Fixtures in einer Matrix statt Story-Vervielfachung." } } },
+  parameters: { docs: { description: { story: "Alle ID-freien Shell-Zustände (Header ohne Rollen, Tabs) in einer Matrix statt Story-Vervielfachung; die ID-tragenden Hüllen (Header mit Roles, Controls-Varianten) haben eigene Stories." } } },
 };
 
 export const LightDark = {
   render: () => themeMatrix(() => `<div class="ctx-desktop">${matrixHtml()}</div>`),
-  parameters: { docs: { description: { story: "Dieselbe Shell-Matrix in beiden produktiven Themes." } } },
+  parameters: { docs: { description: { story: "Dieselbe ID-freie Shell-Matrix in beiden produktiven Themes; bewusst keine Matrix über den ID-tragenden Hüllen (doppelte IDs ctx-role/ctx-format/ctx-explain)." } } },
 };

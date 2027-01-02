@@ -526,7 +526,145 @@
         "chromedriver": "159.0.8154.112",
         "dpr": 1
       }
+    },
+    "sprint-liste-light": {
+      "storyId": "components-sprint-liste--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "sprint-liste-light.png",
+      "sha256": "5856af0b862d92e627338f8f9de07a5fa1f6d12c5f62a8469430b3d9c3841ed6",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "sprint-liste-mobil-light": {
+      "storyId": "components-sprint-liste--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "mobil",
+        "width": 390,
+        "height": 844
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "sprint-liste-mobil-light.png",
+      "sha256": "326df222bd42a10e496e0706a73fab2498a0060637eeee72ba0da318c33ec523",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "board-light": {
+      "storyId": "components-board--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "board-light.png",
+      "sha256": "583bcb2b05559fbd8bf9495a556fb0430c5c3a976ad2d9c72b0a31e04cd8155a",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "mobil-board-mobil-light": {
+      "storyId": "components-mobil-board--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "mobil",
+        "width": 390,
+        "height": 844
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "mobil-board-mobil-light.png",
+      "sha256": "b77a46e7afae2bbfcd3d970f29a9588293c67098a869a6d2da717227ebd77a24",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "sprint-detail-metriken-light": {
+      "storyId": "components-sprint-detail--metriken-light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "sprint-detail-metriken-light.png",
+      "sha256": "bc5c4276108203373186b5fcdcb3db51a3cf88e9af2bbd5563f033292cca41f2",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
+    },
+    "kontext-shell-light": {
+      "storyId": "kontext-shell--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": {
+        "name": "desktop",
+        "width": 1440,
+        "height": 1000
+      },
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "datei": "kontext-shell-light.png",
+      "sha256": "a963212c2d2908522d01bc7e377ba9dacf14e2e02b8cbd044d8ee007ff35682c",
+      "dpr": 1,
+      "diffSchwelle": 0.001,
+      "pixelmatchSchwelle": 0.1,
+      "umgebung": {
+        "os": "Manjaro Linux",
+        "arch": "x86_64",
+        "chromium": "159.0.8154.112",
+        "chromedriver": "159.0.8154.112",
+        "dpr": 1
+      }
     }
   },
-  "erzeugt": "2027-01-02T10:45:32.074Z"
+  "erzeugt": "2027-01-02T16:41:04.341Z"
 }

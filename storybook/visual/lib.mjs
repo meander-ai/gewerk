@@ -15,8 +15,11 @@ export const outputVerzeichnis = new URL("../.visual-output/", import.meta.url).
 export const storybookIndex = new URL("../storybook-static/index.json", import.meta.url).pathname;
 
 // Rahmen der Allowlist (dokumentiert in README/coverage): bewusst klein.
+// 2027-01-02 von 22 auf 28 erhöht: sechs Cases für die migrierten Seiten
+// (Sprint-Liste Desktop/Mobil, Board, Mobil Board, Sprint-Metriken,
+// Kontext-Shell) nach der Seiten-Migration.
 export const minCases = 12;
-export const maxCases = 22;
+export const maxCases = 28;
 
 export function loadCases() {
   return JSON.parse(readFileSync(casesDatei, "utf8"));

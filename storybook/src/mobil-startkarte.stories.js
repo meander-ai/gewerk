@@ -4,7 +4,11 @@ import { scope, themeMatrix } from "./context.js";
 // Die mobilen Startkarten rendern im Scope data-mobile="start" (Penpot
 // „02 Prototype“ → „07 · Mobil Startseite“); scope() setzt genau diesen
 // Scope, die produktiven mobile.css-Regeln greifen über die Storybook-
-// Scope-Transformation (storybook/.storybook/main.js).
+// Scope-Transformation (storybook/.storybook/main.js). Die Add-Karte trägt
+// die produktive Checkbox-ID mobile-hinzu-*; wie beim Sprint-Detail-Slice
+// und beim Mobil Board gibt es deshalb bewusst keine kombinierende Matrix-
+// oder LightDark-Story über ihr — doppelt vergebene IDs wären ein Befund,
+// kein Katalogfeature.
 const mobilScope = (html, theme) => scope(`<div class="mobile-start">${html}</div>`, { theme, mobile: "start" });
 
 export default {
@@ -47,15 +51,20 @@ export const ProblemeLink = {
   parameters: { docs: { description: { story: "Probleme-Zusammenfassung als Link nach /probleme mit Zähler (2 Probleme) und Pfeil; ohne bekannte Zahl zeigt sie nur „Probleme“." } } },
 };
 
-const matrixHtml = () => fixtureNames("mobile-start").map(name =>
+// Die ID-tragende Add-Karte (mobile-hinzu-*) bleibt bewusst aus den Matrizen
+// draußen; sie hat eine eigene Story (AufgabenHinzufuegen). Matrix und
+// LightDark zeigen die ID-freien Karten.
+const matrixNamen = () => fixtureNames("mobile-start").filter(name => name !== "mobile-add-card");
+
+const matrixHtml = () => matrixNamen().map(name =>
   `<section class="ds-catalog-state"><h3>${name}</h3>${fixtureHtml(name)}</section>`).join("");
 
 export const AlleKarten = {
   render: () => mobilScope(matrixHtml(), "dark"),
-  parameters: { docs: { description: { story: "Alle vier Karten des mobilen Starts in einer Matrix statt Story-Vervielfachung." } } },
+  parameters: { docs: { description: { story: "Alle ID-freien Karten des mobilen Starts in einer Matrix statt Story-Vervielfachung; die ID-tragende Add-Karte hat eine eigene Story." } } },
 };
 
 export const LightDark = {
   render: () => themeMatrix(theme => matrixHtml(), { mobile: "start" }),
-  parameters: { docs: { description: { story: "Dieselbe Kartenmatrix in beiden produktiven Themes im mobilen Scope." } } },
+  parameters: { docs: { description: { story: "Dieselbe ID-freie Kartenmatrix in beiden produktiven Themes im mobilen Scope; bewusst keine Matrix über der ID-tragenden Add-Karte (doppelte IDs mobile-hinzu-*)." } } },
 };

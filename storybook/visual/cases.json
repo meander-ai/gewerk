@@ -210,6 +210,60 @@
       "viewport": "desktop",
       "selector": ".story-matrix > .story-matrix-cell:nth-child(2)",
       "beschreibung": "Takeover Create Initialstate, Dark-Zelle"
+    },
+    {
+      "id": "sprint-liste-light",
+      "storyId": "components-sprint-liste--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Sprint-Liste mit Tabellen-Karte und Anlegeformular (Seiten-Migration), Light-Zelle"
+    },
+    {
+      "id": "sprint-liste-mobil-light",
+      "storyId": "components-sprint-liste--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "mobil",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Sprint-Liste auf 390px mit gestapelter Tabelle (data-label), Light-Zelle"
+    },
+    {
+      "id": "board-light",
+      "storyId": "components-board--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Board-Aufgabenkarten in den Zuständen backlog/end/fanout, Light-Zelle"
+    },
+    {
+      "id": "mobil-board-mobil-light",
+      "storyId": "components-mobil-board--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "mobil",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Mobiles Board auf 390px (Spalten mit Karten, ID-freie Matrix), Light-Zelle"
+    },
+    {
+      "id": "sprint-detail-metriken-light",
+      "storyId": "components-sprint-detail--metriken-light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Sprint-Metriken Kosten bekannt/unbekannt (Sprint-Detail-Hüllen), Light-Zelle"
+    },
+    {
+      "id": "kontext-shell-light",
+      "storyId": "kontext-shell--light-dark",
+      "args": {},
+      "theme": "light",
+      "viewport": "desktop",
+      "selector": ".story-matrix > .story-matrix-cell:nth-child(1)",
+      "beschreibung": "Kontext-Shell Header ohne Rollen und Tabs (ID-freie Matrix), Light-Zelle"
     }
   ]
 }

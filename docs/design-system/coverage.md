@@ -862,6 +862,148 @@ behebt die Review-Befunde an der visuellen Regression. Penpot Revision
   Image-Bau ist hostseitig blockiert und wird nicht als erfolgreich
   ausgegeben.
 
+### Story-Gate-Befunde (2027-01-02, aktueller Stand)
+
+Der erweiterte Browser-Story-Pass (`npm run test:browser`; Story-Gate in
+`storybook/src/browser/stories.test.mjs` auf 93 Story-IDs/186 Checks erweitert)
+meldete sechs Befunde in drei neuen Stories. Alle sind behoben; der Pass ist
+grün (186/186 Checks ohne Overflow, doppelte IDs, schwere Konsolenfehler oder
+axe-Verstöße).
+
+**Befunde und Ursachen:**
+
+1. `kontext-shell--alle-zustaende` und `kontext-shell--light-dark` (je
+   Desktop/Mobil): doppelte IDs `ctx-role`/`ctx-format`/`ctx-explain`.
+   Ursache: Die Zustandsmatrix renderte alle sechs Shell-Fixtures; Header mit
+   Roles und die drei Controls-Varianten tragen dieselben produktiven IDs,
+   und die LightDark-Story rendert die Matrix zusätzlich in beiden
+   Theme-Zellen.
+2. `components-mobile-startkarte--light-dark` (je Desktop/Mobil): doppelte ID
+   `mobile-hinzu-3` (die LightDark-Story rendert die Kartenmatrix in beiden
+   Theme-Zellen; die Add-Karte trägt die produktive Checkbox-ID) und ein
+   axe-`color-contrast`-Verstoß (wcag2aa) am Text-Span von
+   `.mobile-problems-link` im Light-Theme.
+
+**Fixes:**
+
+- Story-Ebene (`storybook/src/kontext-shell.stories.js`,
+  `storybook/src/mobil-startkarte.stories.js`): Die ID-tragenden Fixtures
+  sind über `matrixNamen()` aus den kombinierenden Matrizen herausgefiltert
+  (Muster wie Mobil Board und Sprint-Detail-Slice: bewusst keine Matrix- oder
+  LightDark-Story über ID-tragenden Hüllen). Sie bleiben über ihre
+  Einzelstories im Katalog (ShellHeader, ControlsPrompt/-Explain/-Desktop,
+  AufgabenHinzufuegen). Produktiv-Markup und Fixtures bleiben bytegleich,
+  keine produktiven IDs wurden „eindeutig gemacht". Es wurde keine Story
+  entfernt oder umbenannt — Gate-Liste (93 IDs) und Check-Zahl (186) blieben
+  unverändert; nur der veraltete Kommentar im Gate (88 Checks/44 Stories)
+  wurde auf 186/93 nachgezogen.
+- Produktiv-CSS (`internal/ui/static/mobile.css`): Die Regel
+  `body[data-mobile] .mobile-problems-link` setzt die Textfarbe jetzt auf
+  `var(--color-text-default)` statt `var(--color-semantic-warning)`. Vorher
+  `#d97706` auf `#fffbeb` = 3,07:1 (wcag2aa-Verstoß bei 14px-Text); nachher
+  `#262626` auf `#fffbeb` = 14,59:1 (Light) bzw. `#f3f4f6` auf `#3a2a12` =
+  12,56:1 (Dark; vorher 8,28:1, bereits konform — Dark-Theme und beide
+  Themes der Story mitgeprüft). Das folgt dem gepinnten Muster der
+  Status-Badges („Statustext ist kontraststark und der Punkt behält die
+  semantische Farbe", `components.test.js`): Text auf getönten Flächen über
+  den Default-Token, die semantische Farbe trägt Punkt/Fläche — die
+  Warn-Semantik des Links trägt weiter die warning-surface-Fläche.
+  Gepinnte CSS-Strings unangetastet (`TestMobileStylesheetWirdEingebettet`,
+  `TestPilotStylesheetWirdEingebettet` grün), kein Hex-Wert in mobile.css
+  (Hex-Scan in `context.test.js` grün), keine literalen Klammern im neuen
+  Kommentar.
+- Produktiv-CSS Nachzug (`internal/ui/static/app.css`, zweiter Pass am
+  selben Tag): Die drei im ersten Pass benannten offenen Kontrastpunkte
+  sind auf denselben Token umgestellt (`var(--color-text-default)` statt
+  der semantischen Textfarbe): `.stranded-title` (vorher 3,07:1 in Light,
+  jetzt 14,59:1; Dark 12,56:1), `.ds-table td.ok` (vorher 3,30:1, jetzt
+  14,50:1 auf der Kartenfläche; Dark 15,54:1) und `.richter` (vorher
+  3,19:1, jetzt 14,50:1; Dark 16,78:1). Die semantischen Farbtöne
+  entfallen als Textfarbe; die Bedeutung tragen weiter die Form
+  (✓ gegen ✗), Kartenfläche und Kante (gestrandet) sowie Größe und
+  Gewicht (Richter-Hinweis). Gepinnte Strings unverändert
+  (`TestLaufListeHatIhreStile` pinnt die Inline-Regeln in den Templates,
+  nicht die app.css-Overrides), keine Hex-Werte nach dem Kontext-Marker,
+  keine literalen Klammern in den neuen Kommentaren.
+
+**Verifikation (alle grün):** `go build ./...`;
+`go test -count=1 ./internal/ui/ ./internal/registry/`; in `storybook`:
+`env -u LD_LIBRARY_PATH npm test` (139/139), `npm run build`,
+`npm run test:browser` (2/2, 186 Checks, 0 Befunde), `npm run test:visual`
+(22/22, keine Baseline gekippt). Katalogstand nachgezählt und unverändert:
+**124 Stories / 113 Fixtures** (`grep -c "^export const"
+storybook/src/*.stories.js` = 124, `ls storybook/src/generated/*.html | wc -l`
+= 113); die Kopfzeile dieses Dokuments bleibt korrekt.
+
+**Offene Punkte (ehrlich benannt):**
+
+- Die ID-tragenden Hüllen (Kontext-Shell Header/Controls, mobile Add-Karte,
+  Sprint-Detail-Hüllen, mobiles Anlegeformular/Gesamtboard) haben bewusst
+  keine Light-Darstellung im Story-Gate; ihr axe-Kontrast ist damit nur im
+  Default-Theme (dark) automatisch belegt. Eine Light-Prüfung dieser Hüllen
+  (eigene Einzelstories mit `theme=light`) bleibt offen.
+- Beim Nachzug neu gefundene, noch offene Kontrastpunkte derselben Klasse
+  in `app.css` (jeweils Light-Theme; Dark ist konform, und ohne Stories
+  sieht sie das Gate nicht): `.live-status.success` (3,12:1 auf
+  Success-Surface), `.live-status.danger` und `.budget-alert` (je 4,41:1
+  auf Danger-Surface, knapp unter 4,5:1) sowie `.abschnitt.fehlt h3 .wer`
+  (3,19:1 auf Weiß bzw. 3,05:1 auf Kartenfläche). Diese Regeln wurden
+  nicht still mitgeändert — eine Korrektur (gleiche Token-Logik oder ein
+  dunklerer Semantik-Ton) bedarf eines Design-Reviews, zumal
+  `.live-status` im Pilot-Header jeder Pilot-Seite erscheint.
+
+### Visual-Gate und Shell-Leak (2027-01-02)
+
+**Befund:** Nach der Seiten-Migration schlug `npm run test:visual` mit 16/22
+fehl — alle Cases mit Selektor `.story-matrix > .story-matrix-cell` um
+exakt 5px höher, die `.story-scope`-Cases grün. Ein Worktree-Bisect bewies
+die Ursache im Migrations-Commit (d5a4939: 22/22 grün, 6952486: 16/22 rot,
+reproduzierbar, gleiche Referenzumgebung Manjaro/Chromium 159).
+
+**Ursache:** `storybook/.storybook/preview.js` importiert die produktive
+`internal/ui/static/app.css` global. Die App-Shell-Verlagerung hatte die
+Legacy-Globalregeln (body-Grid, `nav.leiste`, `h1`/`h3`, `button`,
+`input/select`, `pre`, `table`, `code` …) in diese Datei gebracht — vorher
+standen sie inline in `chrome.html` und erreichten Storybook nie. Sie
+sickerten in jede Story und verschoben die Textmetriken.
+
+**Fix:** Die verlagerte Shell-Basis ist in `app.css` mit den Markern
+`/* storybook-shell-start */` / `/* storybook-shell-ende */` umschlossen;
+`transformStorybookCss` in `storybook/.storybook/main.js` schneidet den
+markierten Block vor allen weiteren Transformationen heraus (`cutMarked`,
+bricht ohne Marker fail-closed ab wie `unwrapMedia`). Zwei neue Tests in
+`main.test.js` sichern das Verhalten (Shell-Regeln raus, body.pilot-Nachzüge
+als Story-Scopes erhalten, Marker-Pflicht). Ergebnis: `npm run test:visual`
+wieder 22/22 grün — ohne eine einzige Baseline anzufassen.
+
+**Story-Gate erweitert:** `storybook/src/browser/stories.test.mjs` prüft
+statt 44 jetzt 93 Story-IDs (186 Checks, Desktop 1440×1000 + Mobil 390×844)
+— neu die Titel Components / Board, Mobil Board, Mobile Startkarte,
+Sprint-Detail, Sprint-Liste und Kontext / Shell. Der Pass ist grün
+(186/186 ohne Overflow, doppelte IDs, schwere Konsolenfehler, axe); die
+dabei gefundenen Befunde sind im Abschnitt „Story-Gate-Befunde" dokumentiert.
+
+**Visuelle Cases für die neuen Seiten:** Sechs neue Cases in
+`storybook/visual/cases.json` (sprint-liste-light, sprint-liste-mobil-light
+mit gestapelter Tabelle auf 390px, board-light, mobil-board-mobil-light,
+sprint-detail-metriken-light, kontext-shell-light); `maxCases` in
+`visual/lib.mjs` dafür bewusst von 22 auf 28 erhöht. Aufgenommen mit
+`npm run update:visual -- --only …`: Die 22 Bestands-Baselines blieben
+bytegleich unangetastet (per git status verifiziert), das Manifest wurde um
+sechs Einträge erweitert. Alle sechs neuen PNGs sind sichtgeprüft
+(Tabellen-Karte mit Badges, gestapelte Mobil-Tabelle mit data-label,
+Board-Karten inkl. Fanout-Zeile, mobile Spalten, Metrik-Karten,
+Shell-Header/Tabs). `npm run test:visual` danach 28/28 grün.
+
+**Verifikation (alle grün):** `go build ./...`;
+`go test -count=1 ./internal/ui/ ./internal/registry/`; in `storybook`:
+`env -u LD_LIBRARY_PATH npm test` (139/139), `npm run build`,
+`npm run test:browser` (2/2, 186 Checks), `npm run test:visual` (28/28).
+Betriebsnotiz: Ein zwischenzeitlich roter Browser-Lauf war umgebungsbedingt
+(verklemmter chromedriver/chrom-Baum auf Port 9516 nach einem
+abgebrochenen Lauf); nach Prozess-Cleanup wieder 2/2 grün — Browser-Gates
+sequenziell ausführen.
+
 ## Nächste Iteration
 
 1. **Offene Designfragen klären (Penpot-Review):** Kostenformat der

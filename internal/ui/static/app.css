@@ -3,6 +3,7 @@
    Der Pilot ist bewusst auf body.pilot begrenzt; alle anderen Seiten behalten
    ihr bisheriges Erscheinungsbild. Keine externen Fonts oder CDN-Ressourcen. */
 
+/* storybook-shell-start */
 /* App-Shell-Basis, woertlich aus chrome.html verlagert (Legacy-Gestaltung).
    Sie traegt die Seiten ohne Pilot-Scope und bildet die Basis, die die
    body.pilot-Regeln weiter unten ueberschreiben; mobile.css laedt danach.
@@ -100,6 +101,7 @@
   /* Der Umschlag des Stroms trägt keine eigene Box: main und aside bleiben
      Zellen des Rasters von body. */
   #live { display: contents; }
+/* storybook-shell-ende */
 
 :root {
   color-scheme: light dark;
@@ -1777,8 +1779,10 @@ body.pilot .stranded-card {
   background: var(--color-semantic-warning-surface);
 }
 
+/* Titel wie der Fließtext kontraststark über den Default-Token; die
+   Warn-Semantik der Karte tragen Fläche und linke Kante (wcag2aa). */
 body.pilot .stranded-title {
-  color: var(--color-semantic-warning);
+  color: var(--color-text-default);
   font-size: var(--font-size-base);
 }
 
@@ -2092,13 +2096,17 @@ body.pilot .filter button {
 
 body.pilot .filter button:hover { background: var(--color-accent-hover); }
 
-body.pilot .ds-table td.ok { color: var(--color-semantic-success); }
+/* Das Status-Symbol bleibt über seine Form unterscheidbar; als Text auf
+   heller Fläche ist die Success-Farbe nicht kontraststark genug (wcag2aa). */
+body.pilot .ds-table td.ok { color: var(--color-text-default); }
 
 body.pilot .ds-table td.fail,
 body.pilot .ds-table td.fail a { color: var(--color-semantic-danger); }
 
+/* Im Light-Theme ist die Warnfarbe als Text nicht kontraststark genug
+   (wcag2aa); der Richter-Hinweis bleibt über Größe und Gewicht sichtbar. */
 body.pilot .richter {
-  color: var(--color-semantic-warning);
+  color: var(--color-text-default);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
 }

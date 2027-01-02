@@ -16,9 +16,9 @@ const axeQuelle = readFileSync(new URL("../../node_modules/axe-core/axe.min.js",
 const index = JSON.parse(readFileSync(new URL("../../storybook-static/index.json", import.meta.url), "utf8"));
 
 // Geänderte und neue Stories dieses Branch. Die Titelauswahl wird gegen eine
-// feste Liste der aktuell 44 Story-IDs gegengerechnet (Story-Gate): Neue oder
+// feste Liste der aktuell 93 Story-IDs gegengerechnet (Story-Gate): Neue oder
 // entfernte Stories unter diesen Titeln lassen den Test fehlschlagen, statt
-// still mitgezählt zu werden; die dokumentierten 88 Checks (44 × Desktop/
+// still mitgezählt zu werden; die dokumentierten 186 Checks (93 × Desktop/
 // Mobil) werden ebenfalls erzwungen.
 const titles = [
   "Mobil / Kopf",
@@ -29,8 +29,54 @@ const titles = [
   "Kontext / States",
   "Kontext / Prototypen",
   "Components / Sprintzeile",
+  "Components / Board",
+  "Components / Mobil Board",
+  "Components / Mobile Startkarte",
+  "Components / Sprint-Detail",
+  "Components / Sprint-Liste",
+  "Kontext / Shell",
 ];
 const erwarteteStoryIds = [
+  "components-board--alle-zustaende",
+  "components-board--backlog",
+  "components-board--endzustand",
+  "components-board--fanout",
+  "components-board--light-dark",
+  "components-board--playground",
+  "components-mobil-board--alle-zustaende",
+  "components-mobil-board--anlegeformular",
+  "components-mobil-board--gesamtes-board",
+  "components-mobil-board--karte-backlog",
+  "components-mobil-board--karte-done",
+  "components-mobil-board--karte-review",
+  "components-mobil-board--light-dark",
+  "components-mobil-board--playground",
+  "components-mobil-board--spalte-backlog",
+  "components-mobil-board--spalte-done",
+  "components-mobil-board--spalte-leer",
+  "components-mobil-board--spalte-review",
+  "components-mobile-startkarte--alle-karten",
+  "components-mobile-startkarte--aufgaben-hinzufuegen",
+  "components-mobile-startkarte--light-dark",
+  "components-mobile-startkarte--playground",
+  "components-mobile-startkarte--probleme-link",
+  "components-mobile-startkarte--sprintkarte-kostenlimit",
+  "components-mobile-startkarte--werte-formular",
+  "components-sprint-detail--budgetkarte-kostenlimit",
+  "components-sprint-detail--laufkarte",
+  "components-sprint-detail--metriken-kosten-bekannt",
+  "components-sprint-detail--metriken-kosten-unbekannt",
+  "components-sprint-detail--metriken-light-dark",
+  "components-sprint-detail--planungskarte",
+  "components-sprint-detail--playground",
+  "components-sprint-liste--alle-zustaende",
+  "components-sprint-liste--fertig",
+  "components-sprint-liste--geschlossen",
+  "components-sprint-liste--kaputt",
+  "components-sprint-liste--laeuft",
+  "components-sprint-liste--light-dark",
+  "components-sprint-liste--offen",
+  "components-sprint-liste--playground",
   "components-sprintzeile--bereit",
   "components-sprintzeile--fertig",
   "components-sprintzeile--laeuft",
@@ -56,6 +102,15 @@ const erwarteteStoryIds = [
   "kontext-prototypen--desktop-light",
   "kontext-prototypen--mobile",
   "kontext-prototypen--mobile-light",
+  "kontext-shell--alle-zustaende",
+  "kontext-shell--controls-desktop",
+  "kontext-shell--controls-explain",
+  "kontext-shell--controls-prompt",
+  "kontext-shell--light-dark",
+  "kontext-shell--playground",
+  "kontext-shell--shell-header",
+  "kontext-shell--shell-header-ohne-rollen",
+  "kontext-shell--tabs-kontext-aktiv",
   "kontext-states--empty",
   "kontext-states--error",
   "kontext-states--light-dark",
@@ -185,7 +240,7 @@ test("Browser: geänderte Stories in Desktop und Mobil (Overflow, IDs, Konsole, 
     }
   }
 
-  assert.equal(befunde.length, 88, `erwartet 88 Checks (44 Stories × Desktop/Mobil), gefunden: ${befunde.length}`);
+  assert.equal(befunde.length, 186, `erwartet 186 Checks (93 Stories × Desktop/Mobil), gefunden: ${befunde.length}`);
   const probleme = befunde.filter(b =>
     b.overflowX || b.dupes.length > 0 || b.axe.length > 0 || b.konsole.length > 0);
   for (const b of befunde) {
