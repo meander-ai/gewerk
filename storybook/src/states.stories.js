@@ -1,5 +1,5 @@
 import { fixtureHtml } from "./fixtures.js";
-import { empty, errorState, loadingSichtbar, scope, themeMatrix } from "./context.js";
+import { loadingSichtbar, scope, themeMatrix } from "./context.js";
 
 export default { title: "Kontext / States" };
 
@@ -10,16 +10,17 @@ export const Loading = {
   render: () => scope(loadingSichtbar()),
 };
 
-// Empty bleibt ein dokumentierter Übergangsrenderer ohne produktive
-// Designänderung; die strukturelle Gegenprobe steht in context.test.js.
+// Der KB-Leerzustand aus dem Partial ctxEmpty (Fixture kb-leer) mit den
+// produktiven Texten aus kontext.go.
 export const Empty = {
-  render: () => scope(empty()),
+  render: () => scope(fixtureHtml("kb-leer")),
 };
 
-// Fehlerhülle mit dem generierten ctxErrorActions-Fixture: produktiver
-// Retry-Link statt funktionslosem Button.
+// Die Kontext-Fehlerhülle aus dem Partial ctxError (Fixture error-kontext):
+// produktiver Titel und Retry-Link aus ctxErrorActions; die Meldung ist der
+// deterministische Beispieltext des Fixtures.
 export const Error = {
-  render: () => scope(errorState("Die Registry meldet: Projektkonfiguration ungültig.")),
+  render: () => scope(fixtureHtml("error-kontext")),
 };
 
 // Summary wie in der Produktion: immer ctx-mobile und Footer; Desktop und
@@ -33,5 +34,5 @@ export const SummaryMobile = {
 };
 
 export const LightDark = {
-  render: () => themeMatrix(() => `<div class="ctx-stack">${loadingSichtbar()}${empty()}${errorState("Die Registry meldet: Projektkonfiguration ungültig.")}${fixtureHtml("summary-messages")}</div>`),
+  render: () => themeMatrix(() => `<div class="ctx-stack">${loadingSichtbar()}${fixtureHtml("kb-leer")}${fixtureHtml("error-kontext")}${fixtureHtml("summary-messages")}</div>`),
 };

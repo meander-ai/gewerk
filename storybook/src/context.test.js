@@ -188,19 +188,7 @@ test("Task- und Token-Fixtures bleiben rechnerisch konsistent", () => {
   assert.equal(summary.messageCount, 4);
 });
 
-test("Empty-Übergangsrenderer und Already-Karte bleiben strukturell deckungsgleich", () => {
-  // Empty hat wie vereinbart keine produktive Designänderung bekommen; die
-  // Texte des KB-Leerzustands stehen in beiden Quellen.
-  const kontext = read("../../internal/ui/kontext.html");
-  const context = read("./context.js");
-  for (const text of [
-    "Keine KB-Vorschläge",
-    "Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.",
-    "Normaler Leerzustand · der Kontext bleibt sichtbar.",
-  ]) {
-    assert.ok(kontext.includes(text), `kontext.html: ${text}`);
-    assert.ok(context.includes(text), `context.js: ${text}`);
-  }
+test("Already-Karte bleibt strukturell deckungsgleich", () => {
   // Already-Karte aus dem Partial ctxKBAlready, ohne Eingabefeld.
   const already = fixtureHtml("kb-already");
   assert.match(already, /ctx-kb ctx-success ctx-already/);
@@ -208,16 +196,72 @@ test("Empty-Übergangsrenderer und Already-Karte bleiben strukturell deckungsgle
   assert.match(already, /Kein Übernehmen nötig/);
 });
 
+test("Empty-/Error-Hüllen kommen aus den geteilten Partialen ctxEmpty/ctxError", () => {
+  const kontext = read("../../internal/ui/kontext.html");
+  const kontextGo = read("../../internal/ui/kontext.go");
+  // Partials definiert; ctxError an beiden produktiven Fehlerstellen
+  // (Kontextfehler und KB-Fehler) aufgerufen, ctxEmpty am KB-Leerzustand.
+  assert.match(kontext, /\{\{- define "ctxEmpty"\}\}/);
+  assert.match(kontext, /\{\{- define "ctxError"\}\}/);
+  assert.ok(kontext.includes('{{template "ctxEmpty"'), "ctxEmpty-Aufruf fehlt");
+  assert.equal(kontext.match(/\{\{template "ctxError" /g).length, 2, "ctxError muss an beiden Fehlerstellen aufgerufen werden");
+  // Das Hüllen-Markup steht nur noch in den Defines, nicht mehr inline
+  // an den Aufrufstellen.
+  assert.equal(kontext.match(/<section class="ctx-state ctx-error" role="alert">/g).length, 1);
+  // Die produktiven Texte stehen genau einmal in kontext.go (typisierte
+  // Daten), nicht mehr im Template oder in context.js.
+  for (const text of [
+    "Keine KB-Vorschläge",
+    "Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.",
+    "Normaler Leerzustand · der Kontext bleibt sichtbar.",
+    "Kontext konnte nicht geladen werden",
+    "KB-Vorschläge konnten nicht geladen werden",
+  ]) {
+    assert.ok(kontextGo.includes(text), `kontext.go: ${text}`);
+    assert.ok(!kontext.includes(text), `kontext.html trägt den Text noch inline: ${text}`);
+  }
+  // Keine JS-Komponentenrenderer für Empty/Error mehr.
+  const context = read("./context.js");
+  assert.doesNotMatch(context, /export function empty\(/, "empty() ist nicht entfernt");
+  assert.doesNotMatch(context, /export function errorState\(/, "errorState() ist nicht entfernt");
+  for (const text of ["Keine KB-Vorschläge", "Kontext konnte nicht geladen werden", "KB-Vorschläge konnten nicht geladen werden"]) {
+    assert.ok(!context.includes(text), `context.js trägt noch Komponententext: ${text}`);
+  }
+});
+
+test("Empty-/Error-Fixtures bilden die Partial-Struktur mit typisierten Daten ab", () => {
+  const leer = fixtureHtml("kb-leer");
+  const leerDaten = fixtureData("kb-leer");
+  assert.match(leer, /^<section class="ctx-state ctx-info" role="status">/);
+  assert.equal(leerDaten.title, "Keine KB-Vorschläge");
+  assert.ok(leer.includes(`<h3>${leerDaten.title}</h3>`), "kb-leer: Titel aus den Daten");
+  assert.ok(leer.includes(`<p>${leerDaten.body}</p>`), "kb-leer: Text aus den Daten");
+  assert.ok(leer.includes(`<footer>${leerDaten.footer}</footer>`), "kb-leer: Footer aus den Daten");
+
+  for (const [name, titel] of [["error-kontext", "Kontext konnte nicht geladen werden"], ["error-kb", "KB-Vorschläge konnten nicht geladen werden"]]) {
+    const html = fixtureHtml(name);
+    const daten = fixtureData(name);
+    assert.match(html, /^<section class="ctx-state ctx-error" role="alert">/, name);
+    assert.equal(daten.title, titel, name);
+    assert.ok(html.includes(`<h3>${daten.title}</h3>`), `${name}: Titel aus den Daten`);
+    assert.ok(html.includes(`<p>${daten.message}</p>`), `${name}: Meldung aus den Daten`);
+    // Die Retry-Aktionen kommen bytegleich aus dem Partial ctxErrorActions.
+    assert.ok(html.includes(fixtureHtml("error-actions")), `${name}: error-actions nicht bytegleich enthalten`);
+    assert.equal(daten.retryUrl, fixtureData("error-actions"), `${name}: Retry-URL wie error-actions`);
+  }
+});
+
 test("Produktive Templates verwenden die geteilten Kontext-/Chrome-Partials", () => {
   const kontext = read("../../internal/ui/kontext.html");
-  for (const partial of ["ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary", "ctxKBSuggestion", "ctxKBAlready", "ctxLoading"]) {
+  for (const partial of ["ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary", "ctxKBSuggestion", "ctxKBAlready", "ctxLoading", "ctxEmpty", "ctxError"]) {
     assert.match(kontext, new RegExp(`\\{\\{-?\\s?define "${partial}"\\}\\}`), `Partial fehlt: ${partial}`);
   }
-  for (const aufruf of ['{{template "ctxErrorActions"', '{{template "ctxSummary"', '{{template "ctxKBSuggestion"', '{{template "ctxKBAlready"', '{{template "ctxLoading"']) {
+  for (const aufruf of ['{{template "ctxErrorActions"', '{{template "ctxSummary"', '{{template "ctxKBSuggestion"', '{{template "ctxKBAlready"', '{{template "ctxLoading"', '{{template "ctxEmpty"', '{{template "ctxError"']) {
     assert.ok(kontext.includes(aufruf), `Aufruf fehlt: ${aufruf}`);
   }
   // Eine Markup-Wahrheit: Die extrahierten Blöcke stehen nur noch im Define.
   assert.equal(kontext.match(/<div class="ctx-error-actions">/g).length, 1);
+  assert.equal(kontext.match(/<section class="ctx-state ctx-error" role="alert">/g).length, 1);
   assert.equal(kontext.match(/<section class="ctx-summary /g).length, 1);
   assert.equal(kontext.match(/<article class="ctx-kb ctx-info/g).length, 1);
   assert.equal(kontext.match(/<article class="ctx-kb ctx-success ctx-already/g).length, 1);

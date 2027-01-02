@@ -139,6 +139,55 @@ func (d aufgabenData) CtxSummary() ctxSummaryDaten {
 	}
 }
 
+// ctxEmptyDaten speist das Partial ctxEmpty (kontext.html) mit den
+// produktiven Texten des KB-Leerzustands. Produktion und Fixture-Generator
+// füllen dieselben Felder; die Texte stehen genau einmal hier und nicht
+// zusätzlich im Template oder in Storybook.
+type ctxEmptyDaten struct {
+	Title  string `json:"title"`
+	Body   string `json:"body"`
+	Footer string `json:"footer"`
+}
+
+// kbLeerDaten sind die produktiven Texte des KB-Leerzustands.
+func kbLeerDaten() ctxEmptyDaten {
+	return ctxEmptyDaten{
+		Title:  "Keine KB-Vorschläge",
+		Body:   "Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.",
+		Footer: "Normaler Leerzustand · der Kontext bleibt sichtbar.",
+	}
+}
+
+// ctxErrorDaten speist das Partial ctxError (kontext.html): Titel, Meldung
+// und Retry-URL kommen typisiert aus der Produktion, das Hüllen-Markup steht
+// genau einmal im Partial und verwendet ctxErrorActions weiter.
+type ctxErrorDaten struct {
+	Title    string `json:"title"`
+	Message  string `json:"message"`
+	RetryURL string `json:"retryUrl"`
+}
+
+const (
+	// kontextFehlerTitel und kbFehlerTitel sind die produktiven Titel der
+	// beiden Fehlerhüllen; beide Varianten rendern dasselbe Partial ctxError.
+	kontextFehlerTitel = "Kontext konnte nicht geladen werden"
+	kbFehlerTitel      = "KB-Vorschläge konnten nicht geladen werden"
+	// kbStandMismatchMeldung meldet den fail-closed verworfenen KB-Stand.
+	kbStandMismatchMeldung = "Kontext und KB-Vorschläge stammen aus unterschiedlichen Ständen; bitte neu laden."
+)
+
+// KontextErrorDaten speist ctxError für den Kontextfehler (die Registry
+// konnte den Kontext nicht laden); die Retry-URL erhält den View-State.
+func (d aufgabenData) KontextErrorDaten() ctxErrorDaten {
+	return ctxErrorDaten{Title: kontextFehlerTitel, Message: d.Err, RetryURL: kontextURL(d, false)}
+}
+
+// KBErrorDaten speist ctxError für den KB-Fehler (kb.suggest schlug fehl
+// oder der Stand mismatchte); gleiche Hülle, eigener Titel.
+func (d aufgabenData) KBErrorDaten() ctxErrorDaten {
+	return ctxErrorDaten{Title: kbFehlerTitel, Message: d.KBError, RetryURL: kontextURL(d, false)}
+}
+
 // kbCardDaten speist die KB-Karten-Partials ctxKBSuggestion und ctxKBAlready.
 // Selected wird produktiv nie gesetzt — die Auswahl startet leer und
 // ungecheckt; das Feld existiert für ausdrücklich benannte Beispiel-Fixtures
@@ -320,7 +369,7 @@ func (s *Server) loadKontextWithHook(ctx *registry.Ctx, d *aufgabenData, r *http
 		return
 	}
 	if !kontextGleicherStand(view, kb) {
-		d.KBError = "Kontext und KB-Vorschläge stammen aus unterschiedlichen Ständen; bitte neu laden."
+		d.KBError = kbStandMismatchMeldung
 		return
 	}
 	d.KB = kb
