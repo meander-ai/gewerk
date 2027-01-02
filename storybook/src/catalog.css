@@ -47,3 +47,11 @@
    mehrspaltige Katalog-Grid ließe die produktiven Grid-Mindestbreiten der
    Zeilen überlaufen. */
 .ds-catalog-zeilenmatrix { display: grid; gap: var(--spacing-5); }
+
+/* Kontext-Zustandsmatrix (states.stories.js ZustaendeMatrix): Die
+   Zustands-Hüllen .ctx-state tragen produktiv width: 720px mit
+   max-width: 100%. Als Grid-Item in der auto-Spalte der Katalog-Sektion
+   ist die Prozentangabe zyklisch — die Spalte wüchse auf 720px und liefe
+   bei mobilen Viewports über (Befund im Story-Gate). minmax(0, 1fr) pinnt
+   die Spalte auf die Sektionsbreite, damit max-width: 100% wieder greift. */
+.ds-catalog-zustandsmatrix { grid-template-columns: minmax(0, 1fr); }

@@ -16,9 +16,9 @@ const axeQuelle = readFileSync(new URL("../../node_modules/axe-core/axe.min.js",
 const index = JSON.parse(readFileSync(new URL("../../storybook-static/index.json", import.meta.url), "utf8"));
 
 // Geänderte und neue Stories dieses Branch. Die Titelauswahl wird gegen eine
-// feste Liste der aktuell 102 Story-IDs gegengerechnet (Story-Gate): Neue oder
+// feste Liste der aktuell 103 Story-IDs gegengerechnet (Story-Gate): Neue oder
 // entfernte Stories unter diesen Titeln lassen den Test fehlschlagen, statt
-// still mitgezählt zu werden; die dokumentierten 204 Checks (102 × Desktop/
+// still mitgezählt zu werden; die dokumentierten 206 Checks (103 × Desktop/
 // Mobil) werden ebenfalls erzwungen.
 const titles = [
   "Mobil / Kopf",
@@ -127,6 +127,7 @@ const erwarteteStoryIds = [
   "kontext-states--loading",
   "kontext-states--summary",
   "kontext-states--summary-mobile",
+  "kontext-states--zustaende-matrix",
   "kontext-takeover--append-beispiel",
   "kontext-takeover--append-initial",
   "kontext-takeover--append-light-dark",
@@ -250,7 +251,7 @@ test("Browser: geänderte Stories in Desktop und Mobil (Overflow, IDs, Konsole, 
     }
   }
 
-  assert.equal(befunde.length, 204, `erwartet 204 Checks (102 Stories × Desktop/Mobil), gefunden: ${befunde.length}`);
+  assert.equal(befunde.length, 206, `erwartet 206 Checks (103 Stories × Desktop/Mobil), gefunden: ${befunde.length}`);
   const probleme = befunde.filter(b =>
     b.overflowX || b.dupes.length > 0 || b.axe.length > 0 || b.konsole.length > 0);
   for (const b of befunde) {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { JSDOM } from "jsdom";
 import { desktopPrototype, empty, errorState, metricsFixture, taskFixture } from "./context.js";
 import { fixtureData, fixtureHtml, fixtureNames } from "./fixtures.js";
 
@@ -310,7 +311,7 @@ test("Story-Module laden und referenzieren nur vorhandene Fixtures", async () =>
     "message": ["SystemStable", "UserFluechtig", "RolleAuftrag", "MobileVarianten", "MobileKompakt", "LightDark"],
     "kb": ["VorschlagInitial", "SelectedBeispiel", "AlreadyInContext", "InteraktionCreate", "LightDark"],
     "takeover": ["CreateInitial", "AppendInitial", "CreateBeispiel", "AppendBeispiel", "TakeoverModeMatrix", "CreateLightDark", "AppendLightDark"],
-    "states": ["Loading", "Empty", "Error", "Summary", "SummaryMobile", "LightDark"],
+    "states": ["Loading", "Empty", "Error", "Summary", "SummaryMobile", "LightDark", "ZustaendeMatrix"],
     "prototypes": ["Desktop", "DesktopLight", "Mobile", "MobileLight"],
     "kontext-shell": ["Playground", "ShellHeader", "ShellHeaderOhneRollen", "ControlsPrompt", "ControlsExplain", "ControlsDesktop", "TabsKontextAktiv", "AlleZustaende", "LightDark"],
     "sprintzeile": ["Playground", "Bereit", "Laeuft", "Fertig", "Wartet", "WartetAufMensch", "ZurueckgestelltPlanung", "ZurueckgestelltLauf", "ModusMatrix", "LightDark"],
@@ -336,6 +337,62 @@ test("Story-Module laden und referenzieren nur vorhandene Fixtures", async () =>
         assert.ok(fixtureHtml(name), `${datei}: unbekanntes Fixture ${name}`);
       }
     }
+  }
+});
+
+test("ZustaendeMatrix bündelt die neun ID-freien D1-Fixtures bytegleich aus dem Generator", async () => {
+  // Paket D3: die neun seit D1 ohne Story-Nutzung gebliebenen Fixtures aus
+  // kontextstates.html rendern in genau einer benannten Matrix-Story
+  // (states.stories.js ZustaendeMatrix). Alle neun sind ID-frei (generated-
+  // HTML und Defines in kontextstates.html ohne id-Attribute, auch ohne
+  // template-generierte IDs), deshalb genügt die einzelne Dark-Matrix ohne
+  // LightDark. Die Probe rendert die Story im jsdom-Scope und pinnt: genau
+  // eine Sektion je Fixture, die neun Namen als Überschriften und das
+  // Markup je Sektion bytegleich aus fixtureHtml — kein Hand-Markup.
+  const erwartet = [
+    "state-no-role",
+    "explain-report",
+    "list-heading-blocks",
+    "markdown-block",
+    "tokens-footnote-messages",
+    "tokens-footnote-markdown",
+    "kb-error",
+    "takeover-mode-note-append",
+    "takeover-none-note",
+  ];
+  // ID-Freiheit der neun Fixtures als Voraussetzung der Matrix nochmals
+  // gegen die generative Quelle gepinnt (Regression, falls je ein Define
+  // eine ID bekäme, müsste die Matrix geteilt oder die Story entfernt werden).
+  const states = read("../../internal/ui/kontextstates.html");
+  assert.doesNotMatch(states, /\sid=/, "kontextstates.html darf keine id-Attribute tragen (Matrix-Voraussetzung)");
+  for (const name of erwartet) {
+    assert.doesNotMatch(fixtureHtml(name), /\sid=/, `${name}: Fixture muss ID-frei bleiben`);
+  }
+  const dom = new JSDOM(`<body></body>`);
+  const previousDocument = globalThis.document;
+  globalThis.document = dom.window.document;
+  try {
+    const modul = await import("./states.stories.js");
+    const root = modul.ZustaendeMatrix.render();
+    const abschnitte = [...root.querySelectorAll("section.ds-catalog-state")];
+    assert.equal(abschnitte.length, erwartet.length, "genau eine Sektion je Fixture");
+    assert.deepEqual(
+      abschnitte.map(abschnitt => abschnitt.querySelector("h3").textContent),
+      erwartet,
+      "die neun Fixture-Namen als Überschriften in Listenreihenfolge",
+    );
+    for (const abschnitt of abschnitte) {
+      const name = abschnitt.querySelector("h3").textContent;
+      abschnitt.querySelector("h3").remove();
+      assert.equal(
+        abschnitt.innerHTML,
+        fixtureHtml(name),
+        `${name}: Sektions-Markup muss bytegleich aus dem Fixture kommen (kein Hand-Markup)`,
+      );
+    }
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
   }
 });
 

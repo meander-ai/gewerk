@@ -35,8 +35,10 @@ Leer-Zustand (Partial-Extraktion `sprintheader.html` + Stories
 `kontextstates.html`, 12 Partiale, 15 Fixtures) und Storybook-Rewiring auf
 diese Fixtures (Paket D2: `empty()`/`errorState()`/Listen-Köpfe/Fußnoten in
 `context.js` rendern aus den Fixtures, die zwei seit D1 roten strukturellen
-Proben in `context.test.js` angepasst und grün). Katalogstand:
-**133 Stories / 135 Fixtures** (nachzählen:
+Proben in `context.test.js` angepasst und grün) und Story-Matrix für die neun
+übrigen D1-Fixtures (Paket D3: `ZustaendeMatrix` in `states.stories.js`, alle
+15 D1-Fixtures haben jetzt Story-Nutzung). Katalogstand:
+**134 Stories / 135 Fixtures** (nachzählen:
 `grep -c "^export const" storybook/src/*.stories.js`,
 `ls storybook/src/generated/*.html | wc -l`).
 
@@ -47,10 +49,12 @@ Stories, Fanout-Zeile der mobilen Board-Karte ohne eigenes Fixture,
 verbleibende Prototyp-Hüllen ohne eigenes Partial in `context.js` (mobile
 Titelzeile, Device-Rahmen, KB-Überschrift mit Zählern, Takeover-Knopf/-Panel,
 TakeoverModeMatrix-Fußnote) sowie die Interaktions-Bindung `bindKbInteractive`
-(Verhalten, mittelfristig geteiltes Skript), neun der 15 D1-Fixtures ohne
-Story-Nutzung (Story-Gate: neue Stories nur mit stories.test.mjs-Nachpflege),
+(Verhalten, mittelfristig geteiltes Skript),
 Legacy-Detailansicht ohne Stories (produktiv erreichbar,
-bewusst Bestand). Erledigt mit Paket E (2027-01-02): die sieben
+bewusst Bestand). Erledigt mit Paket D3 (2027-01-02): die neun übrigen
+D1-Fixtures ohne Story-Nutzung rendern jetzt in der Matrix-Story
+`ZustaendeMatrix` (`states.stories.js`; Details im D3-Abschnitt der Coverage).
+Erledigt mit Paket E (2027-01-02): die sieben
 wcag2aa-Kontrastpunkte (inkl. Light-Theme-Kontrast der Live-Pille — die
 ID-freien Sprint-Header haben jetzt eine LightDark-Story) und die
 #out-Feinjusterung 901–1200px (vermessen: pixelgenaue Ausrichtung, kein Fix
