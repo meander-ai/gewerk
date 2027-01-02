@@ -63,6 +63,8 @@ func problemSymbol(kind string) string {
 		return "🔒"
 	case registry.ProblemModelMismatch, registry.ProblemModelConflict:
 		return "≠"
+	case registry.ProblemAssigneeUnknown:
+		return "?"
 	case registry.ProblemDrift:
 		return "↯"
 	}

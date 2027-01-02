@@ -130,3 +130,33 @@ func TestShowNextAssigneeDefault(t *testing.T) {
 		t.Fatalf("ohne assignee: %v", err)
 	}
 }
+
+// TestProblemsMeldetUndefiniertenAssignee: `problems` führt Aufgaben, deren
+// assignee keine definierte Rolle ist — `run` scheitert daran sonst nur zur
+// Laufzeit, `next` und die Schleife fallen still zurück.
+func TestProblemsMeldetUndefiniertenAssignee(t *testing.T) {
+	c, p := assigneeTestProject(t)
+	if _, err := p.Create("104", "Demo", engine.Human()); err != nil {
+		t.Fatal(err)
+	}
+	setAssigneeTest(t, p, "104", "gibtsnicht")
+	found := false
+	for _, pr := range problemsOf(t, c) {
+		if pr.Kind == ProblemAssigneeUnknown && pr.Task == "104" {
+			found = true
+			if !strings.Contains(pr.Summary, "gibtsnicht") {
+				t.Errorf("summary ohne Rollennamen: %q", pr.Summary)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("assignee_unknown fehlt in problems")
+	}
+	// Definierter assignee: kein Problem mehr.
+	setAssigneeTest(t, p, "104", "dev-senior")
+	for _, pr := range problemsOf(t, c) {
+		if pr.Kind == ProblemAssigneeUnknown {
+			t.Fatalf("assignee_unknown trotz definierter Rolle: %+v", pr)
+		}
+	}
+}

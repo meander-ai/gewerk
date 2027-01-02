@@ -40,12 +40,12 @@ type TaskEdit struct {
 //
 // setSection unterscheidet "kein Abschnitt genannt" von "Abschnitt auf leer
 // setzen". Ohne die Unterscheidung ließe sich ein Abschnitt nie leeren.
-func (p *Project) EditTask(id, title, section, text string, setTitle, setSection bool) (*TaskEdit, error) {
-	if !setTitle && !setSection {
+func (p *Project) EditTask(id, title, section, text, assignee string, setTitle, setSection, setAssignee bool) (*TaskEdit, error) {
+	if !setTitle && !setSection && !setAssignee {
 		return nil, &Error{
 			Code:    CodeNothingToDo,
-			Message: "weder ein Titel noch ein Abschnitt angegeben",
-			Hint:    fmt.Sprintf("`%s task edit %s --section Beschreibung --text ...`", brand.Name, id),
+			Message: "weder Titel, Abschnitt noch assignee angegeben",
+			Hint:    fmt.Sprintf("`%s task edit %s --section Beschreibung --text ...` oder `--assignee <rolle>`", brand.Name, id),
 		}
 	}
 	board, err := p.Board()
@@ -79,6 +79,23 @@ func (p *Project) EditTask(id, title, section, text string, setTitle, setSection
 		}
 		t.Title = title
 		res.Changed = append(res.Changed, "title")
+	}
+	if setAssignee {
+		// Der assignee ist eine Rolle — eine undefinierte würde `run` ohne
+		// Rollenangabe später laut scheitern lassen und `problems` melden.
+		// Lieber hier ablehnen; leer entfernt den assignee.
+		assignee = strings.TrimSpace(assignee)
+		if assignee != "" {
+			if _, ok := p.Config.Roles[assignee]; !ok {
+				return nil, &Error{
+					Code:    CodeNoSuchRole,
+					Message: fmt.Sprintf("rolle %q ist nicht definiert", assignee),
+					Hint:    "bekannt: " + strings.Join(p.Config.RoleNames(), ", ") + " — leerer Wert entfernt den assignee",
+				}
+			}
+		}
+		t.Assignee = assignee
+		res.Changed = append(res.Changed, "assignee")
 	}
 	if setSection {
 		name := strings.TrimSpace(section)

@@ -163,3 +163,37 @@ func TestNextNackigNurFuerMenschen(t *testing.T) {
 		t.Fatalf("next dev-junior als Agent: exit = %d, stderr: %s", c, e)
 	}
 }
+
+// TestTaskEditAssigneeUndShow: Komfort — `task edit --assignee` setzt,
+// validiert gegen die definierten Rollen und entfernt mit leerem Wert;
+// `task show` weist den assignee aus; `problems` meldet einen von Hand
+// geschriebenen undefinierten.
+func TestTaskEditAssigneeUndShow(t *testing.T) {
+	root := assigneeCliProject(t)
+
+	if c, _, e := run(t, root, "task", "edit", "104", "--assignee", "dev-senior"); c != 0 {
+		t.Fatalf("task edit --assignee: exit = %d, stderr: %s", c, e)
+	}
+	if c, out, _ := run(t, root, "task", "show", "104"); c != 0 || !strings.Contains(out, "dev-senior") {
+		t.Fatalf("task show ohne assignee-Anzeige: %s", out)
+	}
+	if c, out, _ := run(t, root, "task", "show", "104", "--json"); c != 0 || !strings.Contains(out, `"assignee": "dev-senior"`) {
+		t.Fatalf("task show --json: %s", out)
+	}
+	// Undefinierte Rolle wird schon beim Schreiben abgelehnt.
+	if c, _, e := run(t, root, "task", "edit", "104", "--assignee", "nobody"); c != 1 || !strings.Contains(e, "nicht definiert") {
+		t.Fatalf("task edit --assignee nobody: exit = %d, stderr: %s", c, e)
+	}
+	// Leer entfernt den assignee.
+	if c, _, e := run(t, root, "task", "edit", "104", "--assignee", ""); c != 0 {
+		t.Fatalf("task edit --assignee leer: exit = %d, stderr: %s", c, e)
+	}
+	if c, out, _ := run(t, root, "task", "show", "104"); c != 0 || strings.Contains(out, "assignee") {
+		t.Fatalf("assignee nicht entfernt: %s", out)
+	}
+	// problems meldet einen von Hand geschriebenen undefinierten assignee.
+	setAssignee(t, root, "104", "gibtsnicht")
+	if c, out, _ := run(t, root, "problems"); c != 0 || !strings.Contains(out, "assignee_unknown") {
+		t.Fatalf("problems ohne assignee_unknown: exit = %d, out: %s", c, out)
+	}
+}

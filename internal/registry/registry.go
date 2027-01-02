@@ -247,12 +247,13 @@ var commands = []Command{
 	},
 	{
 		Name:    "task.edit",
-		Summary: "ändert Titel oder einen Abschnitt der Prosa",
+		Summary: "ändert Titel, assignee oder einen Abschnitt der Prosa",
 		Args: []Arg{
 			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
 			{Name: "section", Type: TypeStr, Desc: "Abschnitt, etwa Beschreibung"},
 			{Name: "text", Type: TypeStr, Desc: "neuer Inhalt des Abschnitts"},
 			{Name: "title", Type: TypeStr, Desc: "neuer Titel"},
+			{Name: "assignee", Type: TypeStr, Desc: "Default-Rolle der Aufgabe; leer entfernt den assignee"},
 		},
 		NeedsProject: true,
 		// §4.8: die Beschreibung schreibt ein Mensch. Ein Agent, der sich
@@ -262,8 +263,9 @@ var commands = []Command{
 		Effect: func(c *Ctx, a Args) (any, error) {
 			_, setTitle := a["title"]
 			_, setSection := a["section"]
+			_, setAssignee := a["assignee"]
 			return c.Project.EditTask(a.Str("task"), a.Str("title"),
-				a.Str("section"), a.Str("text"), setTitle, setSection)
+				a.Str("section"), a.Str("text"), a.Str("assignee"), setTitle, setSection, setAssignee)
 		},
 		Human: taskEditHuman,
 	},
@@ -330,6 +332,9 @@ var commands = []Command{
 				fmt.Fprintf(&b, "  frontmatter  %s   ABWEICHUNG — das Log gilt\n", s.CachedState)
 			}
 			fmt.Fprintf(&b, "  übergänge    %d\n", s.Moves)
+			if s.Assignee != "" {
+				fmt.Fprintf(&b, "  assignee     %s   (Default — explizite Rolle geht vor)\n", s.Assignee)
+			}
 			fmt.Fprintf(&b, "  weiter nach  %s\n", strings.Join(s.AllowedNext, ", "))
 			if s.Stranded {
 				fmt.Fprintf(&b, "  gestrandet   %q steht nicht mehr in board.states\n", s.State)
@@ -834,7 +839,10 @@ type TaskView struct {
 	State string `json:"state"`
 	// CachedState ist der Wert im Frontmatter. Beide getrennt auszuweisen ist
 	// der Sinn von Invariante 2 — eine Abweichung muss sichtbar sein.
-	CachedState string   `json:"cached_state"`
+	CachedState string `json:"cached_state"`
+	// Assignee ist die Default-Rolle aus dem Frontmatter: der Agent, der die
+	// Aufgabe standardmäßig bearbeitet (ADR 0038).
+	Assignee    string   `json:"assignee,omitempty"`
 	Moves       int      `json:"moves"`
 	AllowedNext []string `json:"allowed_next"`
 	Path        string   `json:"path,omitempty"`
@@ -868,6 +876,7 @@ func showTask(c *Ctx, id string) (*TaskView, error) {
 	if t, err := task.Find(c.Project.TasksDir(), id); err == nil {
 		v.CachedState = t.State
 		v.Path = t.Path
+		v.Assignee = t.Assignee
 		if t.Title != "" {
 			v.Title = t.Title
 		}
