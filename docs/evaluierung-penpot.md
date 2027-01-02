@@ -5,8 +5,9 @@
 - Anlass: Soll Penpot den Design-Workflow des Projekts unterstützen?
 
 > Dieses Dokument hält die ursprüngliche Evaluierung fest. Verbindlich sind
-> heute [ADR 0034](adr/0034-design-system-workflow.md) und die
-> [Design-System-Coverage](design-system/coverage.md); die folgende
+> heute [ADR 0034](adr/0034-design-system-workflow.md) für den Workflow,
+> [ADR 0037](adr/0037-lokale-design-werkbank.md) für den lokalen Betrieb und
+> die [Design-System-Coverage](design-system/coverage.md); die folgende
 > Code-first-Empfehlung beschreibt nur den damaligen Entscheidungsstand.
 
 ## Zusammenfassung

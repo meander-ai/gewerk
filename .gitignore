@@ -7,3 +7,5 @@
 /storybook/storybook-static/
 /storybook/.visual-output/
 /storybook/visual/.staging/
+/penpot/.env
+/penpot/.env.tmp

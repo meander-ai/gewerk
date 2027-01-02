@@ -7,8 +7,11 @@ Templates und Statics.
 
 ## Verbindlicher UI-Ablauf
 
-Verbindlich sind [ADR 0034](../docs/adr/0034-design-system-workflow.md) und die
-[Design-System-Coverage](../docs/design-system/coverage.md):
+Verbindlich sind [ADR 0034](../docs/adr/0034-design-system-workflow.md),
+[ADR 0037](../docs/adr/0037-lokale-design-werkbank.md) und die
+[Design-System-Coverage](../docs/design-system/coverage.md). Start und
+Cloud-Migration der lokalen Werkbank stehen in
+[`penpot/README.md`](../penpot/README.md):
 
 1. **Penpot:** Board, Komponenten, Varianten, Interaktionen und Tokens gestalten.
 2. **Coverage:** Baustein, States, produktive Gegenstellen und offene Drift in
@@ -101,7 +104,9 @@ Der Katalog umfasst aktuell **75 Stories**: 30 Foundations/Button/Feld/Status,
 die Stories mit axe-core; Controls ist in Storybook 11 Core. Telemetrie ist in
 der Storybook-Konfiguration deaktiviert. Die versionierte
 `docs/design-tokens/gewerk.tokens.json` enthält beide Penpot-Sets mit je 49
-Tokens; `tokens.test.js` vergleicht sie mit CSS und Katalog.
+Tokens und nennt mit `source.instance`/`source.revision` eindeutig die
+Designquelle (derzeit Penpot Cloud, Revision 307); `tokens.test.js` vergleicht
+sie mit CSS und Katalog.
 
 ## Bestand: Message-/KB-Kontext
 
@@ -201,6 +206,53 @@ make PODMAN_FLAGS="..." stop
 make PODMAN_FLAGS="..." run-dev
 ```
 
+## Gemeinsame lokale Design-Werkbank
+
+Im **Repo-Root** starten, prüfen und stoppen die Targets beide Werkzeuge:
+
+```sh
+make design-up
+make design-status
+make design-down
+```
+
+- Penpot 2.19.6: http://127.0.0.1:9001
+- Storybook: http://127.0.0.1:6006
+- Mailpit nur lokal: http://127.0.0.1:8025
+
+`design-up` erkennt ein bereits erreichbares Storybook und einen vorhandenen
+Container anhand seines Status; auch während `npm ci` wird nicht doppelt
+gestartet. Ein gestoppter projekteigener Container wird wieder gestartet.
+Für einen neuen Container nutzt es denselben `run-dev`-Mount und dasselbe
+npm-Volume wie die vorhandenen Storybook-Targets, jedoch im Hintergrund.
+`design-down` löscht keine Penpot-Volumes und beendet keinen manuell
+gestarteten Storybook-Prozess. Penpot nutzt bei Podman `podman-compose`
+direkt, ohne dass ein Docker-Socket laufen muss.
+
+Für diesen Btrfs-Host nutzt die gemeinsame Werkbank den nativen btrfs-Treiber:
+
+```sh
+make design-up PODMAN_FLAGS="--storage-driver=btrfs --root ${HOME}/.local/share/gewerk-podman-storage"
+make design-down PODMAN_FLAGS="--storage-driver=btrfs --root ${HOME}/.local/share/gewerk-podman-storage"
+```
+
+Der Storage liegt bewusst nicht im flüchtigen `/tmp`, damit die Penpot-Volumes
+einen Neustart überdauern. Dieselben `PODMAN_FLAGS` bei Start, Stopp und Logs
+verwenden. Die Penpot-Images werden mit `--parallel 1` nacheinander geladen.
+
+Der erste Penpot-Start erzeugt `penpot/.env` mit Berechtigung `600` und einem
+zufälligen Secret; die Datei ist gitignored und wird nicht überschrieben.
+Die Story `Design Workflow/Verbindlicher Ablauf` verlinkt auf Penpot und
+nennt die URL für den Rücklink per Penpot-Interaktion **Open URL**. Zwei
+Tests in `src/design-workbench.test.js` sichern lokale Ports, Story-Pfad,
+Penpot-Link und Rücklink-Ziel ohne iframe-Einbettung.
+
+Die Cloud-Datei **Startseite Pilot** ist noch **nicht** als migriert verbucht:
+Bis zum `.penpot`-Import und zur Sichtprüfung bleibt Revision 307 die
+Referenz. Die Schrittfolge und die anschließende Umstellung von
+`source.instance`/`source.revision` stehen in
+[`penpot/README.md`](../penpot/README.md).
+
 ## Container starten
 
 Vorausgesetzt werden Podman oder ein kompatibler Docker-Ersatz und Netzwerkzugriff
@@ -247,7 +299,7 @@ wie von `jsdom@31.3.0` verlangt und in `package.json#engines` hinterlegt; das
 Container-Image ist auf `node:22.24.0-bookworm-slim` gepinnt):
 
 ```sh
-npm test          # 90 Tests, inklusive jsdom-Integrationstests und visueller Unit-Tests
+npm test          # 92 Tests, inklusive Werkbank-, jsdom-Integrations- und visueller Unit-Tests
 npm run build
 ```
 

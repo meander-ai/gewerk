@@ -41,6 +41,22 @@ go test ./...
 go test -tags sqlite ./...
 ```
 
+### Design-Werkbank (nur Entwicklung)
+
+Penpot und Storybook laufen getrennt, aber mit gemeinsamen Targets lokal:
+
+```sh
+make design-up      # Penpot: http://127.0.0.1:9001
+                    # Storybook: http://127.0.0.1:6006
+make design-status
+make design-down    # Penpot-Volumes bleiben erhalten
+```
+
+Penpot bleibt die Designquelle, Storybook Katalog und Verifikation, Go die
+produktive UI. Start, Cloud-Migration und Backup stehen in
+[`penpot/README.md`](penpot/README.md); entschieden ist das in
+[ADR 0037](docs/adr/0037-lokale-design-werkbank.md).
+
 `go test ./...` ruft nie ein Modell auf. Den ganzen Kreis mit echtem Modell —
 `gewerk run` → `pi.sh` → Pi mit Käfig → Artefakt → `task advance` → `review` —
 fährt ein eigener Test, nur auf Zuruf:
