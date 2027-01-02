@@ -21,6 +21,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/scope"
+	"github.com/meander-ai/gewerk/internal/workspace"
 )
 
 // Verdict ist die Antwort auf eine Erlaubnisfrage.
@@ -187,8 +188,28 @@ var verlangt = map[string]string{
 // scope.Set.Why hilft hier nicht, es schweigt genau dann, wenn ein Pfad
 // draußen ist. Die Auskunft entsteht aus Deny.Blocks, RoleRead und
 // ScopeOwners.
+// permitWorkspace ist die Basis, gegen die ein Pfad relativiert wird.
+//
+// Der Runner setzt GEWERK_WORKSPACE selbst aus dem aufgelösten Workspace
+// (ADR 0036), und dieser Wert hat hier unverändert den Vorrang. Greift er
+// nicht — etwa bei einem direkten `gewerk permit`, mit dem ein Mensch eine
+// Lage nachstellt —, wäre bei zentralen Projekten allein der Zustands-Root
+// die Basis und jeder Code-Pfad läge "draußen": Die Scope-Muster griffen
+// ins Leere, statt über dem Code zu urteilen. Dann fragt diese Methode die
+// Registry-Verknüpfung ab. An den Regeln selbst ändert sich nichts —
+// dieselben Scope-Muster und dieselbe Deny-Liste wie im Repo-Modus, nur
+// die Basis wird richtig aufgelöst. Repo-Projekte stehen nicht in der
+// Registry, und zentrale Projekte ohne Verknüpfung liefern "": beides
+// fällt auf das bisherige Verhalten zurück.
+func (p *Project) permitWorkspace(a Ask) string {
+	if a.Workspace != "" {
+		return a.Workspace
+	}
+	return workspace.WorkspaceFor(p.Root)
+}
+
 func (p *Project) pathReasons(access scope.Access, subject config.Subject, a Ask) (out []string) {
-	rel := relOf(p.Root, a.Workspace, a.Path)
+	rel := relOf(p.Root, p.permitWorkspace(a), a.Path)
 
 	if pat, blocked := access.Deny.Blocks(rel); blocked {
 		out = append(out, fmt.Sprintf("%s ist gesperrt: deny %s (%s)", rel, pat.Glob, pat.Source))

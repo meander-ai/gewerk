@@ -175,12 +175,36 @@ und trägt den Menüeintrag "gewerk Standalone"; die Chromium-Variante
 bleibt als `gewerk-standalone desktop` per CLI erhalten. `desktop.
 NeutralisiereUmgebung` ist für beide Varianten exportiert.
 
-**Weiter offen:** Der Werkzeug-Käfig (`registry/permit.go`) bestimmt seine
-Pfadbasis weiterhin aus `GEWERK_WORKSPACE` beziehungsweise der Wurzel und
-ist nicht auf die Registry-Verknüpfung umgestellt — bei zentralen Projekten
-mit Agentenläufen ist das nachzuziehen, bevor Rollen dort produktiv arbeiten.
-Ebenso steht ein Projekt-Wechsel direkt aus der Board-Navigationsleiste aus;
-der Weg zurück zur Übersicht führt derzeit über `/projekte`.
+### Nachtrag 2026-01-02, dritte Runde: Navigation, nativer Dialog, Käfig
+
+**Projektwechsel aus der Board-Navigation.** `ui.Server.UebersichtURL` ist
+optional: Nur gesetzt verlinkt die Leiste zusätzlich auf die Übersicht (⇄).
+Die Desktop-Hülle setzt `/projekte`, `gewerk ui` im Repo bleibt unverändert.
+
+**Nativer Workspace-Dialog.** `workspace.SetWorkspace` plus CLI-Kommando
+`project workspace` verknüpfen den Code-Pfad nachträglich. Die Wails-App
+öffnet über `POST /nativ/workspace-dialog` den Verzeichnis-Dialog des
+Systems (`runtime.OpenDirectoryDialog`) und trägt die Auswahl ein. Bewusst
+HTTP statt JS-Binding: Die Oberfläche läuft über localhost, dort gibt es
+keine wails://-Bindings; der Endpunkt nutzt den Fenster-Kontext im selben
+Prozess. Die Übersicht zeigt den Knopf nur bei gesetztem `NativeDialoge`.
+
+**Permit-Käfig.** Der Runner setzt `GEWERK_WORKSPACE` bereits aus dem
+aufgelösten Workspace — die Kette war dort also schon geschlossen. Die
+Lücke war der direkte Aufruf ohne Runner-Umgebung: Dann wäre allein der
+Zustands-Root Basis und jeder Code-Pfad läge "draußen". `permitWorkspace`
+fragt deshalb bei leerer Angabe die Registry ab; die Umgebung behält den
+Vorrang, und an den Regeln (Scope-Muster, Deny-Liste) ändert sich nichts.
+Repo-Projekte und zentrale Projekte ohne Verknüpfung fallen unverändert
+auf das bisherige Verhalten zurück.
+
+**Test-Isolierung.** `TestUpdateOhneProjekt` hing seit dem FindRoot-
+Fallback von der echten Ablage ab und ist jetzt wie die anderen
+"ohne Projekt"-Tests über `GEWERK_HOME` hermetisch.
+
+**Weiter offen:** nichts aus dieser Liste. Der modale native Dialog ist
+nicht automatisierbar und wird von Hand geprüft; Routing und CLI-Pfad
+sind getestet.
 
 ## Konsequenzen
 
