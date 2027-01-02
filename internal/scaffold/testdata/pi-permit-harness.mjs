@@ -15,7 +15,7 @@
 // schalten sie ausdrücklich über GEWERK_BWRAP=1 ein.
 
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -106,7 +106,31 @@ await mutationsfall("Default (Opt-in aus): Permit bleibt wirksam", "bash", { com
 /* --- Eingabe-Mutation: die Sandbox pro Werkzeugaufruf (aktiviert) --- */
 
 // Ab hier ist die Umhüllung ausdrücklich über GEWERK_BWRAP=1 eingeschaltet.
+// Die Default-Mounts brauchen eine valide eigene Karte (Hybrid-Profil)
+// und ein auflösbares Home (cargo/rustup) — beides stellt der Harness
+// als Fixture her, damit die Assertions hermetisch bleiben.
 process.env.GEWERK_BWRAP = "1";
+
+// Minimales valides Frontmatter (id/state/schema genügt task.Load).
+await mkdir(join(root, ".gewerk", "tasks", "probe"), { recursive: true });
+await writeFile(join(root, ".gewerk", "tasks", "probe.md"),
+	"---\nid: probe\nstate: doing\nschema: 1\n---\n");
+// Zweite Aufgabe: Datei vorhanden, Karten-Verzeichnis fehlt (Fail-closed-Fall).
+await writeFile(join(root, ".gewerk", "tasks", "probe2.md"),
+	"---\nid: probe2\nstate: doing\nschema: 1\n---\n");
+process.env.GEWERK_TASK = "probe";
+
+// Fixture-Home für die home-bezogenen Default-Mounts (nur Dummies).
+const fixHome = join(stubDir, "home");
+await mkdir(join(fixHome, ".rustup"), { recursive: true });
+await mkdir(join(fixHome, ".cargo", "registry"), { recursive: true });
+await mkdir(join(fixHome, ".pi", "agent"), { recursive: true });
+await writeFile(join(fixHome, ".rustup", "marker.txt"), "dummy-toolchain\n");
+await writeFile(join(fixHome, ".cargo", "registry", "dummy.crate"), "dummy-crate\n");
+await writeFile(join(fixHome, ".cargo", "credentials.toml"), "DUMMY-TOKEN\n");
+await writeFile(join(fixHome, ".pi", "agent", "auth.json"), '{"token":"DUMMY"}\n');
+const echtesHome = process.env.HOME;
+process.env.HOME = fixHome;
 
 // Ein Mutationsfall prüft zusätzlich zum Block-Urteil den Eingang
 // selbst: `pruefe` bekommt (ergebnis, input, inputVorher) und antwortet
@@ -125,9 +149,11 @@ function unveraendert(input, vorher) {
 }
 
 // (1) Aktivierungsfall: mit GEWERK_BWRAP=1 wird ein erlaubtes bash-
-// Kommando nachweisbar umhüllt — bwrap-Aufruf mit den Namespace-
-// Schaltern, Workspace-Bind und dem Original als gequotetes letztes
-// Argument.
+// Kommando nachweisbar umhüllt. Geprüft werden die probe-grünen
+// Default-Sätze: Namespaces, Env-Scrubbing mit Allowlist (ohne
+// GEWERK_*/PI_*), cargo/rustup selektiv (niemals ~/.cargo als Ganzes,
+// niemals credentials.toml), Hybrid-Overmount-Stapel in der richtigen
+// Reihenfolge — und das Original als gequotetes letztes Argument.
 await mutationsfall("GEWERK_BWRAP=1: bash erlaubt wird in bwrap umhüllt", "bash", { command: "go test ./..." }, (r, input) => {
 	if (r !== undefined) return `blockiert: ${r.reason.split("\n")[0]}`;
 	const c = input.command;
@@ -135,9 +161,32 @@ await mutationsfall("GEWERK_BWRAP=1: bash erlaubt wird in bwrap umhüllt", "bash
 	for (const teil of [
 		"bwrap", "--unshare-pid", "--unshare-net", "--unshare-ipc", "--unshare-uts",
 		"--die-with-parent", "--proc", "--dev", "--tmpfs", "--bind", "--chdir",
+		"--clearenv",
+		`--setenv HOME ${root}/.home`,
+		"--setenv CARGO_NET_OFFLINE true",
+		`--setenv CARGO_HOME ${root}/.cargo-home`,
+		`--setenv CARGO_TARGET_DIR ${root}/.cargo-target`,
+		`--ro-bind ${fixHome}/.rustup ${fixHome}/.rustup`,
+		`--setenv RUSTUP_HOME ${fixHome}/.rustup`,
+		`--ro-bind ${fixHome}/.cargo/registry ${root}/.cargo-home/registry`,
+		`--ro-bind ${root}/.gewerk ${root}/.gewerk`,
+		`--bind ${root}/.gewerk/tasks/probe ${root}/.gewerk/tasks/probe`,
 	]) {
 		if (!c.includes(teil)) return `Mutation ohne ${teil}`;
 	}
+	// Overmount-Reihenfolge: ro .gewerk VOR rw eigene Karte; clearenv VOR Allowlist.
+	if (c.indexOf(`--ro-bind ${root}/.gewerk `) > c.indexOf(`--bind ${root}/.gewerk/tasks/probe `)) {
+		return "Overmount-Reihenfolge falsch (ro .gewerk muss vor rw Karte stehen)";
+	}
+	if (c.indexOf("--clearenv") > c.indexOf("--setenv HOME")) {
+		return "clearenv steht nicht vor der Allowlist";
+	}
+	// Niemals ~/.cargo als Ganzes, niemals credentials.toml, keine
+	// GEWERK_*/PI_*-Variablen in der Env-Allowlist.
+	if (c.includes(`--ro-bind ${fixHome}/.cargo `)) return "~/.cargo wird als Ganzes gemountet";
+	if (c.includes("/.cargo/bin")) return ".cargo/bin wird gemountet (nicht Teil der Defaults)";
+	if (c.includes("credentials")) return "credentials.toml erscheint in der Mutation";
+	if (c.includes("GEWERK_") || c.includes("PI_")) return "GEWERK_*/PI_* in der Env-Allowlist";
 	if (!c.startsWith("exec ")) return "Mutation ohne exec";
 	if (!c.endsWith("-- /bin/bash -c 'go test ./...'")) {
 		return `Original nicht als letztes Argument: …${c.slice(-60)}`;
@@ -255,6 +304,37 @@ await mutationsfall("powershell erlaubt wird in bwrap umhüllt", "powershell", {
 	else process.env.GEWERK_WORKSPACE = gespeichert;
 }
 
+// Fail-closed der Default-Mounts: ohne valide eigene Karte, ohne
+// Karten-Verzeichnis, ohne HOME gibt es keine stille Degradation,
+// sondern eine klare Absage.
+{
+	const gespeichert = process.env.GEWERK_TASK;
+	delete process.env.GEWERK_TASK;
+	await mutationsfall("GEWERK_TASK fehlt: bash blockt fail-closed", "bash", { command: "go test ./..." }, (r, input) => {
+		if (r === undefined || r.block !== true) return "nicht blockiert";
+		if (!String(r.reason).includes("GEWERK_TASK")) return `falscher Grund: ${r.reason.split("\n")[0]}`;
+		return input.command === "go test ./..." ? true : "Kommando wurde mutiert";
+	});
+	process.env.GEWERK_TASK = "probe2"; // Datei da, Karten-Verzeichnis fehlt
+	await mutationsfall("Karten-Verzeichnis fehlt: bash blockt fail-closed", "bash", { command: "go test ./..." }, (r, input) => {
+		if (r === undefined || r.block !== true) return "nicht blockiert";
+		if (!String(r.reason).includes("Karten-Verzeichnis")) return `falscher Grund: ${r.reason.split("\n")[0]}`;
+		return input.command === "go test ./..." ? true : "Kommando wurde mutiert";
+	});
+	if (gespeichert === undefined) delete process.env.GEWERK_TASK;
+	else process.env.GEWERK_TASK = gespeichert;
+}
+{
+	const gespeichert = process.env.HOME;
+	delete process.env.HOME;
+	await mutationsfall("HOME fehlt: bash blockt fail-closed", "bash", { command: "go test ./..." }, (r, input) => {
+		if (r === undefined || r.block !== true) return "nicht blockiert";
+		if (!String(r.reason).includes("HOME")) return `falscher Grund: ${r.reason.split("\n")[0]}`;
+		return input.command === "go test ./..." ? true : "Kommando wurde mutiert";
+	});
+	process.env.HOME = gespeichert;
+}
+
 /* --- Die Quoting-Helfer, direkt gegen handgeschriebene Erwartungen --- */
 // Erlaubte Kommandos enthalten nach config.BashClean keine Anführungs-
 // zeichen; diese Fälle sichern die zweite Mauer für den Fall, dass sich
@@ -285,5 +365,8 @@ einheit("psQuote mit Quote", mod.psQuote("a'b"), "'a''b'");
 }
 
 delete process.env.GEWERK_BWRAP;
+delete process.env.GEWERK_TASK;
+if (echtesHome === undefined) delete process.env.HOME;
+else process.env.HOME = echtesHome;
 await rm(stubDir, { recursive: true, force: true });
 process.exit(fehler ? 1 : 0);

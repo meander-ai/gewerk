@@ -9,8 +9,11 @@
  * Seit der Sandbox-Erweiterung (ADR 0026, Option B) kommt eine zweite
  * Aufgabe dazu: ein erlaubter Shell-Aufruf kann vor der Ausführung in
  * einen `bwrap`-Aufruf umgeschrieben werden — die Sandbox pro
- * Werkzeugaufruf. Bis die Proben grün sind, ist das Opt-in über
- * `GEWERK_BWRAP=1` (Regel 4). Pi selbst läuft außerhalb der Sandbox; sein Key erreicht die
+ * Werkzeugaufruf. Aktiviert wird über `GEWERK_BWRAP=1` (Regel 4);
+ * default-on erst nach dem Live-Nachweis. Die Default-Argumentensätze
+ * (Hybrid-Profil, Env-Scrubbing, cargo/rustup) sind in Phase-3-Proben
+ * grün gelaufen (Protokolle unter /tmp/pi-sandbox-probe/phase3-*).
+ * Pi selbst läuft außerhalb der Sandbox; sein Key erreicht die
  * Werkzeug-Namespaces nie. Die Umhüllung engt ein, was permit erlaubt
  * hat, sie erweitert es nie. Die Reihenfolge im Handler ist deshalb
  * verbindlich: erst fragen, dann umhüllen. Bei Verweigerung bleibt der
@@ -30,18 +33,20 @@
  * 3. Kein `--actor`. `permit` steht nicht auf der Agentenfläche; mit einer
  *    Rolle als Akteur würde jede Frage als COMMAND_DENIED abgewiesen. Wer
  *    fragt, steht in GEWERK_ROLE, GEWERK_STATE und GEWERK_TASK.
- * 4. Die Umhüllung ist **Opt-in**: Solange die Proben der
- *    Sandbox-Evaluierung (Phase 2) nicht grün sind, ist sie standardmäßig
- *    AUS und wird über `GEWERK_BWRAP=1` eingeschaltet. Permit bleibt in
- *    jedem Fall wirksam. Ist die Umhüllung an und fail-closed verletzt
- *    (fehlendes `bwrap`, kaputtes `GEWERK_BWRAP_ARGS`), blockiert der
- *    Aufruf, statt ungeprüft zu laufen.
+ * 4. Die Umhüllung ist **Opt-in**: `GEWERK_BWRAP=1` schaltet sie ein,
+ *    alles andere lässt sie aus — default-on erst nach dem Live-Nachweis
+ *    (Nutzerentscheidung 2027-01-02). Permit bleibt in jedem Fall
+ *    wirksam. Ist die Umhüllung an, blockiert der Aufruf fail-closed,
+ *    statt ungeprüft oder still degradiert zu laufen: fehlendes
+ *    `bwrap`, kaputtes `GEWERK_BWRAP_ARGS`, unsetztes oder unsicheres
+ *    `GEWERK_TASK` (kein stiller ro-Mount der eigenen Karte), fehlendes
+ *    `HOME`, nicht anlegbare Workspace-Verzeichnisse.
  *
  * Diese Datei gehört dir wie `pi.sh`. Ein eigenes Werkzeug mit anderem
  * Feldnamen trägst du in `ziel()` nach.
  */
 
-import { accessSync, constants, existsSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -150,23 +155,34 @@ const ETC_RO = [
 ];
 
 /**
- * Der Argumentensatz der Umhüllung — der Vorschlag aus der
- * Sandbox-Evaluierung (Anhang B), noch ohne Ausführungsprobe (Phase 2).
- * Erwartung: minimale System-Mounts read-only, der Workspace
- * beschreibbar, `$HOME` gar nicht (der Pi-Key in
- * `~/.pi/agent/auth.json` bleibt damit für die Agenten-Shell
- * unerreichbar), eigene PID-/Netz-/IPC-/UTS-Namespaces, frisches
- * `/proc`, eine minimale `/dev`, tmpfs auf `/tmp`.
+ * Der Default-Argumentensatz der Umhüllung — die in Phase-3-Proben grün
+ * gelaufenen Sätze (Protokolle /tmp/pi-sandbox-probe/phase3-*), als
+ * Defaults übernommen (Nutzerentscheidung 2027-01-02). Aktivierung
+ * bleibt Opt-in (GEWERK_BWRAP=1); die Defaults ändern das Argument-Set,
+ * nicht den Aktivierungsstatus.
  *
- * Bewusst offen — Prüfpunkte für Phase 2: Seccomp (`--seccomp FD`),
- * ob der Workspace read-only mit Overmounts für die eigene Karte und
- * Build-Verzeichnisse feingranularer werden soll (Achtung: `gewerk
- * task advance` läuft als Shell-Aufruf und schreibt ins Eventlog), ob
- * Tool-Caches aus `$HOME` (z. B. `~/.cargo`) read-only nachgemountet
- * werden müssen, und welche Umgebungsvariablen in die Sandbox
- * durchgereicht werden (`--clearenv`/`--unsetenv`).
+ * Drei Sätze, jeder mit probes:
+ *
+ * (b) Env-Scrubbing: --clearenv zuerst, dann eine explizite Allowlist.
+ *     GEWERK_* und PI_* gehören bewusst NICHT dazu — task advance läuft
+ *     gemäß ADR-0026 Entscheidung 4 außerhalb der Sandbox. HOME zeigt
+ *     workspace-lokal und rw auf <workspace>/.home.
+ * (a) cargo/rustup: die Toolchain (~/.rustup) read-only, CARGO_HOME und
+ *     CARGO_TARGET_DIR workspace-lokal rw, CARGO_NET_OFFLINE=true.
+ *     ~/.cargo wird NIEMALS als Ganzes gemountet — dort liegt
+ *     credentials.toml. Nur der Registry-Cache kommt read-only in das
+ *     workspace-lokale CARGO_HOME.
+ * (c) Hybrid-Profil: Workspace rw, dann Overmount-Stapel — .gewerk
+ *     read-only ZUERST, die eigene Karte rw DANACH. Die Reihenfolge ist
+ *     der Stapel; vertauscht wäre die Karte wieder read-only.
+ *
+ * `task` ist die eigene Karte (GEWERK_TASK); ohne sie gibt es keinen
+ * rw-Overmount — der Handler blockiert dann fail-closed, statt still
+ * read-only zu mounten. `home` ist das reale Home für die Toolchain-
+ * Mounts; leer heißt: keine cargo-Mounts (der Handler blockiert bei
+ * fehlendem HOME bereits vorher).
  */
-export function bwrapArgs(workspace: string): string[] {
+export function bwrapArgs(workspace: string, task: string, home: string): string[] {
 	const args = [
 		"--unshare-pid",
 		"--unshare-net",
@@ -178,7 +194,39 @@ export function bwrapArgs(workspace: string): string[] {
 		if (existsSync(p)) args.push("--ro-bind", p, p);
 	}
 	args.push("--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp");
+
+	// (b) Env-Scrubbing — clearenv vor der Allowlist.
+	args.push("--clearenv");
+	args.push("--setenv", "PATH", "/usr/bin:/bin");
+	args.push("--setenv", "HOME", join(workspace, ".home"));
+	args.push("--setenv", "TMPDIR", "/tmp");
+	args.push("--setenv", "TERM", "dumb");
+	args.push("--setenv", "LANG", "C.UTF-8");
+
+	// (a) cargo/rustup — nur selektiv, niemals ~/.cargo als Ganzes.
+	if (home !== "") {
+		const rustup = join(home, ".rustup");
+		if (existsSync(rustup)) {
+			args.push("--ro-bind", rustup, rustup);
+			args.push("--setenv", "RUSTUP_HOME", rustup);
+		}
+		const registry = join(home, ".cargo", "registry");
+		if (existsSync(registry)) {
+			args.push("--ro-bind", registry, join(workspace, ".cargo-home", "registry"));
+		}
+	}
+	args.push("--setenv", "CARGO_HOME", join(workspace, ".cargo-home"));
+	args.push("--setenv", "CARGO_TARGET_DIR", join(workspace, ".cargo-target"));
+	args.push("--setenv", "CARGO_NET_OFFLINE", "true");
+
+	// (c) Hybrid — Workspace rw, dann der Overmount-Stapel.
 	args.push("--bind", workspace, workspace);
+	const gewerk = join(workspace, ".gewerk");
+	if (existsSync(gewerk) && task !== "") {
+		args.push("--ro-bind", gewerk, gewerk);
+		const karte = join(gewerk, "tasks", task);
+		args.push("--bind", karte, karte);
+	}
 	return args;
 }
 
@@ -198,6 +246,12 @@ function inneres(tool: string, befehl: string): string[] {
  * Sandbox ausführt. Das Original steht gequotet am Ende — nachweisbar
  * enthalten, nicht versteckt. `extra` kommt hinter den Vorgabewerten,
  * damit Proben Overmounts setzen können, ohne diese Datei zu ändern.
+ *
+ * `kontext` trägt task und home für die Default-Mounts; fehlt er, gelten
+ * GEWERK_TASK und HOME aus der Umgebung. Ohne task entfällt der
+ * rw-Overmount der eigenen Karte — der Handler blockiert diesen Fall
+ * schon vorher fail-closed; diese Zeile existiert für direkte
+ * Probe-Aufrufe von umhuellen.
  */
 export function umhuellen(
 	tool: string,
@@ -206,10 +260,13 @@ export function umhuellen(
 	cwd: string,
 	bwrap: string,
 	extra: string[],
+	kontext: { task?: string; home?: string } = {},
 ): string {
+	const task = kontext.task ?? (process.env.GEWERK_TASK ?? "").trim();
+	const home = kontext.home ?? (process.env.HOME ?? "").trim();
 	const tokens = [
 		bwrap,
-		...bwrapArgs(workspace),
+		...bwrapArgs(workspace, task, home),
 		...extra,
 		"--chdir",
 		cwd,
@@ -340,11 +397,57 @@ export default function (pi: ExtensionAPI) {
 				reason: `Workspace ${workspace} existiert nicht — die Umhüllung würde jeden Aufruf scheitern lassen.`,
 			};
 		}
+
+		// Fail-closed für das Hybrid-Profil: ohne valide eigene Karte gibt
+		// es keinen stillen ro-Mount, sondern eine klare Absage. Der Name
+		// wird zum Mount-Pfad — deshalb Strict-Muster statt Vertrauen.
+		const task = (process.env.GEWERK_TASK ?? "").trim();
+		if (!/^[A-Za-z0-9._-]+$/.test(task)) {
+			return {
+				block: true,
+				reason: [
+					`GEWERK_TASK fehlt oder ist kein sicherer Kartenname ("${task}").`,
+					"Das Hybrid-Profil mountet die eigene Karte rw; ohne valide Aufgabe blockiert der Aufruf, statt still read-only zu mounten.",
+					"Setze GEWERK_TASK oder schalte die Umhüllung mit GEWERK_BWRAP=0 ab (Permit bleibt wirksam).",
+				].join("\n"),
+			};
+		}
+		const karte = join(workspace, ".gewerk", "tasks", task);
+		if (!existsSync(karte)) {
+			return {
+				block: true,
+				reason: `Karten-Verzeichnis ${karte} fehlt — das Hybrid-Profil würde die eigene Karte rw mounten wollen. Lege es an oder schalte mit GEWERK_BWRAP=0 ab.`,
+			};
+		}
+
+		// Die Default-Mounts brauchen ein auflösbares reales Home (Toolchain)
+		// und workspace-lokale Arbeitsverzeichnisse für HOME/CARGO_HOME/
+		// CARGO_TARGET_DIR. Beides wird hier hergestellt statt still
+		// degradiert — schlüge es fehl, wäre die Default-Konfiguration
+		// nicht das, was die Proben grün gemacht haben.
+		const home = (process.env.HOME ?? "").trim();
+		if (home === "") {
+			return {
+				block: true,
+				reason: "HOME ist nicht gesetzt — die Default-Mounts (cargo/rustup) brauchen ein auflösbares Home. Setze HOME oder schalte mit GEWERK_BWRAP=0 ab.",
+			};
+		}
+		for (const d of [".home", ".cargo-home", ".cargo-target"]) {
+			try {
+				mkdirSync(join(workspace, d), { recursive: true });
+			} catch (err) {
+				return {
+					block: true,
+					reason: `Workspace-Verzeichnis ${join(workspace, d)} nicht anlegbar: ${String(err)}`,
+				};
+			}
+		}
+
 		// `input` ist dasselbe Objekt wie `event.input`, solange es
 		// existiert — und es existiert, sonst wäre permit abgelehnt.
 		// Die Mutation geschieht in place, wie docs/extensions.md es
 		// für tool_call vorsieht.
-		input.command = umhuellen(event.toolName, input.command, workspace, resolve(ctx.cwd), bwrap, extra);
+		input.command = umhuellen(event.toolName, input.command, workspace, resolve(ctx.cwd), bwrap, extra, { task, home });
 		return undefined;
 	});
 }
