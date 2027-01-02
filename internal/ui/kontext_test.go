@@ -457,3 +457,110 @@ func TestKontextEscapedTemplateInhalte(t *testing.T) {
 		}
 	}
 }
+
+// mobileNavigationTeil schneidet die mobile Navigation aus der Seite; die
+// Desktop-Leiste und die Kontext-Tabs tragen eigene aktiv-Markierungen und
+// dürfen die Zählung nicht verfälschen.
+func mobileNavigationTeil(t *testing.T, html string) string {
+	t.Helper()
+	start := strings.Index(html, `<nav class="mobile-navigation"`)
+	if start < 0 {
+		t.Fatalf("mobile Navigation nicht gefunden")
+	}
+	end := strings.Index(html[start:], "</nav>")
+	if end < 0 {
+		t.Fatalf("mobile Navigation nicht geschlossen")
+	}
+	return html[start : start+end]
+}
+
+// pruefeGenauEinAktiverLink verlangt genau einen aktiven mobilen Link, genau
+// ein aria-current und beides am selben Link mit dem erwarteten Ziel.
+func pruefeGenauEinAktiverLink(t *testing.T, html, wantHref string) {
+	t.Helper()
+	nav := mobileNavigationTeil(t, html)
+	if got := strings.Count(nav, "mobile-nav-link on"); got != 1 {
+		t.Errorf("aktive mobile Links = %d, erwartet genau 1", got)
+	}
+	if got := strings.Count(nav, `aria-current="page"`); got != 1 {
+		t.Errorf("aria-current in mobiler Navigation = %d, erwartet genau 1", got)
+	}
+	want := `class="mobile-nav-link on" aria-current="page" href="` + wantHref + `"`
+	if !strings.Contains(nav, want) {
+		t.Errorf("aktiver Link mit aria-current für %s fehlt: %s", wantHref, nav)
+	}
+}
+
+func TestMobileNavigationGenauEinAktiverLink(t *testing.T) {
+	s, _ := server(t)
+	pruefeGenauEinAktiverLink(t, seite(t, s, "/"), "/")
+	pruefeGenauEinAktiverLink(t, seite(t, s, "/board"), "/board")
+	pruefeGenauEinAktiverLink(t, seite(t, s, "/sprint"), "/")
+
+	// Im Kontext ist produktiv „Aufgaben“ aktiv, nicht Board.
+	s2, _ := kontextFixtureServer(t, false)
+	kontext := seite(t, s2, "/aufgabe/104?tab=kontext&role=dev&format=messages")
+	pruefeGenauEinAktiverLink(t, kontext, "/aufgabe/")
+	nav := mobileNavigationTeil(t, kontext)
+	if strings.Contains(nav, `mobile-nav-link on" aria-current="page" href="/board"`) {
+		t.Error("Board ist im Kontext aktiv; produktiv ist Aufgaben aktiv")
+	}
+}
+
+func TestKontextErrorActionsSindDerProduktiveRetryLink(t *testing.T) {
+	s, _ := kontextFixtureServer(t, false)
+	page := seite(t, s, "/aufgabe/104?tab=kontext&role=gibtsnicht&format=messages")
+	if !strings.Contains(page, `<a class="button primary ctx-retry" href=`) {
+		t.Error("Kontext-Fehler ohne produktiven Retry-Link")
+	}
+	if strings.Contains(page, `<button class="button primary ctx-retry"`) {
+		t.Error("Kontext-Fehler mit funktionslosem Button statt Retry-Link")
+	}
+
+	// KB-Fehler über denselben Template-Pfad wie der bestehende URL-Test;
+	// beide Fehlerstellen rendern dasselbe Partial ctxErrorActions.
+	d := aufgabenData{ID: "104", Task: true, Tab: "kontext", Roles: []string{"dev"}, Role: "dev",
+		Format: "messages", Desktop: true, View: &registry.ContextView{}, KBError: "kaputt"}
+	d.Pilot, d.Kontext = true, true
+	var out strings.Builder
+	if err := aufgabenTmpl.Execute(&out, d); err != nil {
+		t.Fatal(err)
+	}
+	want := `<a class="button primary ctx-retry" href="/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext">Erneut versuchen</a>`
+	if !strings.Contains(out.String(), want) {
+		t.Errorf("KB-Fehler ohne produktiven Retry-Link; fehlt %q", want)
+	}
+	if fixture := fixtureHTML(t, "error-actions"); !strings.Contains(out.String(), fixture) {
+		t.Error("KB-Fehler enthält das error-actions-Fixture nicht bytegleich")
+	}
+}
+
+func TestKontextLoadingIndicatorBindetVorNavigation(t *testing.T) {
+	s, _ := kontextFixtureServer(t, false)
+	for _, pfad := range []string{
+		"/aufgabe/104?tab=kontext&role=dev&format=messages",
+		"/aufgabe/104?tab=kontext&role=gibtsnicht&format=messages", // Fehlerseite
+	} {
+		page := seite(t, s, pfad)
+		if !strings.Contains(page, `<section class="ctx-state ctx-loading" data-ctx-loading role="status" aria-live="polite" hidden>`) {
+			t.Errorf("%s: Ladeindikator fehlt oder startet nicht versteckt", pfad)
+		}
+		for _, want := range []string{
+			`root.querySelectorAll('form[method="get"]')`,
+			`root.querySelectorAll('a.ctx-retry')`,
+			`window.addEventListener('pageshow', restore)`,
+			`root.setAttribute('aria-busy', 'true')`,
+		} {
+			if !strings.Contains(page, want) {
+				t.Errorf("%s: Loading-Bindung fehlt %q", pfad, want)
+			}
+		}
+		// Die Bindung steht vor dem Takeover-Skript, dessen frühes return auf
+		// Fehlerseiten ohne Übernahme-Panel greift.
+		loading := strings.Index(page, `root.querySelector('[data-ctx-loading]')`)
+		takeover := strings.Index(page, `root.querySelector('[data-action="takeover"]')`)
+		if loading < 0 || takeover < 0 || loading > takeover {
+			t.Errorf("%s: Loading-Skript steht nicht vor dem Takeover-Skript", pfad)
+		}
+	}
+}

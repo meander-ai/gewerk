@@ -1,5 +1,5 @@
 {
-  "hinweis": "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
+  "hinweis": "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html und kontext.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
   "fixtures": {
     "button-danger": {
       "component": "button",
@@ -120,6 +120,12 @@
         "disabled": false,
         "loading": false
       }
+    },
+    "error-actions": {
+      "component": "error",
+      "partial": "ctxErrorActions",
+      "html": "<div class=\"ctx-error-actions\">\n        <footer>Lesender Zugriff · keine Änderung am Projekt</footer>\n        <a class=\"button primary ctx-retry\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Erneut versuchen</a>\n      </div>",
+      "data": "/aufgabe/104?desktop=1&format=messages&role=dev&tab=kontext"
     },
     "field-dark-default": {
       "component": "field",
@@ -316,6 +322,185 @@
         "readonly": true
       }
     },
+    "kb-already": {
+      "component": "kb",
+      "partial": "ctxKBAlready",
+      "html": "<article class=\"ctx-kb ctx-success ctx-already\" data-kb-card data-path=\"docs/conventions/api.md\">\n            <header class=\"ctx-kb-header\"><span class=\"ctx-meta\">BEREITS IM KONTEXT · KB</span></header>\n            <h3 class=\"ctx-mono\">docs/conventions/api.md</h3>\n            <p>begriffe: oauth (text), refresh (text)</p>\n            <footer class=\"ctx-already-footer\">Kein Übernehmen nötig</footer>\n          </article>",
+      "data": {
+        "path": "docs/conventions/api.md",
+        "reason": "begriffe: oauth (text), refresh (text)",
+        "contextVia": "kb"
+      }
+    },
+    "kb-vorschlag": {
+      "component": "kb",
+      "partial": "ctxKBSuggestion",
+      "html": "<article class=\"ctx-kb ctx-info\" data-kb-card data-path=\"docs/glossary/refresh-token.md\" data-yaml=\"docs/glossary/refresh-token.md\">\n            <header class=\"ctx-kb-header\">\n              <span class=\"ctx-meta\">KB-VORSCHLAG</span>\n              <span class=\"ctx-badge ctx-info\">SCORE 12</span>\n            </header>\n            <h3 class=\"ctx-mono\">docs/glossary/refresh-token.md</h3>\n            <p>begriffe: refresh (pfad), token (pfad), oauth (text), rotation (text)</p>\n            <footer class=\"ctx-kb-footer\">\n              <input class=\"ctx-kb-input\" id=\"ctx-kb-0\" type=\"checkbox\">\n              <label for=\"ctx-kb-0\">Für Übernahme auswählen</label>\n            </footer>\n          </article>",
+      "data": {
+        "path": "docs/glossary/refresh-token.md",
+        "score": 12,
+        "reason": "begriffe: refresh (pfad), token (pfad), oauth (text), rotation (text)",
+        "inputId": "ctx-kb-0"
+      }
+    },
+    "kb-vorschlag-matrix-dark": {
+      "component": "kb",
+      "partial": "ctxKBSuggestion",
+      "html": "<article class=\"ctx-kb ctx-info\" data-kb-card data-path=\"docs/glossary/refresh-token.md\" data-yaml=\"docs/glossary/refresh-token.md\">\n            <header class=\"ctx-kb-header\">\n              <span class=\"ctx-meta\">KB-VORSCHLAG</span>\n              <span class=\"ctx-badge ctx-info\">SCORE 12</span>\n            </header>\n            <h3 class=\"ctx-mono\">docs/glossary/refresh-token.md</h3>\n            <p>begriffe: refresh (pfad), token (pfad), oauth (text), rotation (text)</p>\n            <footer class=\"ctx-kb-footer\">\n              <input class=\"ctx-kb-input\" id=\"ctx-kb-matrix-dark\" type=\"checkbox\">\n              <label for=\"ctx-kb-matrix-dark\">Für Übernahme auswählen</label>\n            </footer>\n          </article>",
+      "data": {
+        "path": "docs/glossary/refresh-token.md",
+        "score": 12,
+        "reason": "begriffe: refresh (pfad), token (pfad), oauth (text), rotation (text)",
+        "inputId": "ctx-kb-matrix-dark"
+      }
+    },
+    "kb-vorschlag-matrix-light": {
+      "component": "kb",
+      "partial": "ctxKBSuggestion",
+      "html": "<article class=\"ctx-kb ctx-info\" data-kb-card data-path=\"docs/glossary/refresh-token.md\" data-yaml=\"docs/glossary/refresh-token.md\">\n            <header class=\"ctx-kb-header\">\n              <span class=\"ctx-meta\">KB-VORSCHLAG</span>\n              <span class=\"ctx-badge ctx-info\">SCORE 12</span>\n            </header>\n            <h3 class=\"ctx-mono\">docs/glossary/refresh-token.md</h3>\n            <p>begriffe: refresh (pfad), token (pfad), oauth (text), rotation (text)</p>\n            <footer class=\"ctx-kb-footer\">\n              <input class=\"ctx-kb-input\" id=\"ctx-kb-matrix-light\" type=\"checkbox\">\n              <label for=\"ctx-kb-matrix-light\">Für Übernahme auswählen</label>\n            </footer>\n          </article>",
+      "data": {
+        "path": "docs/glossary/refresh-token.md",
+        "score": 12,
+        "reason": "begriffe: refresh (pfad), token (pfad), oauth (text), rotation (text)",
+        "inputId": "ctx-kb-matrix-light"
+      }
+    },
+    "kb-vorschlag-selected-beispiel": {
+      "component": "kb",
+      "partial": "ctxKBSuggestion",
+      "html": "<article class=\"ctx-kb ctx-info selected\" data-kb-card data-path=\"docs/adr/0009-anbieterkosten.md\" data-yaml=\"docs/adr/0009-anbieterkosten.md\">\n            <header class=\"ctx-kb-header\">\n              <span class=\"ctx-meta\">KB-VORSCHLAG</span>\n              <span class=\"ctx-badge ctx-info\">SCORE 5</span>\n            </header>\n            <h3 class=\"ctx-mono\">docs/adr/0009-anbieterkosten.md</h3>\n            <p>begriffe: oauth (text), refresh (text), token (text)</p>\n            <footer class=\"ctx-kb-footer\">\n              <input class=\"ctx-kb-input\" id=\"ctx-kb-1\" type=\"checkbox\" checked>\n              <label for=\"ctx-kb-1\">Für Übernahme auswählen</label>\n            </footer>\n          </article>",
+      "data": {
+        "path": "docs/adr/0009-anbieterkosten.md",
+        "score": 5,
+        "reason": "begriffe: oauth (text), refresh (text), token (text)",
+        "inputId": "ctx-kb-1",
+        "selected": true
+      }
+    },
+    "kb-vorschlag-sonderzeichen": {
+      "component": "kb",
+      "partial": "ctxKBSuggestion",
+      "html": "<article class=\"ctx-kb ctx-info\" data-kb-card data-path=\"docs/foo # bar: &#34;zitiert&#34;.md\" data-yaml=\"&#34;docs/foo # bar: \\&#34;zitiert\\&#34;.md&#34;\">\n            <header class=\"ctx-kb-header\">\n              <span class=\"ctx-meta\">KB-VORSCHLAG</span>\n              <span class=\"ctx-badge ctx-info\">SCORE 3</span>\n            </header>\n            <h3 class=\"ctx-mono\">docs/foo # bar: &#34;zitiert&#34;.md</h3>\n            <p>Beispielpfad mit YAML-Sonderzeichen</p>\n            <footer class=\"ctx-kb-footer\">\n              <input class=\"ctx-kb-input\" id=\"ctx-kb-sonderzeichen\" type=\"checkbox\">\n              <label for=\"ctx-kb-sonderzeichen\">Für Übernahme auswählen</label>\n            </footer>\n          </article>",
+      "data": {
+        "path": "docs/foo # bar: \"zitiert\".md",
+        "score": 3,
+        "reason": "Beispielpfad mit YAML-Sonderzeichen",
+        "inputId": "ctx-kb-sonderzeichen"
+      }
+    },
+    "loading": {
+      "component": "loading",
+      "partial": "ctxLoading",
+      "html": "<section class=\"ctx-state ctx-loading\" data-ctx-loading role=\"status\" aria-live=\"polite\" hidden>\n  <span class=\"ctx-meta\">SEITE WIRD GELADEN</span>\n  <span class=\"ctx-skeleton\" style=\"width:25%\" aria-hidden=\"true\"></span>\n  <span class=\"ctx-skeleton\" style=\"width:86%\" aria-hidden=\"true\"></span>\n  <span class=\"ctx-skeleton\" style=\"width:75%\" aria-hidden=\"true\"></span>\n  <footer>Die aktuelle Ansicht wird neu geladen …</footer>\n</section>",
+      "data": null
+    },
+    "message-auftrag": {
+      "component": "message",
+      "partial": "ctxMessage",
+      "html": "\n<article class=\"ctx-message ctx-warning ctx-compact ctx-mobile-compact ctx-mobile\">\n  <header class=\"ctx-message-header\">\n    <span class=\"ctx-meta\">USER · AUFTRAG</span>\n    \n  </header>\n  <h3 class=\"\">Aufgabe 104 — OAuth Refresh</h3>\n  \n  <footer>user · bewusst am Ende der Message-Liste</footer>\n</article>\n",
+      "data": {
+        "meta": "USER · AUFTRAG",
+        "title": "Aufgabe 104 — OAuth Refresh",
+        "footer": "user · bewusst am Ende der Message-Liste",
+        "tone": "warning",
+        "compact": true,
+        "titleMono": false
+      }
+    },
+    "message-rolle": {
+      "component": "message",
+      "partial": "ctxMessage",
+      "html": "\n<article class=\"ctx-message ctx-info ctx-compact ctx-mobile-compact ctx-mobile\">\n  <header class=\"ctx-message-header\">\n    <span class=\"ctx-meta\">SYSTEM · ROLE</span>\n    \n  </header>\n  <h3 class=\"\">Rolle: dev</h3>\n  \n  <footer>stabil · einleitender Cache-Kopf</footer>\n</article>\n",
+      "data": {
+        "meta": "SYSTEM · ROLE",
+        "title": "Rolle: dev",
+        "footer": "stabil · einleitender Cache-Kopf",
+        "tone": "info",
+        "compact": true,
+        "titleMono": false
+      }
+    },
+    "message-system": {
+      "component": "message",
+      "partial": "ctxMessage",
+      "html": "\n<article class=\"ctx-message ctx-info ctx-mobile\">\n  <header class=\"ctx-message-header\">\n    <span class=\"ctx-meta\">SYSTEM · KB</span>\n    <span class=\"ctx-badge ctx-info\">STABIL</span>\n  </header>\n  <h3 class=\"ctx-mono\">docs/conventions/api.md</h3>\n  <p># API-Konventionen\n\nOAuth Refresh für alle Endpunkte.</p>\n  <footer>system · stabil im Cache-Präfix</footer>\n</article>\n",
+      "data": {
+        "meta": "SYSTEM · KB",
+        "title": "docs/conventions/api.md",
+        "body": "# API-Konventionen\n\nOAuth Refresh für alle Endpunkte.",
+        "footer": "system · stabil im Cache-Präfix",
+        "tone": "info",
+        "badge": "STABIL",
+        "titleMono": true
+      }
+    },
+    "message-user": {
+      "component": "message",
+      "partial": "ctxMessage",
+      "html": "\n<article class=\"ctx-message ctx-warning ctx-mobile\">\n  <header class=\"ctx-message-header\">\n    <span class=\"ctx-meta\">USER · TASKSECTIONS</span>\n    <span class=\"ctx-badge ctx-warning\">FLÜCHTIG</span>\n  </header>\n  <h3 class=\"ctx-mono\">Beschreibung</h3>\n  <p>OAuth Refresh mit Token-Rotation umsetzen.</p>\n  <footer>user · außerhalb des Cache-Präfix</footer>\n</article>\n",
+      "data": {
+        "meta": "USER · TASKSECTIONS",
+        "title": "Beschreibung",
+        "body": "OAuth Refresh mit Token-Rotation umsetzen.",
+        "footer": "user · außerhalb des Cache-Präfix",
+        "tone": "warning",
+        "badge": "FLÜCHTIG",
+        "titleMono": true
+      }
+    },
+    "mobile-kopf-board": {
+      "component": "mobile-kopf",
+      "partial": "mobileKopf",
+      "html": "<header class=\"mobile-kopf\">\n  <a class=\"mobile-marke\" href=\"/\" aria-label=\"Startseite\">g</a>\n  <span class=\"mobile-titel\">Board</span>\n  <details class=\"mobile-menu\">\n    <summary aria-label=\"Weitere Navigation\">☰</summary>\n    <div class=\"mobile-menu-panel\">\n      <a href=\"/adr/\">ADR</a>\n      <a href=\"/einstellungen\">Einrichten</a>\n    </div>\n  </details>\n</header>",
+      "data": {
+        "brand": "gewerk",
+        "nav": "board"
+      }
+    },
+    "mobile-kopf-kontext": {
+      "component": "mobile-kopf",
+      "partial": "mobileKopf",
+      "html": "<header class=\"mobile-kopf\">\n  <a class=\"mobile-marke\" href=\"/\" aria-label=\"Startseite\">g</a>\n  <span class=\"mobile-titel\">Kontext</span>\n  <details class=\"mobile-menu\">\n    <summary aria-label=\"Weitere Navigation\">☰</summary>\n    <div class=\"mobile-menu-panel\">\n      <a href=\"/adr/\">ADR</a>\n      <a href=\"/einstellungen\">Einrichten</a>\n    </div>\n  </details>\n</header>",
+      "data": {
+        "brand": "gewerk",
+        "nav": "aufgaben",
+        "kontext": true
+      }
+    },
+    "navigation-aufgaben": {
+      "component": "mobile-navigation",
+      "partial": "mobileNavigation",
+      "html": "<nav class=\"mobile-navigation\" aria-label=\"Mobile Navigation\">\n  <a class=\"mobile-nav-link\" href=\"/\" title=\"Sprint\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">▶</span><span>Sprint</span></a>\n  <a class=\"mobile-nav-link\" href=\"/board\" title=\"Board\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">B</span><span>Board</span></a>\n  <a class=\"mobile-nav-link on\" aria-current=\"page\" href=\"/aufgabe/\" title=\"Aufgaben\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">☰</span><span>Aufgaben</span></a>\n  <a class=\"mobile-nav-link\" href=\"/lauf/\" title=\"Läufe\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">⟳</span><span>Läufe</span></a>\n  <a class=\"mobile-nav-link\" href=\"/probleme\" title=\"Probleme\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">!</span><span>Probleme</span><span id=\"mobile-probleme-zahl\" class=\"mobile-problem-count\"></span></a>\n</nav>",
+      "data": {
+        "nav": "aufgaben"
+      }
+    },
+    "navigation-aufgaben-probleme": {
+      "component": "mobile-navigation",
+      "partial": "mobileNavigation",
+      "html": "<nav class=\"mobile-navigation\" aria-label=\"Mobile Navigation\">\n  <a class=\"mobile-nav-link\" href=\"/\" title=\"Sprint\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">▶</span><span>Sprint</span></a>\n  <a class=\"mobile-nav-link\" href=\"/board\" title=\"Board\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">B</span><span>Board</span></a>\n  <a class=\"mobile-nav-link on\" aria-current=\"page\" href=\"/aufgabe/\" title=\"Aufgaben\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">☰</span><span>Aufgaben</span></a>\n  <a class=\"mobile-nav-link\" href=\"/lauf/\" title=\"Läufe\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">⟳</span><span>Läufe</span></a>\n  <a class=\"mobile-nav-link\" href=\"/probleme\" title=\"Probleme\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">!</span><span>Probleme</span><span id=\"mobile-probleme-zahl\" class=\"mobile-problem-count\">2</span></a>\n</nav>",
+      "data": {
+        "nav": "aufgaben",
+        "problemCount": 2,
+        "problemCountKnown": true
+      }
+    },
+    "navigation-board": {
+      "component": "mobile-navigation",
+      "partial": "mobileNavigation",
+      "html": "<nav class=\"mobile-navigation\" aria-label=\"Mobile Navigation\">\n  <a class=\"mobile-nav-link\" href=\"/\" title=\"Sprint\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">▶</span><span>Sprint</span></a>\n  <a class=\"mobile-nav-link on\" aria-current=\"page\" href=\"/board\" title=\"Board\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">B</span><span>Board</span></a>\n  <a class=\"mobile-nav-link\" href=\"/aufgabe/\" title=\"Aufgaben\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">☰</span><span>Aufgaben</span></a>\n  <a class=\"mobile-nav-link\" href=\"/lauf/\" title=\"Läufe\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">⟳</span><span>Läufe</span></a>\n  <a class=\"mobile-nav-link\" href=\"/probleme\" title=\"Probleme\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">!</span><span>Probleme</span><span id=\"mobile-probleme-zahl\" class=\"mobile-problem-count\"></span></a>\n</nav>",
+      "data": {
+        "nav": "board"
+      }
+    },
+    "navigation-sprint": {
+      "component": "mobile-navigation",
+      "partial": "mobileNavigation",
+      "html": "<nav class=\"mobile-navigation\" aria-label=\"Mobile Navigation\">\n  <a class=\"mobile-nav-link on\" aria-current=\"page\" href=\"/\" title=\"Sprint\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">▶</span><span>Sprint</span></a>\n  <a class=\"mobile-nav-link\" href=\"/board\" title=\"Board\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">B</span><span>Board</span></a>\n  <a class=\"mobile-nav-link\" href=\"/aufgabe/\" title=\"Aufgaben\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">☰</span><span>Aufgaben</span></a>\n  <a class=\"mobile-nav-link\" href=\"/lauf/\" title=\"Läufe\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">⟳</span><span>Läufe</span></a>\n  <a class=\"mobile-nav-link\" href=\"/probleme\" title=\"Probleme\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">!</span><span>Probleme</span><span id=\"mobile-probleme-zahl\" class=\"mobile-problem-count\"></span></a>\n</nav>",
+      "data": {
+        "nav": "sprint"
+      }
+    },
     "status-bereit": {
       "component": "status",
       "partial": "dsStatus",
@@ -377,6 +562,78 @@
       "data": {
         "tone": "danger",
         "label": "zurückgestellt"
+      }
+    },
+    "summary-markdown": {
+      "component": "summary",
+      "partial": "ctxSummary",
+      "html": "<section class=\"ctx-summary ctx-mobile\" aria-label=\"Kontextübersicht\">\n            <header><h3>Kontextübersicht</h3><span class=\"ctx-badge ctx-info\">BLOCKS</span></header>\n            <dl class=\"ctx-metrics\">\n              <div class=\"ctx-metric\"><dt>Token gesamt</dt><dd>~34</dd></div>\n              <div class=\"ctx-metric ctx-success\"><dt>im Cache-Präfix</dt><dd>~20</dd></div>\n              \n              <div class=\"ctx-metric\"><dt>Blöcke</dt><dd>2</dd></div>\n              \n            </dl>\n            <footer class=\"ctx-summary-footer\">Cache-Präfix zusammenhängend</footer>\n          </section>",
+      "data": {
+        "format": "markdown",
+        "tokens": 34,
+        "stableTokens": 20,
+        "messageCount": 0,
+        "blockCount": 2
+      }
+    },
+    "summary-messages": {
+      "component": "summary",
+      "partial": "ctxSummary",
+      "html": "<section class=\"ctx-summary ctx-mobile\" aria-label=\"Kontextübersicht\">\n            <header><h3>Kontextübersicht</h3><span class=\"ctx-badge ctx-info\">MESSAGES</span></header>\n            <dl class=\"ctx-metrics\">\n              <div class=\"ctx-metric\"><dt>Token gesamt</dt><dd>~44</dd></div>\n              <div class=\"ctx-metric ctx-success\"><dt>im Cache-Präfix</dt><dd>~23</dd></div>\n              \n              <div class=\"ctx-metric\"><dt>Messages</dt><dd>4</dd></div>\n              \n            </dl>\n            <footer class=\"ctx-summary-footer\">Cache-Präfix zusammenhängend</footer>\n          </section>",
+      "data": {
+        "format": "messages",
+        "tokens": 44,
+        "stableTokens": 23,
+        "messageCount": 4,
+        "blockCount": 2
+      }
+    },
+    "takeover-append-beispiel": {
+      "component": "takeover",
+      "partial": "ctxTakeover",
+      "html": "\n<section class=\"ctx-takeover\">\n  <h3>Übernahme manuell ergänzen</h3>\n  <p>Der vorhandene KB-Block behält seine YAML-Schreibweise. Übernimm nur die neuen Pfade bewusst von Hand.</p>\n  <pre class=\"ctx-mono\"><code data-takeover-code data-mode=\"append\">Neue Pfade (nicht automatisch geschrieben):\n- docs/glossary/refresh-token.md\n- docs/adr/0009-anbieterkosten.md</code></pre>\n  <footer>Modus: append · vorhandene Einträge bleiben unverändert</footer>\n</section>\n",
+      "data": {
+        "mode": "append",
+        "title": "Übernahme manuell ergänzen",
+        "body": "Der vorhandene KB-Block behält seine YAML-Schreibweise. Übernimm nur die neuen Pfade bewusst von Hand.",
+        "code": "Neue Pfade (nicht automatisch geschrieben):\n- docs/glossary/refresh-token.md\n- docs/adr/0009-anbieterkosten.md",
+        "footer": "Modus: append · vorhandene Einträge bleiben unverändert"
+      }
+    },
+    "takeover-append-initial": {
+      "component": "takeover",
+      "partial": "ctxTakeover",
+      "html": "\n<section class=\"ctx-takeover\">\n  <h3>Übernahme manuell ergänzen</h3>\n  <p>Der vorhandene KB-Block behält seine YAML-Schreibweise. Übernimm nur die neuen Pfade bewusst von Hand.</p>\n  <pre class=\"ctx-mono\"><code data-takeover-code data-mode=\"append\">Keine neuen Pfade ausgewählt.</code></pre>\n  <footer>Modus: append · vorhandene Einträge bleiben unverändert</footer>\n</section>\n",
+      "data": {
+        "mode": "append",
+        "title": "Übernahme manuell ergänzen",
+        "body": "Der vorhandene KB-Block behält seine YAML-Schreibweise. Übernimm nur die neuen Pfade bewusst von Hand.",
+        "code": "Keine neuen Pfade ausgewählt.",
+        "footer": "Modus: append · vorhandene Einträge bleiben unverändert"
+      }
+    },
+    "takeover-create-beispiel": {
+      "component": "takeover",
+      "partial": "ctxTakeover",
+      "html": "\n<section class=\"ctx-takeover\">\n  <h3>Übernahme vorbereiten</h3>\n  <p>Die Vorschläge werden nicht automatisch geschrieben. Prüfe den Block und übernimm ihn bewusst ins Frontmatter.</p>\n  <pre class=\"ctx-mono\"><code data-takeover-code data-mode=\"create\">kb:\n  - docs/glossary/refresh-token.md\n  - docs/adr/0009-anbieterkosten.md</code></pre>\n  <footer>Modus: create · Block vor dem Übernehmen prüfen</footer>\n</section>\n",
+      "data": {
+        "mode": "create",
+        "title": "Übernahme vorbereiten",
+        "body": "Die Vorschläge werden nicht automatisch geschrieben. Prüfe den Block und übernimm ihn bewusst ins Frontmatter.",
+        "code": "kb:\n  - docs/glossary/refresh-token.md\n  - docs/adr/0009-anbieterkosten.md",
+        "footer": "Modus: create · Block vor dem Übernehmen prüfen"
+      }
+    },
+    "takeover-create-initial": {
+      "component": "takeover",
+      "partial": "ctxTakeover",
+      "html": "\n<section class=\"ctx-takeover\">\n  <h3>Übernahme vorbereiten</h3>\n  <p>Die Vorschläge werden nicht automatisch geschrieben. Prüfe den Block und übernimm ihn bewusst ins Frontmatter.</p>\n  <pre class=\"ctx-mono\"><code data-takeover-code data-mode=\"create\">kb: []</code></pre>\n  <footer>Modus: create · Block vor dem Übernehmen prüfen</footer>\n</section>\n",
+      "data": {
+        "mode": "create",
+        "title": "Übernahme vorbereiten",
+        "body": "Die Vorschläge werden nicht automatisch geschrieben. Prüfe den Block und übernimm ihn bewusst ins Frontmatter.",
+        "code": "kb: []",
+        "footer": "Modus: create · Block vor dem Übernehmen prüfen"
       }
     }
   }

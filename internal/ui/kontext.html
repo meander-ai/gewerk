@@ -59,6 +59,7 @@
     <a href="/aufgabe/{{.ID}}?tab=text">Beschreibung</a>
     <a class="on" aria-current="page" href="{{kontextURL . false}}">Kontext</a>
   </nav>
+  {{template "ctxLoading" .}}
 
   {{if not .Roles}}
     <section class="ctx-state ctx-info" role="status">
@@ -70,10 +71,7 @@
     <section class="ctx-state ctx-error" role="alert">
       <h3>Kontext konnte nicht geladen werden</h3>
       <p>{{.Err}}</p>
-      <div class="ctx-error-actions">
-        <footer>Lesender Zugriff · keine Änderung am Projekt</footer>
-        <a class="button primary ctx-retry" href="{{kontextURL . false}}">Erneut versuchen</a>
-      </div>
+      {{template "ctxErrorActions" (kontextURL . false)}}
     </section>
   {{else if .View}}
     <div class="ctx-desktop-grid{{if .Explain}} ctx-single{{end}}">
@@ -83,19 +81,7 @@
           <pre class="ctx-markdown">{{.Report}}</pre>
           <p class="ctx-footnote">Der Bericht erklärt die Registry-Entscheidungen; er ist keine zweite Kontextquelle.</p>
         {{else}}
-          <section class="ctx-summary ctx-mobile" aria-label="Kontextübersicht">
-            <header><h3>Kontextübersicht</h3><span class="ctx-badge ctx-info">{{if eq .Format "messages"}}MESSAGES{{else}}BLOCKS{{end}}</span></header>
-            <dl class="ctx-metrics">
-              <div class="ctx-metric"><dt>Token gesamt</dt><dd>~{{.Tokens}}</dd></div>
-              <div class="ctx-metric ctx-success"><dt>im Cache-Präfix</dt><dd>~{{.StableTokens}}</dd></div>
-              {{if eq .Format "messages"}}
-              <div class="ctx-metric"><dt>Messages</dt><dd>{{.MessageCount}}</dd></div>
-              {{else}}
-              <div class="ctx-metric"><dt>Blöcke</dt><dd>{{.BlockCount}}</dd></div>
-              {{end}}
-            </dl>
-            <footer class="ctx-summary-footer">Cache-Präfix zusammenhängend</footer>
-          </section>
+          {{template "ctxSummary" .CtxSummary}}
           <p class="ctx-footnote">Spalte {{.View.State}} · ~{{.Tokens}} Token, davon ~{{.StableTokens}} im cachefähigen Präfix.</p>
 
           {{if eq .Format "messages"}}
@@ -118,33 +104,14 @@
           <section class="ctx-state ctx-error" role="alert">
             <h3>KB-Vorschläge konnten nicht geladen werden</h3>
             <p>{{.KBError}}</p>
-            <div class="ctx-error-actions">
-              <footer>Lesender Zugriff · keine Änderung am Projekt</footer>
-              <a class="button primary ctx-retry" href="{{kontextURL . false}}">Erneut versuchen</a>
-            </div>
+            {{template "ctxErrorActions" (kontextURL . false)}}
           </section>
         {{else if .KB}}
           {{range $index, $suggestion := .KB.Suggestions}}
-          <article class="ctx-kb ctx-info" data-kb-card data-path="{{$suggestion.Path}}" data-yaml="{{yaml $suggestion.Path}}">
-            <header class="ctx-kb-header">
-              <span class="ctx-meta">KB-VORSCHLAG</span>
-              <span class="ctx-badge ctx-info">SCORE {{$suggestion.Score}}</span>
-            </header>
-            <h3 class="ctx-mono">{{$suggestion.Path}}</h3>
-            <p>{{$suggestion.Reason}}</p>
-            <footer class="ctx-kb-footer">
-              <input class="ctx-kb-input" id="ctx-kb-{{$index}}" type="checkbox">
-              <label for="ctx-kb-{{$index}}">Für Übernahme auswählen</label>
-            </footer>
-          </article>
+          {{template "ctxKBSuggestion" (kbSuggestionCard $index $suggestion)}}
           {{end}}
           {{range .KB.AlreadyInContext}}
-          <article class="ctx-kb ctx-success ctx-already" data-kb-card data-path="{{.Path}}">
-            <header class="ctx-kb-header"><span class="ctx-meta">BEREITS IM KONTEXT{{if .ContextVia}} · {{upper .ContextVia}}{{end}}</span></header>
-            <h3 class="ctx-mono">{{.Path}}</h3>
-            <p>{{.Reason}}</p>
-            <footer class="ctx-already-footer">Kein Übernehmen nötig</footer>
-          </article>
+          {{template "ctxKBAlready" (kbAlreadyCard .)}}
           {{end}}
           {{if and (not .KB.Suggestions) (not .KB.AlreadyInContext)}}
           <section class="ctx-state ctx-info" role="status">
@@ -181,6 +148,36 @@
     </section>
   {{end}}
 </div>
+{{/* Der Ladeindikator überbrückt normale Browsernavigation: Die GET-Formulare
+     (Rollen-, Format- und Sichtwechsel) und die Retry-Links zeigen ihn vor dem
+     Absenden, pageshow stellt den Ausgangszustand wieder her — auch bei der
+     Wiederherstellung aus dem Back-Forward-Cache. Der Text ist bewusst
+     generisch, weil Markdown und Explain keine KB-Vorschläge laden. Die Bindung
+     steht vor dem Takeover-Skript, damit sie auch auf Fehlerseiten ohne
+     Übernahme-Panel greift. form.submit() aus den select-onchange-Handlern
+     löst kein submit-Ereignis aus; deshalb bindet change zusätzlich. */}}
+<script>
+(() => {
+  const root = document.querySelector('[data-kontext-root]');
+  if (!root) return;
+  const indicator = root.querySelector('[data-ctx-loading]');
+  if (!indicator) return;
+  const show = () => {
+    indicator.hidden = false;
+    root.setAttribute('aria-busy', 'true');
+  };
+  const restore = () => {
+    indicator.hidden = true;
+    root.removeAttribute('aria-busy');
+  };
+  root.querySelectorAll('form[method="get"]').forEach(form => {
+    form.addEventListener('submit', show);
+    form.querySelectorAll('select').forEach(select => select.addEventListener('change', show));
+  });
+  root.querySelectorAll('a.ctx-retry').forEach(link => link.addEventListener('click', show));
+  window.addEventListener('pageshow', restore);
+})();
+</script>
 <script>
 (() => {
   const root = document.querySelector('[data-kontext-root]');
@@ -221,3 +218,45 @@
 })();
 </script>
 {{end}}
+{{- define "ctxErrorActions"}}<div class="ctx-error-actions">
+        <footer>Lesender Zugriff · keine Änderung am Projekt</footer>
+        <a class="button primary ctx-retry" href="{{.}}">Erneut versuchen</a>
+      </div>{{end}}
+{{- define "ctxSummary"}}<section class="ctx-summary ctx-mobile" aria-label="Kontextübersicht">
+            <header><h3>Kontextübersicht</h3><span class="ctx-badge ctx-info">{{if eq .Format "messages"}}MESSAGES{{else}}BLOCKS{{end}}</span></header>
+            <dl class="ctx-metrics">
+              <div class="ctx-metric"><dt>Token gesamt</dt><dd>~{{.Tokens}}</dd></div>
+              <div class="ctx-metric ctx-success"><dt>im Cache-Präfix</dt><dd>~{{.StableTokens}}</dd></div>
+              {{if eq .Format "messages"}}
+              <div class="ctx-metric"><dt>Messages</dt><dd>{{.MessageCount}}</dd></div>
+              {{else}}
+              <div class="ctx-metric"><dt>Blöcke</dt><dd>{{.BlockCount}}</dd></div>
+              {{end}}
+            </dl>
+            <footer class="ctx-summary-footer">Cache-Präfix zusammenhängend</footer>
+          </section>{{end}}
+{{- define "ctxKBSuggestion"}}<article class="ctx-kb ctx-info{{if .Selected}} selected{{end}}" data-kb-card data-path="{{.Path}}" data-yaml="{{yaml .Path}}">
+            <header class="ctx-kb-header">
+              <span class="ctx-meta">KB-VORSCHLAG</span>
+              <span class="ctx-badge ctx-info">SCORE {{.Score}}</span>
+            </header>
+            <h3 class="ctx-mono">{{.Path}}</h3>
+            <p>{{.Reason}}</p>
+            <footer class="ctx-kb-footer">
+              <input class="ctx-kb-input" id="{{.InputID}}" type="checkbox"{{if .Selected}} checked{{end}}>
+              <label for="{{.InputID}}">Für Übernahme auswählen</label>
+            </footer>
+          </article>{{end}}
+{{- define "ctxKBAlready"}}<article class="ctx-kb ctx-success ctx-already" data-kb-card data-path="{{.Path}}">
+            <header class="ctx-kb-header"><span class="ctx-meta">BEREITS IM KONTEXT{{if .ContextVia}} · {{upper .ContextVia}}{{end}}</span></header>
+            <h3 class="ctx-mono">{{.Path}}</h3>
+            <p>{{.Reason}}</p>
+            <footer class="ctx-already-footer">Kein Übernehmen nötig</footer>
+          </article>{{end}}
+{{- define "ctxLoading"}}<section class="ctx-state ctx-loading" data-ctx-loading role="status" aria-live="polite" hidden>
+  <span class="ctx-meta">SEITE WIRD GELADEN</span>
+  <span class="ctx-skeleton" style="width:25%" aria-hidden="true"></span>
+  <span class="ctx-skeleton" style="width:86%" aria-hidden="true"></span>
+  <span class="ctx-skeleton" style="width:75%" aria-hidden="true"></span>
+  <footer>Die aktuelle Ansicht wird neu geladen …</footer>
+</section>{{end}}

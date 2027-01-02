@@ -30,31 +30,41 @@ produktive CSS-Wahrheit.
 Button, Feld und Status sind seit dem Fixture-Generator keine
 Übergangsrenderer mehr: Das Markup steht genau einmal in den geteilten
 Partials `dsButton`, `dsField` und `dsStatus` in
-`internal/ui/components.html`. Dieselben Partials rendern
+`internal/ui/components.html`. Seit den Kontext-/Mobile-Drift-Korrekturen
+gilt dasselbe für die Chrome- und Kontext-Partials: `mobileKopf` und
+`mobileNavigation` in `internal/ui/chrome.html` sowie `ctxMessage`,
+`ctxTakeover`, `ctxErrorActions`, `ctxSummary`, `ctxKBSuggestion`,
+`ctxKBAlready` und `ctxLoading` in `internal/ui/kontext.html`. Dieselben
+Partials rendern
 
 - die **Produktion** (jede Seite über `page()` in `internal/ui/pages.go`;
-  `sprints.html` und `board.html` rufen die Partials auf) und
-- der **Generator** `cmd/fixtures`, der sie mit deterministischen Daten zu
-  `storybook/src/generated/` rendert (je Fixture eine HTML-Datei plus
-  `fixtures.json`).
+  `sprints.html`, `board.html`, `chrome.html` und `kontext.html` rufen die
+  Partials auf) und
+- der **Generator** `cmd/fixtures`, der alle drei Template-Dateien parst und
+  sie mit deterministischen Daten zu `storybook/src/generated/` rendert (je
+  Fixture eine HTML-Datei plus `fixtures.json`).
 
 Die generierten Dateien sind committed, damit der Node-Container ohne Go
 baut. `src/fixtures.js` liest sie; die Controls der Stories wählen Fixtures
 aus, statt Markup in JavaScript zusammenzubauen. `components.js` (die
-Übergangsrenderer) ist entfernt.
+Übergangsrenderer) ist entfernt; die Kontext-Stories rendern ebenfalls
+Fixtures statt eigener Komponenten-Templates.
 
-Zwei Go-Tests sichern die Verbindung: `TestGenerierteFixturesSindAktuell`
-meldet veraltete oder verwaiste Dateien unter `storybook/src/generated`, und
-`TestFixtureMarkupErscheintInProduktion` prüft, dass Fixture-Markup bei
+Drei Go-Tests sichern die Verbindung: `TestGenerierteFixturesSindAktuell`
+meldet veraltete oder verwaiste Dateien unter `storybook/src/generated`,
+`TestFixtureMarkupErscheintInProduktion` und
+`TestKontextFixturesErscheinenInProduktion` prüfen, dass Fixture-Markup bei
 gleichen Daten bytegleich in produktiven Seiten erscheint (Anlegen-Knopf des
 Boards, Readonly-Feld und Statuszeile der Sprint-Planung, Kostenlimit der
-mobilen Startkarte). Die Parität gilt dabei nur für die tatsächlich
-renderierten Varianten; Browser-, Responsive- und A11y-Grenzen bleiben in der
+mobilen Startkarte sowie Message-Karten, Summary, KB-Karten, Takeover-
+Initialstate, mobiler Kopf und Navigation auf den Kontext-/Board-/Sprint-
+Seiten). Die Parität gilt dabei nur für die tatsächlich renderierten
+Varianten; Browser-, Responsive- und A11y-Grenzen bleiben in der
 Coverage-Matrix sichtbar.
 
-Nach Änderungen an `internal/ui/components.html`, den Fixture-Daten in
-`internal/ui/fixtures.go` oder den produktiven Aufrufstellen neu erzeugen und
-committen:
+Nach Änderungen an `internal/ui/components.html`, `internal/ui/chrome.html`,
+`internal/ui/kontext.html`, den Fixture-Daten in `internal/ui/fixtures.go`
+oder den produktiven Aufrufstellen neu erzeugen und committen:
 
 ```sh
 go run ./cmd/fixtures   # im Repo-Root; Ziel: storybook/src/generated
@@ -62,7 +72,7 @@ go run ./cmd/fixtures   # im Repo-Root; Ziel: storybook/src/generated
 
 ## Katalogstand: Foundations und Basiskomponenten
 
-Der Katalog umfasst aktuell 56 Stories:
+Der Katalog umfasst aktuell 64 Stories:
 
 - **7 Foundations:** Farben in Light/Dark, Font-Familien, -Größen und -Gewichte,
   Spacing sowie Radien und Rahmenbreiten. Alle Werte werden zur Laufzeit mit
@@ -77,7 +87,8 @@ Der Katalog umfasst aktuell 56 Stories:
 - **8 Status-Stories:** Spielwiese, sechs fachliche States und Light/Dark
   (die Matrix zeigt sieben inklusive `wartet auf Mensch`). Alle rendern
   generierte Fixtures aus dem Partial `dsStatus` mit produktivem Statustext.
-- **26 Bestandsstories:** 25 Kontext-/Prototyp-Stories und ein Smoke-Test.
+- **33 Kontext-/Mobil-Stories** (siehe nächster Abschnitt) plus ein
+  Container-Smoke-Test.
 
 `@storybook/addon-docs` liefert die Doku-Seiten, `@storybook/addon-a11y` prüft
 die Stories mit axe-core; Controls ist in Storybook 11 Core. Telemetrie ist in
@@ -90,15 +101,35 @@ Tokens; `tokens.test.js` vergleicht sie mit CSS und Katalog.
 Die Penpot-Datei **Startseite Pilot**, Seite **03 Kontext**, enthält 15 neue
 Hauptkomponenten sowie Desktop-, Mobile- und Takeover-Prototypen mit fünf
 Navigationsinteraktionen und zwei Flows. Die Storybook-Seite bildet diesen Stand
-mit 25 ProduktStories plus einem Container-Smoke-Test ab:
+mit 33 ProduktStories plus einem Container-Smoke-Test ab (Stand nach den
+Kontext-/Mobile-Drift-Korrekturen):
 
-- Message: System Stable, User Fluechtig, Rolle/Auftrag, mobile Varianten und
+- **Mobil / Kopf** (3): MobileKopfKontext, MobileKopfBoard, Light/Dark — aus dem
+  Partial `mobileKopf` (produktive Marke als Startlink, Menü ADR/Einrichten).
+- **Mobil / Navigation** (3): NavigationSprintAktiv, NavigationBoardAktiv,
+  NavigationAufgabenAktivKontext — aus dem Partial `mobileNavigation`; genau
+  ein aktiver Link mit `aria-current="page"`, im Kontext „Aufgaben“ aktiv.
+  Bewusst keine Light/Dark-Matrix (statische ID `mobile-probleme-zahl`).
+- **Message** (6): SystemStable, UserFluechtig, RolleAuftrag, MobileVarianten,
+  MobileKompakt, Light/Dark — Fixtures aus `ctxMessage`; Basis immer
+  `ctx-mobile`, compact ergänzt beide Compact-Klassen, Mobil nur über den
+  Scope `data-mobile`.
+- **KB** (5): VorschlagInitial, SelectedBeispiel (ausdrücklicher
+  Nach-Interaktionsstate), AlreadyInContext, InteraktionCreate (genau ein
+  Modus, produktiver Leerstart), Light/Dark — Fixtures aus `ctxKBSuggestion`/
+  `ctxKBAlready`; `data-yaml` ist der kanonische Übernahmeswert.
+- **States** (6): Loading (Reload-/Navigationsindikator aus `ctxLoading`,
+  produktiv versteckt), Empty (Übergangsrenderer, siehe Grenzen), Error
+  (Hülle mit `ctxErrorActions`-Fixture: produktiver Retry-Link), Summary und
+  SummaryMobile (gleiches Fixture, nur Scope `data-mobile` verschieden),
   Light/Dark.
-- KB: Default, Selected, Already in Context, interaktive Auswahl und Light/Dark.
-- States: Loading, Empty, Error, Summary, mobile Summary und Light/Dark.
-- Takeover: Create, Append und Light/Dark. Beide Varianten sind reine Vorschau
-  und schreiben nicht automatisch; die Übernahme bleibt manuelle Handarbeit.
-- Prototypen: Desktop, Mobile und Takeover, jeweils in Light und Dark.
+- **Takeover** (6): CreateInitial/AppendInitial (produktiv leer),
+  CreateBeispiel/AppendBeispiel (ausdrückliche Beispielstates mit den
+  Registry-Suggestions), TakeoverModeMatrix (einziger Modusvergleich),
+  Light/Dark — Fixtures aus `ctxTakeover`.
+- **Prototypen** (4): Desktop, DesktopLight, Mobile, MobileLight — Hüllen, die
+  generierte Fixtures kombinieren; Controls, Tabs, Titelzeile und Device-Rahmen
+  bleiben dokumentierte Übergangsrenderer.
 
 Die Go-UI setzt denselben Stand in `internal/ui/kontext.html` und `kontext.go`
 um: Markdown bleibt der Default, `format=messages` ist die explizite Kartenansicht,
@@ -113,11 +144,14 @@ Takeover mit einem Reload-Hinweis. Ein atomarer Snapshot über gleichzeitige
 Dokument- oder Config-Änderungen wird nicht behauptet; bei parallelen Änderungen
 ist vor der manuellen Übernahme neu zu laden.
 
-`src/context.js` enthält die vanillen HTML-Komponenten und statischen Fixtures.
-`src/context.css` enthält nur noch Storybook-Matrix, Story-Scopes und den Rahmen
-der Prototypen. Die Komponentenregeln selbst liegen in `internal/ui/static/app.css`
-und `mobile.css`; sämtliche Farben, Fonts, Radien und Abstands-Tokens kommen aus
-den produktiven CSS-Variablen.
+`src/context.js` enthält Scope-Helfer, die Interaktions-Bindung
+(`bindKbInteractive`, gespiegelt zum produktiven Skript in `kontext.html`) und
+die dokumentierten Übergangsrenderer/Hüllen; das Komponentenkmarkup kommt aus
+den generierten Fixtures. `src/context.css` enthält nur noch Storybook-Matrix,
+Story-Scopes und die Rahmen der Prototypen und Mobil-Stories
+(`.story-mobile-frame`). Die Komponentenregeln selbst liegen in
+`internal/ui/static/app.css` und `mobile.css`; sämtliche Farben, Fonts, Radien
+und Abstands-Tokens kommen aus den produktiven CSS-Variablen.
 
 ## CSS-Scopes ohne zweite CSS-Wahrheit
 
@@ -190,8 +224,16 @@ npm-Volume; das ist nur für einen bewussten Neuaufbau nötig.
 Mit installierten npm-Abhängigkeiten (Node 22 oder neuer):
 
 ```sh
-npm test
+npm test          # 60 Tests, inklusive jsdom-Integrationstests
 npm run build
+```
+
+Optionale Browser-Tests auf einem Host mit Chromium + chromedriver
+(nicht Teil von `npm test`, damit der Node-Container ohne Browser weiter
+grün bleibt; zuvor `npm run build` ausführen):
+
+```sh
+npm run test:browser   # src/browser/: verzögerter Loading-Test + Story-Pass
 ```
 
 Im laufenden projektbezogenen Container entsprechen die ausgeführten Checks:
@@ -221,11 +263,35 @@ meldet für alle 30 Stories keine Verstöße gegen `wcag2a`, `wcag2aa` und
 Preview-Iframe geprüft; die Konsole blieb ohne schwere Fehler. Screenshots
 wurden zusätzlich visuell gegengeprüft.
 
-Die npm-Suite umfasst 46 Tests. Ein frischer Node-22-Container nach
-dem `run-dev`-Fallback hat `npm ci`, `npm test` und `npm run build` erfolgreich
-ausgeführt. Der separate `podman build` scheitert auf diesem Host weiterhin am
-dokumentierten Buildah-Overlay-Problem; ein erfolgreicher Image-Bau wird
-daher nicht behauptet.
+Für die Kontext-/Mobile-Drift-Korrekturen (2027-01-02, headless Chromium 159
+mit chromedriver, `npm run test:browser`):
+
+- **Verzögerter Loading-Test bestanden:** Bei 2 s verzögerter lokaler Antwort
+  auf das Retry-Ziel wird der Indikator aus dem Partial `ctxLoading` sichtbar
+  (`hidden` aufgehoben, `aria-busy="true"` am Kontext-Root, tatsächlich
+  gerendert mit messbarer Größe); die Navigation kommt an, und `pageshow`
+  stellt den Ausgangszustand wieder her (auch deterministisch per
+  Event-Dispatch gegengeprüft). Die Testseite besteht aus generierten
+  Fixtures und den wörtlich aus `kontext.html` extrahierten produktiven
+  Skripten; beobachtet wird über ein gleichursprüngliches iframe, weil
+  WebDriver-`execute` während einer Navigation blockiert.
+- **Story-Pass:** 33 geänderte/neue Stories in Desktop (1440×1000) und Mobil
+  (390×844) — 66 Checks ohne Dokument-Overflow, doppelte IDs, schwere
+  Konsolenfehler oder neue axe-Verstöße (`wcag2a`/`wcag2aa`/`wcag21aa`).
+- **Vorbeständiger Befund (gegen Basis-Commit 4b13bcf verifiziert):** axe
+  `color-contrast` am Cache-Präfix-Wert der Summary (`.ctx-metric.ctx-success
+  dd`) im Light-Theme — `--color-semantic-success` (#16a34a) auf heller Fläche
+  erreicht 3,15:1 statt 4,5:1. Produktives CSS/Token aus dem Basis-Commit,
+  in diesem Branch unverändert; als offene Designfrage fürs Penpot-Review
+  geführt. Der Test meldet ihn weiter (dokumentierte Allowlist), wertet ihn
+  aber nicht als neuen Fehler.
+
+Die npm-Suite umfasst 60 Tests (davon jsdom-Integrationstests für die
+KB-Interaktion und die produktive Loading-Bindung). Ein frischer Node-22-
+Container nach dem `run-dev`-Fallback hat `npm ci`, `npm test` und
+`npm run build` erfolgreich ausgeführt. Der separate `podman build` scheitert
+auf diesem Host weiterhin am dokumentierten Buildah-Overlay-Problem; ein
+erfolgreicher Image-Bau wird daher nicht behauptet.
 
 ## Grenzen
 
@@ -239,3 +305,21 @@ daher nicht behauptet.
 - Die Go-Implementierung verwendet dieselben produktiven Styles und
   Registry-Kommandos; Storybook bleibt davon getrennt und ist kein Apply- oder
   Produktionspfad.
+- **Verbleibende Übergangsrenderer (ehrlich benannt):** `empty()` in
+  `src/context.js` (KB-Leerzustand; wie vereinbart ohne produktive
+  Designänderung, strukturelle Gegenprobe in `context.test.js`), die
+  Fehlerhülle in `errorState()` (Überschrift/Meldungstext; die Aktionen kommen
+  aus dem `ctxErrorActions`-Fixture), die Prototyp-Hüllen `desktopPrototype()`
+  und `mobilePrototype()` (Controls, Tabs, Titelzeile, Device-Rahmen) sowie
+  `bindKbInteractive` als storybook-seitige Spiegelung des produktiven
+  Takeover-Skripts (verhaltenstestet in `kb-interaktion.test.js`).
+  Knöpfe mit `data-action` bleiben wie in der Produktion außerhalb der
+  Partial-Parität.
+- **Offene Designfragen (nicht als gelöst behauptet):** Summary-Footer in
+  Penpot (Desktop mit oder ohne Footer), der vorbeständige Light-Theme-
+  Kontrast am Cache-Präfix-Wert der Summary (siehe Browser-Nachweis) und der
+  SSR-Cold-Start beim Loading (der implementierte Indikator deckt nur
+  Reload/Navigation ab).
+- Doppel-IDs auf der Docs-Seite sind weiterhin möglich, wenn mehrere Stories
+  dasselbe Fixture mit fester HTML-ID rendern (wie bereits zuvor bei den
+  Button-Playground-Fixtures); Matrix-Fixtures tragen deshalb eigene IDs.

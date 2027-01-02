@@ -1,14 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import {
-  kb,
-  messages,
-  metricsFixture,
-  takeoverCode,
-  takeoverEntries,
-  taskFixture,
-} from "./context.js";
+import { metricsFixture, taskFixture } from "./context.js";
+import { fixtureData, fixtureHtml, fixtureNames } from "./fixtures.js";
+
+const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
 function contextComponentClasses(app, mobile) {
   const appStart = app.indexOf('/* Message-/KB-Kontext nach Penpot "03 Kontext". */');
@@ -18,7 +14,7 @@ function contextComponentClasses(app, mobile) {
 }
 
 function duplicateComponentRules(dev, componentClasses) {
-  const prototypeChrome = /(?:^|[^\w-])\.(?:ctx-device|ctx-mobile-content|ctx-mobile-title-row|ctx-takeover-prototype)(?![\w-])/;
+  const prototypeChrome = /(?:^|[^\w-])\.(?:ctx-device|ctx-mobile-content|ctx-mobile-title-row|ctx-takeover-prototype|story-mobile-frame)(?![\w-])/;
   const duplicates = [];
   const css = dev.replace(/\/\*[\s\S]*?\*\//g, "");
   for (const match of css.matchAll(/([^{}]+)\{/g)) {
@@ -35,77 +31,233 @@ function duplicateComponentRules(dev, componentClasses) {
   return duplicates;
 }
 
-test("Messages verwenden die tatsächliche Stability und Abschnittsbenennung", () => {
-  assert.equal(messages.system.meta, "SYSTEM · KB");
-  assert.equal(messages.system.title, "docs/conventions/api.md");
-  assert.equal(messages.system.body, "# API-Konventionen\n\nOAuth Refresh für alle Endpunkte.");
-  assert.equal(messages.user.meta, "USER · TASKSECTIONS");
-  assert.equal(messages.user.title, "Beschreibung");
-  assert.equal(messages.assignment.title, "Aufgabe 104 — OAuth Refresh");
-  assert.equal(messages.role.title, "Rolle: dev");
+test("Message-Fixtures spiegeln die produktive Präsentationsabbildung", () => {
+  const rolle = fixtureData("message-rolle");
+  assert.equal(rolle.meta, "SYSTEM · ROLE");
+  assert.equal(rolle.title, "Rolle: dev");
+  assert.equal(rolle.compact, true);
+  assert.equal(rolle.tone, "info");
+  const system = fixtureData("message-system");
+  assert.equal(system.meta, "SYSTEM · KB");
+  assert.equal(system.title, "docs/conventions/api.md");
+  assert.equal(system.body, "# API-Konventionen\n\nOAuth Refresh für alle Endpunkte.");
+  assert.equal(system.badge, "STABIL");
+  assert.equal(system.footer, "system · stabil im Cache-Präfix");
+  const user = fixtureData("message-user");
+  assert.equal(user.meta, "USER · TASKSECTIONS");
+  assert.equal(user.title, "Beschreibung");
+  assert.equal(user.badge, "FLÜCHTIG");
+  const auftrag = fixtureData("message-auftrag");
+  assert.equal(auftrag.meta, "USER · AUFTRAG");
+  assert.equal(auftrag.title, "Aufgabe 104 — OAuth Refresh");
+  assert.equal(auftrag.compact, true);
 });
 
-test("KB-Fixtures entsprechen den deterministischen Test-Scores und Layern", () => {
-  assert.equal(kb.default.score, 12);
-  assert.equal(kb.default.reason, "begriffe: refresh (pfad), token (pfad), oauth (text), rotation (text)");
-  assert.equal(kb.selected.score, 5);
-  assert.equal(kb.selected.reason, "begriffe: oauth (text), refresh (text), token (text)");
-  assert.equal(kb.already.contextVia, "kb");
-  assert.equal(kb.already.path, "docs/conventions/api.md");
-  assert.ok(kb.default.score > kb.selected.score);
-});
-
-test("TakeOver enthält nur neue Vorschläge, niemals den Already-Layer", () => {
-  assert.deepEqual(takeoverEntries, [
-    "docs/glossary/refresh-token.md",
-    "docs/adr/0009-anbieterkosten.md",
-  ]);
-  for (const append of [false, true]) {
-    const code = takeoverCode(append, takeoverEntries);
-    assert.ok(code.includes("docs/glossary/refresh-token.md"));
-    assert.ok(code.includes("docs/adr/0009-anbieterkosten.md"));
-    assert.ok(!code.includes("docs/conventions/api.md"));
-  }
-  assert.equal(takeoverCode(false, takeoverEntries), "kb:\n  - docs/glossary/refresh-token.md\n  - docs/adr/0009-anbieterkosten.md");
-  assert.equal(takeoverCode(false, []), "kb: []");
-  assert.equal(takeoverCode(true, []), "Keine neuen Pfade ausgewählt.");
-  const subset = takeoverCode(false, [kb.selected.path]);
-  assert.ok(!subset.includes(kb.default.path));
-  assert.ok(subset.includes(kb.selected.path));
-});
-
-test("TakeOver quotet YAML-Sonderzeichen in Create und Append", () => {
-  const paths = [
-    "docs/foo # bar.md",
-    "docs/foo: bar.md",
-    "docs/foo\"bar.md",
-    "docs/foo\nbar.md",
-  ];
-  const quoted = [
-    "\"docs/foo # bar.md\"",
-    "\"docs/foo: bar.md\"",
-    "\"docs/foo\\\"bar.md\"",
-    "\"docs/foo\\nbar.md\"",
-  ];
-  for (const append of [false, true]) {
-    const code = takeoverCode(append, paths);
-    for (const scalar of quoted) {
-      assert.ok(code.includes(`- ${scalar}`), `${append ? "Append" : "Create"} fehlt ${scalar}: ${code}`);
+test("Message-Fixtures folgen dem produktiven Klassenmodell", () => {
+  for (const name of fixtureNames("message")) {
+    const html = fixtureHtml(name);
+    const data = fixtureData(name);
+    // Basis immer ctx-message ctx-<ton> ctx-mobile; compact ergänzt beide
+    // Compact-Klassen. mobile steuert nur den Scope, nie die Klassen.
+    assert.ok(html.includes(`class="ctx-message ctx-${data.tone}`), name);
+    assert.match(html, /ctx-mobile"/, name);
+    if (data.compact) {
+      assert.match(html, /ctx-compact ctx-mobile-compact/, name);
+    } else {
+      assert.doesNotMatch(html, /ctx-compact/, name);
     }
-    assert.ok(!code.includes("- docs/foo # bar.md"));
-    assert.ok(!code.includes("- docs/foo: bar.md"));
   }
+  // Die frühere zweite Klassenwahrheit mobileCompact ist entfernt.
+  assert.doesNotMatch(read("./context.js"), /mobileCompact/);
+});
+
+test("KB-Fixtures entsprechen der Registry-Ausgabe des Testprojekts", () => {
+  const vorschlag = fixtureData("kb-vorschlag");
+  assert.equal(vorschlag.path, "docs/glossary/refresh-token.md");
+  assert.equal(vorschlag.score, 12);
+  assert.equal(vorschlag.reason, "begriffe: refresh (pfad), token (pfad), oauth (text), rotation (text)");
+  const selected = fixtureData("kb-vorschlag-selected-beispiel");
+  assert.equal(selected.path, "docs/adr/0009-anbieterkosten.md");
+  assert.equal(selected.score, 5);
+  assert.equal(selected.selected, true);
+  const already = fixtureData("kb-already");
+  assert.equal(already.contextVia, "kb");
+  assert.equal(already.path, "docs/conventions/api.md");
+  assert.equal(already.reason, "begriffe: oauth (text), refresh (text)");
+  assert.ok(vorschlag.score > selected.score);
+});
+
+test("KB-Vorschlags-Fixtures tragen data-yaml genau einmal, Already-Karten nicht", () => {
+  for (const name of ["kb-vorschlag", "kb-vorschlag-selected-beispiel", "kb-vorschlag-sonderzeichen"]) {
+    const html = fixtureHtml(name);
+    assert.equal(html.match(/data-yaml=/g).length, 1, name);
+    assert.match(html, /data-path="[^"]+" data-yaml="/, name);
+    assert.match(html, /class="ctx-kb-input"/, name);
+  }
+  const already = fixtureHtml("kb-already");
+  assert.doesNotMatch(already, /data-yaml=/);
+  assert.doesNotMatch(already, /ctx-kb-input/);
+  // Der Sonderzeichen-Pfad wird serverseitig als YAML-Scalar quotiert und
+  // nicht unquotiert aus data-path übernommen.
+  const sonder = fixtureHtml("kb-vorschlag-sonderzeichen");
+  assert.doesNotMatch(sonder, /data-yaml="docs\/foo/);
+  assert.match(sonder, /data-yaml="&#34;docs\/foo # bar:/);
+});
+
+test("Takeover-Fixtures trennen produktive Initialstates von Beispielstates", () => {
+  assert.match(fixtureHtml("takeover-create-initial"), /data-mode="create">kb: \[\]<\/code>/);
+  assert.match(fixtureHtml("takeover-append-initial"), /data-mode="append">Keine neuen Pfade ausgewählt\.<\/code>/);
+  const create = fixtureHtml("takeover-create-beispiel");
+  assert.ok(create.includes('data-mode="create">kb:\n  - docs/glossary/refresh-token.md\n  - docs/adr/0009-anbieterkosten.md</code>'));
+  const append = fixtureHtml("takeover-append-beispiel");
+  assert.ok(append.includes("Neue Pfade (nicht automatisch geschrieben):\n- docs/glossary/refresh-token.md\n- docs/adr/0009-anbieterkosten.md"));
+  for (const html of [create, append]) {
+    assert.ok(!html.includes("docs/conventions/api.md"), "Already-Pfad darf nicht in der Übernahme erscheinen");
+  }
+});
+
+test("Summary-Fixtures tragen wie in der Produktion immer ctx-mobile und Footer", () => {
+  for (const name of fixtureNames("summary")) {
+    const html = fixtureHtml(name);
+    assert.match(html, /class="ctx-summary ctx-mobile"/, name);
+    assert.match(html, /ctx-summary-footer/, name);
+  }
+  assert.match(fixtureHtml("summary-messages"), /MESSAGES/);
+  assert.match(fixtureHtml("summary-markdown"), /BLOCKS/);
+});
+
+test("Error-Fixture ist der produktive Retry-Link mit View-State", () => {
+  const html = fixtureHtml("error-actions");
+  assert.ok(html.includes('<a class="button primary ctx-retry" href="/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext">Erneut versuchen</a>'));
+  assert.doesNotMatch(html, /<button/);
+});
+
+test("Navigations-Fixtures haben genau einen aktiven Link mit aria-current", () => {
+  const erwarteteHrefs = { sprint: "/", board: "/board", aufgaben: "/aufgabe/" };
+  for (const name of fixtureNames("mobile-navigation")) {
+    const html = fixtureHtml(name);
+    const { nav } = fixtureData(name);
+    assert.equal(html.match(/mobile-nav-link on/g).length, 1, name);
+    assert.equal(html.match(/aria-current="page"/g).length, 1, name);
+    assert.ok(html.includes(`class="mobile-nav-link on" aria-current="page" href="${erwarteteHrefs[nav]}"`), name);
+    for (const href of ["/", "/board", "/aufgabe/", "/lauf/", "/probleme"]) {
+      assert.ok(html.includes(`href="${href}"`), `${name}: produktives Ziel ${href} fehlt`);
+    }
+  }
+  // Im Kontext ist Aufgaben aktiv, nicht Board.
+  assert.doesNotMatch(fixtureHtml("navigation-aufgaben"), /mobile-nav-link on" aria-current="page" href="\/board"/);
+});
+
+test("Kopf-Fixtures verwenden die produktiven Linktexte und Ziele", () => {
+  const kontext = fixtureHtml("mobile-kopf-kontext");
+  assert.match(kontext, /<a class="mobile-marke" href="\/" aria-label="Startseite">g<\/a>/);
+  assert.match(kontext, /<span class="mobile-titel">Kontext<\/span>/);
+  assert.match(kontext, /<a href="\/adr\/">ADR<\/a>/);
+  assert.match(kontext, /<a href="\/einstellungen">Einrichten<\/a>/);
+  assert.match(fixtureHtml("mobile-kopf-board"), /<span class="mobile-titel">Board<\/span>/);
+});
+
+test("Loading-Fixture startet versteckt und mit generischem Text", () => {
+  const html = fixtureHtml("loading");
+  assert.match(html, /data-ctx-loading role="status" aria-live="polite" hidden>/);
+  assert.match(html, /Die aktuelle Ansicht wird neu geladen …/);
+  assert.doesNotMatch(html, /Messages und KB-Vorschläge/);
 });
 
 test("Task- und Token-Fixtures bleiben rechnerisch konsistent", () => {
   assert.deepEqual(taskFixture, { id: "104", title: "OAuth Refresh", role: "dev", state: "backlog" });
   assert.deepEqual(metricsFixture, { total: "~44", stable: "~23", messages: 4 });
+  const summary = fixtureData("summary-messages");
+  assert.equal(summary.tokens, 44);
+  assert.equal(summary.stableTokens, 23);
+  assert.equal(summary.messageCount, 4);
+});
+
+test("Empty-Übergangsrenderer und Already-Karte bleiben strukturell deckungsgleich", () => {
+  // Empty hat wie vereinbart keine produktive Designänderung bekommen; die
+  // Texte des KB-Leerzustands stehen in beiden Quellen.
+  const kontext = read("../../internal/ui/kontext.html");
+  const context = read("./context.js");
+  for (const text of [
+    "Keine KB-Vorschläge",
+    "Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.",
+    "Normaler Leerzustand · der Kontext bleibt sichtbar.",
+  ]) {
+    assert.ok(kontext.includes(text), `kontext.html: ${text}`);
+    assert.ok(context.includes(text), `context.js: ${text}`);
+  }
+  // Already-Karte aus dem Partial ctxKBAlready, ohne Eingabefeld.
+  const already = fixtureHtml("kb-already");
+  assert.match(already, /ctx-kb ctx-success ctx-already/);
+  assert.match(already, /BEREITS IM KONTEXT · KB/);
+  assert.match(already, /Kein Übernehmen nötig/);
+});
+
+test("Produktive Templates verwenden die geteilten Kontext-/Chrome-Partials", () => {
+  const kontext = read("../../internal/ui/kontext.html");
+  for (const partial of ["ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary", "ctxKBSuggestion", "ctxKBAlready", "ctxLoading"]) {
+    assert.match(kontext, new RegExp(`\\{\\{-?\\s?define "${partial}"\\}\\}`), `Partial fehlt: ${partial}`);
+  }
+  for (const aufruf of ['{{template "ctxErrorActions"', '{{template "ctxSummary"', '{{template "ctxKBSuggestion"', '{{template "ctxKBAlready"', '{{template "ctxLoading"']) {
+    assert.ok(kontext.includes(aufruf), `Aufruf fehlt: ${aufruf}`);
+  }
+  // Eine Markup-Wahrheit: Die extrahierten Blöcke stehen nur noch im Define.
+  assert.equal(kontext.match(/<div class="ctx-error-actions">/g).length, 1);
+  assert.equal(kontext.match(/<section class="ctx-summary /g).length, 1);
+  assert.equal(kontext.match(/<article class="ctx-kb ctx-info/g).length, 1);
+  assert.equal(kontext.match(/<article class="ctx-kb ctx-success ctx-already/g).length, 1);
+  const chrome = read("../../internal/ui/chrome.html");
+  assert.match(chrome, /\{\{-?\s?define "mobileKopf"\}\}/);
+  assert.match(chrome, /\{\{-?\s?define "mobileNavigation"\}\}/);
+  assert.ok(chrome.includes('{{template "mobileKopf" .}}'));
+  assert.ok(chrome.includes('{{template "mobileNavigation" .}}'));
+  assert.equal(chrome.match(/<header class="mobile-kopf">/g).length, 1);
+  assert.equal(chrome.match(/<nav class="mobile-navigation"/g).length, 1);
+});
+
+test("Story-Module laden und referenzieren nur vorhandene Fixtures", async () => {
+  const module = {
+    "mobil-kopf": await import("./mobil-kopf.stories.js"),
+    "mobil-navigation": await import("./mobil-navigation.stories.js"),
+    "message": await import("./message.stories.js"),
+    "kb": await import("./kb.stories.js"),
+    "takeover": await import("./takeover.stories.js"),
+    "states": await import("./states.stories.js"),
+    "prototypes": await import("./prototypes.stories.js"),
+  };
+  const erwartet = {
+    "mobil-kopf": ["MobileKopfKontext", "MobileKopfBoard", "LightDark"],
+    "mobil-navigation": ["NavigationSprintAktiv", "NavigationBoardAktiv", "NavigationAufgabenAktivKontext"],
+    "message": ["SystemStable", "UserFluechtig", "RolleAuftrag", "MobileVarianten", "MobileKompakt", "LightDark"],
+    "kb": ["VorschlagInitial", "SelectedBeispiel", "AlreadyInContext", "InteraktionCreate", "LightDark"],
+    "takeover": ["CreateInitial", "AppendInitial", "CreateBeispiel", "AppendBeispiel", "TakeoverModeMatrix", "LightDark"],
+    "states": ["Loading", "Empty", "Error", "Summary", "SummaryMobile", "LightDark"],
+    "prototypes": ["Desktop", "DesktopLight", "Mobile", "MobileLight"],
+  };
+  for (const [name, mod] of Object.entries(module)) {
+    for (const story of erwartet[name]) {
+      assert.ok(mod[story], `${name}: Story fehlt: ${story}`);
+    }
+  }
+  for (const datei of ["mobil-kopf.stories.js", "mobil-navigation.stories.js", "message.stories.js", "kb.stories.js", "takeover.stories.js", "states.stories.js", "prototypes.stories.js", "context.js"]) {
+    const quelle = read(`./${datei}`);
+    for (const match of quelle.matchAll(/fixtureHtml\("([^"]+)"\)/g)) {
+      assert.ok(fixtureHtml(match[1]), `${datei}: unbekanntes Fixture ${match[1]}`);
+    }
+    // Template-Literale mit ${theme} werden für beide Themes aufgelöst.
+    for (const match of quelle.matchAll(/fixtureHtml\(`([^`]+)`\)/g)) {
+      for (const theme of ["light", "dark"]) {
+        const name = match[1].replaceAll("${theme}", theme);
+        assert.ok(fixtureHtml(name), `${datei}: unbekanntes Fixture ${name}`);
+      }
+    }
+  }
 });
 
 test("Kleine Texte auf getönten Flächen nutzen den kontraststarken Default-Token", () => {
-  const dev = readFileSync(new URL("./context.css", import.meta.url), "utf8");
-  const app = readFileSync(new URL("../../internal/ui/static/app.css", import.meta.url), "utf8");
-  const mobile = readFileSync(new URL("../../internal/ui/static/mobile.css", import.meta.url), "utf8");
+  const dev = read("./context.css");
+  const app = read("../../internal/ui/static/app.css");
+  const mobile = read("../../internal/ui/static/mobile.css");
   assert.match(dev, /\.story-matrix-cell > h2\s*\{[^}]*color: var\(--color-text-default\)/s);
   assert.match(app, /body\.pilot \.ctx-kb\.selected p,\s*body\.pilot \.ctx-kb\.ctx-already p\s*\{[^}]*color: var\(--color-text-default\)/s);
   assert.match(app, /body\.pilot \.ctx-state\.ctx-error p,\s*body\.pilot \.ctx-state\.ctx-error footer,\s*body\.pilot \.ctx-error h3\s*\{[^}]*color: var\(--color-text-default\)/s);
@@ -114,24 +266,24 @@ test("Kleine Texte auf getönten Flächen nutzen den kontraststarken Default-Tok
 });
 
 test("Keine alten Fixture-Texte und keine zweite Farb-/Fontquelle", () => {
-  const context = readFileSync(new URL("./context.js", import.meta.url), "utf8");
+  const context = read("./context.js");
   assert.doesNotMatch(context, /Login-Formular|0032-message|0005-rendering|1\.240|~860|taskRefs/);
   for (const file of ["./context.css", "./design-workflow.stories.js"]) {
-    const code = readFileSync(new URL(file, import.meta.url), "utf8");
+    const code = read(file);
     assert.doesNotMatch(code, /#[0-9a-fA-F]{3,8}\b/, file);
     assert.doesNotMatch(code, /system-ui/, file);
   }
-  const app = readFileSync(new URL("../../internal/ui/static/app.css", import.meta.url), "utf8");
+  const app = read("../../internal/ui/static/app.css");
   const component = app.split('/* Message-/KB-Kontext nach Penpot "03 Kontext". */')[1] || "";
   assert.doesNotMatch(component, /#[0-9a-fA-F]{3,8}\b/);
-  const mobile = readFileSync(new URL("../../internal/ui/static/mobile.css", import.meta.url), "utf8");
+  const mobile = read("../../internal/ui/static/mobile.css");
   assert.doesNotMatch(mobile, /#[0-9a-fA-F]{3,8}\b/);
 });
 
 test("Storybook-Chrome definiert keine produktiven Kontextkomponenten erneut", () => {
-  const dev = readFileSync(new URL("./context.css", import.meta.url), "utf8");
-  const app = readFileSync(new URL("../../internal/ui/static/app.css", import.meta.url), "utf8");
-  const mobile = readFileSync(new URL("../../internal/ui/static/mobile.css", import.meta.url), "utf8");
+  const dev = read("./context.css");
+  const app = read("../../internal/ui/static/app.css");
+  const mobile = read("../../internal/ui/static/mobile.css");
   const componentClasses = contextComponentClasses(app, mobile);
   assert.ok(componentClasses.has("ctx-takeover"));
   assert.ok(componentClasses.has("ctx-takeover-grid"));
@@ -149,7 +301,7 @@ test("Storybook-Chrome definiert keine produktiven Kontextkomponenten erneut", (
 });
 
 test("Kontext-Kaskade erhält Einzelspalte und 72px-Navigation", () => {
-  const app = readFileSync(new URL("../../internal/ui/static/app.css", import.meta.url), "utf8");
+  const app = read("../../internal/ui/static/app.css");
   const component = app.split('/* Message-/KB-Kontext nach Penpot "03 Kontext". */')[1] || "";
   const takeover = component.indexOf("body.pilot .ctx-takeover-grid {");
   const single = component.indexOf("body.pilot .ctx-single {");

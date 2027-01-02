@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -15,14 +16,14 @@ import (
 // serialisierten Message. Reihenfolge, Role, Kind und Stable werden nicht
 // verändert; die UI rekonstruiert keinen Kontext aus Markdown.
 type kontextMessage struct {
-	Meta      string
-	Title     string
-	Body      string
-	Footer    string
-	Tone      string
-	Badge     string
-	Compact   bool
-	TitleMono bool
+	Meta      string `json:"meta"`
+	Title     string `json:"title"`
+	Body      string `json:"body,omitempty"`
+	Footer    string `json:"footer"`
+	Tone      string `json:"tone"`
+	Badge     string `json:"badge,omitempty"`
+	Compact   bool   `json:"compact,omitempty"`
+	TitleMono bool   `json:"titleMono"`
 }
 
 func kontextMessageViews(messages []renderpkg.Message) []kontextMessage {
@@ -111,11 +112,59 @@ func kontextURL(d aufgabenData, forceDesktop bool) string {
 // kontextTakeover ist eine unverbindliche Code-Vorschau. Sie enthält keine
 // Apply-Aktion: Das Übernehmen in das Frontmatter bleibt bewusste Handarbeit.
 type kontextTakeover struct {
-	Mode   string
-	Title  string
-	Body   string
-	Code   string
-	Footer string
+	Mode   string `json:"mode"`
+	Title  string `json:"title"`
+	Body   string `json:"body"`
+	Code   string `json:"code"`
+	Footer string `json:"footer"`
+}
+
+// ctxSummaryDaten speist das Partial ctxSummary. Produktion und Fixture-
+// Generator füllen dieselben Felder; die Kennzahlen kommen unverändert aus
+// dem Registry-Kontext.
+type ctxSummaryDaten struct {
+	Format       string `json:"format"`
+	Tokens       int    `json:"tokens"`
+	StableTokens int    `json:"stableTokens"`
+	MessageCount int    `json:"messageCount"`
+	BlockCount   int    `json:"blockCount"`
+}
+
+// CtxSummary speist das Summary-Partial mit genau den Kennzahlen, die die
+// Kontextseite ohnehin trägt.
+func (d aufgabenData) CtxSummary() ctxSummaryDaten {
+	return ctxSummaryDaten{
+		Format: d.Format, Tokens: d.Tokens, StableTokens: d.StableTokens,
+		MessageCount: d.MessageCount, BlockCount: d.BlockCount,
+	}
+}
+
+// kbCardDaten speist die KB-Karten-Partials ctxKBSuggestion und ctxKBAlready.
+// Selected wird produktiv nie gesetzt — die Auswahl startet leer und
+// ungecheckt; das Feld existiert für ausdrücklich benannte Beispiel-Fixtures
+// des Nach-Interaktionszustands.
+type kbCardDaten struct {
+	Path       string `json:"path"`
+	Score      int    `json:"score,omitempty"`
+	Reason     string `json:"reason"`
+	ContextVia string `json:"contextVia,omitempty"`
+	InputID    string `json:"inputId,omitempty"`
+	Selected   bool   `json:"selected,omitempty"`
+}
+
+// kbSuggestionCard baut die Kartendaten eines KB-Vorschlags; der Index
+// vergibt die produktive Input-ID.
+func kbSuggestionCard(index int, s registry.KBSuggestion) kbCardDaten {
+	return kbCardDaten{
+		Path: s.Path, Score: s.Score, Reason: s.Reason,
+		InputID: fmt.Sprintf("ctx-kb-%d", index),
+	}
+}
+
+// kbAlreadyCard baut die Kartendaten einer Already-Karte. Sie hat bewusst
+// kein Eingabefeld und keinen data-yaml-Übernahmeswert.
+func kbAlreadyCard(s registry.KBSuggestion) kbCardDaten {
+	return kbCardDaten{Path: s.Path, Reason: s.Reason, ContextVia: s.ContextVia}
 }
 
 var kontextPlainYAML = regexp.MustCompile(`^[A-Za-z0-9_./+~-]+$`)

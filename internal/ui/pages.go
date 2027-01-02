@@ -34,7 +34,8 @@ var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit,
 	"problemLink": problemLink, "problemSymbol": problemSymbol,
 	"offen": offen, "ohneEnde": ohneEnde, "mobileGeld": mobileGeld,
 	"upper": strings.ToUpper, "yaml": kontextYAMLScalar,
-	"kontextURL": kontextURL, "dsKnopf": dsKnopf}
+	"kontextURL": kontextURL, "dsKnopf": dsKnopf,
+	"kbSuggestionCard": kbSuggestionCard, "kbAlreadyCard": kbAlreadyCard}
 
 // mobileGeld formatiert die Beträge der mobilen Startkarte wie im Penpot-
 // Entwurf. Die übrigen Ansichten behalten ihre bisherige, technische
@@ -141,6 +142,17 @@ type chrome struct {
 	// Ein Fehler beim ergänzenden Zählen bleibt der Probleme-Spalte überlassen.
 	ProblemCount      int
 	ProblemCountKnown bool
+}
+
+// mobileChromeDaten speist die Chrome-Partials mobileKopf und
+// mobileNavigation für den Fixture-Generator. Die Produktion übergibt die
+// Seitendaten selbst; die Partials lesen nur diese Felder.
+type mobileChromeDaten struct {
+	Brand             string `json:"brand,omitempty"`
+	Nav               string `json:"nav"`
+	Kontext           bool   `json:"kontext,omitempty"`
+	ProblemCount      int    `json:"problemCount,omitempty"`
+	ProblemCountKnown bool   `json:"problemCountKnown,omitempty"`
 }
 
 // chrome baut Kopf und Navigation; live schaltet die Selbstaktualisierung

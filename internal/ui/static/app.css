@@ -1209,6 +1209,9 @@ body.pilot .ctx-state h3 { margin: 0 0 8px; font-size: var(--font-size-base); fo
 body.pilot .ctx-state p { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: 1.5; }
 body.pilot .ctx-state footer { display: block; margin-top: 16px; color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
 body.pilot .ctx-loading { padding-bottom: 4px; }
+/* Der Reload-Indikator startet versteckt und wird erst vor der Navigation
+   eingeblendet; die Regel hält hidden auch gegen spätere display-Regeln. */
+body.pilot .ctx-loading[hidden] { display: none; }
 body.pilot .ctx-loading .ctx-meta { color: var(--color-text-muted); }
 body.pilot .ctx-skeleton { display: block; height: 18px; margin-top: 12px; border-radius: var(--radius-sm); background: var(--color-surface-sunken); }
 body.pilot .ctx-loading .ctx-meta + .ctx-skeleton { margin-top: 16px; }

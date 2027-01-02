@@ -43,6 +43,18 @@
 .story-scope.ctx-canvas[data-mobile] { min-height: 100vh; padding: 0; }
 .story-scope.ctx-canvas[data-mobile] .mobile-kopf,
 .story-scope.ctx-canvas[data-mobile] .mobile-navigation { position: absolute; }
+
+/* Kompakter Rahmen für die mobilen Kopf-/Navigations-Stories; nur
+   Storybook-Chrome. Er fängt die produktiv fixierten Positionen ab, damit
+   Kopf und Navigation im Story-Scope statt im Viewport liegen. */
+.story-mobile-frame {
+  position: relative; width: 390px; max-width: 100%; height: 96px;
+  margin: 0 auto; overflow: hidden;
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md); background: var(--color-surface-base);
+}
+.story-scope[data-mobile] .story-mobile-frame .mobile-kopf,
+.story-scope[data-mobile] .story-mobile-frame .mobile-navigation { position: absolute; }
 .ctx-device {
   position: relative; width: 390px; max-width: 100%; height: 844px;
   margin: 0 auto; overflow: hidden; background: var(--color-surface-base);
