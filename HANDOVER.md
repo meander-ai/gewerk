@@ -217,7 +217,10 @@ Aufgaben-Editor der UI) — `gewerk problems` meldet einen von Hand
 geschriebenen undefinierten Namen als `assignee_unknown`. Bewusst *nicht* im
 Frontmatter steht ein Modellname: Die Rollen tragen ihre Modelle über die
 Kaskade (Junior/Senior-Paare), ein Modellwechsel bleibt so eine Änderung an
-der Rolle statt an hunderten Aufgaben.
+der Rolle statt an hunderten Aufgaben. Übergaben laufen über die Kanten:
+Nimmt eine Aufgabe eine Kante mit `assign`, schreibt der Übergang diese Rolle
+als assignee ins Frontmatter ([ADR 0039](docs/adr/0039-uebergang-mit-assign-uebergibt-den-assignee.md))
+— der Loop kommt ohne manuelles Zuweisen aus.
 
 ### 4.7 Kontext-Rendering
 
@@ -428,10 +431,9 @@ Ihre bewussten Grenzen bleiben sichtbar:
   nachgewiesen ist.
 
 Offen bleibt die in ADR 0013 zurückgestellte Frage, ab welchem konkreten
-Worktree-Kostenproblem ein Gate auf disjunkte Scopes gerechtfertigt ist — und
-die in ADR 0038 offengelassene Frage, ob `assign` an Übergangskanten und
-`assignee` im Frontmatter langfristig zusammengeführt werden (die Kante
-vermerkt ihre Rolle im Log, der assignee steht in der Datei).
+Worktree-Kostenproblem ein Gate auf disjunkte Scopes gerechtfertigt ist. Die
+Zusammenarbeit von `assign` an Kanten und `assignee` im Frontmatter ist mit
+ADR 0039 entschieden (ein Übergang mit `assign` schreibt den assignee).
 
 ## 10. Arbeitsanweisung für Claude Code
 

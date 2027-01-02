@@ -561,6 +561,14 @@ func (p *Project) commit(s *step, tr *config.Transition, note string, actor Acto
 	// Cache dem Zug, den dieser Aufruf gerade gemacht hat; eine Abweichung
 	// an einer Aufgabe, die niemand mehr anfasst, findet `reconcile`.
 	s.file.State = tr.To
+	// ADR 0039: Eine Kante mit `assign` übergibt die Aufgabe an diese Rolle —
+	// der assignee folgt dem Zug wie der State-Cache, denn das Log vermerkt
+	// die Übergabe ohnehin (assigned_to). Kanten ohne `assign` lassen einen
+	// vorhandenen assignee unangetastet; überschrieben wird er nur von einer
+	// Kante, die explizit eine Rolle nennt.
+	if tr.Assign != "" {
+		s.file.Assignee = tr.Assign
+	}
 	if err := s.file.Save(); err != nil {
 		return nil, err
 	}

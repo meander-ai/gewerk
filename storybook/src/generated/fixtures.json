@@ -1,6 +1,137 @@
 {
-  "hinweis": "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html und sprints.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
+  "hinweis": "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, sprints.html, sprintcards.html, sprintheader.html, boardtask.html, boardrecovery.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
   "fixtures": {
+    "board-stranded": {
+      "component": "board",
+      "partial": "boardStranded",
+      "html": "<section class=\"card stranded-card stranded\" aria-label=\"Gestrandete Spalten\">\n  <h2 class=\"stranded-title\">gestrandet — nicht mehr in board.states</h2>\n  <p class=\"stranded-why\">Diese Spalten wurden aus der Config entfernt, ihre Aufgaben nicht.\n    Sie stehen auf keinem Board und lassen sich nicht bewegen, weil aus einer\n    unbekannten Spalte keine Kante führt.</p>\n  \n    <div class=\"col stranded-col\">\n      <header class=\"board-col-head\">\n        <h2>doing (1)</h2>\n        <span class=\"stranded-actions\">\n          <button type=\"button\" class=\"board-move\" title=\"Spalte zurückholen\" onclick=\"recoverState('doing')\">zurückholen</button>\n          <button type=\"button\" class=\"board-move stranded-remove\" title=\"Aufgaben abräumen\" onclick=\"removeState('doing',  1 )\">abräumen</button>\n        </span>\n      </header>\n      \n        <p class=\"task stranded-task\"><span class=\"task-id\">#1</span> Test</p>\n      \n    </div>\n  \n</section>",
+      "data": {
+        "Brand": "gewerk",
+        "Root": "",
+        "Nav": "board",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Columns": [
+          {
+            "state": "backlog",
+            "tasks": null
+          },
+          {
+            "state": "ready",
+            "tasks": null
+          },
+          {
+            "state": "review",
+            "tasks": null
+          },
+          {
+            "state": "done",
+            "tasks": null
+          }
+        ],
+        "Fanout": null,
+        "Moves": {},
+        "Start": "backlog",
+        "End": "done",
+        "States": [
+          "backlog",
+          "ready",
+          "review",
+          "done"
+        ],
+        "Stranded": [
+          {
+            "state": "doing",
+            "tasks": [
+              {
+                "id": "1",
+                "title": "Test",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              }
+            ]
+          }
+        ],
+        "NextID": "2"
+      }
+    },
+    "board-task-backlog": {
+      "component": "board",
+      "partial": "boardTask",
+      "html": "<article class=\"task board-task\" data-task=\"1\">\n      <div class=\"board-task-head\">\n        <span class=\"task-id\">#1</span>\n        <a class=\"board-task-title\" href=\"/aufgabe/1\">Erste</a>\n      </div>\n      \n      <div class=\"board-task-moves\">\n        <button type=\"button\" class=\"board-move\" onclick=\"move('gewerk', 'backlog', 'ready')\">ready</button>\n        <button type=\"button\" class=\"board-advance\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n        <a class=\"board-kontext\" href=\"/aufgabe/1?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n      </div>\n    </article>",
+      "data": {
+        "Task": {
+          "id": "1",
+          "title": "Erste",
+          "state": "",
+          "updated": "",
+          "moves": 0
+        },
+        "State": "backlog",
+        "Brand": "gewerk",
+        "Moves": [
+          "ready"
+        ],
+        "Fanout": null,
+        "End": "done"
+      }
+    },
+    "board-task-end": {
+      "component": "board",
+      "partial": "boardTask",
+      "html": "<article class=\"task board-task\" data-task=\"1\">\n      <div class=\"board-task-head\">\n        <span class=\"task-id\">#1</span>\n        <a class=\"board-task-title\" href=\"/aufgabe/1\">Erste</a>\n      </div>\n      \n      <div class=\"board-task-moves\">\n        \n        \n        <a class=\"board-kontext\" href=\"/aufgabe/1?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n      </div>\n    </article>",
+      "data": {
+        "Task": {
+          "id": "1",
+          "title": "Erste",
+          "state": "",
+          "updated": "",
+          "moves": 0
+        },
+        "State": "done",
+        "Brand": "gewerk",
+        "Moves": null,
+        "Fanout": null,
+        "End": "done"
+      }
+    },
+    "board-task-fanout": {
+      "component": "board",
+      "partial": "boardTask",
+      "html": "<article class=\"task board-task\" data-task=\"3\">\n      <div class=\"board-task-head\">\n        <span class=\"task-id\">#3</span>\n        <a class=\"board-task-title\" href=\"/aufgabe/3\">Dritte</a>\n      </div>\n      <p class=\"board-task-fanout\">Perspektiven 1 von 2 — offen: security</p>\n      <div class=\"board-task-moves\">\n        <button type=\"button\" class=\"board-move\" onclick=\"move('gewerk', 'review', 'doing')\">doing</button><button type=\"button\" class=\"board-move\" onclick=\"move('gewerk', 'review', 'done')\">done</button>\n        <button type=\"button\" class=\"board-advance\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n        <a class=\"board-kontext\" href=\"/aufgabe/3?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n      </div>\n    </article>",
+      "data": {
+        "Task": {
+          "id": "3",
+          "title": "Dritte",
+          "state": "",
+          "updated": "",
+          "moves": 0
+        },
+        "State": "review",
+        "Brand": "gewerk",
+        "Moves": [
+          "doing",
+          "done"
+        ],
+        "Fanout": {
+          "have": 1,
+          "total": 2,
+          "open": [
+            "security"
+          ]
+        },
+        "End": "done"
+      }
+    },
     "button-danger": {
       "component": "button",
       "partial": "dsButton",
@@ -126,26 +257,6 @@
       "partial": "ctxErrorActions",
       "html": "<div class=\"ctx-error-actions\">\n        <footer>Lesender Zugriff · keine Änderung am Projekt</footer>\n        <a class=\"button primary ctx-retry\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Erneut versuchen</a>\n      </div>",
       "data": "/aufgabe/104?desktop=1&format=messages&role=dev&tab=kontext"
-    },
-    "error-kb": {
-      "component": "error",
-      "partial": "ctxError",
-      "html": "<section class=\"ctx-state ctx-error\" role=\"alert\">\n      <h3>KB-Vorschläge konnten nicht geladen werden</h3>\n      <p>Kontext und KB-Vorschläge stammen aus unterschiedlichen Ständen; bitte neu laden.</p>\n      <div class=\"ctx-error-actions\">\n        <footer>Lesender Zugriff · keine Änderung am Projekt</footer>\n        <a class=\"button primary ctx-retry\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Erneut versuchen</a>\n      </div>\n    </section>",
-      "data": {
-        "title": "KB-Vorschläge konnten nicht geladen werden",
-        "message": "Kontext und KB-Vorschläge stammen aus unterschiedlichen Ständen; bitte neu laden.",
-        "retryUrl": "/aufgabe/104?desktop=1&format=messages&role=dev&tab=kontext"
-      }
-    },
-    "error-kontext": {
-      "component": "error",
-      "partial": "ctxError",
-      "html": "<section class=\"ctx-state ctx-error\" role=\"alert\">\n      <h3>Kontext konnte nicht geladen werden</h3>\n      <p>Die Registry meldet: Projektkonfiguration ungültig.</p>\n      <div class=\"ctx-error-actions\">\n        <footer>Lesender Zugriff · keine Änderung am Projekt</footer>\n        <a class=\"button primary ctx-retry\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Erneut versuchen</a>\n      </div>\n    </section>",
-      "data": {
-        "title": "Kontext konnte nicht geladen werden",
-        "message": "Die Registry meldet: Projektkonfiguration ungültig.",
-        "retryUrl": "/aufgabe/104?desktop=1&format=messages&role=dev&tab=kontext"
-      }
     },
     "field-dark-default": {
       "component": "field",
@@ -352,16 +463,6 @@
         "contextVia": "kb"
       }
     },
-    "kb-leer": {
-      "component": "kb",
-      "partial": "ctxEmpty",
-      "html": "<section class=\"ctx-state ctx-info\" role=\"status\">\n            <h3>Keine KB-Vorschläge</h3>\n            <p>Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.</p>\n            <footer>Normaler Leerzustand · der Kontext bleibt sichtbar.</footer>\n          </section>",
-      "data": {
-        "title": "Keine KB-Vorschläge",
-        "body": "Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.",
-        "footer": "Normaler Leerzustand · der Kontext bleibt sichtbar."
-      }
-    },
     "kb-vorschlag": {
       "component": "kb",
       "partial": "ctxKBSuggestion",
@@ -429,29 +530,380 @@
         "inputId": "ctx-kb-1"
       }
     },
-    "kontext-controls": {
-      "component": "kontext",
+    "kontext-shell-controls": {
+      "component": "kontext-shell",
       "partial": "ctxControls",
-      "html": "<form class=\"ctx-controls\" method=\"get\" action=\"/aufgabe/104\">\n      <input type=\"hidden\" name=\"tab\" value=\"kontext\">\n      <input type=\"hidden\" name=\"desktop\" value=\"1\">\n      <label class=\"ctx-control\" for=\"ctx-role\"><span>ROLLE</span>\n        <select id=\"ctx-role\" name=\"role\" onchange=\"this.form.submit()\">\n          <option value=\"dev\" selected>dev</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-format\"><span>FORMAT</span>\n        <select id=\"ctx-format\" name=\"format\" onchange=\"this.form.submit()\">\n          <option value=\"messages\" selected>Messages</option>\n          <option value=\"markdown\">Markdown</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-explain\"><span>SICHT</span>\n        <select id=\"ctx-explain\" name=\"explain\" onchange=\"if (this.value) { this.form.elements.format.value = 'markdown'; } this.form.submit()\">\n          <option value=\"\" selected>Prompt</option>\n          <option value=\"1\">Warum</option>\n        </select>\n      </label>\n      <a class=\"button secondary ctx-desktop-link\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Desktop</a>\n      <noscript><button type=\"submit\">Anzeigen</button></noscript>\n    </form>",
+      "html": "    <form class=\"ctx-controls\" method=\"get\" action=\"/aufgabe/104\">\n      <input type=\"hidden\" name=\"tab\" value=\"kontext\">\n      \n      <label class=\"ctx-control\" for=\"ctx-role\"><span>ROLLE</span>\n        <select id=\"ctx-role\" name=\"role\" onchange=\"this.form.submit()\">\n          <option value=\"dev\" selected>dev</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-format\"><span>FORMAT</span>\n        <select id=\"ctx-format\" name=\"format\" onchange=\"this.form.submit()\">\n          <option value=\"messages\" selected>Messages</option>\n          <option value=\"markdown\">Markdown</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-explain\"><span>SICHT</span>\n        <select id=\"ctx-explain\" name=\"explain\" onchange=\"if (this.value) { this.form.elements.format.value = 'markdown'; } this.form.submit()\">\n          <option value=\"\" selected>Prompt</option>\n          <option value=\"1\">Warum</option>\n        </select>\n      </label>\n      <a class=\"button secondary ctx-desktop-link\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Desktop</a>\n      <noscript><button type=\"submit\">Anzeigen</button></noscript>\n    </form>",
       "data": {
-        "id": "104",
-        "roles": [
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "104",
+        "Title": "OAuth Refresh",
+        "State": "backlog",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Assignee": "",
+        "AssigneeUnknown": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": [
           "dev"
         ],
-        "role": "dev",
-        "format": "messages",
-        "explain": false,
-        "desktop": true,
-        "desktopUrl": "/aufgabe/104?desktop=1&format=messages&role=dev&tab=kontext"
+        "Role": "dev",
+        "Explain": false,
+        "Format": "messages",
+        "Desktop": false,
+        "View": null,
+        "Report": "",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 0,
+        "StableTokens": 0,
+        "KB": null,
+        "KBError": "",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
       }
     },
-    "kontext-tabs": {
-      "component": "kontext",
-      "partial": "ctxTabs",
-      "html": "<nav class=\"ctx-tabs\" aria-label=\"Aufgabenbereiche\">\n    <a href=\"/aufgabe/104\">Verlauf</a>\n    <a href=\"/aufgabe/104?tab=text\">Beschreibung</a>\n    <a class=\"on\" aria-current=\"page\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Kontext</a>\n  </nav>",
+    "kontext-shell-controls-desktop": {
+      "component": "kontext-shell",
+      "partial": "ctxControls",
+      "html": "    <form class=\"ctx-controls\" method=\"get\" action=\"/aufgabe/104\">\n      <input type=\"hidden\" name=\"tab\" value=\"kontext\">\n      <input type=\"hidden\" name=\"desktop\" value=\"1\">\n      <label class=\"ctx-control\" for=\"ctx-role\"><span>ROLLE</span>\n        <select id=\"ctx-role\" name=\"role\" onchange=\"this.form.submit()\">\n          <option value=\"dev\" selected>dev</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-format\"><span>FORMAT</span>\n        <select id=\"ctx-format\" name=\"format\" onchange=\"this.form.submit()\">\n          <option value=\"messages\" selected>Messages</option>\n          <option value=\"markdown\">Markdown</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-explain\"><span>SICHT</span>\n        <select id=\"ctx-explain\" name=\"explain\" onchange=\"if (this.value) { this.form.elements.format.value = 'markdown'; } this.form.submit()\">\n          <option value=\"\" selected>Prompt</option>\n          <option value=\"1\">Warum</option>\n        </select>\n      </label>\n      <a class=\"button secondary ctx-desktop-link\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Desktop</a>\n      <noscript><button type=\"submit\">Anzeigen</button></noscript>\n    </form>",
       "data": {
-        "id": "104",
-        "kontextUrl": "/aufgabe/104?desktop=1&format=messages&role=dev&tab=kontext"
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "104",
+        "Title": "OAuth Refresh",
+        "State": "backlog",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Assignee": "",
+        "AssigneeUnknown": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": [
+          "dev"
+        ],
+        "Role": "dev",
+        "Explain": false,
+        "Format": "messages",
+        "Desktop": true,
+        "View": null,
+        "Report": "",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 0,
+        "StableTokens": 0,
+        "KB": null,
+        "KBError": "",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
+      }
+    },
+    "kontext-shell-controls-explain": {
+      "component": "kontext-shell",
+      "partial": "ctxControls",
+      "html": "    <form class=\"ctx-controls\" method=\"get\" action=\"/aufgabe/104\">\n      <input type=\"hidden\" name=\"tab\" value=\"kontext\">\n      \n      <label class=\"ctx-control\" for=\"ctx-role\"><span>ROLLE</span>\n        <select id=\"ctx-role\" name=\"role\" onchange=\"this.form.submit()\">\n          <option value=\"dev\" selected>dev</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-format\"><span>FORMAT</span>\n        <select id=\"ctx-format\" name=\"format\" onchange=\"this.form.submit()\">\n          <option value=\"messages\">Messages</option>\n          <option value=\"markdown\" selected>Markdown</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-explain\"><span>SICHT</span>\n        <select id=\"ctx-explain\" name=\"explain\" onchange=\"if (this.value) { this.form.elements.format.value = 'markdown'; } this.form.submit()\">\n          <option value=\"\">Prompt</option>\n          <option value=\"1\" selected>Warum</option>\n        </select>\n      </label>\n      <a class=\"button secondary ctx-desktop-link\" href=\"/aufgabe/104?desktop=1&amp;explain=1&amp;format=markdown&amp;role=dev&amp;tab=kontext\">Desktop</a>\n      <noscript><button type=\"submit\">Anzeigen</button></noscript>\n    </form>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "104",
+        "Title": "OAuth Refresh",
+        "State": "backlog",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Assignee": "",
+        "AssigneeUnknown": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": [
+          "dev"
+        ],
+        "Role": "dev",
+        "Explain": true,
+        "Format": "markdown",
+        "Desktop": false,
+        "View": null,
+        "Report": "",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 0,
+        "StableTokens": 0,
+        "KB": null,
+        "KBError": "",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
+      }
+    },
+    "kontext-shell-header": {
+      "component": "kontext-shell",
+      "partial": "ctxShellHeader",
+      "html": "  <header class=\"ctx-desktop-header\">\n    <div>\n      <p class=\"ctx-eyebrow\">AUFGABE / KONTEXT</p>\n      <h1>#104 · OAuth Refresh</h1>\n      <p class=\"ctx-subtitle\">Spalte backlog · Rolle dev · serielle Message-Liste</p>\n    </div>\n    \n    <form class=\"ctx-controls\" method=\"get\" action=\"/aufgabe/104\">\n      <input type=\"hidden\" name=\"tab\" value=\"kontext\">\n      \n      <label class=\"ctx-control\" for=\"ctx-role\"><span>ROLLE</span>\n        <select id=\"ctx-role\" name=\"role\" onchange=\"this.form.submit()\">\n          <option value=\"dev\" selected>dev</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-format\"><span>FORMAT</span>\n        <select id=\"ctx-format\" name=\"format\" onchange=\"this.form.submit()\">\n          <option value=\"messages\" selected>Messages</option>\n          <option value=\"markdown\">Markdown</option>\n        </select>\n      </label>\n      <label class=\"ctx-control\" for=\"ctx-explain\"><span>SICHT</span>\n        <select id=\"ctx-explain\" name=\"explain\" onchange=\"if (this.value) { this.form.elements.format.value = 'markdown'; } this.form.submit()\">\n          <option value=\"\" selected>Prompt</option>\n          <option value=\"1\">Warum</option>\n        </select>\n      </label>\n      <a class=\"button secondary ctx-desktop-link\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Desktop</a>\n      <noscript><button type=\"submit\">Anzeigen</button></noscript>\n    </form>\n    \n  </header>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "104",
+        "Title": "OAuth Refresh",
+        "State": "backlog",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Assignee": "",
+        "AssigneeUnknown": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": [
+          "dev"
+        ],
+        "Role": "dev",
+        "Explain": false,
+        "Format": "messages",
+        "Desktop": false,
+        "View": null,
+        "Report": "",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 0,
+        "StableTokens": 0,
+        "KB": null,
+        "KBError": "",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
+      }
+    },
+    "kontext-shell-header-ohne-rollen": {
+      "component": "kontext-shell",
+      "partial": "ctxShellHeader",
+      "html": "  <header class=\"ctx-desktop-header\">\n    <div>\n      <p class=\"ctx-eyebrow\">AUFGABE / KONTEXT</p>\n      <h1>#104 · OAuth Refresh</h1>\n      <p class=\"ctx-subtitle\">Spalte backlog · Rolle  · serielle Message-Liste</p>\n    </div>\n    \n  </header>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "104",
+        "Title": "OAuth Refresh",
+        "State": "backlog",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Assignee": "",
+        "AssigneeUnknown": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": null,
+        "Role": "",
+        "Explain": false,
+        "Format": "messages",
+        "Desktop": false,
+        "View": null,
+        "Report": "",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 0,
+        "StableTokens": 0,
+        "KB": null,
+        "KBError": "",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
+      }
+    },
+    "kontext-shell-tabs": {
+      "component": "kontext-shell",
+      "partial": "ctxTabs",
+      "html": "  <nav class=\"ctx-tabs\" aria-label=\"Aufgabenbereiche\">\n    <a href=\"/aufgabe/104\">Verlauf</a>\n    <a href=\"/aufgabe/104?tab=text\">Beschreibung</a>\n    <a class=\"on\" aria-current=\"page\" href=\"/aufgabe/104?format=messages&amp;role=dev&amp;tab=kontext\">Kontext</a>\n  </nav>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "104",
+        "Title": "OAuth Refresh",
+        "State": "backlog",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Assignee": "",
+        "AssigneeUnknown": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": [
+          "dev"
+        ],
+        "Role": "dev",
+        "Explain": false,
+        "Format": "messages",
+        "Desktop": false,
+        "View": null,
+        "Report": "",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 0,
+        "StableTokens": 0,
+        "KB": null,
+        "KBError": "",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
       }
     },
     "loading": {
@@ -514,6 +966,554 @@
         "titleMono": true
       }
     },
+    "mobile-add-card": {
+      "component": "mobile-start",
+      "partial": "mobileAddCard",
+      "html": "<section class=\"mobile-card mobile-add-card\" aria-label=\"Aufgaben hinzufügen\">\n    <div class=\"mobile-card-header\">\n      <h2>Aufgaben hinzufügen</h2>\n      <span class=\"mobile-meta\">1 verfügbar</span>\n    </div>\n    \n    <form class=\"mobile-add-form\" onsubmit=\"return hinzufügen(event)\">\n      <div class=\"mobile-add-options\">\n        \n        <label class=\"mobile-add-option\" for=\"mobile-hinzu-3\">\n          <input type=\"checkbox\" id=\"mobile-hinzu-3\" value=\"3\">\n          <span>#3 Freie Aufgabe</span>\n        </label>\n        \n      </div>\n      <button type=\"submit\" class=\"button secondary\">Hinzufügen</button>\n    </form>\n    \n  </section>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "start",
+        "ProblemCount": 2,
+        "ProblemCountKnown": true,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": false,
+          "finished": "2026-08-25T10:00:00Z",
+          "reason": "kostenlimit",
+          "Retries": 3,
+          "Parallel": 1,
+          "budget": 5,
+          "budget_set": true,
+          "cost": 5,
+          "cost_known": true,
+          "currency": "EUR",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "1",
+            "Title": "Login-Formular",
+            "State": "done",
+            "status": "fertig",
+            "attempts": 0,
+            "retries": 0,
+            "runs": 1,
+            "cost": 5,
+            "cost_known": true,
+            "symbol": "",
+            "tone": "",
+            "badge": {
+              "tone": "",
+              "label": ""
+            },
+            "mode": "running",
+            "currency": "EUR"
+          },
+          {
+            "Task": "2",
+            "Title": "Mail-Templates",
+            "State": "review",
+            "status": "wartet",
+            "attempts": 0,
+            "retries": 0,
+            "runs": 1,
+            "cost": 0,
+            "cost_known": false,
+            "symbol": "",
+            "tone": "",
+            "badge": {
+              "tone": "",
+              "label": ""
+            },
+            "mode": "running",
+            "currency": "EUR"
+          }
+        ],
+        "Free": [
+          {
+            "ID": "3",
+            "Title": "Freie Aufgabe",
+            "State": "backlog"
+          }
+        ],
+        "Planen": false,
+        "Done": 1,
+        "Runs": 2,
+        "Progress": 50,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": false,
+        "MobileBadge": {
+          "tone": "danger",
+          "label": "Kostenlimit"
+        },
+        "MobileMeta": "beendet: kostenlimit · 2 Läufe",
+        "RunningBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "BudgetBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "SprintNameFeld": {
+          "id": "",
+          "label": "",
+          "value": "",
+          "help": "",
+          "state": "",
+          "readonly": false
+        }
+      }
+    },
+    "mobile-board-anlegeformular": {
+      "component": "mobile-board",
+      "partial": "mobileBoardNewTask",
+      "html": "<details class=\"mobile-new-task\">\n    <summary class=\"mobile-title-row\">\n      <h1>Board</h1>\n      <span class=\"button primary\">Aufgabe anlegen</span>\n    </summary>\n    <form class=\"mobile-card mobile-new-form\" onsubmit=\"anlegen(event)\">\n      <label for=\"mobile-neu-id\">Kennung\n        <input id=\"mobile-neu-id\" name=\"task\" value=\"110\" required>\n      </label>\n      <label for=\"mobile-neu-titel\">Titel\n        <input id=\"mobile-neu-titel\" name=\"title\" placeholder=\"worum es geht, in einer Zeile\" required>\n      </label>\n      <button type=\"submit\" class=\"button secondary\">Anlegen</button>\n    </form>\n  </details>",
+      "data": {
+        "Brand": "gewerk",
+        "Root": "",
+        "Nav": "board",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "board",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Columns": [
+          {
+            "state": "backlog",
+            "tasks": [
+              {
+                "id": "109",
+                "title": "Freie Aufgabe",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              }
+            ]
+          },
+          {
+            "state": "ready",
+            "tasks": null
+          },
+          {
+            "state": "design",
+            "tasks": null
+          },
+          {
+            "state": "doing",
+            "tasks": null
+          },
+          {
+            "state": "review",
+            "tasks": [
+              {
+                "id": "107",
+                "title": "Mail-Templates",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              },
+              {
+                "id": "108",
+                "title": "Rate-Limit",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              }
+            ]
+          },
+          {
+            "state": "done",
+            "tasks": [
+              {
+                "id": "104",
+                "title": "Login-Formular",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              },
+              {
+                "id": "105",
+                "title": "Passwort vergessen",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              }
+            ]
+          }
+        ],
+        "Fanout": null,
+        "Moves": {
+          "104": null,
+          "105": null,
+          "107": [
+            "doing",
+            "done"
+          ],
+          "108": [
+            "doing",
+            "done"
+          ],
+          "109": [
+            "ready"
+          ]
+        },
+        "Start": "backlog",
+        "End": "done",
+        "States": [
+          "backlog",
+          "ready",
+          "design",
+          "doing",
+          "review",
+          "done"
+        ],
+        "Stranded": null,
+        "NextID": "110"
+      }
+    },
+    "mobile-board-gesamt": {
+      "component": "mobile-board",
+      "partial": "mobileBoard",
+      "html": "  <details class=\"mobile-new-task\">\n    <summary class=\"mobile-title-row\">\n      <h1>Board</h1>\n      <span class=\"button primary\">Aufgabe anlegen</span>\n    </summary>\n    <form class=\"mobile-card mobile-new-form\" onsubmit=\"anlegen(event)\">\n      <label for=\"mobile-neu-id\">Kennung\n        <input id=\"mobile-neu-id\" name=\"task\" value=\"110\" required>\n      </label>\n      <label for=\"mobile-neu-titel\">Titel\n        <input id=\"mobile-neu-titel\" name=\"title\" placeholder=\"worum es geht, in einer Zeile\" required>\n      </label>\n      <button type=\"submit\" class=\"button secondary\">Anlegen</button>\n    </form>\n  </details>\n  \n  \n  <section class=\"mobile-column\" aria-label=\"Spalte backlog\">\n    <header class=\"mobile-column-header\">\n      <h2>backlog</h2>\n      <span>(1)</span>\n    </header>\n    \n    \n    <article class=\"task mobile-task\" data-task=\"109\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">109</span> · backlog</span>\n        <div class=\"moves\">\n          <button onclick=\"move('gewerk', 'backlog', 'ready')\">ready</button>\n          <button class=\"adv\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n          <a class=\"lupe\" href=\"/aufgabe/109?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/109\">Freie Aufgabe</a>\n      \n    </article>\n    \n  </section>\n  \n  \n  <section class=\"mobile-column\" aria-label=\"Spalte ready\">\n    <header class=\"mobile-column-header\">\n      <h2>ready</h2>\n      <span>(0)</span>\n    </header>\n    <div class=\"mobile-empty\">—</div>\n    \n  </section>\n  \n  \n  <section class=\"mobile-column\" aria-label=\"Spalte design\">\n    <header class=\"mobile-column-header\">\n      <h2>design</h2>\n      <span>(0)</span>\n    </header>\n    <div class=\"mobile-empty\">—</div>\n    \n  </section>\n  \n  \n  <section class=\"mobile-column\" aria-label=\"Spalte doing\">\n    <header class=\"mobile-column-header\">\n      <h2>doing</h2>\n      <span>(0)</span>\n    </header>\n    <div class=\"mobile-empty\">—</div>\n    \n  </section>\n  \n  \n  <section class=\"mobile-column\" aria-label=\"Spalte review\">\n    <header class=\"mobile-column-header\">\n      <h2>review</h2>\n      <span>(2)</span>\n    </header>\n    \n    \n    <article class=\"task mobile-task\" data-task=\"107\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">107</span> · review</span>\n        <div class=\"moves\">\n          <button onclick=\"move('gewerk', 'review', 'doing')\">doing</button><button onclick=\"move('gewerk', 'review', 'done')\">done</button>\n          <button class=\"adv\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n          <a class=\"lupe\" href=\"/aufgabe/107?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/107\">Mail-Templates</a>\n      \n    </article>\n    \n    <article class=\"task mobile-task\" data-task=\"108\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">108</span> · review</span>\n        <div class=\"moves\">\n          <button onclick=\"move('gewerk', 'review', 'doing')\">doing</button><button onclick=\"move('gewerk', 'review', 'done')\">done</button>\n          <button class=\"adv\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n          <a class=\"lupe\" href=\"/aufgabe/108?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/108\">Rate-Limit</a>\n      \n    </article>\n    \n  </section>\n  \n  \n  <section class=\"mobile-column\" aria-label=\"Spalte done\">\n    <header class=\"mobile-column-header\">\n      <h2>done</h2>\n      <span>(2)</span>\n    </header>\n    \n    \n    <article class=\"task mobile-task\" data-task=\"104\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">104</span> · done</span>\n        <div class=\"moves\">\n          \n          \n          <a class=\"lupe\" href=\"/aufgabe/104?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/104\">Login-Formular</a>\n      \n    </article>\n    \n    <article class=\"task mobile-task\" data-task=\"105\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">105</span> · done</span>\n        <div class=\"moves\">\n          \n          \n          <a class=\"lupe\" href=\"/aufgabe/105?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/105\">Passwort vergessen</a>\n      \n    </article>\n    \n  </section>\n  ",
+      "data": {
+        "Brand": "gewerk",
+        "Root": "",
+        "Nav": "board",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "board",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Columns": [
+          {
+            "state": "backlog",
+            "tasks": [
+              {
+                "id": "109",
+                "title": "Freie Aufgabe",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              }
+            ]
+          },
+          {
+            "state": "ready",
+            "tasks": null
+          },
+          {
+            "state": "design",
+            "tasks": null
+          },
+          {
+            "state": "doing",
+            "tasks": null
+          },
+          {
+            "state": "review",
+            "tasks": [
+              {
+                "id": "107",
+                "title": "Mail-Templates",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              },
+              {
+                "id": "108",
+                "title": "Rate-Limit",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              }
+            ]
+          },
+          {
+            "state": "done",
+            "tasks": [
+              {
+                "id": "104",
+                "title": "Login-Formular",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              },
+              {
+                "id": "105",
+                "title": "Passwort vergessen",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              }
+            ]
+          }
+        ],
+        "Fanout": null,
+        "Moves": {
+          "104": null,
+          "105": null,
+          "107": [
+            "doing",
+            "done"
+          ],
+          "108": [
+            "doing",
+            "done"
+          ],
+          "109": [
+            "ready"
+          ]
+        },
+        "Start": "backlog",
+        "End": "done",
+        "States": [
+          "backlog",
+          "ready",
+          "design",
+          "doing",
+          "review",
+          "done"
+        ],
+        "Stranded": null,
+        "NextID": "110"
+      }
+    },
+    "mobile-board-karte-backlog": {
+      "component": "mobile-board",
+      "partial": "mobileBoardTask",
+      "html": "<article class=\"task mobile-task\" data-task=\"109\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">109</span> · backlog</span>\n        <div class=\"moves\">\n          <button onclick=\"move('gewerk', 'backlog', 'ready')\">ready</button>\n          <button class=\"adv\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n          <a class=\"lupe\" href=\"/aufgabe/109?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/109\">Freie Aufgabe</a>\n      \n    </article>",
+      "data": {
+        "Task": {
+          "id": "109",
+          "title": "Freie Aufgabe",
+          "state": "",
+          "updated": "",
+          "moves": 0
+        },
+        "State": "backlog",
+        "Brand": "gewerk",
+        "Moves": [
+          "ready"
+        ],
+        "Fanout": null,
+        "End": "done"
+      }
+    },
+    "mobile-board-karte-done": {
+      "component": "mobile-board",
+      "partial": "mobileBoardTask",
+      "html": "<article class=\"task mobile-task\" data-task=\"104\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">104</span> · done</span>\n        <div class=\"moves\">\n          \n          \n          <a class=\"lupe\" href=\"/aufgabe/104?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/104\">Login-Formular</a>\n      \n    </article>",
+      "data": {
+        "Task": {
+          "id": "104",
+          "title": "Login-Formular",
+          "state": "",
+          "updated": "",
+          "moves": 0
+        },
+        "State": "done",
+        "Brand": "gewerk",
+        "Moves": null,
+        "Fanout": null,
+        "End": "done"
+      }
+    },
+    "mobile-board-karte-review": {
+      "component": "mobile-board",
+      "partial": "mobileBoardTask",
+      "html": "<article class=\"task mobile-task\" data-task=\"107\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">107</span> · review</span>\n        <div class=\"moves\">\n          <button onclick=\"move('gewerk', 'review', 'doing')\">doing</button><button onclick=\"move('gewerk', 'review', 'done')\">done</button>\n          <button class=\"adv\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n          <a class=\"lupe\" href=\"/aufgabe/107?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/107\">Mail-Templates</a>\n      \n    </article>",
+      "data": {
+        "Task": {
+          "id": "107",
+          "title": "Mail-Templates",
+          "state": "",
+          "updated": "",
+          "moves": 0
+        },
+        "State": "review",
+        "Brand": "gewerk",
+        "Moves": [
+          "doing",
+          "done"
+        ],
+        "Fanout": null,
+        "End": "done"
+      }
+    },
+    "mobile-board-spalte-backlog": {
+      "component": "mobile-board",
+      "partial": "mobileBoardColumn",
+      "html": "<section class=\"mobile-column\" aria-label=\"Spalte backlog\">\n    <header class=\"mobile-column-header\">\n      <h2>backlog</h2>\n      <span>(1)</span>\n    </header>\n    \n    \n    <article class=\"task mobile-task\" data-task=\"109\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">109</span> · backlog</span>\n        <div class=\"moves\">\n          <button onclick=\"move('gewerk', 'backlog', 'ready')\">ready</button>\n          <button class=\"adv\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n          <a class=\"lupe\" href=\"/aufgabe/109?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/109\">Freie Aufgabe</a>\n      \n    </article>\n    \n  </section>",
+      "data": {
+        "State": "backlog",
+        "Tasks": [
+          {
+            "id": "109",
+            "title": "Freie Aufgabe",
+            "state": "",
+            "updated": "",
+            "moves": 0
+          }
+        ],
+        "Brand": "gewerk",
+        "Moves": {
+          "104": null,
+          "105": null,
+          "107": [
+            "doing",
+            "done"
+          ],
+          "108": [
+            "doing",
+            "done"
+          ],
+          "109": [
+            "ready"
+          ]
+        },
+        "Fanout": null,
+        "End": "done"
+      }
+    },
+    "mobile-board-spalte-done": {
+      "component": "mobile-board",
+      "partial": "mobileBoardColumn",
+      "html": "<section class=\"mobile-column\" aria-label=\"Spalte done\">\n    <header class=\"mobile-column-header\">\n      <h2>done</h2>\n      <span>(2)</span>\n    </header>\n    \n    \n    <article class=\"task mobile-task\" data-task=\"104\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">104</span> · done</span>\n        <div class=\"moves\">\n          \n          \n          <a class=\"lupe\" href=\"/aufgabe/104?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/104\">Login-Formular</a>\n      \n    </article>\n    \n    <article class=\"task mobile-task\" data-task=\"105\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">105</span> · done</span>\n        <div class=\"moves\">\n          \n          \n          <a class=\"lupe\" href=\"/aufgabe/105?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/105\">Passwort vergessen</a>\n      \n    </article>\n    \n  </section>",
+      "data": {
+        "State": "done",
+        "Tasks": [
+          {
+            "id": "104",
+            "title": "Login-Formular",
+            "state": "",
+            "updated": "",
+            "moves": 0
+          },
+          {
+            "id": "105",
+            "title": "Passwort vergessen",
+            "state": "",
+            "updated": "",
+            "moves": 0
+          }
+        ],
+        "Brand": "gewerk",
+        "Moves": {
+          "104": null,
+          "105": null,
+          "107": [
+            "doing",
+            "done"
+          ],
+          "108": [
+            "doing",
+            "done"
+          ],
+          "109": [
+            "ready"
+          ]
+        },
+        "Fanout": null,
+        "End": "done"
+      }
+    },
+    "mobile-board-spalte-leer": {
+      "component": "mobile-board",
+      "partial": "mobileBoardColumn",
+      "html": "<section class=\"mobile-column\" aria-label=\"Spalte ready\">\n    <header class=\"mobile-column-header\">\n      <h2>ready</h2>\n      <span>(0)</span>\n    </header>\n    <div class=\"mobile-empty\">—</div>\n    \n  </section>",
+      "data": {
+        "State": "ready",
+        "Tasks": null,
+        "Brand": "gewerk",
+        "Moves": {
+          "104": null,
+          "105": null,
+          "107": [
+            "doing",
+            "done"
+          ],
+          "108": [
+            "doing",
+            "done"
+          ],
+          "109": [
+            "ready"
+          ]
+        },
+        "Fanout": null,
+        "End": "done"
+      }
+    },
+    "mobile-board-spalte-review": {
+      "component": "mobile-board",
+      "partial": "mobileBoardColumn",
+      "html": "<section class=\"mobile-column\" aria-label=\"Spalte review\">\n    <header class=\"mobile-column-header\">\n      <h2>review</h2>\n      <span>(2)</span>\n    </header>\n    \n    \n    <article class=\"task mobile-task\" data-task=\"107\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">107</span> · review</span>\n        <div class=\"moves\">\n          <button onclick=\"move('gewerk', 'review', 'doing')\">doing</button><button onclick=\"move('gewerk', 'review', 'done')\">done</button>\n          <button class=\"adv\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n          <a class=\"lupe\" href=\"/aufgabe/107?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/107\">Mail-Templates</a>\n      \n    </article>\n    \n    <article class=\"task mobile-task\" data-task=\"108\">\n      <div class=\"mobile-task-meta\">\n        <span class=\"mobile-task-id\">#<span class=\"id\">108</span> · review</span>\n        <div class=\"moves\">\n          <button onclick=\"move('gewerk', 'review', 'doing')\">doing</button><button onclick=\"move('gewerk', 'review', 'done')\">done</button>\n          <button class=\"adv\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n          <a class=\"lupe\" href=\"/aufgabe/108?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n        </div>\n      </div>\n      <a class=\"titel mobile-task-title\" href=\"/aufgabe/108\">Rate-Limit</a>\n      \n    </article>\n    \n  </section>",
+      "data": {
+        "State": "review",
+        "Tasks": [
+          {
+            "id": "107",
+            "title": "Mail-Templates",
+            "state": "",
+            "updated": "",
+            "moves": 0
+          },
+          {
+            "id": "108",
+            "title": "Rate-Limit",
+            "state": "",
+            "updated": "",
+            "moves": 0
+          }
+        ],
+        "Brand": "gewerk",
+        "Moves": {
+          "104": null,
+          "105": null,
+          "107": [
+            "doing",
+            "done"
+          ],
+          "108": [
+            "doing",
+            "done"
+          ],
+          "109": [
+            "ready"
+          ]
+        },
+        "Fanout": null,
+        "End": "done"
+      }
+    },
     "mobile-kopf-board": {
       "component": "mobile-kopf",
       "partial": "mobileKopf",
@@ -531,6 +1531,354 @@
         "brand": "gewerk",
         "nav": "aufgaben",
         "kontext": true
+      }
+    },
+    "mobile-problems-link": {
+      "component": "mobile-start",
+      "partial": "mobileProblemsLink",
+      "html": "<a class=\"mobile-problems-link\" href=\"/probleme\">\n    <span>2 Probleme</span>\n    <span aria-hidden=\"true\">›</span>\n  </a>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "start",
+        "ProblemCount": 2,
+        "ProblemCountKnown": true,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": false,
+          "finished": "2026-08-25T10:00:00Z",
+          "reason": "kostenlimit",
+          "Retries": 3,
+          "Parallel": 1,
+          "budget": 5,
+          "budget_set": true,
+          "cost": 5,
+          "cost_known": true,
+          "currency": "EUR",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "1",
+            "Title": "Login-Formular",
+            "State": "done",
+            "status": "fertig",
+            "attempts": 0,
+            "retries": 0,
+            "runs": 1,
+            "cost": 5,
+            "cost_known": true,
+            "symbol": "",
+            "tone": "",
+            "badge": {
+              "tone": "",
+              "label": ""
+            },
+            "mode": "running",
+            "currency": "EUR"
+          },
+          {
+            "Task": "2",
+            "Title": "Mail-Templates",
+            "State": "review",
+            "status": "wartet",
+            "attempts": 0,
+            "retries": 0,
+            "runs": 1,
+            "cost": 0,
+            "cost_known": false,
+            "symbol": "",
+            "tone": "",
+            "badge": {
+              "tone": "",
+              "label": ""
+            },
+            "mode": "running",
+            "currency": "EUR"
+          }
+        ],
+        "Free": [
+          {
+            "ID": "3",
+            "Title": "Freie Aufgabe",
+            "State": "backlog"
+          }
+        ],
+        "Planen": false,
+        "Done": 1,
+        "Runs": 2,
+        "Progress": 50,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": false,
+        "MobileBadge": {
+          "tone": "danger",
+          "label": "Kostenlimit"
+        },
+        "MobileMeta": "beendet: kostenlimit · 2 Läufe",
+        "RunningBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "BudgetBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "SprintNameFeld": {
+          "id": "",
+          "label": "",
+          "value": "",
+          "help": "",
+          "state": "",
+          "readonly": false
+        }
+      }
+    },
+    "mobile-sprint-card-kostenlimit": {
+      "component": "mobile-start",
+      "partial": "mobileSprintCard",
+      "html": "<section class=\"mobile-card mobile-sprint-card\" aria-label=\"Sprint s1\">\n    <div class=\"mobile-card-header\">\n      <h2>s1</h2>\n      <span class=\"status-badge danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>Kostenlimit</span>\n    </div>\n    <p class=\"mobile-meta\">beendet: kostenlimit · 2 Läufe</p>\n    <div class=\"mobile-progress\" role=\"progressbar\" aria-label=\"Sprintfortschritt\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"50\">\n      <span style=\"width: 50%\"></span>\n    </div>\n    <div class=\"mobile-summary\">\n      <span>1 / 2 fertig</span>\n      <span>5,00 € von 5,00 €</span>\n    </div>\n    <div class=\"mobile-card-actions\">\n      <a class=\"button secondary\" href=\"/sprint/s1?planen=1#sprint-budget\">Budget anpassen</a>\n      <a class=\"button primary\" href=\"/sprint/s1\">Öffnen</a>\n    </div>\n  </section>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "start",
+        "ProblemCount": 2,
+        "ProblemCountKnown": true,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": false,
+          "finished": "2026-08-25T10:00:00Z",
+          "reason": "kostenlimit",
+          "Retries": 3,
+          "Parallel": 1,
+          "budget": 5,
+          "budget_set": true,
+          "cost": 5,
+          "cost_known": true,
+          "currency": "EUR",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "1",
+            "Title": "Login-Formular",
+            "State": "done",
+            "status": "fertig",
+            "attempts": 0,
+            "retries": 0,
+            "runs": 1,
+            "cost": 5,
+            "cost_known": true,
+            "symbol": "",
+            "tone": "",
+            "badge": {
+              "tone": "",
+              "label": ""
+            },
+            "mode": "running",
+            "currency": "EUR"
+          },
+          {
+            "Task": "2",
+            "Title": "Mail-Templates",
+            "State": "review",
+            "status": "wartet",
+            "attempts": 0,
+            "retries": 0,
+            "runs": 1,
+            "cost": 0,
+            "cost_known": false,
+            "symbol": "",
+            "tone": "",
+            "badge": {
+              "tone": "",
+              "label": ""
+            },
+            "mode": "running",
+            "currency": "EUR"
+          }
+        ],
+        "Free": [
+          {
+            "ID": "3",
+            "Title": "Freie Aufgabe",
+            "State": "backlog"
+          }
+        ],
+        "Planen": false,
+        "Done": 1,
+        "Runs": 2,
+        "Progress": 50,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": false,
+        "MobileBadge": {
+          "tone": "danger",
+          "label": "Kostenlimit"
+        },
+        "MobileMeta": "beendet: kostenlimit · 2 Läufe",
+        "RunningBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "BudgetBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "SprintNameFeld": {
+          "id": "",
+          "label": "",
+          "value": "",
+          "help": "",
+          "state": "",
+          "readonly": false
+        }
+      }
+    },
+    "mobile-values-card": {
+      "component": "mobile-start",
+      "partial": "mobileValuesCard",
+      "html": "<form class=\"mobile-card mobile-values-card\" onsubmit=\"return werte(event)\">\n    <div class=\"mobile-value-fields\">\n      <label class=\"mobile-value-field\"><span>Versuche</span><input name=\"retries\" type=\"number\" min=\"1\" step=\"1\" value=\"3\"></label>\n      <label class=\"mobile-value-field\"><span>Budget</span><input name=\"budget\" type=\"number\" min=\"0\" step=\"any\" inputmode=\"decimal\" value=\"5\" placeholder=\"keins\"></label>\n      <label class=\"mobile-value-field\"><span>Parallel</span><input name=\"parallel\" type=\"number\" min=\"1\" step=\"1\" value=\"1\"></label>\n    </div>\n    <button type=\"submit\" class=\"button secondary\">Werte speichern</button>\n  </form>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "start",
+        "ProblemCount": 2,
+        "ProblemCountKnown": true,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": false,
+          "finished": "2026-08-25T10:00:00Z",
+          "reason": "kostenlimit",
+          "Retries": 3,
+          "Parallel": 1,
+          "budget": 5,
+          "budget_set": true,
+          "cost": 5,
+          "cost_known": true,
+          "currency": "EUR",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "1",
+            "Title": "Login-Formular",
+            "State": "done",
+            "status": "fertig",
+            "attempts": 0,
+            "retries": 0,
+            "runs": 1,
+            "cost": 5,
+            "cost_known": true,
+            "symbol": "",
+            "tone": "",
+            "badge": {
+              "tone": "",
+              "label": ""
+            },
+            "mode": "running",
+            "currency": "EUR"
+          },
+          {
+            "Task": "2",
+            "Title": "Mail-Templates",
+            "State": "review",
+            "status": "wartet",
+            "attempts": 0,
+            "retries": 0,
+            "runs": 1,
+            "cost": 0,
+            "cost_known": false,
+            "symbol": "",
+            "tone": "",
+            "badge": {
+              "tone": "",
+              "label": ""
+            },
+            "mode": "running",
+            "currency": "EUR"
+          }
+        ],
+        "Free": [
+          {
+            "ID": "3",
+            "Title": "Freie Aufgabe",
+            "State": "backlog"
+          }
+        ],
+        "Planen": false,
+        "Done": 1,
+        "Runs": 2,
+        "Progress": 50,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": false,
+        "MobileBadge": {
+          "tone": "danger",
+          "label": "Kostenlimit"
+        },
+        "MobileMeta": "beendet: kostenlimit · 2 Läufe",
+        "RunningBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "BudgetBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "SprintNameFeld": {
+          "id": "",
+          "label": "",
+          "value": "",
+          "help": "",
+          "state": "",
+          "readonly": false
+        }
       }
     },
     "navigation-aufgaben": {
@@ -565,6 +1913,995 @@
       "html": "<nav class=\"mobile-navigation\" aria-label=\"Mobile Navigation\">\n  <a class=\"mobile-nav-link on\" aria-current=\"page\" href=\"/\" title=\"Sprint\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">▶</span><span>Sprint</span></a>\n  <a class=\"mobile-nav-link\" href=\"/board\" title=\"Board\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">B</span><span>Board</span></a>\n  <a class=\"mobile-nav-link\" href=\"/aufgabe/\" title=\"Aufgaben\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">☰</span><span>Aufgaben</span></a>\n  <a class=\"mobile-nav-link\" href=\"/lauf/\" title=\"Läufe\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">⟳</span><span>Läufe</span></a>\n  <a class=\"mobile-nav-link\" href=\"/probleme\" title=\"Probleme\"><span class=\"mobile-nav-icon\" aria-hidden=\"true\">!</span><span>Probleme</span><span id=\"mobile-probleme-zahl\" class=\"mobile-problem-count\"></span></a>\n</nav>",
       "data": {
         "nav": "sprint"
+      }
+    },
+    "sprint-budget-card": {
+      "component": "sprint-detail",
+      "partial": "sprintBudgetCard",
+      "html": "<section class=\"running-card budget-card\" aria-label=\"Kostenlimit erreicht\">\n  <div class=\"running-progress\" role=\"progressbar\" aria-label=\"Sprintfortschritt\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"0\">\n    <span style=\"width: 0%\"></span>\n  </div>\n  <div class=\"budget-alert\" role=\"alert\">\n    <span class=\"budget-alert-bar\" aria-hidden=\"true\"></span>\n    <div>\n      <h2>Kostenlimit erreicht</h2>\n      <p>0.00 USD von 5.00 USD ausgegeben. Der letzte Lauf endete regulär; kein neuer startet.</p>\n    </div>\n  </div>\n  <div class=\"running-summary budget-summary\">\n    <span class=\"status-badge danger budget-status\"><span class=\"status-dot\" aria-hidden=\"true\"></span>Kostenlimit</span>\n    <div class=\"running-metrics\">\n      <div class=\"metric-card\"><span>Kosten</span><strong>0.00 USD</strong></div>\n      <div class=\"metric-card\"><span>Fortschritt</span><strong>0 / 1</strong></div>\n      <div class=\"metric-card\"><span>Läufe</span><strong>0</strong></div>\n    </div>\n  </div>\n  <div class=\"running-actions budget-actions\">\n    <button type=\"button\" class=\"running-close\" onclick=\"aktion('close')\">Sprint schließen</button>\n    <a class=\"button primary\" href=\"/sprint/s1?planen=1#sprint-budget\">Budget anpassen</a>\n  </div>\n  <hr class=\"planning-divider running-divider budget-divider\">\n  <div class=\"planning-list-header running-list-header budget-list-header\">\n    <h2>Aufgaben · 1</h2>\n    <span>0 fertig · 0 wartet · 0 zurückgestellt</span>\n  </div>\n  \n  <div class=\"running-task-list budget-task-list\">\n    \n\n<article class=\"running-task\" id=\"aufgabe-2\" data-task=\"2\">\n  <span class=\"running-status neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>bereit</span>\n  <a class=\"task-id\" href=\"/aufgabe/2\">#2</a>\n  <a class=\"task-title\" href=\"/aufgabe/2\">Zweite</a>\n  <div class=\"running-task-meta\">\n    <span class=\"task-state\">backlog</span>\n    <span class=\"task-runs\">0 Läufe</span>\n    <span class=\"task-cost\">0.00 USD</span>\n  </div>\n  \n</article>\n\n\n  </div>\n  \n  <p class=\"running-log-hint\"><span class=\"status-dot success\" aria-hidden=\"true\"></span>Aktualisiert über das Event-Log</p>\n</section>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": false,
+          "finished": "2026-08-25T10:00:00Z",
+          "reason": "kostenlimit",
+          "Retries": 3,
+          "Parallel": 1,
+          "budget": 5,
+          "budget_set": true,
+          "cost": 0,
+          "cost_known": true,
+          "currency": "USD",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "2",
+            "Title": "Zweite",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 0,
+            "cost": 0,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "running",
+            "currency": "USD"
+          }
+        ],
+        "Free": null,
+        "Planen": false,
+        "Done": 0,
+        "Runs": 0,
+        "Progress": 0,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": true,
+        "MobileBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "MobileMeta": "",
+        "RunningBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "BudgetBadge": {
+          "tone": "danger",
+          "label": "Kostenlimit",
+          "class": "budget-status"
+        },
+        "SprintNameFeld": {
+          "id": "",
+          "label": "",
+          "value": "",
+          "help": "",
+          "state": "",
+          "readonly": false
+        }
+      }
+    },
+    "sprint-budget-header": {
+      "component": "sprint-start",
+      "partial": "sprintBudgetHeader",
+      "html": "<header class=\"pilot-header budget-header\">\n  <div>\n    <p class=\"pilot-eyebrow\">SPRINT / UNTERBROCHEN</p>\n    <h1>s1</h1>\n    <p class=\"pilot-subtitle\"><span class=\"budget-subtitle-desktop\">Durch Kostenlimit angehalten · kein neuer Lauf gestartet</span><span class=\"budget-subtitle-mobile\">0 / 1 fertig · 0.00 USD von 5.00 USD</span></p>\n  </div>\n  <span id=\"sprint-live-status\" class=\"live-status neutral\" role=\"status\" aria-live=\"polite\">Live wird verbunden …</span>\n</header>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": false,
+          "finished": "2026-08-25T10:00:00Z",
+          "reason": "kostenlimit",
+          "Retries": 3,
+          "Parallel": 1,
+          "budget": 5,
+          "budget_set": true,
+          "cost": 0,
+          "cost_known": true,
+          "currency": "USD",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "2",
+            "Title": "Zweite",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 0,
+            "cost": 0,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "running",
+            "currency": "USD"
+          }
+        ],
+        "Free": null,
+        "Planen": false,
+        "Done": 0,
+        "Runs": 0,
+        "Progress": 0,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": true,
+        "MobileBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "MobileMeta": "",
+        "RunningBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "BudgetBadge": {
+          "tone": "danger",
+          "label": "Kostenlimit",
+          "class": "budget-status"
+        },
+        "SprintNameFeld": {
+          "id": "",
+          "label": "",
+          "value": "",
+          "help": "",
+          "state": "",
+          "readonly": false
+        }
+      }
+    },
+    "sprint-liste-header": {
+      "component": "sprint-start",
+      "partial": "sprintListeHeader",
+      "html": "<header class=\"pilot-header\">\n  <div>\n    <p class=\"pilot-eyebrow\">PROJEKT / SPRINTS</p>\n    <h1>Sprints</h1>\n    <p class=\"pilot-subtitle\">Alle Sprints, ihr Stand und ihre Kosten.</p>\n  </div>\n  <span class=\"live-status neutral\" role=\"status\">Live bereit</span>\n</header>",
+      "data": {
+        "Brand": "gewerk",
+        "Root": "",
+        "Nav": "sprint",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Sprints": null
+      }
+    },
+    "sprint-liste-zeile-fertig": {
+      "component": "sprint-liste",
+      "partial": "sprintListeZeile",
+      "html": "<tr>\n        <td><a href=\"/sprint/mail-templates\">mail-templates</a></td>\n        <td data-label=\"Status\"><span class=\"status-badge success\"><span class=\"status-dot\" aria-hidden=\"true\"></span>fertig</span></td>\n        <td data-label=\"Fortschritt\">4 / 4</td>\n        <td data-label=\"Kosten\">2.5000 USD</td>\n      </tr>",
+      "data": {
+        "Name": "mail-templates",
+        "Open": false,
+        "Closed": false,
+        "Running": false,
+        "Done": 4,
+        "Tasks": 4,
+        "Cost": 2.5,
+        "CostKnown": true,
+        "Currency": "USD",
+        "Error": ""
+      }
+    },
+    "sprint-liste-zeile-geschlossen": {
+      "component": "sprint-liste",
+      "partial": "sprintListeZeile",
+      "html": "<tr>\n        <td><a href=\"/sprint/alter-sprint\">alter-sprint</a></td>\n        <td data-label=\"Status\"><span class=\"status-badge neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>geschlossen</span></td>\n        <td data-label=\"Fortschritt\">4 / 4</td>\n        <td data-label=\"Kosten\">2.5000 USD</td>\n      </tr>",
+      "data": {
+        "Name": "alter-sprint",
+        "Open": false,
+        "Closed": true,
+        "Running": false,
+        "Done": 4,
+        "Tasks": 4,
+        "Cost": 2.5,
+        "CostKnown": true,
+        "Currency": "USD",
+        "Error": ""
+      }
+    },
+    "sprint-liste-zeile-kaputt": {
+      "component": "sprint-liste",
+      "partial": "sprintListeZeile",
+      "html": "<tr>\n        <td><span title=\"invalid character &#39;k&#39; looking for beginning of value\">kaputt</span></td>\n        <td data-label=\"Status\"><span class=\"status-badge danger\" title=\"invalid character &#39;k&#39; looking for beginning of value\"><span class=\"status-dot\" aria-hidden=\"true\"></span>kaputt</span></td>\n        <td data-label=\"Fortschritt\">—</td>\n        <td data-label=\"Kosten\">—</td>\n      </tr>",
+      "data": {
+        "Name": "kaputt",
+        "Open": false,
+        "Closed": false,
+        "Running": false,
+        "Done": 0,
+        "Tasks": 0,
+        "Cost": 0,
+        "CostKnown": false,
+        "Currency": "",
+        "Error": "invalid character 'k' looking for beginning of value"
+      }
+    },
+    "sprint-liste-zeile-laeuft": {
+      "component": "sprint-liste",
+      "partial": "sprintListeZeile",
+      "html": "<tr>\n        <td><a href=\"/sprint/oauth-refresh\">oauth-refresh</a></td>\n        <td data-label=\"Status\"><span class=\"status-badge info\"><span class=\"status-dot\" aria-hidden=\"true\"></span>läuft</span></td>\n        <td data-label=\"Fortschritt\">2 / 5</td>\n        <td data-label=\"Kosten\">1.2500 USD</td>\n      </tr>",
+      "data": {
+        "Name": "oauth-refresh",
+        "Open": false,
+        "Closed": false,
+        "Running": true,
+        "Done": 2,
+        "Tasks": 5,
+        "Cost": 1.25,
+        "CostKnown": true,
+        "Currency": "USD",
+        "Error": ""
+      }
+    },
+    "sprint-liste-zeile-offen": {
+      "component": "sprint-liste",
+      "partial": "sprintListeZeile",
+      "html": "<tr>\n        <td><a href=\"/sprint/api-retry\">api-retry</a></td>\n        <td data-label=\"Status\"><span class=\"status-badge neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>offen</span></td>\n        <td data-label=\"Fortschritt\">0 / 3</td>\n        <td data-label=\"Kosten\"><span class=\"muted\">unbekannt</span></td>\n      </tr>",
+      "data": {
+        "Name": "api-retry",
+        "Open": true,
+        "Closed": false,
+        "Running": false,
+        "Done": 0,
+        "Tasks": 3,
+        "Cost": 0,
+        "CostKnown": false,
+        "Currency": "",
+        "Error": ""
+      }
+    },
+    "sprint-metriken-kosten-bekannt": {
+      "component": "sprint-detail",
+      "partial": "sprintMetrics",
+      "html": "    <div class=\"running-metrics\">\n      <div class=\"metric-card\"><span>Kosten</span><strong>1.25 USD</strong></div>\n      <div class=\"metric-card\"><span>Fortschritt</span><strong>0 / 2</strong></div>\n      <div class=\"metric-card\"><span>Läufe</span><strong>1</strong></div>\n    </div>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": true,
+          "Retries": 3,
+          "Parallel": 1,
+          "budget_set": false,
+          "cost": 1.25,
+          "cost_known": true,
+          "currency": "USD",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "1",
+            "Title": "Erste",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 1,
+            "cost": 1.25,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "running",
+            "currency": "USD"
+          },
+          {
+            "Task": "2",
+            "Title": "Zweite",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 0,
+            "cost": 0,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "running",
+            "currency": "USD"
+          }
+        ],
+        "Free": null,
+        "Planen": false,
+        "Done": 0,
+        "Runs": 1,
+        "Progress": 0,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": false,
+        "MobileBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "MobileMeta": "",
+        "RunningBadge": {
+          "tone": "info",
+          "label": "läuft",
+          "class": "running-state"
+        },
+        "BudgetBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "SprintNameFeld": {
+          "id": "",
+          "label": "",
+          "value": "",
+          "help": "",
+          "state": "",
+          "readonly": false
+        }
+      }
+    },
+    "sprint-metriken-kosten-unbekannt": {
+      "component": "sprint-detail",
+      "partial": "sprintMetrics",
+      "html": "    <div class=\"running-metrics\">\n      <div class=\"metric-card\"><span>Kosten</span><strong>unbekannt</strong></div>\n      <div class=\"metric-card\"><span>Fortschritt</span><strong>0 / 2</strong></div>\n      <div class=\"metric-card\"><span>Läufe</span><strong>1</strong></div>\n    </div>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": true,
+          "Retries": 3,
+          "Parallel": 1,
+          "budget_set": false,
+          "cost": 0,
+          "cost_known": false,
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "1",
+            "Title": "Erste",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 1,
+            "cost": 1.25,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "running",
+            "currency": "USD"
+          },
+          {
+            "Task": "2",
+            "Title": "Zweite",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 0,
+            "cost": 0,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "running",
+            "currency": "USD"
+          }
+        ],
+        "Free": null,
+        "Planen": false,
+        "Done": 0,
+        "Runs": 1,
+        "Progress": 0,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": false,
+        "MobileBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "MobileMeta": "",
+        "RunningBadge": {
+          "tone": "info",
+          "label": "läuft",
+          "class": "running-state"
+        },
+        "BudgetBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "SprintNameFeld": {
+          "id": "",
+          "label": "",
+          "value": "",
+          "help": "",
+          "state": "",
+          "readonly": false
+        }
+      }
+    },
+    "sprint-planning-card": {
+      "component": "sprint-detail",
+      "partial": "sprintPlanningCard",
+      "html": "<section class=\"planning-card\" aria-label=\"Sprint planen\">\n  <div class=\"planning-setup\">\n    <div class=\"field\">\n  <label for=\"sprint-name\">Name</label>\n  <input id=\"sprint-name\" name=\"sprint-name\" type=\"text\" value=\"s1\" readonly aria-readonly=\"true\" aria-describedby=\"sprint-name-help\">\n  <p class=\"field-help\" id=\"sprint-name-help\">Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.</p>\n</div>\n    <form class=\"value-cards\" onsubmit=\"return werte(event)\">\n      <label class=\"value-card\"><span>Versuche</span><input name=\"retries\" type=\"number\" min=\"1\" step=\"1\" value=\"3\" required></label>\n      <label class=\"value-card\"><span>Budget</span><input id=\"sprint-budget\" name=\"budget\" type=\"number\" min=\"0\" step=\"any\" inputmode=\"decimal\" value=\"\" placeholder=\"keins\"></label>\n      <label class=\"value-card\"><span>Parallel</span><input name=\"parallel\" type=\"number\" min=\"1\" step=\"1\" value=\"1\" required></label>\n      <button type=\"submit\" class=\"button secondary value-save\">Werte speichern</button>\n    </form>\n  </div>\n  <p class=\"planning-cost\">Bisherige Kosten: 0.0000 USD</p>\n  <div class=\"planning-actions\">\n    <a class=\"text-link\" href=\"/sprint/\">Zur Übersicht</a>\n    <button type=\"button\" class=\"button secondary\" onclick=\"aktion('close')\">Schließen</button>\n    <button type=\"button\" class=\"button primary\" onclick=\"aktion('start')\">Sprint starten</button>\n  </div>\n  <hr class=\"planning-divider\">\n  <div class=\"planning-list-header\">\n    <h2>Aufgaben · 2</h2>\n    <span>Reihenfolge = Abarbeitung</span>\n  </div>\n  \n  <div class=\"planning-task-list\">\n    \n    <article class=\"planning-task\" id=\"aufgabe-1\" data-task=\"1\">\n      <span class=\"status-badge neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>bereit</span>\n      <a class=\"task-id\" href=\"/aufgabe/1\">#1</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/1\">Erste</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">backlog</span>\n          <span class=\"task-runs\">0 Läufe</span>\n          <span class=\"task-cost\">0.0000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 1 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>\n    \n    <article class=\"planning-task\" id=\"aufgabe-2\" data-task=\"2\">\n      <span class=\"status-badge neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>bereit</span>\n      <a class=\"task-id\" href=\"/aufgabe/2\">#2</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/2\">Zweite</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">backlog</span>\n          <span class=\"task-runs\">0 Läufe</span>\n          <span class=\"task-cost\">0.0000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 2 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>\n    \n  </div>\n  \n  \n  <details class=\"add-tasks\">\n    <summary>Aufgaben hinzufügen <span>1 verfügbar</span></summary>\n    <form onsubmit=\"return hinzufügen(event)\">\n      <div class=\"add-task-options\">\n        \n        <label class=\"add-task-option\" for=\"hinzu-3\">\n          <input type=\"checkbox\" id=\"hinzu-3\" value=\"3\">\n          <span class=\"task-id\">#3</span>\n          <span class=\"add-task-title\">Frei</span>\n          <span class=\"task-state\">backlog</span>\n        </label>\n        \n      </div>\n      <button type=\"submit\" class=\"button secondary\">Ausgewählte hinzufügen</button>\n    </form>\n  </details>\n  \n  <p class=\"planning-footnote\">Der Sprint startet erst auf ausdrücklichen Klick.</p>\n</section>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": false,
+          "Retries": 3,
+          "Parallel": 1,
+          "budget_set": false,
+          "cost": 0,
+          "cost_known": true,
+          "currency": "USD",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "1",
+            "Title": "Erste",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 0,
+            "cost": 0,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "planning",
+            "currency": "USD"
+          },
+          {
+            "Task": "2",
+            "Title": "Zweite",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 0,
+            "cost": 0,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "planning",
+            "currency": "USD"
+          }
+        ],
+        "Free": [
+          {
+            "ID": "3",
+            "Title": "Frei",
+            "State": "backlog"
+          }
+        ],
+        "Planen": false,
+        "Done": 0,
+        "Runs": 0,
+        "Progress": 0,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": false,
+        "MobileBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "MobileMeta": "",
+        "RunningBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "BudgetBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "SprintNameFeld": {
+          "id": "sprint-name",
+          "label": "Name",
+          "value": "s1",
+          "help": "Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.",
+          "state": "",
+          "readonly": true
+        }
+      }
+    },
+    "sprint-planning-header": {
+      "component": "sprint-start",
+      "partial": "sprintPlanningHeader",
+      "html": "<header class=\"pilot-header\">\n  <div>\n    <p class=\"pilot-eyebrow\">SPRINT / PLANUNG</p>\n    <h1>s1</h1>\n    <p class=\"pilot-subtitle\">2 Aufgaben · 3 Versuche · kein Budget</p>\n  </div>\n  <span class=\"live-status neutral\" role=\"status\">Live bereit</span>\n</header>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": false,
+          "Retries": 3,
+          "Parallel": 1,
+          "budget_set": false,
+          "cost": 0,
+          "cost_known": true,
+          "currency": "USD",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "1",
+            "Title": "Erste",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 0,
+            "cost": 0,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "planning",
+            "currency": "USD"
+          },
+          {
+            "Task": "2",
+            "Title": "Zweite",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 0,
+            "cost": 0,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "planning",
+            "currency": "USD"
+          }
+        ],
+        "Free": [
+          {
+            "ID": "3",
+            "Title": "Frei",
+            "State": "backlog"
+          }
+        ],
+        "Planen": false,
+        "Done": 0,
+        "Runs": 0,
+        "Progress": 0,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": false,
+        "MobileBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "MobileMeta": "",
+        "RunningBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "BudgetBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "SprintNameFeld": {
+          "id": "sprint-name",
+          "label": "Name",
+          "value": "s1",
+          "help": "Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.",
+          "state": "",
+          "readonly": true
+        }
+      }
+    },
+    "sprint-running-card": {
+      "component": "sprint-detail",
+      "partial": "sprintRunningCard",
+      "html": "<section class=\"running-card\" aria-label=\"Laufender Sprint\">\n  <div class=\"running-progress\" role=\"progressbar\" aria-label=\"Sprintfortschritt\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"0\">\n    <span style=\"width: 0%\"></span>\n  </div>\n  <div class=\"running-summary\">\n    <span class=\"status-badge info running-state\"><span class=\"status-dot\" aria-hidden=\"true\"></span>läuft</span>\n    <div class=\"running-metrics\">\n      <div class=\"metric-card\"><span>Kosten</span><strong>1.25 USD</strong></div>\n      <div class=\"metric-card\"><span>Fortschritt</span><strong>0 / 2</strong></div>\n      <div class=\"metric-card\"><span>Läufe</span><strong>1</strong></div>\n    </div>\n  </div>\n  <div class=\"running-actions\">\n    <button type=\"button\" class=\"running-close\" onclick=\"aktion('close')\">Sprint schließen</button>\n    <button type=\"button\" class=\"button secondary\" onclick=\"aktion('stop')\">Anhalten</button>\n  </div>\n  <hr class=\"planning-divider running-divider\">\n  <div class=\"planning-list-header running-list-header\">\n    <h2>Aufgaben · 2</h2>\n    <span>Live aus dem Event-Log</span>\n  </div>\n  \n  <div class=\"running-task-list\">\n    \n\n<article class=\"running-task\" id=\"aufgabe-1\" data-task=\"1\">\n  <span class=\"running-status neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>bereit</span>\n  <a class=\"task-id\" href=\"/aufgabe/1\">#1</a>\n  <a class=\"task-title\" href=\"/aufgabe/1\">Erste</a>\n  <div class=\"running-task-meta\">\n    <span class=\"task-state\">backlog</span>\n    <span class=\"task-runs\">1 Lauf</span>\n    <span class=\"task-cost\">1.25 USD</span>\n  </div>\n  \n</article>\n\n<article class=\"running-task\" id=\"aufgabe-2\" data-task=\"2\">\n  <span class=\"running-status neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>bereit</span>\n  <a class=\"task-id\" href=\"/aufgabe/2\">#2</a>\n  <a class=\"task-title\" href=\"/aufgabe/2\">Zweite</a>\n  <div class=\"running-task-meta\">\n    <span class=\"task-state\">backlog</span>\n    <span class=\"task-runs\">0 Läufe</span>\n    <span class=\"task-cost\">0.00 USD</span>\n  </div>\n  \n</article>\n\n\n  </div>\n  \n  <p class=\"running-log-hint\"><span class=\"status-dot success\" aria-hidden=\"true\"></span>Aktualisiert über das Event-Log</p>\n</section>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": true,
+          "Retries": 3,
+          "Parallel": 1,
+          "budget_set": false,
+          "cost": 1.25,
+          "cost_known": true,
+          "currency": "USD",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "1",
+            "Title": "Erste",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 1,
+            "cost": 1.25,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "running",
+            "currency": "USD"
+          },
+          {
+            "Task": "2",
+            "Title": "Zweite",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 0,
+            "cost": 0,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "running",
+            "currency": "USD"
+          }
+        ],
+        "Free": null,
+        "Planen": false,
+        "Done": 0,
+        "Runs": 1,
+        "Progress": 0,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": false,
+        "MobileBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "MobileMeta": "",
+        "RunningBadge": {
+          "tone": "info",
+          "label": "läuft",
+          "class": "running-state"
+        },
+        "BudgetBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "SprintNameFeld": {
+          "id": "",
+          "label": "",
+          "value": "",
+          "help": "",
+          "state": "",
+          "readonly": false
+        }
+      }
+    },
+    "sprint-running-header": {
+      "component": "sprint-start",
+      "partial": "sprintRunningHeader",
+      "html": "<header class=\"pilot-header running-header\">\n  <div>\n    <p class=\"pilot-eyebrow\">SPRINT / LÄUFT</p>\n    <h1>s1</h1>\n    <p class=\"pilot-subtitle\"><span class=\"running-subtitle-desktop\">2 Aufgaben · kein Budget</span><span class=\"running-subtitle-mobile\">1.25 USD</span></p>\n  </div>\n  <span id=\"sprint-live-status\" class=\"live-status neutral\" role=\"status\" aria-live=\"polite\">Live wird verbunden …</span>\n</header>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "View": {
+          "Name": "s1",
+          "Open": true,
+          "Closed": false,
+          "Running": true,
+          "Retries": 3,
+          "Parallel": 1,
+          "budget_set": false,
+          "cost": 1.25,
+          "cost_known": true,
+          "currency": "USD",
+          "Tasks": null,
+          "Start": "",
+          "End": "",
+          "Note": ""
+        },
+        "Rows": [
+          {
+            "Task": "1",
+            "Title": "Erste",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 1,
+            "cost": 1.25,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "running",
+            "currency": "USD"
+          },
+          {
+            "Task": "2",
+            "Title": "Zweite",
+            "State": "backlog",
+            "status": "bereit",
+            "attempts": 0,
+            "retries": 3,
+            "runs": 0,
+            "cost": 0,
+            "cost_known": true,
+            "symbol": "·",
+            "tone": "neutral",
+            "badge": {
+              "tone": "neutral",
+              "label": "bereit"
+            },
+            "mode": "running",
+            "currency": "USD"
+          }
+        ],
+        "Free": null,
+        "Planen": false,
+        "Done": 0,
+        "Runs": 1,
+        "Progress": 0,
+        "Waiting": 0,
+        "Deferred": 0,
+        "StartedRelative": "",
+        "RunningSince": "",
+        "Kostenlimit": false,
+        "MobileBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "MobileMeta": "",
+        "RunningBadge": {
+          "tone": "info",
+          "label": "läuft",
+          "class": "running-state"
+        },
+        "BudgetBadge": {
+          "tone": "",
+          "label": ""
+        },
+        "SprintNameFeld": {
+          "id": "",
+          "label": "",
+          "value": "",
+          "help": "",
+          "state": "",
+          "readonly": false
+        }
+      }
+    },
+    "sprint-start-empty": {
+      "component": "sprint-start",
+      "partial": "sprintStartEmpty",
+      "html": "<section class=\"empty-card\" aria-labelledby=\"empty-title\">\n  <div class=\"empty-icon\" aria-hidden=\"true\">+</div>\n  <h2 id=\"empty-title\">Noch kein Sprint angelegt.</h2>\n  <p>Legen Sie den ersten Sprint an und wählen Sie die Aufgaben, die automatisiert bearbeitet werden sollen.</p>\n  <a class=\"button primary\" href=\"/sprint/#anlegen\">Sprint anlegen</a>\n  <a class=\"text-link\" href=\"/sprint/\">Vorhandenen Sprint öffnen</a>\n</section>",
+      "data": {
+        "Brand": "gewerk",
+        "Root": "",
+        "Nav": "sprint",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Hinweis": "Noch kein Sprint angelegt."
+      }
+    },
+    "sprint-start-header": {
+      "component": "sprint-start",
+      "partial": "sprintStartHeader",
+      "html": "<header class=\"pilot-header\">\n  <div>\n    <p class=\"pilot-eyebrow\">PROJEKT / SPRINTS</p>\n    <h1>Sprints</h1>\n    <p class=\"pilot-subtitle\">Planen, starten und den Überblick behalten.</p>\n  </div>\n  <span class=\"live-status neutral\" role=\"status\">Live bereit</span>\n</header>",
+      "data": {
+        "Brand": "gewerk",
+        "Root": "",
+        "Nav": "sprint",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Hinweis": "Noch kein Sprint angelegt."
       }
     },
     "sprint-zeile-bereit-lauf": {
@@ -618,7 +2955,7 @@
     "sprint-zeile-bereit-planung": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-1\" data-task=\"1\">\n      <span class=\"status-badge neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>bereit</span>\n      <a class=\"task-id\" href=\"/aufgabe/1\">#1</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/1\">Erste</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">backlog</span>\n          <span class=\"task-runs\">0 Läufe</span>\n          <span class=\"task-cost\">0.0000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 1 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-1\" data-task=\"1\">\n      <span class=\"status-badge neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>bereit</span>\n      <a class=\"task-id\" href=\"/aufgabe/1\">#1</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/1\">Erste</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">backlog</span>\n          <span class=\"task-runs\">0 Läufe</span>\n          <span class=\"task-cost\">0.0000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 1 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "1",
         "Title": "Erste",
@@ -642,7 +2979,7 @@
     "sprint-zeile-bereit-planung-light": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-13\" data-task=\"13\">\n      <span class=\"status-badge neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>bereit</span>\n      <a class=\"task-id\" href=\"/aufgabe/13\">#13</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/13\">Erste</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">backlog</span>\n          <span class=\"task-runs\">0 Läufe</span>\n          <span class=\"task-cost\">0.0000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 13 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-13\" data-task=\"13\">\n      <span class=\"status-badge neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>bereit</span>\n      <a class=\"task-id\" href=\"/aufgabe/13\">#13</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/13\">Erste</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">backlog</span>\n          <span class=\"task-runs\">0 Läufe</span>\n          <span class=\"task-cost\">0.0000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 13 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "13",
         "Title": "Erste",
@@ -714,7 +3051,7 @@
     "sprint-zeile-fertig-planung": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-7\" data-task=\"7\">\n      <span class=\"status-badge success\"><span class=\"status-dot\" aria-hidden=\"true\"></span>fertig</span>\n      <a class=\"task-id\" href=\"/aufgabe/7\">#7</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/7\">Mail-Templates</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">done</span>\n          <span class=\"task-runs\">3 Läufe</span>\n          <span class=\"task-cost\">2.5000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 7 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-7\" data-task=\"7\">\n      <span class=\"status-badge success\"><span class=\"status-dot\" aria-hidden=\"true\"></span>fertig</span>\n      <a class=\"task-id\" href=\"/aufgabe/7\">#7</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/7\">Mail-Templates</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">done</span>\n          <span class=\"task-runs\">3 Läufe</span>\n          <span class=\"task-cost\">2.5000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 7 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "7",
         "Title": "Mail-Templates",
@@ -738,7 +3075,7 @@
     "sprint-zeile-fertig-planung-light": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-19\" data-task=\"19\">\n      <span class=\"status-badge success\"><span class=\"status-dot\" aria-hidden=\"true\"></span>fertig</span>\n      <a class=\"task-id\" href=\"/aufgabe/19\">#19</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/19\">Mail-Templates</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">done</span>\n          <span class=\"task-runs\">3 Läufe</span>\n          <span class=\"task-cost\">2.5000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 19 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-19\" data-task=\"19\">\n      <span class=\"status-badge success\"><span class=\"status-dot\" aria-hidden=\"true\"></span>fertig</span>\n      <a class=\"task-id\" href=\"/aufgabe/19\">#19</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/19\">Mail-Templates</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">done</span>\n          <span class=\"task-runs\">3 Läufe</span>\n          <span class=\"task-cost\">2.5000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 19 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "19",
         "Title": "Mail-Templates",
@@ -810,7 +3147,7 @@
     "sprint-zeile-laeuft-planung": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-5\" data-task=\"5\">\n      <span class=\"status-badge info\"><span class=\"status-dot\" aria-hidden=\"true\"></span>läuft</span>\n      <a class=\"task-id\" href=\"/aufgabe/5\">#5</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/5\">Login-Formular</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">doing</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">1.2500 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 5 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-5\" data-task=\"5\">\n      <span class=\"status-badge info\"><span class=\"status-dot\" aria-hidden=\"true\"></span>läuft</span>\n      <a class=\"task-id\" href=\"/aufgabe/5\">#5</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/5\">Login-Formular</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">doing</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">1.2500 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 5 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "5",
         "Title": "Login-Formular",
@@ -834,7 +3171,7 @@
     "sprint-zeile-laeuft-planung-light": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-17\" data-task=\"17\">\n      <span class=\"status-badge info\"><span class=\"status-dot\" aria-hidden=\"true\"></span>läuft</span>\n      <a class=\"task-id\" href=\"/aufgabe/17\">#17</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/17\">Login-Formular</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">doing</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">1.2500 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 17 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-17\" data-task=\"17\">\n      <span class=\"status-badge info\"><span class=\"status-dot\" aria-hidden=\"true\"></span>läuft</span>\n      <a class=\"task-id\" href=\"/aufgabe/17\">#17</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/17\">Login-Formular</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">doing</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">1.2500 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 17 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "17",
         "Title": "Login-Formular",
@@ -906,7 +3243,7 @@
     "sprint-zeile-wartet-auf-mensch-planung": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-11\" data-task=\"11\">\n      <span class=\"status-badge warning\"><span class=\"status-dot\" aria-hidden=\"true\"></span>wartet auf Mensch</span>\n      <a class=\"task-id\" href=\"/aufgabe/11\">#11</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/11\">Freigabe Texte</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">review</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">0.2500 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 11 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-11\" data-task=\"11\">\n      <span class=\"status-badge warning\"><span class=\"status-dot\" aria-hidden=\"true\"></span>wartet auf Mensch</span>\n      <a class=\"task-id\" href=\"/aufgabe/11\">#11</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/11\">Freigabe Texte</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">review</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">0.2500 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 11 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "11",
         "Title": "Freigabe Texte",
@@ -930,7 +3267,7 @@
     "sprint-zeile-wartet-auf-mensch-planung-light": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-23\" data-task=\"23\">\n      <span class=\"status-badge warning\"><span class=\"status-dot\" aria-hidden=\"true\"></span>wartet auf Mensch</span>\n      <a class=\"task-id\" href=\"/aufgabe/23\">#23</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/23\">Freigabe Texte</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">review</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">0.2500 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 23 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-23\" data-task=\"23\">\n      <span class=\"status-badge warning\"><span class=\"status-dot\" aria-hidden=\"true\"></span>wartet auf Mensch</span>\n      <a class=\"task-id\" href=\"/aufgabe/23\">#23</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/23\">Freigabe Texte</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">review</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">0.2500 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 23 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "23",
         "Title": "Freigabe Texte",
@@ -1002,7 +3339,7 @@
     "sprint-zeile-wartet-planung": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-9\" data-task=\"9\">\n      <span class=\"status-badge warning\"><span class=\"status-dot\" aria-hidden=\"true\"></span>wartet</span>\n      <a class=\"task-id\" href=\"/aufgabe/9\">#9</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/9\">OAuth Refresh</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">review</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">Kosten unbekannt</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 9 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-9\" data-task=\"9\">\n      <span class=\"status-badge warning\"><span class=\"status-dot\" aria-hidden=\"true\"></span>wartet</span>\n      <a class=\"task-id\" href=\"/aufgabe/9\">#9</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/9\">OAuth Refresh</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">review</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">Kosten unbekannt</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 9 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "9",
         "Title": "OAuth Refresh",
@@ -1026,7 +3363,7 @@
     "sprint-zeile-wartet-planung-light": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-21\" data-task=\"21\">\n      <span class=\"status-badge warning\"><span class=\"status-dot\" aria-hidden=\"true\"></span>wartet</span>\n      <a class=\"task-id\" href=\"/aufgabe/21\">#21</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/21\">OAuth Refresh</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">review</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">Kosten unbekannt</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 21 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-21\" data-task=\"21\">\n      <span class=\"status-badge warning\"><span class=\"status-dot\" aria-hidden=\"true\"></span>wartet</span>\n      <a class=\"task-id\" href=\"/aufgabe/21\">#21</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/21\">OAuth Refresh</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">review</span>\n          <span class=\"task-runs\">1 Lauf</span>\n          <span class=\"task-cost\">Kosten unbekannt</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        \n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 21 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "21",
         "Title": "OAuth Refresh",
@@ -1050,7 +3387,7 @@
     "sprint-zeile-zurueckgestellt-lauf": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"running-task\" id=\"aufgabe-4\" data-task=\"4\">\n  <span class=\"running-status danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>zurückgestellt</span>\n  <a class=\"task-id\" href=\"/aufgabe/4\">#4</a>\n  <a class=\"task-title\" href=\"/aufgabe/4\">Vierte</a>\n  <div class=\"running-task-meta\">\n    <span class=\"task-state\">backlog</span>\n    <span class=\"task-runs\">0 Läufe</span>\n    <span class=\"task-cost\">0.00 USD</span>\n  </div>\n  \n  <div class=\"running-task-actions\"><button type=\"button\" class=\"button secondary\" data-sprint-action=\"retry\">Erneut versuchen</button></div>\n  \n</article>",
+      "html": "<article class=\"running-task\" id=\"aufgabe-4\" data-task=\"4\">\n  <span class=\"running-status danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>zurückgestellt</span>\n  <a class=\"task-id\" href=\"/aufgabe/4\">#4</a>\n  <a class=\"task-title\" href=\"/aufgabe/4\">Vierte</a>\n  <div class=\"running-task-meta\">\n    <span class=\"task-state\">backlog</span>\n    <span class=\"task-runs\">0 Läufe</span>\n    <span class=\"task-cost\">0.00 USD</span>\n  </div>\n  \n  <div class=\"running-task-actions\"><button type=\"button\" class=\"button secondary\" onclick=\"aktion('retry', {task: this.closest('[data-task]').dataset.task})\">Erneut versuchen</button></div>\n  \n</article>",
       "data": {
         "Task": "4",
         "Title": "Vierte",
@@ -1074,7 +3411,7 @@
     "sprint-zeile-zurueckgestellt-lauf-light": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"running-task\" id=\"aufgabe-16\" data-task=\"16\">\n  <span class=\"running-status danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>zurückgestellt</span>\n  <a class=\"task-id\" href=\"/aufgabe/16\">#16</a>\n  <a class=\"task-title\" href=\"/aufgabe/16\">Vierte</a>\n  <div class=\"running-task-meta\">\n    <span class=\"task-state\">backlog</span>\n    <span class=\"task-runs\">0 Läufe</span>\n    <span class=\"task-cost\">0.00 USD</span>\n  </div>\n  \n  <div class=\"running-task-actions\"><button type=\"button\" class=\"button secondary\" data-sprint-action=\"retry\">Erneut versuchen</button></div>\n  \n</article>",
+      "html": "<article class=\"running-task\" id=\"aufgabe-16\" data-task=\"16\">\n  <span class=\"running-status danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>zurückgestellt</span>\n  <a class=\"task-id\" href=\"/aufgabe/16\">#16</a>\n  <a class=\"task-title\" href=\"/aufgabe/16\">Vierte</a>\n  <div class=\"running-task-meta\">\n    <span class=\"task-state\">backlog</span>\n    <span class=\"task-runs\">0 Läufe</span>\n    <span class=\"task-cost\">0.00 USD</span>\n  </div>\n  \n  <div class=\"running-task-actions\"><button type=\"button\" class=\"button secondary\" onclick=\"aktion('retry', {task: this.closest('[data-task]').dataset.task})\">Erneut versuchen</button></div>\n  \n</article>",
       "data": {
         "Task": "16",
         "Title": "Vierte",
@@ -1098,7 +3435,7 @@
     "sprint-zeile-zurueckgestellt-planung": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-3\" data-task=\"3\">\n      <span class=\"status-badge danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>zurückgestellt</span>\n      <a class=\"task-id\" href=\"/aufgabe/3\">#3</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/3\">Dritte</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">backlog</span>\n          <span class=\"task-runs\">0 Läufe</span>\n          <span class=\"task-cost\">0.0000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        <button type=\"button\" class=\"button secondary\" data-sprint-action=\"retry\">Erneut versuchen</button>\n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 3 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-3\" data-task=\"3\">\n      <span class=\"status-badge danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>zurückgestellt</span>\n      <a class=\"task-id\" href=\"/aufgabe/3\">#3</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/3\">Dritte</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">backlog</span>\n          <span class=\"task-runs\">0 Läufe</span>\n          <span class=\"task-cost\">0.0000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        <button type=\"button\" class=\"button secondary\" onclick=\"aktion('retry', {task: this.closest('[data-task]').dataset.task})\">Erneut versuchen</button>\n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 3 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "3",
         "Title": "Dritte",
@@ -1122,7 +3459,7 @@
     "sprint-zeile-zurueckgestellt-planung-light": {
       "component": "sprintzeile",
       "partial": "sprintTask",
-      "html": "<article class=\"planning-task\" id=\"aufgabe-15\" data-task=\"15\">\n      <span class=\"status-badge danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>zurückgestellt</span>\n      <a class=\"task-id\" href=\"/aufgabe/15\">#15</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/15\">Dritte</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">backlog</span>\n          <span class=\"task-runs\">0 Läufe</span>\n          <span class=\"task-cost\">0.0000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        <button type=\"button\" class=\"button secondary\" data-sprint-action=\"retry\">Erneut versuchen</button>\n        <button type=\"button\" class=\"task-remove\" data-sprint-action=\"remove\" aria-label=\"Aufgabe 15 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
+      "html": "<article class=\"planning-task\" id=\"aufgabe-15\" data-task=\"15\">\n      <span class=\"status-badge danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>zurückgestellt</span>\n      <a class=\"task-id\" href=\"/aufgabe/15\">#15</a>\n      <div class=\"task-main\">\n        <a class=\"task-title\" href=\"/aufgabe/15\">Dritte</a>\n        <div class=\"task-meta\">\n          <span class=\"task-state\">backlog</span>\n          <span class=\"task-runs\">0 Läufe</span>\n          <span class=\"task-cost\">0.0000 USD</span>\n        </div>\n      </div>\n      <div class=\"task-actions\">\n        <button type=\"button\" class=\"button secondary\" onclick=\"aktion('retry', {task: this.closest('[data-task]').dataset.task})\">Erneut versuchen</button>\n        <button type=\"button\" class=\"task-remove\" onclick=\"aktion('remove', {task: this.closest('[data-task]').dataset.task})\" aria-label=\"Aufgabe 15 aus Sprint entfernen\">Entfernen</button>\n      </div>\n    </article>",
       "data": {
         "Task": "15",
         "Title": "Dritte",
@@ -1252,36 +3589,6 @@
         "body": "Der vorhandene KB-Block behält seine YAML-Schreibweise. Übernimm nur die neuen Pfade bewusst von Hand.",
         "code": "Keine neuen Pfade ausgewählt.",
         "footer": "Modus: append · vorhandene Einträge bleiben unverändert"
-      }
-    },
-    "takeover-controls-append-initial": {
-      "component": "takeover",
-      "partial": "ctxTakeoverControls",
-      "html": "<button class=\"button primary ctx-takeover-button\" type=\"button\" data-action=\"takeover\" disabled>Vorschau vorbereiten (0)</button>\n            <section class=\"ctx-interactive-panel\" data-takeover-panel hidden>\n              <button class=\"button secondary\" type=\"button\" data-action=\"back\">Zurück</button>\n              <div class=\"ctx-takeover-grid ctx-single\">\n<section class=\"ctx-takeover\">\n  <h3>Übernahme manuell ergänzen</h3>\n  <p>Der vorhandene KB-Block behält seine YAML-Schreibweise. Übernimm nur die neuen Pfade bewusst von Hand.</p>\n  <pre class=\"ctx-mono\"><code data-takeover-code data-mode=\"append\">Keine neuen Pfade ausgewählt.</code></pre>\n  <footer>Modus: append · vorhandene Einträge bleiben unverändert</footer>\n</section>\n</div>\n              <p class=\"ctx-footnote\">Modus laut Registry: append · keine automatische Änderung der Task-Datei.</p>\n            </section>\n            <p class=\"ctx-footnote\">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>",
-      "data": {
-        "takeoverMode": "append",
-        "takeover": {
-          "mode": "append",
-          "title": "Übernahme manuell ergänzen",
-          "body": "Der vorhandene KB-Block behält seine YAML-Schreibweise. Übernimm nur die neuen Pfade bewusst von Hand.",
-          "code": "Keine neuen Pfade ausgewählt.",
-          "footer": "Modus: append · vorhandene Einträge bleiben unverändert"
-        }
-      }
-    },
-    "takeover-controls-create-initial": {
-      "component": "takeover",
-      "partial": "ctxTakeoverControls",
-      "html": "<button class=\"button primary ctx-takeover-button\" type=\"button\" data-action=\"takeover\" disabled>Vorschau vorbereiten (0)</button>\n            <section class=\"ctx-interactive-panel\" data-takeover-panel hidden>\n              <button class=\"button secondary\" type=\"button\" data-action=\"back\">Zurück</button>\n              <div class=\"ctx-takeover-grid ctx-single\">\n<section class=\"ctx-takeover\">\n  <h3>Übernahme vorbereiten</h3>\n  <p>Die Vorschläge werden nicht automatisch geschrieben. Prüfe den Block und übernimm ihn bewusst ins Frontmatter.</p>\n  <pre class=\"ctx-mono\"><code data-takeover-code data-mode=\"create\">kb: []</code></pre>\n  <footer>Modus: create · Block vor dem Übernehmen prüfen</footer>\n</section>\n</div>\n              <p class=\"ctx-footnote\">Modus laut Registry: create · keine automatische Änderung der Task-Datei.</p>\n            </section>\n            <p class=\"ctx-footnote\">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>",
-      "data": {
-        "takeoverMode": "create",
-        "takeover": {
-          "mode": "create",
-          "title": "Übernahme vorbereiten",
-          "body": "Die Vorschläge werden nicht automatisch geschrieben. Prüfe den Block und übernimm ihn bewusst ins Frontmatter.",
-          "code": "kb: []",
-          "footer": "Modus: create · Block vor dem Übernehmen prüfen"
-        }
       }
     },
     "takeover-create-beispiel": {

@@ -63,9 +63,9 @@ positionell wie als Flag — ihre Gestalt verliert.
 
 ## Was bewusst offen bleibt
 
-- Ob `assign` an Kanten und `assignee` im Frontmatter langfristig
-  zusammengeführt werden (die Kante vermerkt ihre Rolle im Log, der assignee
-  steht in der Datei), ist offen.
+- Die Zusammenführung mit `assign` an Kanten ist mit
+  [ADR 0039](0039-uebergang-mit-assign-uebergibt-den-assignee.md) entschieden:
+  Eine Kante mit `assign` schreibt ihre Rolle beim Übergang als assignee.
 - Eine Anzeige des assignee in der Board-UI bleibt offen; das Formularfeld im
   Aufgaben-Editor der UI sowie `task show` und `task edit --assignee` decken
   den Komfort auf UI und CLI ab.
