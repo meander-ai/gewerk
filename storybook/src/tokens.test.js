@@ -74,6 +74,9 @@ const listedTokens = [
 test("Token-Austauschformat benennt Quelle, Sets und Themes eindeutig", () => {
   assert.equal(catalog.format, 1);
   assert.equal(catalog.source.file, "Startseite Pilot");
+  const sourceInstance = new URL(catalog.source.instance);
+  assert.ok(["http:", "https:"].includes(sourceInstance.protocol));
+  assert.equal(catalog.source.instance, sourceInstance.origin);
   assert.ok(Number.isInteger(catalog.source.revision) && catalog.source.revision > 0);
   assert.deepEqual(Object.keys(catalog.sets).sort(), ["dark", "gewerk"]);
   assert.deepEqual(catalog.themes.light, { group: "color-scheme", sets: ["gewerk"] });

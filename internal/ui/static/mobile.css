@@ -474,6 +474,8 @@
 
   body[data-mobile] .mobile-values-card > .button { width: 100%; }
 
+  /* Text auf der getönten Warnfläche wie bei den Status-Badges kontraststark
+     über den Default-Token (wcag2aa); die Warn-Semantik trägt die Fläche. */
   body[data-mobile] .mobile-problems-link {
     display: flex;
     min-height: 44px;
@@ -483,7 +485,7 @@
     padding: 10px var(--spacing-3);
     border-radius: var(--radius-md);
     background: var(--color-semantic-warning-surface);
-    color: var(--color-semantic-warning);
+    color: var(--color-text-default);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);
     text-decoration: none;

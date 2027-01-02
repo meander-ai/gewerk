@@ -88,6 +88,14 @@ type Report struct {
 	// Log aus wie einer, der stattfand und nichts verbraucht hat — und genau
 	// das ist beim ersten echten Lauf passiert.
 	Errors []string `json:"errors,omitempty"`
+
+	// Unparsed nennt message_end-Ereignisse, die zwar JSON waren, aber nicht
+	// ins Schema des Adapters passten (etwa Token als Kommazahl oder Cost als
+	// nackte Zahl). Sie wurden nicht gezählt — Stillschweigen hieße, den
+	// Bericht zu unterzählen, und „unbekannt ist nicht null" (§4.5). Der
+	// Eintrag nennt Zeile und Grund; die Summen über Usage zählen diese
+	// Ereignisse bewusst nicht mit.
+	Unparsed []string `json:"unparsed,omitempty"`
 }
 
 // Totals summiert die Token-Klassen. Bewusst ohne Gesamtsumme über die

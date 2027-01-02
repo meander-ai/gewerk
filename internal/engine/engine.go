@@ -74,6 +74,11 @@ const (
 	// verbraucht. Kein Urteil über die Aufgabe und kein Defekt des Gates —
 	// ein Mensch entscheidet, ob mehr ausgegeben wird (ADR 0024).
 	CodeBudgetExhausted = "BUDGET_EXHAUSTED"
+	// CodeAdvanceDenied: der runner-seitige Advance ist an einer Prüfung
+	// gescheitert (advance-check). Kein Urteil über die Aufgabe — die
+	// Prüfung sagt nur, dass die Voraussetzungen nicht vorliegen; ein
+	// Mensch kann den Übergang weiterhin selbst auslösen.
+	CodeAdvanceDenied = "ADVANCE_DENIED"
 	// CodeDrift ist die Antwort von `reconcile`, wenn Befunde stehen bleiben.
 	// Kein Irrtum des Aufrufers, sondern ein Urteil über das Projekt — und
 	// der Exitcode, an dem `pre-commit` und CI das Kommando aufhängen.

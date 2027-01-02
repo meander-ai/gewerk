@@ -1,0 +1,32 @@
+  <header class="ctx-desktop-header">
+    <div>
+      <p class="ctx-eyebrow">AUFGABE / KONTEXT</p>
+      <h1>#104 · OAuth Refresh</h1>
+      <p class="ctx-subtitle">Spalte backlog · Rolle dev · serielle Message-Liste</p>
+    </div>
+    
+<form class="ctx-controls" method="get" action="/aufgabe/104">
+      <input type="hidden" name="tab" value="kontext">
+      
+      <label class="ctx-control" for="ctx-role"><span>ROLLE</span>
+        <select id="ctx-role" name="role" onchange="this.form.submit()">
+          <option value="dev" selected>dev</option>
+        </select>
+      </label>
+      <label class="ctx-control" for="ctx-format"><span>FORMAT</span>
+        <select id="ctx-format" name="format" onchange="this.form.submit()">
+          <option value="messages" selected>Messages</option>
+          <option value="markdown">Markdown</option>
+        </select>
+      </label>
+      <label class="ctx-control" for="ctx-explain"><span>SICHT</span>
+        <select id="ctx-explain" name="explain" onchange="if (this.value) { this.form.elements.format.value = 'markdown'; } this.form.submit()">
+          <option value="" selected>Prompt</option>
+          <option value="1">Warum</option>
+        </select>
+      </label>
+      <a class="button secondary ctx-desktop-link" href="/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext">Desktop</a>
+      <noscript><button type="submit">Anzeigen</button></noscript>
+    </form>
+    
+  </header>

@@ -49,6 +49,16 @@ func (s *Server) adrs(w http.ResponseWriter, r *http.Request) {
 	}
 	d := adrData{chrome: s.chrome(r, "adr", false), SelectedID: id,
 		Documents: []*adr.Document{}, Timeline: []adr.TimelineEntry{}}
+	// Die ADR-Seiten tragen seit der Design-System-Migration den
+	// Pilot-Scope (Penpot "04 Seiten" → "ADR-Liste · Desktop" und
+	// "ADR-Detail · Desktop"). Muster B wie bei Einstellungen, Probleme,
+	// Aufgabe und Läufe: Die Bestands-Klassen, Stil-Blöcke und
+	// JS-Haken bleiben wegen der dichten Pins unverändert
+	// (class="adr-eintrag on", die adr-graph-Klassen des SVG, die
+	// Formular-Haken und createADR/editADR/replaceADR); die Gestaltung
+	// kommt über die body.pilot.adr-Overrides in app.css, scoped über die
+	// seitenspezifische body-Klasse "adr" aus chrome.html.
+	d.Pilot = true
 	args := registry.Args{}
 	if id == "" {
 		query := r.URL.Query()

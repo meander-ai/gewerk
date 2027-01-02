@@ -307,7 +307,7 @@ func (d aufgabenData) CtxTakeoverControlsDaten() ctxTakeoverControlsDaten {
 	return ctxTakeoverControlsDaten{TakeoverMode: d.TakeoverMode, Takeover: d.Takeover}
 }
 
-// ctxControlsDaten speist das Partial ctxControls (kontext.html): das
+// ctxControlsDaten speist das Partial ctxControls (kontextshell.html): das
 // produktive GET-Formular mit Rollen-, Format- und Sichtwechsel. Die
 // Desktop-URL wird vorab über denselben produktiven Pfad berechnet wie der
 // ausdrückliche Desktop-Link (kontextURL mit forceDesktop); Produktion und
@@ -332,7 +332,7 @@ func (d aufgabenData) CtxControlsDaten() ctxControlsDaten {
 	}
 }
 
-// ctxTabsDaten speist das Partial ctxTabs (kontext.html): die
+// ctxTabsDaten speist das Partial ctxTabs (kontextshell.html): die
 // Aufgabenbereiche-Navigation mit Verlauf, Beschreibung und dem aktiven
 // Kontext-Link. Die Kontext-URL erhält den vollständigen View-State über
 // denselben produktiven Pfad wie Retry und Desktop-Link.

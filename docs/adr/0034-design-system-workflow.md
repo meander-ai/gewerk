@@ -124,9 +124,16 @@ verwendet. Storybook-Add-ons für Controls, Docs, Barrierefreiheit oder visuelle
 Regression werden erst mit ihrem konkreten Prüfzweck aktiviert. „Alle Features
 nutzen“ ist kein Selbstzweck.
 
+## Ergänzung durch ADR 0037
+
+Der frühere Ausschluss von Self-Hosting und einem zusätzlichen Betriebsstack
+ist durch [ADR 0037](0037-lokale-design-werkbank.md) ersetzt. Penpot und
+Storybook laufen danach als gemeinsame lokale Entwicklungswerkbank. Alle
+Verantwortlichkeiten, Paritätsnachweise und übrigen Grenzen dieses ADR
+bleiben unverändert gültig.
+
 ## Was bewusst nicht Teil ist
 
-- Kein Self-Hosting von Penpot und kein neuer Betriebsstack.
 - Keine npm-, Vite- oder Storybook-Laufzeit im ausgelieferten Go-Binary.
 - Kein automatischer Export von Penpot nach Go-Templates.
 - Kein Big-Bang-Redesign aller Legacy-Seiten.

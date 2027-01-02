@@ -1,14 +1,18 @@
 # Design-System-Coverage
 
 - Stand: 2027-01-02
-- Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Revision 317 (Token-Sets unverändert seit 307; dazwischen lag ein nicht attribuierbarer externer Zwischenstand 308, siehe „Review-Entscheidungen 2027-01-02“)
-- Codequelle: `main` (`4afd7fa`, Merge PR #29) plus offener Stack PR #30
-  (Head `4c51721`, Branch `vibe/cleanup-storybook-shells`, Base `main`,
-  noch nicht in `main` gemergt) plus dieser PR (Branch
-  `vibe/cleanup-pilot-sprint-actions`, Stack auf PR #30); konsolidierter
-  Design-Stack bis einschließlich PR #30 Head `4c51721`
-- Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
-- Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
+- Designquelle: Penpot-Datei **Startseite Pilot** in `https://design.penpot.app`, live gelesen und synchronisiert; **Designrevision 317** (Token-Sets unverändert seit 307; dazwischen lag ein nicht attribuierbarer externer Zwischenstand 308, siehe „Review-Entscheidungen 2027-01-02“). Davon getrennt steht die versionierte Token-JSON `docs/design-tokens/gewerk.tokens.json` auf **Token-Exportrevision 307** (`source.instance`/`source.revision`)
+- Lokale Zielinstanz: http://127.0.0.1:9001 (Penpot 2.19.6) — die Migration zur lokalen Instanz ist **vorbereitet**, aber noch nicht als erfolgt verbucht; führend bleiben die Cloud-Datei (Designrevision 317) und die Token-JSON (Token-Exportrevision 307), eine lokale Revision wird nicht behauptet (Schrittfolge: [`penpot/README.md`](../../penpot/README.md))
+- Codequelle: Integration von `origin/main` `971dd5a` und `origin/feature/standalone-app` `29e6f21` auf Base `f81fad4` (Merge nach `release/v0.28.0`); die Code-Integration ist erfolgt, Go-UI und volle Go-Suite sind grün
+- Katalogstand: 132 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 44 Kontext/Mobil/Workflow, 8 Sprint-Liste, 7 Sprint-Start, 7 Board, 7 Mobile Startkarte, 7 Sprint-Detail, 12 Mobil Board); 129 generierte Fixtures
+- Integrationsnachweis (dieser Merge-Stand): `go run ./cmd/fixtures` erzeugte 129 Fixtures, Storybook-Index nach Build 132 Stories, `npm test` nach Build 165/165 bestanden, `visual/cases.json` 28 Cases; serieller Browser-Gesamtlauf Exit 0 (5/5 Testdateien, davon produktive Go-UI in sechs Breiten und Story-Gate in Desktop/Mobil — eine aggregierte Story-Check-Zahl wurde nicht gesondert ausgezählt) und read-only Visual-Gate Exit 0 (28/28 Cases, 0 fehlgeschlagen, 0 Diagnose, keine Baseline geändert)
+- Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md) und [ADR 0037](../adr/0037-lokale-design-werkbank.md); lokale Startanleitung: [`penpot/README.md`](../../penpot/README.md)
+
+**Einordnung der Verifikationsabschnitte:** Die datierten Abschnitte weiter
+unten dokumentieren die historischen Einzelstände der beiden Ausgangsbranches
+(`main` und `feature/standalone-app`) einschließlich ihrer damaligen Test-,
+Story-Gate- und Katalogzahlen. Verbindlich für den aktuellen Stand ist allein
+der Integrationsnachweis oben.
 
 Diese Matrix ist ein Arbeitsstand, kein Qualitätsversprechen. **Vorhanden**
 bedeutet, dass Penpot, Go und Storybook einen Baustein grundsätzlich abbilden.
@@ -113,42 +117,85 @@ Prinzipien für die Chrome- und Kontext-Partials: `mobileKopf` und
 `ctxKBSuggestion`, `ctxKBAlready`, `ctxLoading`, `ctxEmpty` und `ctxError` in
 `internal/ui/kontext.html` (die beiden letzteren mit typisierten Daten aus
 `kontext.go`: `ctxEmptyDaten`, `ctxErrorDaten`; `ctxTakeoverControls` mit
-`ctxTakeoverControlsDaten` für Modus und Takeover-Vorschau). Seit der
-Partial-Migration der Prototyp-Hüllen kommen `ctxControls` (GET-Formular mit
-Rollen-/Format-/Sichtwechsel) und `ctxTabs` (Aufgabenbereiche-Navigation) mit
-`ctxControlsDaten`/`ctxTabsDaten` hinzu (Abschnitt „Prototyp-Hüllen
-2027-01-02“). Seit der
+`ctxTakeoverControlsDaten` für Modus und Takeover-Vorschau) sowie
+`ctxShellHeader`, `ctxControls` (GET-Formular mit Rollen-/Format-/
+Sichtwechsel) und `ctxTabs` (Aufgabenbereiche-Navigation) in
+`internal/ui/kontextshell.html` — der einzigen Definitionsdatei für diese
+drei Partials — mit den produktiven Datenbuildern `CtxControlsDaten()` und
+`CtxTabsDaten()` sowie `.DesktopURL`/`.KontextURL` aus `kontext.go`;
+`kontext.html` ruft `ctxShellHeader` und `ctxTabs .CtxTabsDaten` auf. Seit der
 Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
 `internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
-expliziter `Mode=planning|running`). Der Generator `cmd/fixtures` parst alle
-vier Template-Dateien und erzeugt deterministische Fixtures unter
+expliziter `Mode=planning|running`), seit den Mobile-Karten-Slices die
+mobilen Startkarten aus den Partialen `mobileSprintCard`, `mobileAddCard`,
+`mobileValuesCard` und `mobileProblemsLink` in `internal/ui/mobilecards.html`
+sowie die Board-Aufgabenkarte aus `boardTask` in
+`internal/ui/boardtask.html`, seit dem Hüllen-Slice (2027-01-02) die
+Sprint-Detail-Hüllen aus den Partialen `sprintRunningCard`,
+`sprintBudgetCard`, `sprintPlanningCard` und `sprintMetrics` in
+`internal/ui/sprintcards.html`, seit dem Header-Slice (2027-01-02) die
+Sprint-Header und der Leer-Zustand aus den Partialen `sprintStartHeader`,
+`sprintStartEmpty`, `sprintListeHeader`, `sprintRunningHeader`,
+`sprintBudgetHeader` und `sprintPlanningHeader` in
+`internal/ui/sprintheader.html`, seit dem Mobil-Board-Slice (2027-01-02) das
+mobile Board aus den Partialen `mobileBoardNewTask`, `mobileBoardTask`,
+`mobileBoardColumn` und `mobileBoard` in `internal/ui/mobileboard.html` und
+seit dem B6-Slice (2027-01-02) die Recovery-Warnkarte aus dem Partial
+`boardStranded` in `internal/ui/boardrecovery.html`. Der Generator
+`cmd/fixtures` parst die elf Template-Dateien aus `fixtureTemplates()` in
+`internal/ui/fixtures.go` (`components.html`, `chrome.html`, `kontext.html`,
+`kontextshell.html`, `sprints.html`, `boardtask.html`, `boardrecovery.html`,
+`mobilecards.html`, `sprintcards.html`, `sprintheader.html` und
+`mobileboard.html`) und erzeugt deterministische Fixtures unter
 `storybook/src/generated/` (committed; der Node-Container braucht kein Go).
 `TestGenerierteFixturesSindAktuell` meldet veraltete oder verwaiste Dateien;
 `TestFixtureMarkupErscheintInProduktion`,
 `TestKontextFixturesErscheinenInProduktion`,
+`TestKontextShellFixturesErscheinenInProduktion`,
+`TestKontextControlsTabsFixturesErscheinenInProduktion`,
 `TestSprintTaskFixturesErscheinenInProduktion`,
-`TestStateFixturesErscheinenInProduktion` und seit der Controls-Migration
-`TestTakeoverControlsFixturesErscheinenInProduktion` prüfen Bytegleichheit von
+`TestStateFixturesErscheinenInProduktion`,
+`TestTakeoverControlsFixturesErscheinenInProduktion`,
+`TestSprintListeFixturesErscheinenInProduktion`,
+`TestSprintKartenFixturesErscheinenInProduktion`,
+`TestSprintHeaderFixturesErscheinenInProduktion`,
+`TestBoardTaskFixturesErscheinenInProduktion`,
+`TestBoardRecoveryFixtureErscheintInProduktion`,
+`TestMobileKartenFixturesErscheinenInProduktion` und
+`TestMobileBoardFixturesErscheinenInProduktion` prüfen Bytegleichheit von
 Fixture-Markup in produktiven Seiten (Board-Anlegen-Knopf, Readonly-Feld und
 Statuszeile der Sprint-Planung, Kostenlimit der mobilen Startkarte sowie
 Message-Karten, Summary, KB-Karten, Takeover-Initialstate, mobiler Kopf und
-Navigation auf den Kontext-/Board-/Sprint-Seiten und die Sprintzeilen auf
-Planungs-, Lauf- und Budgetseite sowie KB-Leerzustand `kb-leer` und
-Kontext-Fehlerhülle `error-kontext`; die KB-Fehlerhülle `error-kb`
+Navigation auf den Kontext-/Board-/Sprint-Seiten, die Kontext-Shell mit
+den acht `kontext-shell-*`-Fixtures aus `kontextshell.html` auf den
+Messages-/Explain-/Desktop-Seiten, die Sprintzeilen auf Planungs-, Lauf- und
+Budgetseite, die Sprint-Detail-Hüllen auf Planungs-, Lauf- und Budgetseite
+inklusive des Beispielstates ohne Preistabelle, seit dem Header-Slice die
+Sprint-Header und den Leer-Zustand auf Start-, Listen-, Planungs-, Lauf- und
+Budgetseite, die mobilen Startkarten, das mobile Board auf /board auf
+Template- und Handler-Ebene, die Board-Karten (backlog, Endzustand und seit
+dem B5-Slice (2027-01-02) Fanout in einem echten Registry-Szenario mit
+Quorum-Gate) sowie seit dem B6-Slice (2027-01-02) die Recovery-Warnkarte auf
+/board auf Template- und Handler-Ebene; dazu KB-Leerzustand `kb-leer` und
+Kontext-Fehlerhülle `error-kontext`, die KB-Fehlerhülle `error-kb`
 zusätzlich bytegleich auf der produktiven Stand-Mismatch-Seite in
-`TestKontextStandMismatchSperrtKBUndTakeover`; die vollständigen
+`TestKontextStandMismatchSperrtKBUndTakeover`, die vollständigen
 Takeover-Bedienelemente `takeover-controls-create-initial` und
 `takeover-controls-append-initial` bytegleich auf den produktiven
-Create-/Append-Seiten in
-`TestTakeoverControlsFixturesErscheinenInProduktion`, deren
-Partial-Einzelquelle zusätzlich in
+Create-/Append-Seiten in `TestTakeoverControlsFixturesErscheinenInProduktion`
+(deren Partial-Einzelquelle zusätzlich in
 `TestKontextTakeoverControlsPartialIstEinzigeMarkupQuelle` quelltextseitig
-gesichert ist). Seit der Partial-Migration der Prototyp-Hüllen prüfen
-`TestKontextControlsTabsFixturesErscheinenInProduktion` (Controls- und
-Tabs-Fixtures bytegleich auf der produktiven Desktop-Kontextseite) und
-`TestKontextControlsTabsPartialSindEinzigeMarkupQuelle` (Formular und
-Navigation genau einmal als Partial definiert und aufgerufen) die neuen
-Partials `ctxControls`/`ctxTabs`.
+gesichert ist) und die Main-Paritäts-Fixtures `kontext-controls`/
+`kontext-tabs` bytegleich auf der produktiven Desktop-Kontextseite in
+`TestKontextControlsTabsFixturesErscheinenInProduktion` (Formular und
+Navigation genau einmal als Partial definiert und aufgerufen:
+`TestKontextControlsTabsPartialSindEinzigeMarkupQuelle`). Randnotiz zum
+naiven Hex-Farben-Scan in `components.test.js`: Gerendertes Fixture-HTML
+enthält Aufgaben-Referenzen wie `#104` (produktives Markup `#{{.ID}}`), die
+zufällig nur aus Hex-Ziffern bestehen; der Scan von
+`generated/fixtures.json` nimmt dezimale Task-Referenzen vor dem Vergleich
+heraus (Inhalt, keine Farbquelle, mit Negativproben abgesichert) — die CSS-
+und Story-Dateien bleiben unverändert scharf geprüft.
 
 Grenzen: Die Parität gilt nur für die gerenderten Varianten und Daten. Knöpfe
 mit `onclick`/`data-action` und Link-Buttons bleiben außerhalb der
@@ -173,22 +220,288 @@ keine angelegt).
 
 | Bereich | Produktiver Ort | Status |
 |---|---|---|
-| Legacy-App-Shell, Desktop-Leiste, Probleme-Aside, Tabellen und Tags | `internal/ui/chrome.html` | nur Go |
-| Sprint-Desktop: Leer, Header/Live, Planung, Werte, Lauf, Metriken, Budget | `internal/ui/sprints.html`, `app.css:212-838` | Penpot-Screens vorhanden; die Aufgabenzeilen haben seit der Sprintzeilen-Parität Stories und Partial-Parität (#17–21a), Hüllen/Metriken weiterhin ohne Stories |
-| Mobile Sprint-Startkarte und Formulare | `internal/ui/sprints.html:49-110`, `mobile.css` | Penpot vorhanden, Stories und Parität fehlen |
-| Sprint-Liste und Anlegeformular | `internal/ui/sprints.html:1-42` | nur Go |
-| Mobile Board und Legacy-Board einschließlich Recovery | `internal/ui/board.html`, `mobile.css:472-659` | teilweise Penpot, Stories und Parität fehlen |
-| Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontext.html` | Komponentenmarkup aus geteilten Partialen; Controls und Tabs der Prototyp-Stories seit der Partial-Migration aus den Fixtures der Partials `ctxControls`/`ctxTabs`, Titelzeile und Device-Rahmen bleiben dokumentierte Übergangsrenderer |
-| Weitere Kontext-Zustände (Keine Rolle definiert, Kontext nicht verfügbar) | `internal/ui/kontext.html` | eigene States fehlen; KB-Leerzustand und beide Fehlerhüllen haben seit der Empty-/Error-Migration Partials und Fixtures (Matrix #36/#37) |
-| ADR-Liste, Detail, Editor, Graph und Historie | `internal/ui/adrs.html` | nur Go |
-| Einstellungen und Workflow-Detail | `internal/ui/einstellungen.html`, `detail.html` | nur Go |
-| Probleme: Sidebar, Tabelle, Empty und Error | `internal/ui/probleme.html`, `chrome.html` | nur Go |
-| Aufgaben-Detail außerhalb des Kontexts | `internal/ui/aufgaben.html` | nur Go |
-| Verlauf, Läufe, Filter und Transkript | `internal/ui/verlauf.html`, `laeufe.html` | nur Go |
+| App-Shell: Desktop-Leiste, Probleme-Aside, generische Elemente (Tabellen, Tags, Formularfelder, #out) | `internal/ui/chrome.html` (inline nur noch `{{block "stil"}}`), `internal/ui/static/app.css` (Shell-Basis am Dateianfang, body.pilot-Nachzug) | **migriert** (2027-01-02): Das Legacy-Inline-CSS aus `chrome.html` ist wörtlich an den Anfang von `app.css` verlagert (Kaskade erhalten: Shell-Basis vor den Pilot-Regeln, `mobile.css` lädt danach); `chrome.html` behält nur das minimale `<style>` mit dem seitenspezifischen `{{block "stil"}}` (gepinnte Regeln wie `.richter {`/`.rot {` bleiben inline). Generische Elemente, die auf Pilot-Seiten nur über die Legacy-Regeln gestaltet waren, sind unter `body.pilot` mit Design-Tokens nachgezogen — Details, Pin-Befund und offene Punkte im Abschnitt **„App-Shell“** unter Seiten-Migration. Penpot „04 Seiten“ verifiziert: Die Shell (Navigation, Trenner, Problemefläche, Problemezahl) ist auf allen Seiten-Boards designt, keine neuen Boards nötig. Browser-/Responsive-Prüfung der Nachzüge **erfolgt** (2027-01-02, produktive Prüfung über sechs Breiten, siehe Abschnitt „Produktive Browser-Prüfung“); die Storybook-Gates bleiben davon unberührt |
+| Sprint-Desktop: Leer, Header/Live, Planung, Werte, Lauf, Metriken, Budget | `internal/ui/sprints.html`, `internal/ui/sprintcards.html` (Partiale `sprintRunningCard`, `sprintBudgetCard`, `sprintPlanningCard`, `sprintMetrics`), `internal/ui/sprintheader.html` (Partiale `sprintStartHeader`, `sprintStartEmpty`, `sprintListeHeader`, `sprintRunningHeader`, `sprintBudgetHeader`, `sprintPlanningHeader`), `app.css:212-838` | **Hüllen/Metriken/Header nachgeholt** (2027-01-02): Lauf-Karte, Budget-Karte mit `budget-alert`, Planungs-Karte (inkl. `value-cards`) und der gemeinsame Metrik-Block sind bytegleich aus der Inline-Form in `sprints.html` in eigene Partiale nach `sprintcards.html` extrahiert (eigene Datei wie `mobilecards.html`/`boardtask.html`/`kontextshell.html`; in `page()` in sprints.go und `fixtureTemplates()` registriert) — alle Sprint-Bestands-Tests unverändert grün, die Aufgabenzeilen-Partiale `sprintTask`/`runningTasks` bleiben in `sprints.html` und werden nur eingebunden. 5 Fixtures aus Beispieldaten, die echte Handler-Szenarien spiegeln (Planung/Lauf/Budget wie die Bestands-Tests; „Kosten unbekannt“ als ausdrücklich benannter Beispielstate fehlende Preistabelle), mit Byte-Parität auf Template- und Handler-Ebene (TestSprintKartenFixturesErscheinenInProduktion); Stories `sprint-detail.stories.js` (7 Stories) mit jsdom-Gegenprobe `sprint-detail.test.js`. **Header-Slice (2027-01-02):** Start-Header, Leer-Zustand (empty-card), Listen-Kopf und die drei Detail-Header (running/budget/planung) sind bytegleich in eigene Partiale nach `sprintheader.html` extrahiert (Render-Diff über acht Szenarien byte-identisch; in `page()` in sprints.go und `fixtureTemplates()` registriert, Allowlist erweitert); 6 Fixtures mit Byte-Parität auf Template- und Handler-Ebene (TestSprintHeaderFixturesErscheinenInProduktion); Stories `sprint-start.stories.js` (7 Stories: Playground, StartHeader, LeerZustand, ListenKopf, RunningHeader, BudgetHeader, PlanningHeader) mit jsdom-Gegenprobe `sprint-start.test.js`. Penpot „02 Prototype“ → **„02 · Geplant“** (Planungskarte mit Name-Feld, Wert-Karten Versuche/Budget/Parallel, Start-Knopf, Aufgabenliste), **„03 · Laeuft“** (Laufkarte mit Status-Badge, drei Metrik-Karten Kosten/Fortschritt/Läufe, Anhalten-Knopf, Aufgabenliste) und **„04 · Kostenlimit“** (Fehlerbanner „Kostenlimit erreicht“ = budget-alert, Metrik-Karten, Budget-anpassen-Knopf) — running-card/budget-card/planning-card/metric-card sind dort designt, kein Ergänzungs-Board nötig. **Bewusst ohne Stories (ehrlich benannt):** das SSE-Grundskript (createEventSource, visibilitychange, htmx.process) bleibt chrome-Bestand in `chrome.html` (gepinnt durch TestStromHaengtAmUmschlag; eine Auslagerung würde die Pins brechen oder das Skript duplizieren); die Legacy-Detailansicht (Nicht-Pilot-Zweig in `detail`) ist produktiv weiter erreichbar — auf `/` mit Sprint-Detail (`direct=false` in sprintDetail) und auf `/sprint/<name>` bei geschlossenem Sprint — und bleibt bewusst ohne Stories (Bestands-Markup, gepinnt durch die Legacy-Tests in ui_test.go/fixtures_test.go); keine kombinierende Matrix- oder LightDark-Story der ID-tragenden Hüllen (doppelte IDs `aufgabe-*`/`sprint-budget`/`hinzu-*`/`empty-title`/`sprint-live-status`, Vorfall wie bei der mobilen Navigation — nur die ID-freien Metriken haben eine LightDark-Story); auch die ID-freien Header haben keine LightDark-Story, weil die Live-Pille (`.live-status.neutral`) im Light-Theme einen dokumentierten offenen Kontrastpunkt hat (4,16:1, siehe „Produktive Browser-Prüfung“ — das Story-Gate kennt keine Allowlist, die Korrektur bedarf eines Design-Reviews); Browser-/Responsive-/A11y-Prüfung der neuen Stories erfolgt über das Story-Gate (Integrationsnachweis siehe Kopfzeile), visuelle Baselines kennen sie noch nicht. **Beobachteter Drift:** Die Penpot-Boards zeigen deutsche €-Beträge (z. B. „2,84 €“), die Desktop-Metriken das technische Format („1.25 USD“) — wie die dokumentierte Kostenformat-Frage #17–21, kein still vereinheitlichter Stand |
+| Mobile Sprint-Startkarte und Formulare | `internal/ui/mobilecards.html` (Partiale `mobileSprintCard`, `mobileAddCard`, `mobileValuesCard`, `mobileProblemsLink`), `sprints.html`, `mobile.css` | **nachgeholt** (2027-01-02): Markup unverändert aus der Inline-Form in eigene Partiale extrahiert (mobile_test.go bleibt grün); 4 Fixtures aus geteilten Beispieldaten (mobileBeispielDaten, abgeleitet über mobileSprintStatus wie Produktion) mit Byte-Parität gegen die gerenderte Detailseite (TestMobileKartenFixturesErscheinenInProduktion); Stories `mobil-startkarte.stories.js` im Scope data-mobile="start" mit jsdom-Gegenprobe; Penpot „07 · Mobil Startseite“ vorhanden. Real-Seiten-Byte-Parität der Handler-Daten bleibt über die mobilen Bestands-Tests gepinnt |
+| Sprint-Liste und Anlegeformular | `internal/ui/sprints.html` (`liste`, `sprintListeZeile`), `app.css` (`.card`, `.ds-table`, `.form-grid`) | **migriert** (2027-01-02): Penpot „04 Seiten“ → „Sprint-Liste · Desktop/Mobil“; Pilot-Scope auf `/sprint/`; Zeilen-Partial `sprintListeZeile` mit 5 Fixtures und Byte-Parität (TestSprintListeFixturesErscheinenInProduktion), Badge-Abbildung gepinnt (TestSprintListeBadgeDesignSystem), Stories `sprint-liste.stories.js` mit jsdom-Gegenprobe; mobiler Scope bewusst weiter aus (TestMobileScopeNurStartUndBoard), schmale Ansicht über responsive Pilot-Regeln mit gestapelter Tabelle (data-label) |
+| Mobile Board und Legacy-Board einschließlich Recovery | `internal/ui/board.html`, `boardtask.html`, `mobileboard.html`, `mobile.css` | **Desktop migriert** (2027-01-02): Penpot „04 Seiten“ → „Board · Desktop“/„Board · Recovery“; Pilot-Scope auf `/board`; Karten-Partial `boardTask` mit 3 Fixtures und Real-Seiten-Byte-Parität (TestBoardTaskFixturesErscheinenInProduktion), Stories `board.stories.js` mit jsdom-Gegenprobe; **mobiles Board nachgeholt** (2027-01-02): Markup bytegleich aus der Inline-Form in `mobileboard.html` extrahiert (Partiale `mobileBoardNewTask`/`mobileBoardTask`/`mobileBoardColumn`/`mobileBoard`; in `page()` in board.go und `fixtureTemplates()` registriert; Wrapper und `{{if .Mobile}}`-Guard in board.html bleiben, mobileTeil greift weiter), Render-Diff über fünf Szenarien byte-identisch, alle mobilen Bestands-Tests unverändert grün; 9 Fixtures aus geteilten Beispieldaten (mobileBoardBeispielDaten spiegelt TestMobileBoardSpaltenUndAktionen) mit Byte-Parität auf Template- und Handler-Ebene (TestMobileBoardFixturesErscheinenInProduktion), Stories `mobil-board.stories.js` (12) mit jsdom-Gegenprobe `mobil-board.test.js` im Scope data-mobile="board"; Penpot „08 · Mobil Board“ verifiziert, fehlendes geöffnetes Anlege-Formular als „Mobil Board · Anlegeformular“ (x=18000, „04 Seiten“) ergänzt; Recovery als Warnkarte umgebaut, mobile.css-Haken (.stranded .col/.task) erhalten; seit dem B6-Slice (2027-01-02) liegt das Recovery-Markup bytegleich im Partial `boardStranded` (`boardrecovery.html`) mit Fixture `board-stranded` und Story `Recovery`. **Erledigt (2027-01-02):** B5-Fanout-Real-Seiten-Parität (echtes Registry-Szenario in TestBoardTaskFixturesErscheinenInProduktion) und B6-eigene Recovery-Story; die Board-Stories sind seit dem Gate-Ausbau im Browser-Gate grün (Integrationsnachweis siehe Kopfzeile). **Offen:** Fanout-Zeile der mobilen Karte ohne eigenes Fixture (wie B5, Desktop-Parität jetzt belegt), Responsive-Prüfung über die zwei Gate-Viewports hinaus **erledigt** (2027-01-02: produktive Browser-Prüfung auf /board über sechs Breiten 320–1440px; das Storybook-Gate bleibt bei zwei Viewports) |
+| Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontextshell.html` (Partiale `ctxShellHeader`, `ctxControls`, `ctxTabs` — einzige Definitionsdatei für diese drei), `internal/ui/kontext.html` (ruft `ctxShellHeader` und `ctxTabs .CtxTabsDaten` auf), Datenbuilder `CtxControlsDaten()`/`CtxTabsDaten()` mit `.DesktopURL`/`.KontextURL` aus `kontext.go` | **Shell nachgeholt** (2027-01-02): Header mit Eyebrow/Titel/Subtitle, das Controls-GET-Formular (Rollen-/Format-/Sicht-Selects mit onchange-Submit, Desktop-Link, noscript-Knopf, Roles-Guard) und die Tabs-Navigation sind aus der Inline-Form in `kontext.html` in eigene Partiale nach `kontextshell.html` extrahiert (eigene Datei wie `mobilecards.html`/`boardtask.html`; in `page()` in aufgaben.go und `fixtureTemplates()` registriert). Markup bytegleich: alle Kontext-Bestands-Tests unverändert grün, zusätzlich Byte-Vergleich alt gegen neu über sieben Shell-Zustände (messages mit KB, ohne Rollen, Fehler, Explain, Desktop/Markdown, ohne View, KB-Fehler). Acht `kontext-shell-*`-Fixtures aus geteilten Beispieldaten (`kontextShellBeispielDaten`, spiegelt das Kontext-Testprojekt 104/dev/backlog; Controls/Tabs über die produktiven Builder `CtxControlsDaten()`/`CtxTabsDaten()`, URLs über `.DesktopURL`/`.KontextURL` wie die Produktion): `kontext-shell-header`, `-header-ohne-rollen`, `-header-desktop`, `-controls`, `-controls-explain`, `-controls-desktop`, `-tabs`, `-tabs-desktop` — mit Byte-Parität auf Template- und Handler-Ebene (TestKontextShellFixturesErscheinenInProduktion); Stories `kontext-shell.stories.js` (9 Stories) mit jsdom-Gegenprobe `kontext-shell.test.js`. Die Storybook-Hüllen spiegeln die Shell nicht mehr von Hand: `desktopPrototype()` nutzt die Desktop-Fixtures `kontext-shell-header-desktop` und `kontext-shell-tabs-desktop`, der Loading-Interaktionstest kombiniert die Shell-Fixtures; die alten `kontext-controls`/`kontext-tabs`-Fixtures bleiben für die Main-Paritätstests bestehen (TestKontextControlsTabsFixturesErscheinenInProduktion). Penpot „04 Seiten“ → **„Kontext · Shell“** (x=16500, 1440×900: App-Shell mit aktivem Nav-Punkt „Aufgaben“ — produktiv ist im Kontext Aufgaben aktiv —, ctx-Header mit Eyebrow „AUFGABE / KONTEXT“, Controls-Zeile Rolle/Format/Sicht mit Desktop-Link, Tabs mit aktivem „Kontext“); der Prototyp „Proto / Kontext / Desktop“ auf „03 Kontext“ zeigt Header/Controls/Tabs bereits als Komponentenprototyp (ohne Sicht-Select und ohne App-Shell), das neue Board ist deshalb kein Duplikat. **Weiterhin dokumentierte Übergangsrenderer (#34–#39):** Markdown-/Explain-Darstellung (Block-Liste, Explain-Bericht) und die Takeover-Interaktions-Hülle; KB-Leerzustand und beide Fehlerhüllen sind seit der Empty-/Error-Migration dagegen migriert (Partials `ctxEmpty`/`ctxError`, Matrix #36/#37) |
+| Weitere Kontext-Zustände (Keine Rolle definiert, Kontext nicht verfügbar) | `internal/ui/kontext.html` | eigene States fehlen weiter; KB-Leerzustand und beide Fehlerhüllen (Kontext und KB) sind seit der Empty-/Error-Migration **migriert**: Markup aus den geteilten Partialen `ctxEmpty`/`ctxError` mit typisierten Daten aus `kontext.go`, Fixtures `kb-leer`, `error-kontext` und `error-kb` bytegleich go-getestet (Matrix #36/#37) |
+| ADR-Liste, Detail, Editor, Graph und Historie | `internal/ui/adrs.html`, `adrs.go`, `adrgraph.go`, `markdown.go`, `chrome.html` (body-Klasse), `app.css` (Overrides ab „ADR-Liste, Detail, Editor, Graph und Historie“) | **Gestaltung migriert** (2027-01-02) nach **Muster B** (Pilot-Scope + CSS-Overrides), weil die Pin-Dichte hoch ist: Tests pinnen `class="adr-eintrag on"` (TestADRSeiteListetZeitverlaufUndVerlinktDetail), die SVG-Graph-Klassen `<svg class="adr-graph"`, `adr-graph-edge outgoing/incoming`, `adr-graph-node central/missing` (TestADRBeziehungsgraphZeigtRichtungenUndFehlendeZiele), das Maskierungsverhalten (TestADRSeiteMaskiertRohesHTML), die Filterfelder `name="q"/"status"/"topic"/"from"/"to"` mit `method="get"` (TestADRFilterNachStatusThemaVolltextUndDatum) und alle JS-Haken `createADR`/`editADR`/`replaceADR` mit den Routen `/api/adr/*` (TestADRSchreibvorgängeÜberHTTP). `adrs()` setzt `d.Pilot = true` für Liste und Detail (Muster wie problemeVoll/einstellungen); Markup, Stil-Block (define „stil“ inklusive @media) und Graph-Layout von adrs.html/adrgraph.go bleiben unverändert, die Gestaltung kommt über `body.pilot.adr`-Overrides in app.css. Einzige Markup-Ergänzung als Muster-A-Element: Pilot-Header mit Eyebrow „PROJEKT / ADR“ ({{if .Pilot}}-Guard in adrs.html), in den die bisherige h1 gewandert ist (Text bytegleich, nur der Ort neu; der Listen-Hinweis als pilot-subtitle). `markdown.go` bleibt unverändert — es rendert ausschließlich die ADR-Seite (einziger Aufrufer ist adrs.go), das Escaping-Verhalten ist gepinnt. Penpot „04 Seiten“ → **„ADR-Liste · Desktop“** (x=13500, 1440×900: Shell mit aktivem Nav-Punkt „ADR“ (§, Name aus chrome.html), Seitenkopf via `storage.mkPageHeader`, ADR-Liste mit aktivem Eintrag, Filter-Karte, Anlege-Karte, Zeitverlauf, Übersichtskarten) und **„ADR-Detail · Desktop“** (x=15000, 1440×900: Metadaten, Verknüpfungen, Beziehungsgraph mit eingehender/ausgehender Kante und zentralem Knoten, Änderungsverlauf) — Live-Pille bewusst entfernt, die ADR-Seite ist nicht live. **Scope-Entscheidung:** chrome.html vergibt der Seite die seitenspezifische body-Klasse `adr` (`<body class="pilot adr">`); alle neuen Overrides in app.css stehen unter `body.pilot.adr`, damit die übrigen Pilot-Seiten nicht unbeabsichtigt voreinander übernehmen. **Vertragsanpassung:** Die Negativprobe auf /adr/ in TestProblemeVollseiteTraegtDenPilotScope ist entfallen — /adr/ trägt jetzt gewollt den Pilot-Scope, und es gibt keine Legacy-Vollseite mehr (alle Vollseiten: /, /sprint, /board, /aufgabe, /lauf/, /probleme, /einstellungen, /adr); die Fragment-Negativprobe auf /teil/probleme bleibt als Wächter erhalten, der neue Test TestADRSeiteTraegtDenPilotScope pinnt den Scope auf /adr/ und /adr/0001. **Markup-Klassen Bestand, keine Partial-Parität, keine neuen Stories** (damaliger Katalogstand 96/93, historisch); alle Bestands-Tests grün; Browser-/Responsive-Prüfung der Overrides **erfolgt** (2027-01-02, produktiv, sechs Breiten; Overflow-Fixe an .pilot-header und h1); der Editor (Bearbeiten-/Ersetzen-Dialoge des Details) ist in Penpot nur über die Anlege-Karte der Listen-Seite als Beispiel enthalten, eine eigene Editor-Darstellung im Detail-Board bleibt offen |
+| Einstellungen und Workflow-Detail | `internal/ui/einstellungen.html`, `detail.html`, `einstellungen.go`, `chrome.html` (body-Klasse), `app.css` (Overrides ab „Einstellungen und Workflow-Detail“) | **Gestaltung migriert** (2027-01-02) nach **Muster B** (Pilot-Scope + CSS-Overrides), weil die Pin-Dichte hoch ist: Tests pinnen `class="on"`, die Inline-Farbe `border-left:3px solid {{farbe …}}` (TestFarbenSindAbgeleitetUndStabil), `id="spec"`/`id="brief"`, die `g-*`/`k-*`-Felder und `nur-*`-Zeilen des Gate-Editors (TestGateEditorHatTypischeFelder, TestGateEditorKenntJudge), alle `onclick`/`onsubmit`-Haken und JS-Funktionsnamen (neuAnlegen, eintragSpeichern, eintragWeg, briefSpeichern, gateSpeichern, spalteWeg u. a.). `einstellungen()` setzt `d.Pilot = true` für alle Unterseiten (Muster wie problemeVoll); Markup und Stil-Blöcke von einstellungen.html/detail.html bleiben bytegleich, die Gestaltung kommt über `body.pilot`-Overrides. Einzige Markup-Ergänzung als Muster-A-Element auf der Übersichtsseite: Pilot-Header mit Eyebrow „PROJEKT / EINSTELLUNGEN“ ({{if .Pilot}}-Guard in einstellungen.html). Penpot „04 Seiten“ → **„Einstellungen · Desktop“** (x=10500, 1440×900) und **„Workflow-Detail · Desktop“** (x=12000, 1440×900): Shell mit aktivem Nav-Punkt „Einrichten“ (⚙, Name aus chrome.html), Seitenkopf via `storage.mkPageHeader` mit Eyebrow „PROJEKT / EINSTELLUNGEN“ — Live-Pille bewusst entfernt, die Einstellungsseiten sind nicht live (TestEinstellungenSindNichtLive) —, links die Gruppenliste mit aktivem Eintrag und den abgeleiteten Spalten-/Gewerk-/Agenten-Farben (FNV-1a-Hash wie `farbe` in pages.go, im Board als Hex gespiegelt), rechts exemplarisch das Projekt-Detail bzw. das Spalten-Detail mit Gate-Editor (Kante doing→done, Gate „tests“ vom Typ cmd mit Kommando-Feld). **Scope-Entscheidung:** chrome.html vergibt der Seite die seitenspezifische body-Klasse `einstellungen` (`<body class="pilot einstellungen">`); alle neuen Overrides in app.css stehen unter `body.pilot.einstellungen`, damit Aufgabe, Kontext und Einstellungen nicht unbeabsichtigt voreinander übernehmen. Bewusst **geteilt** mit dem Aufgaben-Slice bleiben die generischen `body.pilot`-Regeln für `.zwei`/`.liste`/`.liste .gruppe`/`.liste a(.on)`: Sie geben der Gruppenliste dieselbe Karten-Optik wie der Aufgabenliste; die gepinnte Inline-Farbe bleibt als linke Kante erhalten. **Wechselwirkung in der Review erledigt (2027-01-02):** TestProblemeVollseiteTraegtDenPilotScope pinnte /einstellungen zunächst als „nicht im Pilot-Scope“; die Negativprobe lag danach auf /adr/ und ist mit der ADR-Migration (2027-01-02) entfallen — sämtliche Vollseiten tragen jetzt den Pilot-Scope, Wächter ist die Fragment-Negativprobe auf /teil/probleme. Der Test TestEinstellungenTraegtDenPilotScope pinnt den gewollten Scope auf /einstellungen, /einstellungen/projekt und /einstellungen/spalte/doing. **Markup-Klassen Bestand, keine Partial-Parität, keine neuen Stories** (damaliger Katalogstand 96/93, historisch); alle Bestands-Tests grün; Browser-/Responsive-Prüfung der Overrides **erfolgt** (2027-01-02, produktiv; Overflow-Fixe an .zwei und .feld .zeile, aria-label an #spec/#brief) |
+| Probleme: Sidebar, Tabelle, Empty und Error | `internal/ui/probleme.html`, `probleme.go`, `app.css` (Overrides ab „Probleme“), `chrome.html` | **Gestaltung migriert** (2027-01-02) nach **Muster B** (Pilot-Scope + CSS-Overrides), weil das Fragment „teil“ von **jeder** Seite geladen und umfangreich gepinnt ist (TestProblemeFragmentLeer, TestProblemeFragmentVerlinktDenLauf, TestProblemeSindMaskiert, TestProblemeSeiteZeigtAlle, TestProblemeSpalteLaedtLive, TestProblemeFehlerLeertDieZahl, TestModellKonfliktVerweistAufDenAgenten, TestMobileProblemzaehlerIstOOBZiel): Fragment-Markup **bytegleich**, `problemeTeil` setzt **kein** Pilot-Flag (OOB-Zähler `hx-swap-oob` und `id="mobile-probleme-zahl"` genau einmal bleiben Pflicht); nur `problemeVoll` setzt `d.Pilot = true`. Penpot „04 Seiten“ → **„Probleme · Desktop“** (x=9000, 1440×900): Shell mit aktivem Nav-Punkt „probleme“ und Zähler, Seitenkopf mit Eyebrow „PROJEKT / PROBLEME“, Aside-Beispielkarten mit Severity-Kanten, Problemtabelle als Karte mit allen sieben Problemarten als Beispielzeilen. Die Vollseite nutzt Muster-A-Elemente (Pilot-Header, `.card` + `.ds-table` mit `data-label` für die Stapelansicht); die gepinnte Zeilenklasse bleibt als Hook erhalten (`<tr class="problem">`, TestProblemeSeiteZeigtAlle). Empty über `.hint`, Error über die Shell-Fehlerbox `body.pilot .err` (Fragment-Fehlerzweig unverändert). **Neu festgelegt:** Severity-Kanten sev1..sev7 als semantische Tokens in `app.css` (danger: run_failed, gate_rejected; warning: deferred, budget_limit, tool_denied, model_mismatch/model_conflict; info: drift; sev2 bestand bereits) — im Penpot-Board gespiegelt, **Design-Review offen; Browser-Prüfung erfolgt** (2027-01-02, produktiv). Karten-Text in Textfarbe statt Akzent, Zähler gedämpft. **Markup-Klassen Bestand, keine Partial-Parität, keine neuen Stories** (damaliger Katalogstand 96/93, historisch); neuer Scope-Test TestProblemeVollseiteTraegtDenPilotScope; alle Bestands-Tests grün; Browser-/Responsive-Prüfung der Overrides **erfolgt** (2027-01-02, produktiv) |
+| Aufgaben-Detail außerhalb des Kontexts | `internal/ui/aufgaben.html`, `app.css` (Overrides ab „Aufgabenseite“) | **Gestaltung migriert** (2027-01-02): Pilot-Scope für alle Reiter (vorher nur Kontext); Penpot „04 Seiten“ → „Aufgabe · Desktop“; Kopf mit Eyebrow neu, Titel-Eingabe ohne Inline-Stil; die Bestands-Klassen (.zwei/.liste/.inhalt/.reiter/.abschnitt/.neu) bleiben als Hooks erhalten (Kontext-Ausblendung, `class="on">Verlauf`, titel/data-alt, textarea[data-section]) und werden über body.pilot-Overrides in app.css gestaltet — **Markup-Klassen Bestand, keine Partial-Parität** (bewusst, pin-dichte Seite); alle Bestands-Tests grün; Browser-/Responsive-Prüfung der Overrides **erfolgt** (2027-01-02, produktiv; Overflow-Fixe an .zwei/.reiter/.neu/.lage code) |
+| Verlauf, Läufe, Filter und Transkript | `internal/ui/laeufe.html`, `verlauf.html`, `app.css` (Overrides ab „Läufe und Verlauf“) | **Gestaltung migriert** (2027-01-02): Pilot-Scope auf `/lauf/` und `/lauf/<id>`; Penpot „04 Seiten“ → „Läufe · Desktop“; Pilot-Header neu, Liste nutzt die generische `.ds-table` (aus Slice 1) in `.card` mit data-label für die Stapelansicht; Filter als Karte; Markup und Stil-Blöcke von laeufe.html/verlauf.html bleiben wegen der Pins unverändert (`.richter`/.rot`-Regeln, `class="modell mismatch"`, Chat-Blasen) und werden über body.pilot-Overrides gestaltet — **Markup Bestand, keine Partial-Parität** (bewusst); alle Bestands-Tests grün (TestLaufansicht*, TestLaufSeite*, TestRichterlaufIstGekennzeichnet u.a.); Browser-Prüfung **erfolgt** (2027-01-02, produktiv; Filter-Umbruch per flex-wrap gefixt). Achtung: CSS-Kommentare dürfen keine literalen Klammern enthalten (TestPilotStylesheetWirdEingebettet zählt sie naiv) |
 
 Diese Bestandsbereiche werden nicht stillschweigend als „Design System“
 umetikettiert. Sie werden entweder bewusst in den Penpot-Piloten aufgenommen
 oder als Legacy mit eigenem Migrationsplan geführt.
+
+## Seiten-Migration: Sprint-Liste (Penpot „04 Seiten“)
+
+Erste Seite außerhalb des bisherigen Piloten, die den kompletten Workflow aus
+ADR 0034 durchlaufen hat (2027-01-02). Penpot-Boards: **„Sprint-Liste ·
+Desktop“** (1440×900) und **„Sprint-Liste · Mobil“** (390×1500, scrollende
+Seite) auf der neuen Seite „04 Seiten“ der Datei „Startseite Pilot“.
+
+| # | Baustein | Go / CSS | Storybook | Status und offene Prüfung |
+|---:|---|---|---|---|
+| L1 | Listen-Kopf (Eyebrow/Titel/Untertitel/Live-Pill) | Partial `sprintListeHeader` in `sprintheader.html`, `.pilot-header` | Story `ListenKopf` in `sprint-start.stories.js`, Fixture `sprint-liste-header` | **strukturell geprüft** (seit dem Header-Slice 2027-01-02): Markup bytegleich aus der Inline-Form in `sprints.html` ins Partial extrahiert, Fixture bytegleich auf Template- und Handler-Ebene (TestSprintHeaderFixturesErscheinenInProduktion); Start-Header, Leer-Zustand und Detail-Header haben seit demselben Slice eigene Stories (`sprint-start.stories.js`) |
+| L2 | Tabellen-Karte mit Kopfzeile und Trennlinien | `.card`, `.ds-table` in `app.css` | `sprint-liste.stories.js` (Tabellenkontext) | **strukturell geprüft** (jsdom); Browser-/Responsive-Prüfung offen |
+| L3 | Zeile laufend | `sprintListeZeile` + `Badge()` (info) | Story `Laeuft`, Fixture `sprint-liste-zeile-laeuft` | **strukturell geprüft**; Byte-Parität gegen die gerenderte Liste |
+| L4 | Zeile offen (Kosten unbekannt) | `Badge()` (neutral), `.muted` | Story `Offen` | **strukturell geprüft**; Byte-Parität |
+| L5 | Zeile fertig | `Badge()` (success) | Story `Fertig` | **strukturell geprüft**; Byte-Parität |
+| L6 | Zeile geschlossen | `Badge()` (neutral) | Story `Geschlossen` | **strukturell geprüft**; Byte-Parität |
+| L7 | Zeile kaputt (Fehlertext als title) | `Badge()` (danger, Title) | Story `Kaputt` | **strukturell geprüft**; Byte-Parität; `title` an Name und Badge neu gegenüber Legacy (dort an Name und Status-Span) |
+| L8 | Anlegeformular (4 Felder + Primary-Knopf) | `.form-grid`, `.field`, `dsButton` | über Fixtures von Feld/Button abgedeckt | **abgedeckt**; eigene Formular-Story offen; Sprungziel `id="anlegen"` und JS-Verhalten unverändert gepinnt |
+| L9 | Gestapelte Tabelle bei ≤640px | `.ds-table` Media Query mit `data-label` | keine eigene Story | **Drift/unklar**: nur CSS + Penpot-Board „Mobil“; Stapelansicht in der produktiven Browser-Prüfung (2027-01-02) bei 320/390/640px auf /sprint, /lauf/ und /probleme ohne Overflow verifiziert; bewusst **kein** `data-mobile`-Scope (TestMobileScopeNurStartUndBoard) |
+| L10 | Generische Fehlerbox im Pilot-Scope | `body.pilot .err` | keine | **abgedeckt** (CSS), Story offen |
+
+Nachweise: `TestSprintListeFixturesErscheinenInProduktion` (Byte-Parität aller
+fünf Zeilen gegen die mit denselben Daten gerenderte Seite),
+`TestSprintListeBadgeDesignSystem` (Statusreihenfolge und Töne),
+`TestSprintListeZeigtKaputteDatei` und `TestSprintListeUndAnlegen`
+(Bestandsverhalten), `storybook/src/sprint-liste.test.js` (jsdom-Struktur,
+Badge-Töne, title-Übertragung, Story-Referenzen). Das Status-Partial `dsStatus`
+wurde um ein optionales `title`-Attribut erweitert (leeres Title rendert
+bytegleich wie bisher; Bestands-Fixtures unverändert).
+
+### Board (2027-01-02)
+
+Penpot-Boards: **„Board · Desktop“** (1440×900, Spalten mit abgeleiteter
+Staatsfarbe als obere Kante, Anlege-Karte, Hinweis) und **„Board · Recovery“**
+(Warnkarte für gestrandete Spalten) auf „04 Seiten“. Der mobile Scope „board“
+bleibt unverändert (TestMobileScopeNurStartUndBoard); sein Markup ist seit
+dem Mobil-Board-Slice (2027-01-02) bytegleich in `mobileboard.html`
+extrahiert (siehe Abschnitt „Mobil Board“ unten).
+
+| # | Baustein | Go / CSS | Storybook | Status und offene Prüfung |
+|---:|---|---|---|---|
+| B1 | Seiten-Kopf und Anlege-Karte | `board.html`, `.pilot-header`, `.card`, `.form-grid.zwei` | über Feld/Button-Fixtures | **abgedeckt**; `id="neu-id"`/`neu-titel`, `anlegen(event)` und NextID-Vorschlag gepinnt (TestAufgabeAnlegenUeberDasBoard) |
+| B2 | Spaltenraster mit Staatsfarben | `.board-grid`, `.board-col` (border-top-color inline via `farbe`) | keine eigene Story | **abgedeckt** (CSS); die abgeleiteten HSL-Farben liegen außerhalb der Token-Sets — bewusste Ausnahme, in der Matrix sichtbar |
+| B3 | Aufgabenkarte backlog (Zug + Weiter + Kontext) | Partial `boardTask` (`boardtask.html`), `boardTaskDaten` | Story `Backlog`, Fixture `board-task-backlog` | **strukturell geprüft**; Real-Seiten-Byte-Parität (TestBoardTaskFixturesErscheinenInProduktion) |
+| B4 | Aufgabenkarte Endzustand (ohne Weiter) | `boardTask` mit `.End` | Story `Endzustand`, Fixture `board-task-end` | **strukturell geprüft**; Real-Seiten-Byte-Parität; TestKeinWeiterImEndzustand gepinnt |
+| B5 | Aufgabenkarte mit Fanout | `boardTask` mit `.Fanout` | Story `Fanout`, Fixture `board-task-fanout` | **strukturell geprüft mit Real-Seiten-Parität** (2027-01-02): TestBoardTaskFixturesErscheinenInProduktion baut ein echtes Registry-Szenario auf /board — Übergang review→done mit `fanout` (["sec","security"]) und Quorum-Gate (`review.${role}.md`); showBoard füllt BoardView.Fanout über fanoutView, das die Artefaktdateien je Rolle im Aufgabenverzeichnis über gate.Tally zählt (sec geliefert, security offen → Have 1, Total 2, Open ["security"], Züge doing/done über Config.AllowedNext in Spaltenfolge); die gerenderte Karte ist bytegleich zum Fixture (Negativprobe: ohne Artefaktdatei schlägt der Test fehl) |
+| B6 | Gestrandete Spalten (Recovery) | Partial `boardStranded` (`boardrecovery.html`), `.stranded-card` Warnkarte, `recoverState`/`removeState` unverändert | Story `Recovery`, Fixture `board-stranded` | **strukturell geprüft** (2027-01-02): Markup bytegleich aus der Inline-Form in board.html in das eigene Partial `boardStranded` nach `boardrecovery.html` extrahiert (Render-Diff über fünf Szenarien byte-identisch; in `page()` in board.go und `fixtureTemplates()` registriert, Allowlist erweitert; Stranded-Guard und Leerzeilen bleiben an der Aufrufstelle); Byte-Parität auf Template- und Handler-Ebene (TestBoardRecoveryFixtureErscheintInProduktion, Handler-Szenario wie TestGestrandeteStehenAufDerSeite); TestGestrandeteStehenAufDerSeite (recoverState(/removeState() und mobile.css-Haken (.stranded .col/.task) unverändert grün; Story `Recovery` ausschließlich aus dem Fixture mit jsdom-Gegenprobe, im Browser-Gate (188 Checks) ohne Befund |
+| B7 | Mobiles Board | `mobileboard.html` (Partiale `mobileBoardNewTask`, `mobileBoardTask`, `mobileBoardColumn`, `mobileBoard`), `board.html` (`{{if .Mobile}}`-Guard + Wrapper), `mobile.css` | `mobil-board.stories.js` (12 Stories), Fixtures `mobile-board-*` (9) | **strukturell geprüft**: Markup bytegleich aus der Inline-Form in eigene Partiale extrahiert (Render-Diff über fünf Szenarien identisch, mobile_test.go unverändert grün); Byte-Parität auf Template- und Handler-Ebene (TestMobileBoardFixturesErscheinenInProduktion); jsdom-Gegenprobe im Scope data-mobile="board". Penpot „02 Prototype“ → „08 · Mobil Board“ verifiziert (Spalten, Karten in backlog/review/done, Leerzustände); das geöffnete Anlege-Formular fehlte dort und ist als „Mobil Board · Anlegeformular“ (390×844, x=18000) auf „04 Seiten“ ergänzt. Offen: Fanout-Zeile ohne eigenes Fixture (Desktop-Real-Seiten-Parität seit dem B5-Slice (2027-01-02) belegt), Responsive-Prüfung über die zwei Gate-Viewports hinaus **erledigt** (2027-01-02, produktive Browser-Prüfung auf /board über sechs Breiten), keine LightDark-Matrix über dem ID-tragenden Formular |
+
+Nachweise: `TestBoardTaskFixturesErscheinenInProduktion` (Real-Seiten-Byte-
+Parität backlog, Endzustand und — seit dem B5-Slice (2027-01-02) — Fanout in
+einem echten Registry-Szenario mit Quorum-Gate), `TestBoardRecoveryFixtureErscheintInProduktion`
+(seit dem B6-Slice (2027-01-02): Byte-Parität der Recovery-Warnkarte auf
+Template- und Handler-Ebene), `storybook/src/board.test.js` (jsdom:
+Verhaltens-Haken, move-Signatur, Endzustand ohne Weiter, Fanout-Zeile,
+Zug-Reihenfolge, Recovery-Haken recoverState/removeState), Bestands-Tests
+unverändert grün (TestBoardZeigtDasBoard, TestWeiterKnopfNenntKeinZiel,
+TestGestrandeteStehenAufDerSeite, TestMobileBoardSpaltenUndAktionen u.a.);
+`TestPilotLeerzustandUndScope` erwartet den Pilot-Scope jetzt auf /board.
+Die Partial-Dateien `boardtask.html` und `boardrecovery.html` sind bewusst
+separat, damit der Generator sie ohne das kollidierende `define "stil"` der
+board.html parsen kann (html/template duldet keine mehrfachen Definitionen).
+
+### Mobil Board (2027-01-02)
+
+Partial-Extraktions-Slice wie mobilecards.html/boardtask.html/sprintcards.html:
+Der Inhalt der mobilen Board-Sektion ist bytegleich aus der Inline-Form in
+`board.html` in eigene Partiale nach `internal/ui/mobileboard.html` ausgelagert
+(`mobileBoardNewTask` für die Anlege-Klappe, `mobileBoardTask` für die Karte,
+`mobileBoardColumn` für die Spalte, `mobileBoard` als Komponist); `board.html`
+ruft nur noch `{{template "mobileBoard" .}}` auf, Wrapper
+(`<div class="mobile-board">`, `<div class="legacy-board">`) und der
+`{{if .Mobile}}`-Guard bleiben, sodass `mobileTeil` und alle Pins weiter
+greifen. Karten und Spalten teilen die Datenhelfer mit dem Desktop
+(`boardTaskDaten`/`boardTaskData` für beide Karten-Partiale,
+`mobileBoardColumnData` für die Spalte). Der Whitespace-Vertrag der Defines
+(jeder define beginnt direkt mit seinem ersten Tag und endet direkt nach dem
+letzten; Trim-Marker an den define-Anfängen und kein Zeilenende nach dem
+letzten Define verhindern Root-Text-Lecks) hält die gerenderte Seite
+byte-identisch — bewiesen per Render-Diff über fünf Szenarien gegen den Stand
+vor der Extraktion (Handler-Szenario aus TestMobileBoardSpaltenUndAktionen,
+leeres Board, Gestrandete/Recovery, Template-Ebene mit Fanout und Leerzustand,
+Guard-Negativfall ohne Mobile): alle fünf Ausgaben byte-identisch. `mobile.css`
+und die Board-CSS bleiben unangetastet, keine neuen data-mobile-Scopes, keine
+CSS-Kommentare mit literalen Klammern.
+
+9 Fixtures aus geteilten Beispieldaten (`mobileBoardBeispielDaten` spiegelt
+TestMobileBoardSpaltenUndAktionen: Aufgaben 109/107/108/104/105 mit Zügen über
+ready/design/doing/review/done, Züge je Aufgabe über `Config.AllowedNext` wie
+im Handler, NextID-Vorschlag 110 über den produktiven Helfer `nextID`) mit
+Byte-Parität auf Template- und Handler-Ebene
+(`TestMobileBoardFixturesErscheinenInProduktion`); Stories
+`mobil-board.stories.js` (12 Stories: Playground, Gesamtes Board,
+Anlegeformular, drei Karten-, vier Spalten-Zustände, Matrix, LightDark) mit
+jsdom-Gegenprobe `mobil-board.test.js` im Scope data-mobile="board",
+ausschließlich aus generierten Fixtures. Bewusst keine kombinierende
+LightDark-Matrix über dem ID-tragenden Anlegeformular (doppelte IDs
+`mobile-neu-id`/`mobile-neu-titel`, offener Punkt aus dem Sprint-Detail-Slice);
+die ID-freien Karten-/Spalten-Fixtures tragen Matrix und LightDark-Story.
+Penpot: „02 Prototype“ → **„08 · Mobil Board“** (390×844, x=10500) verifiziert
+— Spalten mit Zählern, Karten in backlog/review/done inklusive
+Aktionsreihenfolge (Züge vor ▸ weiter vor Kontext, im Endzustand nur Kontext)
+und Leerzustände sind designt, deckungsgleich mit dem Test-Szenario; das
+geöffnete Anlege-Formular (Kennung mit NextID-Wert 110, Titel mit Platzhalter,
+secondary Submit „Anlegen“) fehlte dort und ist als **„Mobil Board ·
+Anlegeformular“** (390×844, x=18000 auf „04 Seiten“, idempotent über
+`storage.mkMobilBoardAnlegeformular` mit findShapes→remove) ergänzt.
+**Offen:** die Fanout-Zeile der mobilen Karte hat kein eigenes Fixture
+(Desktop-Real-Seiten-Parität für Fanout seit dem B5-Slice (2027-01-02) über
+TestBoardTaskFixturesErscheinenInProduktion belegt); Responsive-Prüfung über
+die zwei Gate-Viewports hinaus. Die Stories sind seit dem Gate-Ausbau im
+Browser-Gate (Story-Gate `stories.test.mjs`) grün.
+
+### Sprint-Detail-Hüllen (2027-01-02)
+
+Partial-Extraktions-Slice wie mobilecards.html/boardtask.html/kontextshell.html:
+Die Inline-Sektionen der Sprint-Detailseite (Lauf-Karte, Budget-Karte mit
+budget-alert, Planungs-Karte inkl. value-cards und der gemeinsame
+Metrik-Block) sind bytegleich in eigene Partiale nach
+`internal/ui/sprintcards.html` ausgelagert; `sprints.html` ruft sie nur noch
+auf. Die Aufgabenzeilen-Partiale `sprintTask`/`runningTasks` bleiben in
+`sprints.html` und werden von den Hüllen eingebunden, nicht dupliziert. Die
+CSS-Sektion in `app.css` (body.pilot .planning-card/.running-card/.metric-card/
+.budget-alert usw.) bleibt unangetastet; keine neuen data-mobile-Scopes.
+Penpot-Designquelle: „02 Prototype“ → „02 · Geplant“, „03 · Laeuft“,
+„04 · Kostenlimit“ (vorhanden, kein Ergänzungs-Board auf „04 Seiten“ nötig;
+nächstes freies x dort wäre 18000).
+
+| # | Baustein | Go / CSS | Storybook | Status und offene Prüfung |
+|---:|---|---|---|---|
+| S1 | Lauf-Karte (Fortschritt, Badge, Metriken, Aktionen, Aufgabenliste) | Partial `sprintRunningCard` (`sprintcards.html`), `app.css` | Story `Laufkarte`, Fixture `sprint-running-card` | **strukturell geprüft**: Byte-Parität auf Template- und Handler-Ebene (TestSprintKartenFixturesErscheinenInProduktion); Bestands-Pins in ui_test.go unverändert grün |
+| S2 | Budget-Karte mit budget-alert (Kostenlimit) | Partial `sprintBudgetCard`, `.budget-alert` | Story `BudgetkarteKostenlimit`, Fixture `sprint-budget-card` | **strukturell geprüft**: Byte-Parität Template + Handler (sprint_finished mit Grund kostenlimit); `role="alert"`, Budget-anpassen-Link gepinnt |
+| S3 | Planungs-Karte inkl. value-cards und Aufgaben-hinzufügen | Partial `sprintPlanningCard`, `.value-cards` | Story `Planungskarte`, Fixture `sprint-planning-card` | **strukturell geprüft**: Byte-Parität Template + Handler (Planungs-Setup der Bestands-Tests); `data-sprint-action="start"`/`"close"`/`"remove"`, `id="hinzu-3"`, `werte(event)`/`hinzufügen(event)` gepinnt |
+| S4 | Metrik-Block (Kosten/Fortschritt/Läufe), bekannt und unbekannt | Partial `sprintMetrics` (gemeinsam für Lauf- und Budget-Karte) | Stories `MetrikenKostenBekannt`, `MetrikenKostenUnbekannt`, `MetrikenLightDark`; Fixtures `sprint-metriken-kosten-bekannt`/`-unbekannt` | **strukturell geprüft**: bekannt bytegleich auf der Handler-Laufseite; unbekannt als ausdrücklich benannter Beispielstate „fehlende Preistabelle“ bytegleich auf einer echten Seite ohne pricing.json; einzige LightDark-Story, weil die Hüllen produktive IDs tragen |
+| S5 | Header/Live-Leiste, Leer-Zustand, Legacy-Detailansicht | Partiale `sprintStartHeader`/`sprintStartEmpty`/`sprintListeHeader`/`sprintRunningHeader`/`sprintBudgetHeader`/`sprintPlanningHeader` in `sprintheader.html` (Header und Leer-Zustand); Legacy-Zweig bleibt inline in `sprints.html`; `.pilot-header`, `.live-status` | Stories `sprint-start.stories.js` (7): StartHeader, LeerZustand, ListenKopf, RunningHeader, BudgetHeader, PlanningHeader, Playground | **strukturell geprüft** (Header-Slice 2027-01-02): Header und Leer-Zustand bytegleich in `sprintheader.html` extrahiert (Render-Diff über acht Szenarien byte-identisch), 6 Fixtures mit Byte-Parität auf Template- und Handler-Ebene (TestSprintHeaderFixturesErscheinenInProduktion); das SSE-Grundskript bleibt bewusster chrome-Bestand in `chrome.html` (TestStromHaengtAmUmschlag); die Legacy-Detailansicht ist produktiv weiter erreichbar (`/` mit Sprint-Detail, `/sprint/<name>` bei geschlossenem Sprint) und bleibt bewusst ohne Stories; keine LightDark-Story auch für ID-freie Header (Live-Pille mit dokumentiertem offenem Light-Kontrastpunkt, siehe „Produktive Browser-Prüfung“) |
+
+Nachweise: `TestSprintKartenFixturesErscheinenInProduktion` (Byte-Parität
+aller fünf Hüllen-Fixtures auf Template-Ebene über `sprintsTmpl` und auf den
+echten Handler-Seiten dreier nachgebauter Szenarien), unverändert grüne
+Sprint-Bestands-Tests (`TestPilotStylesheetWirdEingebettet` inkl. der
+gepinnten app.css-Strings, Planung-/Lauf-/Budget-Seitentests in ui_test.go,
+`TestSprintTaskPartialModusvertrag`, mobile_test.go), `TestGenerierteFixturesSindAktuell`
+und `storybook/src/sprint-detail.test.js` (jsdom-Struktur, eindeutige IDs je
+Fixture, Story-Referenzen). Einzige bewusste Pin-Anpassung: `components.test.js`
+prüft das Feld-Partial jetzt in `sprintcards.html` statt in `sprints.html`
+(dorthin ist der `dsField`-Aufruf mit der Planungs-Karte gewandert; Intent
+„produktive Templates nutzen die geteilten Partials“ unverändert).
+
+### App-Shell (2027-01-02)
+
+Letzter inhaltlicher Block der Pilot-Migration: das Legacy-Inline-CSS der
+App-Shell aus `internal/ui/chrome.html` (`{{define "kopf"}}`, bisher ein
+großer `<style>`-Block mit Body-Grid `3rem minmax(0,1fr) 16rem`,
+`nav.leiste`, `main#inhalt`, `aside#probleme`, `#probleme-zahl`, `.p-kopf`,
+`a.karte`, `h1/h3`, `.feld`, `.punkt`, `.gate`, `.kante`, `.platz`, `.ziel`,
+`.tag`, `details>summary`, `.warnung`, `button`, `input/select`, `.err`,
+`.hint`, `pre`, `table/td/th`, `code`, `#out`, `#live`) ist verlagert und die
+generischen Element-Stile sind unter `body.pilot` mit Design-Tokens
+nachgezogen.
+
+**Stand vorher/nachher:** Vorher trug jede Seite den kompletten Shell-CSS
+inline im `<style>` von `chrome.html` (Kaskade: inline-Shell vor `app.css`
+vor `mobile.css`). Nachher steht die Shell-Basis **wörtlich** am Anfang von
+`internal/ui/static/app.css` (vor dem `:root`-Tokenblock, damit die
+Reihenfolge Shell vor Pilot-Regeln erhalten bleibt; `mobile.css` lädt
+unverändert danach). `chrome.html` behält nur ein minimales `<style>` mit
+`{{block "stil" .}}{{end}}` — die seitenspezifischen Stil-Blöcke
+(`define "stil"` in sprints/board/aufgaben/laeufe/einstellungen/adrs und die
+zwei Inline-`<style>`-Blöcke in verlauf.html) bleiben inline, ihre gepinnten
+Regeln (`.richter {`, `.rot {` in TestLaufListeHatIhreStile) sind unverändert.
+Die Shell-Regel `:root { color-scheme: light dark; }` ist beim Umzug
+entfallen, weil `color-scheme: light dark` bereits im `:root`-Block von
+app.css stand (tokens.test.js parst den ersten `:root`-Block und erwartet
+dort genau die 49 Token-Variablen — ein zusätzlicher `:root`-Block hätte den
+Test gebrochen).
+
+**Pin-Befund (Grep-Runde vor dem Umbau):** Kein Go-Test und kein
+Storybook-Test pinnt Text des Inline-Shell-CSS — geprüft über ~50 Substrings
+(`grid-template-columns`, `nav.leiste`, `display: contents`, `a.karte`,
+`#8883`, `system-ui`, `#probleme-zahl {`, `.p-kopf`, `.gate`, `.kante`,
+`.platz`, `.ziel`, `.tag`, `details>summary`, `#out`, `#live`, `Canvas`,
+`ui-monospace` u. v. a.) in allen `internal/**/*_test.go` und
+`storybook/src/*.test.js`. Die gepinnten app.css-Strings aus
+TestPilotStylesheetWirdEingebettet (inkl. Klammer-Balance über die ganze
+Datei) sind unverändert erfüllt; die Storybook-Gates sind durch die
+Platzierung eingehalten (tokens.test.js: erster `:root`-Block mit 49
+Variablen und erster Dark-Media-Block unverändert; context.test.js: alles
+nach dem Marker „Message-/KB-Kontext“ bleibt hex-frei — die Shell-Basis mit
+ihren Legacy-Hexwerten steht vor dem Marker, alle neuen Regeln nutzen
+ausschließlich `var()`-Tokens; components.test.js: keine exakt gepinnten
+Selektoren getroffen). Keine Vertragsanpassung nötig, kein Test still grün
+gemacht.
+
+**Kaskaden-Änderung (ehrlich benannt):** Der Seiten-`stil` steht jetzt
+**vor** der Shell-Basis (vorher danach). Bei gleicher Spezifität kippt damit
+der Gewinner; inventarisiert wurde genau ein Konflikt: `.fehlt textarea`
+(aufgaben.html) gegen `.feld textarea` (Shell) um `border-style`. Auf
+Pilot-Seiten federt `body.pilot .abschnitt.fehlt textarea` (höhere
+Spezifität) beide ab, und `/aufgabe` setzt den Pilot-Scope bedingungslos —
+das Risiko betrifft nur ein nicht mehr gerendertes Nicht-Pilot-Markup. Alle
+übrigen Seiten-Stil-Selektoren haben höhere Spezifität als ihre
+Shell-Gegenstücke und sind reihenfolgeunabhängig. Die Legacy-Sprint-Detailansicht
+(`/sprint` ohne Pilot-Scope, sprints.go) wird weiterhin von der
+(unveränderten) Shell-Basis gestaltet wie bisher.
+
+**Token-Nachzüge (neu in app.css):**
+- Generische Sektion nach der App-Schale: `body.pilot code` (Mono-Token),
+  `body.pilot pre` (Fläche/Radius/Abstände/Größe als Tokens),
+  `body.pilot details > summary` (Muted/XS, trifft u. a. das Kontext-Details
+  in verlauf.html), `body.pilot input[type="checkbox"]/[type="radio"]`
+  (accent-color Akzent-Token), `body.pilot #out` (Basis: am Pilot-Raster
+  80px/340px ausgerichtet, Oberflächen-/Text-/Rahmen-Tokens, Mono; die
+  bestehenden Media-Regeln für 900/640px bleiben, für 901–1200px ist eine
+  eigene Regel 72px/300px ergänzt), `body.pilot .punkt`/`.punkt.klein`
+  (Größe und Radius im 4px-Raster: 8px/4px statt bisher 9,6px/7,2px —
+  bewusste Rasterangleichung, in der produktiven Browser-Prüfung (2027-01-02) ohne Overflow-Befund; die Farbe kommt
+  weiterhin inline aus `farbe`).
+- Kontext: `body.pilot .ctx-controls button` für den Noscript-Abschickknopf
+  (einziger wirklich nackter Button auf Pilot-Seiten).
+- Einstellungen/Workflow-Detail: `body.pilot.einstellungen .kante .kopf`
+  (Gap-Token), `.platz` (Faint/Mono/XS), `.ziel` (Semibold-Token),
+  `label.an` und `.gate label` (Muted/XS), `.g-name` (Semibold-Token);
+  `body.pilot.einstellungen .feld textarea` um `font-family`
+  (Mono-Token) ergänzt. Breiten (`9rem`/`20rem`/`3.5rem`) bleiben bewusst
+  bei der Shell-Basis.
+- ADR: `body.pilot.adr section > h3` für die Sektionsüberschriften
+  (Verweise, Graph, Historie, Zeit); der Markdown-Rumpf
+  (`article.adr-body`) bleibt unangetastet.
+
+**Inventar-Ergebnis — bewusst nicht nachgezogen:** Globale
+`body.pilot button`/`input`/`select`-Regeln wären spezifischer als
+Seitengestaltung wie `.edit` auf dem Board und würden sie überschreiben;
+alle nackten Vorkommen sind über spezifische Regeln abgedeckt
+(`.zeile`/`.neu`/`.weg`/`.filter`/`.liste form`/`.ctx-controls`) oder sind
+Checkboxen (jetzt mit accent-color). Nackte Tabellen kommen auf Pilot-Seiten
+nicht vor (alle drei Tabellen tragen `.ds-table`); `h1` steht durchweg im
+Pilot-Header (bzw. ctx-Header/mobil); `.tag` (inkl. `.zurueck`) ist auf den
+beiden vorkommenden Seiten (Einstellungen, ADR) bereits migriert,
+`.tag.mensch` und `.root` werden nirgends verwendet; `.warnung`, `.hint`,
+`.err`, `.feld textarea` waren bereits über bestehende Overrides abgedeckt.
+
+**Verifikation:** `go build ./...`, `go test -count=1 ./internal/ui/
+./internal/registry/`, `env -u LD_LIBRARY_PATH go test -count=1 ./...`,
+`cd storybook && env -u LD_LIBRARY_PATH npm test` (137/137) und
+`npm run build` — nach beiden Schritten grün. Render-Vergleich über 15
+Seiten-Szenarien (leeres Projekt und Verlaufs-Projekt; temporärer Go-Test,
+nach der Prüfung wieder entfernt): HTML ohne `<style>`-Blöcke vor/nach der
+Verlagerung und nach dem Token-Nachzug **strukturgleich** (null Differenzen
+nach Normalisierung von Tempdir-Pfaden und Zeitstempeln); `mobile.css`
+unverändert. Penpot „04 Seiten“ verifiziert (nur lesend): Die Shell
+(Navigation, Navigationstrenner, Problemefläche, Problemetrenner, Marke,
+Navigationssymbole, Problemezahl) ist auf allen Seiten-Boards designt;
+„Workflow-Detail · Desktop“ enthält die nachgezogenen Detail-Elemente (Kante
+Order/Ziel, Mensch-Checkbox/Label, Assign-Select, Gate-Trenner/Name/Typ/
+Kommando, Spalten-Punkt) — keine Lücke, keine neuen Boards nötig.
+
+**Offene Punkte:** Browser-/Responsive-Prüfung der neuen Overrides und der
+`.punkt`-Größenangleichung (dafür gibt es wie bei allen Override-Slices
+keine automatischen Baselines; `npm run test:visual` ist kein CI-Gate);
+Feinjusterung von `#out` im Zwischenfenster 901–1200px; die drei
+Test-Shapes („Testtext“/„Testrect“) auf der Penpot-Page „04 Seiten“ sind
+Überreste aus früheren Sessions und keine Designquelle. Katalogstand
+durch diesen Slice unverändert (damals 124 Stories / 113 Fixtures,
+historisch): Der Overrides-Ansatz erzeugt keine neuen Partial-Fixtures oder
+Stories. Das Migrations-Playbook (§2) führt den
+App-Shell-Punkt noch als offen und ist beim nächsten Stand fortzuschreiben.
 
 ## Festgestellte Markup- und Interaktionsdrift
 
@@ -233,10 +546,18 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    trägt den Footer seit Revision 317 (siehe Matrix #34).
 4. **Desktop-/Mobile-Hüllen (teilweise):** Mobile Kopf und Navigation kommen
    aus den geteilten Chrome-Partials mit produktiven Linktexten/-zielen und
-   `aria-current="page"` am aktiven Link. Controls und Tabs der
-   Prototyp-Stories kommen seit der Partial-Migration aus den geteilten
-   Partialen `ctxControls`/`ctxTabs` (Abschnitt „Prototyp-Hüllen
-   2027-01-02“); Titelzeile und Device-Rahmen bleiben dokumentierte
+   `aria-current="page"` am aktiven Link. Header, Controls und Tabs der
+   Kontext-Shell kommen aus den geteilten Partialen in
+   `internal/ui/kontextshell.html` (einzige Definitionsdatei; acht
+   `kontext-shell-*`-Fixtures, Daten über `CtxControlsDaten()`/
+   `CtxTabsDaten()` mit `.DesktopURL`/`.KontextURL`); `desktopPrototype()`
+   nutzt die Desktop-Fixtures `kontext-shell-header-desktop` und
+   `kontext-shell-tabs-desktop`, die alten `kontext-controls`/`kontext-tabs`-
+   Fixtures bleiben für die Main-Paritätstests bestehen. Die Sprint-Detail-
+   Hüllen (Lauf-/Budget-/Planungs-Karte, Metrik-Block) kommen seit dem
+   Hüllen-Slice aus `sprintcards.html` (Fixtures `sprint-*-card`,
+   `sprint-metriken-*`). Titelzeile und Device-Rahmen der Prototyp-Stories
+   bleiben dokumentierte
    Übergangsrenderer.
 5. **Button, Feld und Status (größtenteils erledigt):** Die Übergangsrenderer
    in `storybook/src/components.js` sind durch generierte Fixtures aus den
@@ -245,13 +566,13 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    Sprint-Aktionen-Cleanup konsolidiert: `data-sprint-action` statt inline
    `onclick`, gebunden über das gemeinsame Modul
    `internal/ui/static/sprint-actions.mjs` (Abschnitt „Gemeinsame
-   Sprint-Aktionen“). Offen bleiben produktive Knöpfe mit
-   `onclick`/`data-action` und Link-Formen außerhalb der Partial-Parität in
-   den bewusst out-of-scope Bereichen (Aufgaben/Board/Detail und
-   Nicht-Pilot-Legacy, siehe dort). Die States #4/#6/#9/#10 sind dabei kein
-   Drift und keine unentschiedene offene Frage mehr, sondern seit der
-   User-Entscheidung vom 2027-01-02 entschiedene **Designreserve** (siehe
-   Abschnitt „Designreserve 2027-01-02“).
+   Sprint-Aktionen“); Legacy-`onclick` bleibt nur im Legacy-Zweig. Offen
+   bleiben produktive Knöpfe mit `onclick`/`data-action` und Link-Formen
+   außerhalb der Partial-Parität in den bewusst out-of-scope Bereichen
+   (Aufgaben/Board/Detail und Nicht-Pilot-Legacy, siehe dort). Die States
+   #4/#6/#9/#10 sind dabei kein Drift und keine unentschiedene offene Frage
+   mehr, sondern seit der User-Entscheidung vom 2027-01-02 entschiedene
+   **Designreserve** (siehe Abschnitt „Designreserve 2027-01-02“).
 6. **Verbleibende Übergangsrenderer (ehrlich benannt, differenziert):** `empty()` und
    `errorState()` in `storybook/src/context.js` sind seit der
    Empty-/Error-Migration entfernt — KB-Leerzustand und beide Fehlerhüllen
@@ -261,14 +582,16 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    gemeinsamen Modul `internal/ui/static/kb-interactive.mjs` (verhaltenstestet
    gegen Fixtures in `kb-interaktion.test.js` und im echten Browser gegen den
    Storybook-Build). Verbleiben die Prototyp-Hüllen
-   `desktopPrototype()`/`mobilePrototype()`: Deren **Controls und Tabs**
-   bilden seit der Partial-Migration die produktiven Gegenstellen (GET-
-   Formular und Tab-Navigation in `kontext.html`) über die geteilten
-   Partials `ctxControls`/`ctxTabs` und deren Fixtures nach (Abschnitt
-   „Prototyp-Hüllen 2027-01-02“), der statische Prototyp-Button kommt aus
-   dem Controls-Fixture des Partials `ctxTakeoverControls`. Dokumentiert
-   außerhalb der Partial-Parität bleiben die übrigen
-   `onclick`-/`data-action`-Markup-Formen: die 26 Handler in
+   `desktopPrototype()`/`mobilePrototype()`: Deren **Header, Controls und
+   Tabs** bilden die produktiven Gegenstellen über die geteilten Partials
+   `ctxShellHeader`/`ctxControls`/`ctxTabs` in `internal/ui/kontextshell.html`
+   (einzige Definitionsdatei) und deren acht `kontext-shell-*`-Fixtures nach —
+   `desktopPrototype()` nutzt `kontext-shell-header-desktop`/
+   `kontext-shell-tabs-desktop`, die alten `kontext-controls`/`kontext-tabs`-
+   Fixtures bleiben für die Main-Paritätstests bestehen —, der statische
+   Prototyp-Button kommt aus dem Controls-Fixture des Partials
+   `ctxTakeoverControls`. Dokumentiert außerhalb der Partial-Parität bleiben
+   die übrigen `onclick`-/`data-action`-Markup-Formen: die 26 Handler in
    `aufgaben.html`/`board.html`/`detail.html`, die 5 Legacy-Inline-Handler
    im Nicht-Pilot-Zweig von `sprints.html` und die onsubmit-Formularhandler
    — bewusste Grenze dieses Projekts (Abschnitt „Gemeinsame
@@ -392,7 +715,7 @@ Die folgenden Abschnitte sind datierte historische Einzelstände. Sie
 dokumentieren frühere Stände **einschließlich des später verworfenen
 automatischen In-place-Update-Mechanismus** (Staging, Verzeichnis-Tausch,
 Rollback, `--allow-env-change`); verbindlich für den aktuellen Stand ist
-allein der Abschnitt „Vereinfachung der visuellen Regression“ weiter unten.
+allein der Integrationsnachweis in der Kopfzeile dieses Dokuments.
 
 - `npm test`: 44 Tests bestanden; `npm run build`: erfolgreich.
 - `go test ./...`: vollständig bestanden, einschließlich der neuen
@@ -1293,6 +1616,444 @@ typisierten Daten, generierte Fixtures, Byte-Parität go-getestet.
   übrigen `onclick`-/`data-action`-Formen. Repository-Builds verändern
   weiterhin keine Penpot-Datei (Revision 317 unverändert).
 
+**Merge-Update (release/v0.28.0):** Seit der Integration von `main` (`971dd5a`)
+und `feature/standalone-app` (`29e6f21`) gilt für die Kontext-Shell dieser
+Kanon: `ctxShellHeader`, `ctxControls` und `ctxTabs` sind ausschließlich in
+`internal/ui/kontextshell.html` definiert (die in diesem Abschnitt genannte
+Ablage in `kontext.html` ist der historische Main-Stand); `kontext.html` ruft
+`ctxShellHeader` und `ctxTabs .CtxTabsDaten` auf, die Daten kommen über
+`CtxControlsDaten()`/`CtxTabsDaten()` mit `.DesktopURL`/`.KontextURL`. Es gibt
+acht `kontext-shell-*`-Fixtures einschließlich `kontext-shell-header-desktop`
+und `kontext-shell-tabs-desktop`; `desktopPrototype()` nutzt diese
+Desktop-Fixtures. Die alten `kontext-controls`/`kontext-tabs`-Fixtures bleiben
+für die Main-Paritätstests (`TestKontextControlsTabsFixturesErscheinenInProduktion`)
+bestehen. Die Device-Hüllen heißen seit dem Device-Hüllen-Cleanup
+`story-device`/`story-mobile-content`/`story-mobile-title-row`.
+
+### Story-Gate-Befunde (2027-01-02, aktueller Stand)
+
+Der erweiterte Browser-Story-Pass (`npm run test:browser`; Story-Gate in
+`storybook/src/browser/stories.test.mjs` auf 93 Story-IDs/186 Checks erweitert)
+meldete sechs Befunde in drei neuen Stories. Alle sind behoben; der Pass ist
+grün (186/186 Checks ohne Overflow, doppelte IDs, schwere Konsolenfehler oder
+axe-Verstöße).
+
+**Befunde und Ursachen:**
+
+1. `kontext-shell--alle-zustaende` und `kontext-shell--light-dark` (je
+   Desktop/Mobil): doppelte IDs `ctx-role`/`ctx-format`/`ctx-explain`.
+   Ursache: Die Zustandsmatrix renderte alle sechs Shell-Fixtures; Header mit
+   Roles und die drei Controls-Varianten tragen dieselben produktiven IDs,
+   und die LightDark-Story rendert die Matrix zusätzlich in beiden
+   Theme-Zellen.
+2. `components-mobile-startkarte--light-dark` (je Desktop/Mobil): doppelte ID
+   `mobile-hinzu-3` (die LightDark-Story rendert die Kartenmatrix in beiden
+   Theme-Zellen; die Add-Karte trägt die produktive Checkbox-ID) und ein
+   axe-`color-contrast`-Verstoß (wcag2aa) am Text-Span von
+   `.mobile-problems-link` im Light-Theme.
+
+**Fixes:**
+
+- Story-Ebene (`storybook/src/kontext-shell.stories.js`,
+  `storybook/src/mobil-startkarte.stories.js`): Die ID-tragenden Fixtures
+  sind über `matrixNamen()` aus den kombinierenden Matrizen herausgefiltert
+  (Muster wie Mobil Board und Sprint-Detail-Slice: bewusst keine Matrix- oder
+  LightDark-Story über ID-tragenden Hüllen). Sie bleiben über ihre
+  Einzelstories im Katalog (ShellHeader, ControlsPrompt/-Explain/-Desktop,
+  AufgabenHinzufuegen). Produktiv-Markup und Fixtures bleiben bytegleich,
+  keine produktiven IDs wurden „eindeutig gemacht". Es wurde keine Story
+  entfernt oder umbenannt — Gate-Liste (93 IDs) und Check-Zahl (186) blieben
+  unverändert; nur der veraltete Kommentar im Gate (88 Checks/44 Stories)
+  wurde auf 186/93 nachgezogen.
+- Produktiv-CSS (`internal/ui/static/mobile.css`): Die Regel
+  `body[data-mobile] .mobile-problems-link` setzt die Textfarbe jetzt auf
+  `var(--color-text-default)` statt `var(--color-semantic-warning)`. Vorher
+  `#d97706` auf `#fffbeb` = 3,07:1 (wcag2aa-Verstoß bei 14px-Text); nachher
+  `#262626` auf `#fffbeb` = 14,59:1 (Light) bzw. `#f3f4f6` auf `#3a2a12` =
+  12,56:1 (Dark; vorher 8,28:1, bereits konform — Dark-Theme und beide
+  Themes der Story mitgeprüft). Das folgt dem gepinnten Muster der
+  Status-Badges („Statustext ist kontraststark und der Punkt behält die
+  semantische Farbe", `components.test.js`): Text auf getönten Flächen über
+  den Default-Token, die semantische Farbe trägt Punkt/Fläche — die
+  Warn-Semantik des Links trägt weiter die warning-surface-Fläche.
+  Gepinnte CSS-Strings unangetastet (`TestMobileStylesheetWirdEingebettet`,
+  `TestPilotStylesheetWirdEingebettet` grün), kein Hex-Wert in mobile.css
+  (Hex-Scan in `context.test.js` grün), keine literalen Klammern im neuen
+  Kommentar.
+- Produktiv-CSS Nachzug (`internal/ui/static/app.css`, zweiter Pass am
+  selben Tag): Die drei im ersten Pass benannten offenen Kontrastpunkte
+  sind auf denselben Token umgestellt (`var(--color-text-default)` statt
+  der semantischen Textfarbe): `.stranded-title` (vorher 3,07:1 in Light,
+  jetzt 14,59:1; Dark 12,56:1), `.ds-table td.ok` (vorher 3,30:1, jetzt
+  14,50:1 auf der Kartenfläche; Dark 15,54:1) und `.richter` (vorher
+  3,19:1, jetzt 14,50:1; Dark 16,78:1). Die semantischen Farbtöne
+  entfallen als Textfarbe; die Bedeutung tragen weiter die Form
+  (✓ gegen ✗), Kartenfläche und Kante (gestrandet) sowie Größe und
+  Gewicht (Richter-Hinweis). Gepinnte Strings unverändert
+  (`TestLaufListeHatIhreStile` pinnt die Inline-Regeln in den Templates,
+  nicht die app.css-Overrides), keine Hex-Werte nach dem Kontext-Marker,
+  keine literalen Klammern in den neuen Kommentaren.
+
+**Verifikation (alle grün):** `go build ./...`;
+`go test -count=1 ./internal/ui/ ./internal/registry/`; in `storybook`:
+`env -u LD_LIBRARY_PATH npm test` (139/139), `npm run build`,
+`npm run test:browser` (2/2, 186 Checks, 0 Befunde), `npm run test:visual`
+(22/22, keine Baseline gekippt). Katalogstand nachgezählt und unverändert:
+**124 Stories / 113 Fixtures** (`grep -c "^export const"
+storybook/src/*.stories.js` = 124, `ls storybook/src/generated/*.html | wc -l`
+= 113, damaliger Slice-Stand); die Kopfzeile nennt den aktuellen Merge-Stand (Integrationsnachweis).
+
+**Offene Punkte (ehrlich benannt):**
+
+- Die ID-tragenden Hüllen (Kontext-Shell Header/Controls, mobile Add-Karte,
+  Sprint-Detail-Hüllen, mobiles Anlegeformular/Gesamtboard) haben bewusst
+  keine Light-Darstellung im Story-Gate; ihr axe-Kontrast ist damit nur im
+  Default-Theme (dark) automatisch belegt. Eine Light-Prüfung dieser Hüllen
+  (eigene Einzelstories mit `theme=light`) bleibt offen.
+- Beim Nachzug neu gefundene, noch offene Kontrastpunkte derselben Klasse
+  in `app.css` (jeweils Light-Theme; Dark ist konform, und ohne Stories
+  sieht sie das Gate nicht): `.live-status.success` (3,12:1 auf
+  Success-Surface), `.live-status.danger` und `.budget-alert` (je 4,41:1
+  auf Danger-Surface, knapp unter 4,5:1) sowie `.abschnitt.fehlt h3 .wer`
+  (3,19:1 auf Weiß bzw. 3,05:1 auf Kartenfläche). Diese Regeln wurden
+  nicht still mitgeändert — eine Korrektur (gleiche Token-Logik oder ein
+  dunklerer Semantik-Ton) bedarf eines Design-Reviews, zumal
+  `.live-status` im Pilot-Header jeder Pilot-Seite erscheint.
+
+### Visual-Gate und Shell-Leak (2027-01-02)
+
+**Befund:** Nach der Seiten-Migration schlug `npm run test:visual` mit 16/22
+fehl — alle Cases mit Selektor `.story-matrix > .story-matrix-cell` um
+exakt 5px höher, die `.story-scope`-Cases grün. Ein Worktree-Bisect bewies
+die Ursache im Migrations-Commit (d5a4939: 22/22 grün, 6952486: 16/22 rot,
+reproduzierbar, gleiche Referenzumgebung Manjaro/Chromium 159).
+
+**Ursache:** `storybook/.storybook/preview.js` importiert die produktive
+`internal/ui/static/app.css` global. Die App-Shell-Verlagerung hatte die
+Legacy-Globalregeln (body-Grid, `nav.leiste`, `h1`/`h3`, `button`,
+`input/select`, `pre`, `table`, `code` …) in diese Datei gebracht — vorher
+standen sie inline in `chrome.html` und erreichten Storybook nie. Sie
+sickerten in jede Story und verschoben die Textmetriken.
+
+**Fix:** Die verlagerte Shell-Basis ist in `app.css` mit den Markern
+`/* storybook-shell-start */` / `/* storybook-shell-ende */` umschlossen;
+`transformStorybookCss` in `storybook/.storybook/main.js` schneidet den
+markierten Block vor allen weiteren Transformationen heraus (`cutMarked`,
+bricht ohne Marker fail-closed ab wie `unwrapMedia`). Zwei neue Tests in
+`main.test.js` sichern das Verhalten (Shell-Regeln raus, body.pilot-Nachzüge
+als Story-Scopes erhalten, Marker-Pflicht). Ergebnis: `npm run test:visual`
+wieder 22/22 grün — ohne eine einzige Baseline anzufassen.
+
+**Story-Gate erweitert:** `storybook/src/browser/stories.test.mjs` prüft
+statt 44 jetzt 93 Story-IDs (186 Checks, Desktop 1440×1000 + Mobil 390×844)
+— neu die Titel Components / Board, Mobil Board, Mobile Startkarte,
+Sprint-Detail, Sprint-Liste und Kontext / Shell. Der Pass ist grün
+(186/186 ohne Overflow, doppelte IDs, schwere Konsolenfehler, axe); die
+dabei gefundenen Befunde sind im Abschnitt „Story-Gate-Befunde" dokumentiert.
+
+**Visuelle Cases für die neuen Seiten:** Sechs neue Cases in
+`storybook/visual/cases.json` (sprint-liste-light, sprint-liste-mobil-light
+mit gestapelter Tabelle auf 390px, board-light, mobil-board-mobil-light,
+sprint-detail-metriken-light, kontext-shell-light); `maxCases` in
+`visual/lib.mjs` dafür bewusst von 22 auf 28 erhöht. Aufgenommen mit
+`npm run update:visual -- --only …`: Die 22 Bestands-Baselines blieben
+bytegleich unangetastet (per git status verifiziert), das Manifest wurde um
+sechs Einträge erweitert. Alle sechs neuen PNGs sind sichtgeprüft
+(Tabellen-Karte mit Badges, gestapelte Mobil-Tabelle mit data-label,
+Board-Karten inkl. Fanout-Zeile, mobile Spalten, Metrik-Karten,
+Shell-Header/Tabs). `npm run test:visual` danach 28/28 grün.
+
+**Verifikation (alle grün):** `go build ./...`;
+`go test -count=1 ./internal/ui/ ./internal/registry/`; in `storybook`:
+`env -u LD_LIBRARY_PATH npm test` (139/139), `npm run build`,
+`npm run test:browser` (2/2, 186 Checks), `npm run test:visual` (28/28).
+Betriebsnotiz: Ein zwischenzeitlich roter Browser-Lauf war umgebungsbedingt
+(verklemmter chromedriver/chrom-Baum auf Port 9516 nach einem
+abgebrochenen Lauf); nach Prozess-Cleanup wieder 2/2 grün — Browser-Gates
+sequenziell ausführen.
+
+### B5-Fanout-Parität und B6-Recovery-Story (2027-01-02)
+
+Beide offenen Board-Punkte sind geschlossen.
+
+**B5 — Fanout-Real-Seiten-Parität:** Der Fanout entsteht in der Registry so:
+Ein Übergang mit `fanout` (Rollenliste) und Quorum-Gate macht seine
+Ausgangsspalte zur Perspektiven-Spalte (§4.9). `showBoard`
+(registry/registry.go) füllt `BoardView.Fanout` je Aufgabe über `fanoutView`
+(registry/next.go), das die Artefaktdateien je Rolle im Aufgabenverzeichnis
+(`.gewerk/tasks/<id>/review.<rolle>.md`) über `gate.Tally` zählt: Datei
+vorhanden und nicht leer heißt geliefert (`Have`), fehlende Rollen landen in
+`Open` (`Total` = Rollenzahl). `TestBoardTaskFixturesErscheinenInProduktion`
+(fixtures_test.go) baut genau dieses Szenario auf der echten Handler-Seite
+/board auf: eigene Config (states backlog/doing/review/done, Übergang
+review→done mit `fanout: ["sec","security"]` und Quorum-Gate
+`review.${role}.md`), Aufgabe 3 „Dritte“ nach review bewegt, eine
+Artefaktdatei `review.sec.md` geschrieben — die Registry meldet Have 1,
+Total 2, Open ["security"], die Züge doing/done kommen über
+`Config.AllowedNext` in Spaltenfolge. Die gerenderte Karte ist bytegleich
+zum Fixture `board-task-fanout`; die Negativprobe (Artefaktdatei umbenannt)
+lässt den Test fehlschlagen. Damit ist B5 von „offen“ auf „strukturell
+geprüft mit Real-Seiten-Parität“ gesetzt — ohne abgeleiteten Beispielstate,
+das Fixture bleibt unverändert.
+
+**B6 — Recovery-Story:** Das Stranded-Markup lag inline in board.html
+(außerhalb .legacy-board). Es ist bytegleich in das eigene Partial
+`boardStranded` nach `internal/ui/boardrecovery.html` extrahiert (eigene
+Datei wie boardtask.html/mobileboard.html; in `page()` in board.go und
+`fixtureTemplates()` in fixtures.go registriert, Allowlist in
+TestFixtureNamenSindEindeutig erweitert). Der `{{if .Stranded}}`-Guard und
+die umgebenden Leerzeilen bleiben an der Aufrufstelle in board.html;
+Whitespace-Vertrag wie mobileboard.html (Trim-Marker, kein Zeilenende nach
+dem letzten Define) verhindert Root-Text-Lecks. Byte-Identität bewiesen per
+Render-Diff des Templates vor der Extraktion (board.html aus HEAD) gegen
+das neue boardTmpl über fünf Szenarien (Recovery mit/ohne Stranded, mobiles
+Board, Desktop mit Fanout, leeres Board): alle Ausgaben byte-identisch
+(temporärer Go-Test, nach der Prüfung entfernt). Neues Fixture
+`board-stranded` aus geteilten Beispieldaten (`boardRecoveryBeispielDaten`,
+spiegelt TestGestrandeteStehenAufDerSeite: Aufgabe 1 „Test“ in der
+entfernten Spalte doing) mit Byte-Parität auf Template- und Handler-Ebene
+(`TestBoardRecoveryFixtureErscheintInProduktion`, inkl. Guard-Negativfall).
+Neue Story `Recovery` in `board.stories.js` ausschließlich aus dem Fixture,
+plus jsdom-Gegenprobe in `board.test.js` (Warnkarte, Spalte doing (1),
+recoverState('doing')/removeState-Haken, Aufgabe #1). Die Karten-Matrix
+(AlleZustaende/LightDark) filtert die Warnkarte bewusst heraus — sie ist
+keine Aufgabenkarte und hat die eigene Story; so bleiben die bestehende
+LightDark-Story und ihre visuelle Baseline `board-light` unverändert.
+Gepinnte Haken unangetastet: TestGestrandeteStehenAufDerSeite
+(recoverState(/removeState() und die mobile.css-Klassen .stranded .col/.task
+bleiben grün.
+
+**Gate-Nachpflege:** `storybook/src/browser/stories.test.mjs` um
+`components-board--recovery` erweitert (sortiert eingefügt), Check-Zahl von
+186 auf 188 (94 Stories × Desktop/Mobil) angehoben, Kommentar nachgezogen;
+Titel „Components / Board“ war schon in der Titelauswahl.
+
+**Verifikation (alle grün, sequenziell):** `go build ./...`;
+`go test -count=1 ./internal/ui/ ./internal/registry/`; in `storybook`:
+`env -u LD_LIBRARY_PATH npm test` (140/140), `npm run build`,
+`npm run test:browser` (2/2, 188 Checks, 0 Befunde — die neue Recovery-Story
+inklusive axe ohne Verstoß), `npm run test:visual` (28/28, keine Baseline
+gekippt). Katalogstand nachgezählt und gesetzt: **125 Stories / 114
+Fixtures** (`grep -c "^export const" storybook/src/*.stories.js` = 125,
+`ls storybook/src/generated/*.html | wc -l` = 114; Board 6 → 7 Stories).
+
+**Offen (ehrlich benannt):** die Fanout-Zeile der mobilen Karte hat weiter
+kein eigenes Fixture (Desktop-Parität ist jetzt belegt); Responsive-Prüfung
+über die zwei Gate-Viewports (1440×1000/390×844) hinaus; für die neue
+Recovery-Story gibt es wie für alle neuen Stories keine visuelle Baseline
+(`npm run test:visual` ist kein CI-Gate und kennt nur die 28 Cases).
+
+### Produktive Browser-Prüfung (2027-01-02, aktueller Stand)
+
+Erster Browser-Lauf über die **produktiven** Go-Seiten (`internal/ui.Server`)
+mit ihrer echten CSS-Kaskade (app.css + mobile.css + Inline-Stilblöcke) —
+bisher wurden die migrierten Seiten nur über Storybook-Stories und Go-Tests
+geprüft. Die Storybook-Gates (Story-Gate, visuelle Baselines) bleiben davon
+unberührt und sind in den Seiten-Zeilen weiter gesondert geführt.
+
+**Werkzeug (nur Dev/Test, kein produktiver Command- oder Schreibpfad):**
+- `internal/ui/demo_server_test.go` — `TestDemoServe`: Bei gesetztem
+  `GEWERK_DEMO_SERVE` (Listen-Adresse, z. B. `127.0.0.1:0`) baut der Test ein
+  Demo-Projekt und serviert es über einen echten `http.Server` mit eigenem
+  Listener; er blockiert bis SIGINT/SIGTERM oder bis die stdin-Pipe des
+  Elternprozesses schließt (Dead-man's switch, nur bei Pipe). Ohne die
+  Env-Variable skippt der Test im normalen `go test ./internal/ui/`.
+  Bewusst als Go-Test statt als Kommando: Die Demo-Inhalte entstehen über
+  dieselben Helfer und Registry-Aufrufe wie die Bestands-Tests
+  (`server`/`post`/`appendUISprintRun`/`ExecuteRun`, Muster verlaufProjekt,
+  mobileBudgetServer, TestProblemeFragmentVerlinktDenLauf, kontextFixtureServer,
+  writeADRPageFixture) — ein produktives Kommando wäre ein neuer
+  Auslieferungspfad nur für die Prüfung.
+- `storybook/src/browser/produktions-seiten.test.mjs` — startet das
+  kompilierte Testbinary als Kindprozess und fährt die Seiten mit WebDriver ab
+  (eigener chromedriver-Port 9517, damit die parallelen Browser-Dateien sich
+  nicht stören). Direkt das Binary statt `go test`: `go test` reicht seine
+  Standardeingabe nicht an das Testbinary durch (dort liegt /dev/null), der
+  Dead-man's switch braucht aber eine Pipe; direkt gestartet endet der Server
+  mit dem Elternprozess statt als Waise weiterzulaufen. Die URL liest das
+  Skript aus der Marker-Zeile `GEWERK_DEMO_URL=…` auf stdout; Prozess und
+  Binary räumt es in `t.after` ab. Läuft automatisch in `npm run test:browser`.
+
+**Demo-Projekt:** laufender Sprint `s1` (Aufgaben in doing/review/ready, ein
+Sprint-Lauf mit LLM-Kosten), Budget-Sprint `s2` am Kostenlimit (5 von 5 EUR,
+Reason `kostenlimit`), fünf Aufgaben über sechs Spalten (backlog bis done),
+Aufgabe 1 mit Verlaufs-Lauf `c0ffee` (Modell-Abweichung m-benutzt gegen
+m-vorgesehen), Text- und Kontext-Reiter (Rolle `dev` mit
+workflow/kb/taskSections-Ebenen), fehlgeschlagener Lauf `f1`, vier Probleme
+(run_failed, budget_limit, gate_rejected, model_mismatch), zwei ADR-Dateien
+(0001/0002 mit Folgt-aus-Verweis), Einstellungen mit Projekt- und
+Spalten-Detail.
+
+**Abgefahren:** 17 Seiten × 6 Breiten (320/390/640/900/1280/1440px) = 102
+Checks: `/`, `/sprint`, `/sprint/s1` (laufend), `/sprint/s2` (Kostenlimit),
+`/board`, `/aufgabe/`, `/aufgabe/1` (Reiter verlauf), `/aufgabe/1?tab=text`,
+`/aufgabe/1?tab=kontext`, `/lauf/`, `/lauf/c0ffee`, `/probleme`,
+`/einstellungen` (303 auf /einstellungen/projekt), `/einstellungen/projekt`,
+`/einstellungen/spalte/doing`, `/adr/`, `/adr/0001`. Je Check: kein
+horizontaler Dokument-Overflow (scrollWidth ≤ clientWidth + 1), keine
+doppelten IDs, keine SEVERE-Konsolenfehler, der erwartete Scope am body
+(`class="pilot"` bzw. `data-mobile="start"`/`"board"`/`"context"` und die
+Seitenklassen `kontext`/`einstellungen`/`adr`; `/` trägt bei laufendem Sprint
+bewusst nur `data-mobile="start"` und kein Pilot, weil `sprintDetail` den
+Pilot-Scope auf direkt geöffnete Detailseiten begrenzt), kein
+Shell-Fehlerhinweis (`#inhalt > .err`) und inhaltlich gerenderte Seite.
+axe-core (wcag2a/wcag2aa/wcag21aa, Quelle node_modules/axe-core/axe.min.js)
+zusätzlich auf `/`, `/sprint/s1`, `/board`, `/aufgabe/1?tab=kontext`,
+`/probleme`, `/einstellungen/projekt` je in Desktop (1440) und Mobil (390).
+
+**Befunde und Fixes** (alle mit eindeutiger CSS-/Markup-Ursache; keine Pins
+gebrochen, `go test ./internal/ui/` danach grün):
+1. axe `html-has-lang` auf allen Seiten → `<html lang="de">` in `chrome.html`
+   (das Dokument verließ sich bisher auf das implizite html-Element).
+2. SEVERE-Konsole „favicon.ico 404“ → `<link rel="icon" href="data:,">` in
+   `chrome.html` (verhindert den Request; TestKeinCDN unberührt).
+3. axe `label` (critical) an `#spec` auf /einstellungen/projekt → `aria-label`
+   an den Textareas in `detail.html` (#spec „Agent-Spec (JSON)“ bzw.
+   „Board-Spec (JSON)“, #brief „Prompt-Beitrag“); die gepinnten
+   `id="spec"`/`id="brief"` bleiben bytegleich.
+4. Horizontaler Overflow auf /aufgabe/1 und ?tab=text (320/390px, 377px) sowie
+   /einstellungen/spalte/doing (320px): `.zwei` wird bei ≤900px zur Spalte,
+   aber das Legacy-`align-items: flex-start` ließ `.inhalt` auf
+   Max-Content-Breite schrumpfen statt zu stretched → `align-items: stretch`
+   in der bestehenden Media-Regel (app.css).
+5. Overflow /lauf/ (320/390px, 570px): Filterzeile ohne Umbruch →
+   `flex-wrap: wrap` an `body.pilot .filter`.
+6. Overflow /adr/ (320px, 335px): `.pilot-header` in der ≤640px-Spalte mit
+   `align-items: flex-start` plus das 26-Zeichen-Kompositum
+   „Architekturentscheidungen“ (24px) → `align-items: stretch` in der
+   Media-Regel + `overflow-wrap: break-word` an
+   `body.pilot .pilot-header h1`.
+7. Rest-Overflow /einstellungen/spalte/doing (320px): `.feld .zeile` ohne
+   Umbruch → `flex-wrap: wrap` in der Shell-Basis von app.css (Muster wie das
+   bestehende `.gate .zeile { flex-wrap: wrap; }` direkt darunter).
+8. Overflow durch lange Aufgabenpfade in `.lage code` →
+   `overflow-wrap: break-word` an `body.pilot .lage code`.
+9. Overflow der Reiterzeile auf /aufgabe/1 (320px) → `flex-wrap: wrap` an
+   `body.pilot .reiter`.
+10. Overflow der Anlegezeile auf ?tab=text (320px) → `flex-wrap: wrap` an
+    `body.pilot .neu`.
+Keine doppelten IDs auf allen 102 Checks; keine SEVERE-Konsolenfehler nach
+den Fixes.
+
+**Offene Design-Punkte (Kontrast — bewusst nicht eigenmächtig umdesignt):**
+Im Test als benannte Ausnahmen (`offeneDesignPunkte` in
+produktions-seiten.test.mjs) geführt und bei jedem Lauf mitausgegeben; neue
+Verstöße außerhalb dieser Liste lassen den Test weiterhin fehlschlagen.
+1. `/` (1440px): Legacy-`#777` auf `#fff` = 4,47:1 (`.projekt`,
+   `#aufgabe-N > .state/.runs/.cost`, `.hint`). Die Startseite rendert bei
+   laufendem Sprint bewusst ohne Pilot-Scope (`sprintDetail`: Pilot nur bei
+   direkt geöffneter Detailseite) und damit in Legacy-Farben. Design-Frage:
+   Legacy-Kontrast anheben oder den Pilot-Scope auf die Startseite ausdehnen.
+2. `.live-status` auf /sprint/s1, /board, /probleme:
+   `--color-text-muted` #737373 auf `--color-surface-sunken` #f0f0f0 =
+   4,16:1. Token-Paar des Pilot-Designs; eine Änderung (Token oder Pille)
+   ist eine Design-Entscheidung, ggf. mit Penpot-Revision.
+3. `.leer` auf /einstellungen/projekt: `--color-text-faint` #a3a3a3 auf
+   #fafafa = 2,41:1. Das Faint-Token ist für gedämpften Text gedacht; ob
+   Leer-Platzhalter lesbarer sein müssen, ist eine Design-Frage.
+
+**SSE/Live-Verhalten (ehrlich dokumentiert):** Jede Seite verbindet `/events`
+über die htmx-sse-Erweiterung. Der Strom antwortet nachweislich korrekt
+(200 `text/event-stream`, Greeting „: verbunden“, Catch-up-`log`-Event bei
+`seit=0`). Über alle 102 Seitenladevorgänge trat kein SEVERE-Konsolenfehler
+auf — Netzwerkfehler werden nachweislich ins Browser-Log gespült (der
+favicon-404 wurde vor seinem Fix als SEVERE erfasst), ein scheiternder
+EventSource wäre also sichtbar gewesen. Die Live-Selbstaktualisierung
+(`hx-get` auf `sse:log`) wurde während des Laufs nicht ausgelöst, weil das
+Demo-Log beim Browsen idle ist; dieses Verhalten bleibt durch `live_test.go`
+gedeckt, nicht durch diesen Browser-Pass.
+
+**Verifikation (2027-01-02):** `go build ./... && go test -count=1
+./internal/ui/ ./internal/registry/` grün (TestDemoServe skippt ohne
+Env-Variable); `cd storybook && env -u LD_LIBRARY_PATH npm test` (140 grün),
+`npm run build` grün, `npm run test:browser` grün (drei Dateien inkl. der
+neuen), `npm run test:visual` grün (28 Cases). Ein Lauf von stories.test.mjs
+scheiterte unter paralleler Last mit „Axe is already running“ (Timing-Rennen
+zwischen dem Auto-Lauf des a11y-Addons und dem manuellen axe.run im Test —
+bekanntes Muster, keine verklemmten Prozesse); nach Prozess-Cleanup und
+Rerun grün. Die neue Datei läuft als dritte Browser-Datei parallel und
+erhöht die Last etwas; bei roten Browser-Läufen zuerst auf verklemmte
+chromedriver/chrom-Prozesse prüfen und nach Cleanup erneut laufen lassen.
+
+### Sprint-Header und Leer-Zustand (Header-Slice, 2027-01-02)
+
+Die letzten Story-losen Sprint-Bereiche sind nachgeholt: Start-Header,
+Leer-Zustand (empty-card), Listen-Kopf und die drei Detail-Header
+(running/budget/planung) lagen inline in `sprints.html` und hatten keine
+Stories. Sie sind bytegleich in eigene Partiale nach
+`internal/ui/sprintheader.html` extrahiert (`sprintStartHeader`,
+`sprintStartEmpty`, `sprintListeHeader`, `sprintRunningHeader`,
+`sprintBudgetHeader`, `sprintPlanningHeader`; eigene Datei wie
+`sprintcards.html`/`mobilecards.html`/`boardrecovery.html`; in `page()` in
+sprints.go und `fixtureTemplates()` in fixtures.go registriert, Allowlist in
+`TestFixtureNamenSindEindeutig` erweitert). Render-Diff über acht Szenarien
+(Start leer, Sprint-Liste, Board, Planung, Lauf, Budget, Legacy geschlossen,
+Start mit laufendem Sprint) gegen den Stand vor der Extraktion: alle Ausgaben
+byte-identisch (nach Normalisierung der Tempdir-Pfade); alle Sprint-
+Bestands-Tests unverändert grün (`TestPilotLeerzustandUndScope`,
+`TestStromHaengtAmUmschlag`, Planung-/Lauf-/Budget-Seitentests).
+
+**SSE-Skript-Entscheidung:** Das SSE-Grundskript (createEventSource,
+visibilitychange, htmx:sseMessage, lastEventId, .close(), htmx.process,
+/events?seit=) liegt im `fuss`-Define von `chrome.html` und ist durch
+`TestStromHaengtAmUmschlag` auf allen Chrome-Seiten gepinnt. Eine Auslagerung
+würde das Skript aus seinem Kontext (darfAktualisieren, syncMobileScope, post,
+done) reißen oder duplizieren; es bleibt daher bewusster chrome-Bestand und
+ist in `sprintheader.html` als solcher dokumentiert. Das sprint-spezifische
+Live-Status-Skript (htmx:sseOpen/sseError/sseClose-Binding an
+#sprint-live-status) bleibt ebenfalls inline in `sprints.html` (detail-Define).
+
+**Fixtures und Parität:** 6 Fixtures aus geteilten Beispieldaten
+(`sprintStartBeispielDaten` spiegelt TestPilotLeerzustandUndScope: leeres
+Projekt, Hinweis „Noch kein Sprint angelegt.“; die Detail-Header speisen
+dieselben Beispieldaten wie die Karten) mit Byte-Parität auf Template- und
+Handler-Ebene (`TestSprintHeaderFixturesErscheinenInProduktion`): Leer-Zustand
+und Start-Header auf `/`, Listen-Kopf auf `/sprint/`, Running-/Budget-/
+Planning-Header auf den echten Handler-Seiten dreier nachgebauter Szenarien.
+
+**Stories:** `sprint-start.stories.js` (Titel „Components / Sprint-Start“,
+7 Stories: Playground, StartHeader, LeerZustand, ListenKopf, RunningHeader,
+BudgetHeader, PlanningHeader) ausschließlich aus generierten Fixtures, plus
+jsdom-Gegenprobe `sprint-start.test.js`. ID-Disziplin: Der Leer-Zustand trägt
+`id="empty-title"`, die Lauf-/Budget-Header `id="sprint-live-status"` — für
+sie gibt es bewusst keine Matrix-/LightDark-Story (doppelte IDs, Präzedenz
+mobile Navigation). Auch die ID-freien Header haben keine LightDark-Story:
+Die Live-Pille (`.live-status.neutral`) hat im Light-Theme einen
+dokumentierten offenen Kontrastpunkt (4,16:1, siehe „Produktive
+Browser-Prüfung“); das Story-Gate kennt keine Allowlist, eine LightDark-Story
+würde diesen seit langem bekannten Befund als neuen melden. Die Korrektur
+bedarf eines Design-Reviews und wird nicht still mitgeändert.
+
+**Legacy-Detailansicht (Befund):** Die Nicht-Pilot-Detailansicht ist
+produktiv weiter erreichbar und damit relevant: (1) auf der Startseite `/`,
+wenn ein Sprint-Detail gezeigt wird (`direct = r.URL.Path != "/"` in
+sprintDetail → Pilot=false), und (2) auf `/sprint/<name>` bei einem
+geschlossenen Sprint (weder offen noch laufend noch Kostenlimit). Sie bleibt
+bewusst ohne Stories — Bestands-Markup, gepinnt durch die Legacy-Tests
+(`TestSprintTaskFixturesErscheinenInProduktion`-Legacy-Zweig,
+`TestPilotBleibtBeiNieGestartetemSprintAus`).
+
+**Gate-Nachpflege:** `storybook/src/browser/stories.test.mjs` um den Titel
+„Components / Sprint-Start“ und 7 Story-IDs erweitert (sortiert eingefügt),
+Check-Zahl von 188 auf 202 (101 Stories × Desktop/Mobil) angehoben, Kommentar
+nachgezogen.
+
+**Verifikation (alle grün, sequenziell):** `go build ./...`;
+`go test -count=1 ./internal/ui/ ./internal/registry/`; in `storybook`:
+`env -u LD_LIBRARY_PATH npm test` (150/150), `npm run build`,
+`npm run test:browser` (3/3, 202 Checks, 0 Befunde), `npm run test:visual`
+(28/28, keine Baseline gekippt). Katalogstand nachgezählt und gesetzt:
+**132 Stories / 120 Fixtures** (`grep -c "^export const"
+storybook/src/*.stories.js` = 132, `ls storybook/src/generated/*.html | wc -l`
+= 120).
+
+**Offen (ehrlich benannt):** für die neuen Header-Stories gibt es wie für alle
+neuen Stories keine visuelle Baseline (`npm run test:visual` ist kein
+CI-Gate und kennt nur die 28 Cases); der Light-Theme-Kontrast der Live-Pille
+(`.live-status.neutral`, 4,16:1) bleibt ein offener Design-Punkt, der ein
+Design-Review erwartet; die Legacy-Detailansicht hat weiter keine Stories
+(bewusst, siehe Befund oben).
+
 ## Nächste Iteration
 
 1. **Entschiedene Designfragen (Designreview 2027-01-02, erledigt):** Das
@@ -1324,22 +2085,35 @@ typisierten Daten, generierte Fixtures, Byte-Parität go-getestet.
    der Controls-Migration **ebenfalls erledigt**: `ctxTakeoverControls`
    mit typisierten Daten, generierte Controls-Fixtures, `kbInteractive()`
    und die Interaktions-Testhüllen ohne zweite Markup-Wahrheit. Seit der
-   Partial-Migration der Prototyp-Hüllen sind auch die Controls-/Tabs-Hüllen
-   und der statische Prototyp-Button **erledigt** (Abschnitt „Prototyp-Hüllen
-   2027-01-02“). Die reinen Storybook-Device-Hüllen sind seit dem
-   Device-Hüllen-Cleanup **ebenfalls erledigt**: Sie heißen jetzt
-   `story-device`, `story-mobile-content`, `story-mobile-title-row` und
-   sind als storybook-seitige Kataloginfrastruktur ohne produktive
-   Gegenstelle eindeutig gekennzeichnet — keine offene Drift mehr. Die
+   Partial-Migration der Prototyp-Hüllen und dem Kontext-Shell-Slice sind
+   auch die Header-/Controls-/Tabs-Hüllen und der statische Prototyp-Button
+   **erledigt**: Sie kommen aus den Partialen in
+   `internal/ui/kontextshell.html` (einzige Definitionsdatei) und den acht
+   `kontext-shell-*`-Fixtures — `desktopPrototype()` nutzt
+   `kontext-shell-header-desktop`/`kontext-shell-tabs-desktop`, die alten
+   `kontext-controls`/`kontext-tabs`-Fixtures bleiben für die
+   Main-Paritätstests bestehen (Abschnitt „Prototyp-Hüllen 2027-01-02“). Die
+   reinen Storybook-Device-Hüllen sind seit dem Device-Hüllen-Cleanup
+   **ebenfalls erledigt**: Sie heißen jetzt `story-device`,
+   `story-mobile-content`, `story-mobile-title-row` und sind als
+   storybook-seitige Kataloginfrastruktur ohne produktive Gegenstelle
+   eindeutig gekennzeichnet — keine offene Drift mehr. Die
    Pilot-/Design-System-Mobile-Sprint-Handler sind seit dem
    Sprint-Aktionen-Cleanup **ebenfalls erledigt** (Abschnitt „Gemeinsame
    Sprint-Aktionen“): `data-sprint-action` statt inline `onclick`, gebunden
-   über das gemeinsame Modul `internal/ui/static/sprint-actions.mjs`.
-   Offen bleiben nur die übrigen `onclick`-/`data-action`-Formen als
-   bewusste dokumentierte Grenze: die 26 Handler in
-   `aufgaben.html`/`board.html`/`detail.html`, die 5 Legacy-Inline-Handler
-   im Nicht-Pilot-Zweig von `sprints.html` und die
-   onsubmit-Formularhandler.
-5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
+   über das gemeinsame Modul `internal/ui/static/sprint-actions.mjs`;
+   Legacy-`onclick` bleibt nur im Legacy-Zweig. Offen bleiben nur die
+   übrigen `onclick`-/`data-action`-Formen als bewusste dokumentierte
+   Grenze: die 26 Handler in `aufgaben.html`/`board.html`/`detail.html`,
+   die 5 Legacy-Inline-Handler im Nicht-Pilot-Zweig von `sprints.html` und
+   die onsubmit-Formularhandler.
+5. **Offener Design-Review-Punkt — Live-Pillen-Kontrast:** Die Live-Pille
+   (`.live-status.neutral`) hat im Light-Theme einen Kontrast von 4,16:1
+   (`--color-text-muted` #737373 auf `--color-surface-sunken` #f0f0f0, siehe
+   „Produktive Browser-Prüfung“). Die Korrektur (Token oder Pille) bedarf
+   eines Design-Reviews und wird nicht still mitgeändert; der Punkt
+   blockiert unter anderem eine LightDark-Story der Sprint-Header
+   (Abschnitt „Sprint-Header und Leer-Zustand“).
+6. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
    Revision und die Token-JSON aktualisieren; Repository-Builds verändern
    weiterhin keine Penpot-Themes oder Komponenten.

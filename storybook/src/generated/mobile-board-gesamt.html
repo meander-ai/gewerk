@@ -1,0 +1,141 @@
+  <details class="mobile-new-task">
+    <summary class="mobile-title-row">
+      <h1>Board</h1>
+      <span class="button primary">Aufgabe anlegen</span>
+    </summary>
+    <form class="mobile-card mobile-new-form" onsubmit="anlegen(event)">
+      <label for="mobile-neu-id">Kennung
+        <input id="mobile-neu-id" name="task" value="110" required>
+      </label>
+      <label for="mobile-neu-titel">Titel
+        <input id="mobile-neu-titel" name="title" placeholder="worum es geht, in einer Zeile" required>
+      </label>
+      <button type="submit" class="button secondary">Anlegen</button>
+    </form>
+  </details>
+  
+  
+  <section class="mobile-column" aria-label="Spalte backlog">
+    <header class="mobile-column-header">
+      <h2>backlog</h2>
+      <span>(1)</span>
+    </header>
+    
+    
+    <article class="task mobile-task" data-task="109">
+      <div class="mobile-task-meta">
+        <span class="mobile-task-id">#<span class="id">109</span> · backlog</span>
+        <div class="moves">
+          <button onclick="move('gewerk', 'backlog', 'ready')">ready</button>
+          <button class="adv" title="fertig — Router und Gates suchen das Ziel" onclick="advance()">▸ weiter</button>
+          <a class="lupe" href="/aufgabe/109?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
+        </div>
+      </div>
+      <a class="titel mobile-task-title" href="/aufgabe/109">Freie Aufgabe</a>
+      
+    </article>
+    
+  </section>
+  
+  
+  <section class="mobile-column" aria-label="Spalte ready">
+    <header class="mobile-column-header">
+      <h2>ready</h2>
+      <span>(0)</span>
+    </header>
+    <div class="mobile-empty">—</div>
+    
+  </section>
+  
+  
+  <section class="mobile-column" aria-label="Spalte design">
+    <header class="mobile-column-header">
+      <h2>design</h2>
+      <span>(0)</span>
+    </header>
+    <div class="mobile-empty">—</div>
+    
+  </section>
+  
+  
+  <section class="mobile-column" aria-label="Spalte doing">
+    <header class="mobile-column-header">
+      <h2>doing</h2>
+      <span>(0)</span>
+    </header>
+    <div class="mobile-empty">—</div>
+    
+  </section>
+  
+  
+  <section class="mobile-column" aria-label="Spalte review">
+    <header class="mobile-column-header">
+      <h2>review</h2>
+      <span>(2)</span>
+    </header>
+    
+    
+    <article class="task mobile-task" data-task="107">
+      <div class="mobile-task-meta">
+        <span class="mobile-task-id">#<span class="id">107</span> · review</span>
+        <div class="moves">
+          <button onclick="move('gewerk', 'review', 'doing')">doing</button><button onclick="move('gewerk', 'review', 'done')">done</button>
+          <button class="adv" title="fertig — Router und Gates suchen das Ziel" onclick="advance()">▸ weiter</button>
+          <a class="lupe" href="/aufgabe/107?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
+        </div>
+      </div>
+      <a class="titel mobile-task-title" href="/aufgabe/107">Mail-Templates</a>
+      
+    </article>
+    
+    <article class="task mobile-task" data-task="108">
+      <div class="mobile-task-meta">
+        <span class="mobile-task-id">#<span class="id">108</span> · review</span>
+        <div class="moves">
+          <button onclick="move('gewerk', 'review', 'doing')">doing</button><button onclick="move('gewerk', 'review', 'done')">done</button>
+          <button class="adv" title="fertig — Router und Gates suchen das Ziel" onclick="advance()">▸ weiter</button>
+          <a class="lupe" href="/aufgabe/108?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
+        </div>
+      </div>
+      <a class="titel mobile-task-title" href="/aufgabe/108">Rate-Limit</a>
+      
+    </article>
+    
+  </section>
+  
+  
+  <section class="mobile-column" aria-label="Spalte done">
+    <header class="mobile-column-header">
+      <h2>done</h2>
+      <span>(2)</span>
+    </header>
+    
+    
+    <article class="task mobile-task" data-task="104">
+      <div class="mobile-task-meta">
+        <span class="mobile-task-id">#<span class="id">104</span> · done</span>
+        <div class="moves">
+          
+          
+          <a class="lupe" href="/aufgabe/104?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
+        </div>
+      </div>
+      <a class="titel mobile-task-title" href="/aufgabe/104">Login-Formular</a>
+      
+    </article>
+    
+    <article class="task mobile-task" data-task="105">
+      <div class="mobile-task-meta">
+        <span class="mobile-task-id">#<span class="id">105</span> · done</span>
+        <div class="moves">
+          
+          
+          <a class="lupe" href="/aufgabe/105?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
+        </div>
+      </div>
+      <a class="titel mobile-task-title" href="/aufgabe/105">Passwort vergessen</a>
+      
+    </article>
+    
+  </section>
+  

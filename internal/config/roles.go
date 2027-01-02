@@ -469,6 +469,15 @@ func (c *Config) validateRoles() error {
 						i, t.From, t.To, r)
 				}
 			}
+			// Wie fanout muss auch assign eine definierte Rolle nennen: eine
+			// Zuweisung ins Leere fände nie Arbeit, ohne dass irgendwo etwas
+			// fehlschlüge — die Kante würde trotzdem gewählt.
+			if t.Assign != "" {
+				if _, ok := c.Roles[t.Assign]; !ok {
+					return fmt.Errorf("transitions[%d] (%s -> %s): `assign` nennt die Rolle %q, die es nicht gibt",
+						i, t.From, t.To, t.Assign)
+				}
+			}
 		}
 	}
 	if err := c.validateGewerke(); err != nil {

@@ -30,6 +30,17 @@ esac
 MODEL="${GEWERK_MODEL:-${GEWERK_PI_MODEL:-anthropic/claude-opus-5-5}}"
 THINKING="${GEWERK_PI_THINKING:-medium}"
 
+# Runner-seitiger Advance (Folge zu ADR-0026), ausdrückliches Opt-in: Der
+# Runner prüft nach dem Lauf Usage, Modell und Budget und übergibt die Aufgabe
+# als Rolle, statt es dem Agenten zu überlassen. Werte: 1, on, true, ja, yes —
+# Groß-/Kleinschreibung egal, alles andere heißt aus. Ohne das Flag bleibt
+# alles beim Alten: Der Agent meldet sich selbst fertig. An GEWERK_BWRAP ist
+# das Flag bewusst nicht gekoppelt.
+runner_advance=0
+case "$(printf '%s' "${GEWERK_RUNNER_ADVANCE:-}" | tr '[:upper:]' '[:lower:]')" in
+  1|on|true|ja|yes) runner_advance=1 ;;
+esac
+
 # Der Käfig (ADR 0018): pi-permit.ts fragt vor jedem Werkzeugaufruf
 # `gewerk permit`. Fehlt die Datei, startet kein Lauf — ein Agent ohne Käfig,
 # der glaubt, in einem zu sitzen, ist schlimmer als keiner.
@@ -69,6 +80,18 @@ Datei — steht das ablehnende darin, gilt die Arbeit als abgelehnt.
 Übergib die Aufgabe nicht und ändere keinen Code. Ändere nichts unter
 .gewerk/ von Hand außer deiner Urteilsdatei."
 else
+  # Schritt 2 hängt am Opt-in (siehe oben): Mit runner-seitigem Advance soll
+  # der Agent gerade NICHT selbst übergeben — zwei Übergebende wären ein
+  # Wettlauf um denselben Übergang. Ohne Flag bleibt der Wortlaut bytegleich.
+  if [ "$runner_advance" = 1 ]; then
+    fertig="2. Übergib die Aufgabe nicht selbst: Rufe gewerk task advance nicht auf.
+   Der Runner prüft nach deinem Lauf Usage, Modell und Budget und übergibt
+   die Aufgabe, wenn alles passt. Wohin sie danach geht, entscheiden Router
+   und Gates, nicht du."
+  else
+    fertig="2. Melde dich fertig mit: gewerk task advance ${GEWERK_TASK} --actor ${GEWERK_ROLE}
+   Wohin die Aufgabe danach geht, entscheiden Router und Gates, nicht du."
+  fi
   prompt="Du arbeitest an Aufgabe ${GEWERK_TASK} in der Rolle ${GEWERK_ROLE}.
 Die Aufgabe steht in der Spalte ${GEWERK_STATE}.
 
@@ -79,8 +102,7 @@ Wenn du fertig bist:
    Eine Überschrift schreibt man als: ## Name
    Ohne diese Datei lehnt das Gate den Übergang ab, und der nächste Lauf
    startet blind.
-2. Melde dich fertig mit: gewerk task advance ${GEWERK_TASK} --actor ${GEWERK_ROLE}
-   Wohin die Aufgabe danach geht, entscheiden Router und Gates, nicht du.
+${fertig}
 
 Ändere nichts unter .gewerk/ von Hand. Zustand wird ausschließlich über die
 CLI geschrieben."
@@ -113,6 +135,23 @@ else
   rc=$?
 fi
 
+# Runner-seitiger Advance (nur mit Opt-in GEWERK_RUNNER_ADVANCE, nie bei
+# Richterläufen, nie nach einem gescheiterten Pi-Lauf): advance-check prüft
+# den Strom fail-closed; bei Exit 0 übergibt genau ein `task advance` als
+# Rolle des Laufs — die Attribuierung im Log ist die Rolle, und Permit wie
+# Gates greifen unverändert. Ein requireHuman-Übergang bleibt für die Rolle
+# blockiert; das ist gewollt, kein Defekt.
+# Beide Ausgaben gehen nach stderr: stdout gehört ab hier dem Nutzungsbericht,
+# den gewerk als JSON liest. Ein abgelehnter Advance ist kein Skriptfehler —
+# Bericht und Exitcode des Laufs bleiben unverändert.
+if [ "$runner_advance" = 1 ] && [ "${GEWERK_KIND:-}" != "judge" ] && [ "$rc" = 0 ]; then
+  if gewerk advance-check --from pi < "$stream" >&2; then
+    if ! gewerk task advance "$GEWERK_TASK" --actor "$GEWERK_ROLE" >&2; then
+      echo "gewerk: runner-seitiger Advance abgelehnt — die Aufgabe bleibt stehen (Grund oben)" >&2
+    fi
+  fi
+fi
+
 # Nutzungsdaten zur Laufzeit aus dem Strom dieses Laufs, nicht nachträglich
 # aus gespeicherten Sessions rekonstruiert (§7) — sonst fehlte die Zuordnung
 # zur Aufgabe. Auch bei einem Fehlschlag: was verbraucht wurde, ist verbraucht.
@@ -121,4 +160,14 @@ fi
 # gewerk aus demselben Strom den anbieterneutralen Verlauf schreiben, den die
 # Oberfläche anzeigt. Ohne GEWERK_TRANSCRIPT entfällt er.
 gewerk usage --from pi --task "$GEWERK_TASK" ${GEWERK_TRANSCRIPT:+--transcript "$GEWERK_TRANSCRIPT"} < "$stream"
+
+# Den Strom des Laufs aufbewahren, solange das Run-Verzeichnis genannt ist:
+# Das Transkript (ADR 0025) trägt keine Cost-Daten, und ohne den Strom ließe
+# sich ein Usage-Bericht nicht nachrechnen noch eine Ablehnung nachvollziehen.
+# Das Kopieren darf weder den Bericht noch den Exitcode berühren — ein
+# Fehlschlag hier kostet Nachprüfbarkeit, kein Lauf-Fehlschlag. Der trap oben
+# räumt weiterhin nur das mktemp-Original ab.
+if [ -n "${GEWERK_RUN_DIR:-}" ]; then
+  cp "$stream" "$GEWERK_RUN_DIR/pi-stream.jsonl" || true
+fi
 exit "$rc"

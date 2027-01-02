@@ -99,8 +99,9 @@ test("Desktop-Prototyp startet mit ungecheckten KB-Karten und disabled Button", 
   // bytegleich aus den generierten Fixtures der geteilten Go-Partials —
   // keine Inline-Kopien mehr in der Hülle.
   assert.ok(html.includes(fixtureHtml("takeover-controls-create-initial")), "Takeover-Controls-Fixture fehlt");
-  assert.ok(html.includes(fixtureHtml("kontext-controls")), "Controls-Fixture fehlt");
-  assert.ok(html.includes(fixtureHtml("kontext-tabs")), "Tabs-Fixture fehlt");
+  assert.ok(html.includes(fixtureHtml("kontext-shell-header-desktop")), "Desktop-Header-Fixture fehlt");
+  assert.ok(html.includes(fixtureHtml("kontext-shell-tabs-desktop")), "Desktop-Tabs-Fixture fehlt");
+  assert.ok(html.includes('name="desktop" value="1"'), "Desktop-Zustand desktop=1 fehlt");
   assert.doesNotMatch(html, /<div class="ctx-controls">/, "Inline-Controls-Attrappe darf nicht mehr vorkommen");
   assert.doesNotMatch(html, /<span>Verlauf<\/span>/, "Inline-Tabs-Attrappe darf nicht mehr vorkommen");
   // Zwei ungecheckte Vorschläge plus Already-Karte aus Initial-Fixtures.
@@ -335,6 +336,31 @@ test("Produktive Templates verwenden die geteilten Kontext-/Chrome-Partials", ()
   assert.equal(chrome.match(/<nav class="mobile-navigation"/g).length, 1);
 });
 
+test("Kontext-Shell steht nur in den geteilten Partialen, nicht in JS-Hüllen", () => {
+  const kontext = read("../../internal/ui/kontext.html");
+  const shell = read("../../internal/ui/kontextshell.html");
+  for (const partial of ["ctxShellHeader", "ctxControls", "ctxTabs"]) {
+    assert.match(shell, new RegExp(`\\{\\{-?\\s?define "${partial}"\\}\\}`), `Partial fehlt: ${partial}`);
+  }
+  // kontext.html ruft die Shell-Partiale nur noch auf.
+  assert.ok(kontext.includes('{{template "ctxShellHeader" .}}'), "Aufruf ctxShellHeader fehlt");
+  assert.ok(kontext.includes('{{template "ctxTabs" .CtxTabsDaten}}'), "Aufruf ctxTabs mit Main-Datenbuilder fehlt");
+  assert.ok(shell.includes('{{template "ctxControls" .CtxControlsDaten}}'), "Aufruf ctxControls mit Main-Datenbuilder fehlt");
+  // Eine Markup-Wahrheit: Header, Controls und Tabs stehen je genau einmal
+  // über beide Template-Dateien verteilt (nur in den Defines).
+  const beide = kontext + shell;
+  assert.equal(beide.match(/<header class="ctx-desktop-header">/g).length, 1);
+  assert.equal(beide.match(/<form class="ctx-controls"/g).length, 1);
+  assert.equal(beide.match(/<nav class="ctx-tabs"/g).length, 1);
+  // Die Storybook-Hüllen spiegeln Controls und Tabs nicht mehr von Hand;
+  // sie kombinieren die generierten Shell-Fixtures.
+  const context = read("./context.js");
+  assert.doesNotMatch(context, /ctx-controls|ctx-tabs/);
+  for (const fixture of ["kontext-shell-header-desktop", "kontext-shell-tabs-desktop"]) {
+    assert.ok(context.includes(`fixtureHtml("${fixture}")`), `${fixture} fehlt in context.js`);
+  }
+});
+
 test("Story-Module laden und referenzieren nur vorhandene Fixtures", async () => {
   const module = {
     "mobil-kopf": await import("./mobil-kopf.stories.js"),
@@ -344,6 +370,7 @@ test("Story-Module laden und referenzieren nur vorhandene Fixtures", async () =>
     "takeover": await import("./takeover.stories.js"),
     "states": await import("./states.stories.js"),
     "prototypes": await import("./prototypes.stories.js"),
+    "kontext-shell": await import("./kontext-shell.stories.js"),
     "sprintzeile": await import("./sprintzeile.stories.js"),
   };
   const erwartet = {
@@ -354,6 +381,7 @@ test("Story-Module laden und referenzieren nur vorhandene Fixtures", async () =>
     "takeover": ["CreateInitial", "AppendInitial", "CreateBeispiel", "AppendBeispiel", "TakeoverModeMatrix", "CreateLightDark", "AppendLightDark"],
     "states": ["Loading", "Empty", "Error", "Summary", "SummaryMobile", "LightDark"],
     "prototypes": ["Desktop", "DesktopLight", "Mobile", "MobileLight"],
+    "kontext-shell": ["Playground", "ShellHeader", "ShellHeaderOhneRollen", "ControlsPrompt", "ControlsExplain", "ControlsDesktop", "TabsKontextAktiv", "AlleZustaende", "LightDark"],
     "sprintzeile": ["Playground", "Bereit", "Laeuft", "Fertig", "Wartet", "WartetAufMensch", "ZurueckgestelltPlanung", "ZurueckgestelltLauf", "ModusMatrix", "LightDark"],
   };
   for (const [name, mod] of Object.entries(module)) {
@@ -365,7 +393,7 @@ test("Story-Module laden und referenzieren nur vorhandene Fixtures", async () =>
   // TakeoverModeMatrix; ein kombinierendes LightDark darf nicht mehr
   // existieren (CreateLightDark/AppendLightDark je genau ein Modus).
   assert.equal(module.takeover.LightDark, undefined, "takeover: kombinierendes LightDark ist entfernt");
-  for (const datei of ["mobil-kopf.stories.js", "mobil-navigation.stories.js", "message.stories.js", "kb.stories.js", "takeover.stories.js", "states.stories.js", "prototypes.stories.js", "sprintzeile.stories.js", "context.js"]) {
+  for (const datei of ["mobil-kopf.stories.js", "mobil-navigation.stories.js", "message.stories.js", "kb.stories.js", "takeover.stories.js", "states.stories.js", "prototypes.stories.js", "kontext-shell.stories.js", "sprintzeile.stories.js", "context.js"]) {
     const quelle = read(`./${datei}`);
     for (const match of quelle.matchAll(/fixtureHtml\("([^"]+)"\)/g)) {
       assert.ok(fixtureHtml(match[1]), `${datei}: unbekanntes Fixture ${match[1]}`);

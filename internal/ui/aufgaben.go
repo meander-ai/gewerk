@@ -20,7 +20,10 @@ var verlaufHTML string
 //go:embed kontext.html
 var kontextHTML string
 
-var aufgabenTmpl = page("aufgaben", aufgabenHTML+verlaufHTML+kontextHTML)
+//go:embed kontextshell.html
+var kontextshellHTML string
+
+var aufgabenTmpl = page("aufgaben", aufgabenHTML+verlaufHTML+kontextHTML+kontextshellHTML)
 
 // aufgabenData ist die Aufgabenansicht: links die Liste, rechts eine Aufgabe.
 //
@@ -86,6 +89,14 @@ func (s *Server) aufgaben(w http.ResponseWriter, r *http.Request) {
 	// demand geladen. Eine SSE-Erneuerung des gesamten Main-Bereichs würde sie
 	// bei jedem Log-Ereignis wiederholen und zugleich die Auswahl verwerfen.
 	d.chrome = s.chrome(r, "aufgaben", d.Tab != "kontext")
+	// Die Aufgabenseite trägt seit der Design-System-Überarbeitung für alle
+	// Reiter den Pilot-Scope (Penpot "04 Seiten" → "Aufgabe · Desktop"); der
+	// Kontext behält seinen eigenen Scope daneben. Die Gestaltung der
+	// Bestands-Klassen (.zwei/.liste/.inhalt/.reiter/.abschnitt) kommt über
+	// body.pilot-Overrides in app.css, die Verhaltens-Haken des Markups
+	// (titel/data-alt, textarea[data-section], reiter class="on") bleiben
+	// unverändert.
+	d.Pilot = true
 
 	board, ctx, err := s.run("board.show", registry.Args{})
 	if err != nil {

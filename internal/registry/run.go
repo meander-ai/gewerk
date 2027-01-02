@@ -93,7 +93,18 @@ func runHuman(val any) string {
 	if v.Worktree != "" {
 		fmt.Fprintf(&b, "  worktree %s auf %s — das Zurückführen ist Menschensache\n", v.Worktree, v.Branch)
 	}
-	fmt.Fprintf(&b, "  die Aufgabe steht in %s; der Übergang ist Sache des Agenten\n", v.State)
+	if v.StderrFile != "" {
+		fmt.Fprintf(&b, "  runner-stderr: %s\n", v.StderrFile)
+	}
+	if v.RunnerAdvance {
+		// Mit GEWERK_RUNNER_ADVANCE hat nicht der Agent, sondern der Runner
+		// nach dem Lauf geprüft und übergeben — der Stock-Satz wäre hier
+		// irreführend. Der Präfix „steht in <spalte>;" bleibt in beiden
+		// Fällen gleich, darauf ist die Ausgabe gepinnt.
+		fmt.Fprintf(&b, "  die Aufgabe steht in %s; der Runner hat nach dem Lauf geprüft und übergeben, wenn alles passte\n", v.State)
+	} else {
+		fmt.Fprintf(&b, "  die Aufgabe steht in %s; der Übergang ist Sache des Agenten\n", v.State)
+	}
 	return b.String()
 }
 
@@ -119,6 +130,13 @@ func usageFrom(in io.Reader, errw io.Writer, a Args) (any, error) {
 	rep, entries, err := runner.ParsePiAll(in, a.Str("task"))
 	if err != nil {
 		return nil, err
+	}
+	if len(rep.Unparsed) > 0 {
+		// Die Summen zählen diese Ereignisse nicht mit — das muss der
+		// Aufrufer wissen, bevor er den Bericht weiterreicht oder
+		// weiterrechnet.
+		fmt.Fprintf(errw, "warnung: message_end-Ereignisse unlesbar (%d), in den Summen nicht enthalten (Details im Bericht unter \"unparsed\")\n",
+			len(rep.Unparsed))
 	}
 	if path := a.Str("transcript"); path != "" {
 		// Token sind Tatsachen (§4.5), der Verlauf ist nachrangig. Scheitert

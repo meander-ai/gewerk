@@ -68,6 +68,15 @@ func (s *Server) einstellungen(w http.ResponseWriter, r *http.Request) {
 	}
 
 	d := einstellungenData{chrome: s.chrome(r, "einstellungen", false)}
+	// Die Einstellungsseiten tragen seit der Design-System-Migration den
+	// Pilot-Scope (Penpot "04 Seiten" → "Einstellungen · Desktop" und
+	// "Workflow-Detail · Desktop"). Muster B wie bei Aufgabe und Probleme:
+	// Die Bestands-Klassen und Stil-Blöcke bleiben wegen der dichten Pins
+	// unverändert (class="on", Inline-Farbe, id="spec"/"brief", die
+	// g-*/k-*-Felder und onclick-Haken des Gate-Editors); die Gestaltung
+	// kommt über die body.pilot-Overrides in app.css, scoped über die
+	// seitenspezifische body-Klasse "einstellungen" aus chrome.html.
+	d.Pilot = true
 	data, ctx, err := s.run("team", registry.Args{})
 	if err != nil {
 		d.Err = err.Error()

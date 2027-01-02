@@ -3,6 +3,108 @@
    Der Pilot ist bewusst auf body.pilot begrenzt; alle anderen Seiten behalten
    ihr bisheriges Erscheinungsbild. Keine externen Fonts oder CDN-Ressourcen. */
 
+/* storybook-shell-start */
+/* App-Shell-Basis, woertlich aus chrome.html verlagert (Legacy-Gestaltung).
+   Sie traegt die Seiten ohne Pilot-Scope und bildet die Basis, die die
+   body.pilot-Regeln weiter unten ueberschreiben; mobile.css laedt danach.
+   color-scheme light dark steht bereits im :root-Block dieser Datei. */
+
+  /* Gliederung C: schmale Leiste links, Inhalt in der Mitte, Probleme rechts.
+     Die Breite trägt main, nicht body. */
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; min-height: 100vh;
+         display: grid; grid-template-columns: 3rem minmax(0, 1fr) 16rem; }
+  nav.leiste { grid-column: 1; grid-row: 1; position: sticky; top: 0; align-self: start;
+               height: 100vh; box-sizing: border-box; padding: .6rem 0; display: flex;
+               flex-direction: column; align-items: center; gap: .2rem;
+               border-right: 1px solid #8883; }
+  nav.leiste .projekt { font-size: .6rem; color: #777; max-width: 2.8rem; overflow: hidden;
+                        text-overflow: ellipsis; white-space: nowrap; text-decoration: none;
+                        margin-bottom: .5rem; }
+  nav.leiste a.punkt-nav { width: 2.2rem; height: 2.2rem; display: flex; align-items: center;
+                           justify-content: center; border-radius: 6px; font-size: 1.1rem;
+                           text-decoration: none; color: #777; }
+  nav.leiste a.punkt-nav:hover { background: #8882; color: inherit; }
+  nav.leiste a.punkt-nav.on { background: #8883; color: inherit; }
+  nav.leiste .trenner { flex: 1; }
+  main#inhalt { grid-column: 2; grid-row: 1; padding: 2rem; max-width: 1100px;
+                box-sizing: border-box; min-width: 0; }
+  aside#probleme { grid-column: 3; grid-row: 1; border-left: 1px solid #8883; padding: 1rem;
+                   box-sizing: border-box; font-size: .85rem; }
+  @media (max-width: 900px) {
+    body { grid-template-columns: 3rem minmax(0, 1fr); }
+    aside#probleme { grid-column: 2; grid-row: 2; border-left: 0; border-top: 1px solid #8883; }
+  }
+  /* Die Zahl an der Leiste zeigt sich nur, wo die Spalte rechts fehlt. */
+  nav.leiste a.punkt-nav { position: relative; }
+  #probleme-zahl { display: none; position: absolute; top: -.1rem; right: -.1rem; font-size: .6rem;
+                   min-width: .9rem; text-align: center; border-radius: .45rem; background: #d33; color: #fff; }
+  @media (max-width: 900px) { #probleme-zahl:not(:empty) { display: block; } }
+  .p-kopf { font-size: .95rem; margin: 0 0 .5rem; }
+  a.karte { display: flex; gap: .5rem; padding: .4rem .5rem; margin-bottom: .3rem; border-radius: 6px;
+            border-left: 3px solid #8886; background: #8881; color: inherit; text-decoration: none; }
+  a.karte.sev2 { border-left-color: #d33; }
+  a.karte .n { color: #777; }
+  a.alle { font-size: .8rem; }
+  h1 { font-size: 1.3rem; margin: 0 0 .2rem; }
+  h1 a { color: inherit; text-decoration: none; }
+  .root { color: #777; font-size: .85rem; }
+  h3 { font-size: .95rem; margin: 1.4rem 0 .2rem; }
+  .feld textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace;
+                   font-size: .8rem; line-height: 1.5; padding: .6rem .8rem; border-radius: 6px;
+                   border: 1px solid #8884; background: #8881; color: inherit;
+                   resize: vertical; min-height: 8rem; margin-top: .3rem; }
+  /* flex-wrap wie bei .gate .zeile darunter: Formularzeilen mit Feldern,
+     Knopf und Hinweis passen bei schmalen Viewports nicht in eine Zeile. */
+  .feld .zeile { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .4rem; }
+  .feld { margin-bottom: 1.6rem; }
+  /* float wirkt nicht in einem Flex-Container; dort schiebt margin. */
+  .kopf .weg, .zeile .weg { float: none; margin-left: auto; }
+  .punkt { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%;
+           margin-right: .45rem; vertical-align: baseline; }
+  .punkt.klein { width: .45rem; height: .45rem; margin-right: .3rem; }
+  .gate { border-top: 1px dashed #8884; padding: .5rem 0 .2rem; margin-left: 3.5rem; }
+  .gate .zeile { flex-wrap: wrap; }
+  .gate label { font-size: .8rem; color: #777; display: flex; gap: .3rem; align-items: center; }
+  .gate input { font-size: .8rem; }
+  .gate .g-name { width: 9rem; font-weight: 600; }
+  .gate .g-run, .gate .g-artifact { width: 20rem; max-width: 50vw; }
+  label.an { font-size: .78rem; color: #777; display: inline-flex; gap: .25rem; align-items: center; }
+  .kante { border-top: 1px solid #8883; padding: .6rem 0 .6rem .8rem; margin-bottom: .4rem; }
+  .kante:first-of-type { border-top: 0; }
+  .kante .kopf { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+  .platz { font-family: ui-monospace, monospace; font-size: .8rem; color: #999; min-width: 3.5rem; }
+  .ziel { font-weight: 600; }
+  .tag { display: inline-block; font-size: .78rem; padding: .05rem .4rem;
+         border-radius: 3px; background: #8882; font-family: ui-monospace, monospace; }
+  .tag.mensch { background: #fa03; }
+  .tag.zurueck { background: #08f3; }
+  details > summary { cursor: pointer; font-size: .8rem; color: #999; }
+  .warnung { background: #fa03; padding: .5rem .8rem; border-radius: 4px;
+             font-size: .85rem; margin: .4rem 0; }
+  button { font: inherit; font-size: .8rem; padding: .15rem .5rem; cursor: pointer; }
+  input, select { font: inherit; font-size: .85rem; padding: .2rem .4rem; }
+  .err { background: #f004; padding: .6rem .8rem; border-radius: 4px; margin-bottom: 1rem;
+         white-space: pre-wrap; }
+  .hint { color: #777; font-size: .85rem; }
+  pre { background: #8881; padding: .8rem 1rem; border-radius: 6px; overflow-x: auto;
+        font-size: .8rem; line-height: 1.5; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+  td, th { text-align: left; vertical-align: top; padding: .3rem .6rem .3rem 0; }
+  th { color: #777; font-weight: 600; white-space: nowrap; }
+  code { font-family: ui-monospace, monospace; font-size: .9em; }
+  /* #out steht außerhalb von #inhalt, sonst nähme der Weckruf die Meldung mit.
+     Es liegt unten über dem Inhaltsbereich, solange es etwas zu sagen hat. */
+  #out { position: fixed; left: 3rem; right: 16rem; bottom: 0; z-index: 1; margin: 0;
+         padding: .6rem 2rem; max-height: 40vh; overflow-y: auto; box-sizing: border-box;
+         white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: .8rem;
+         color: #777; background: Canvas; border-top: 1px solid #8883; }
+  #out:empty { display: none; }
+  @media (max-width: 900px) { #out { right: 0; } }
+  /* Der Umschlag des Stroms trägt keine eigene Box: main und aside bleiben
+     Zellen des Rasters von body. */
+  #live { display: contents; }
+/* storybook-shell-ende */
+
 :root {
   color-scheme: light dark;
 
@@ -209,6 +311,61 @@ body.pilot aside#probleme a.karte.sev2 {
   background: var(--color-semantic-danger-surface);
 }
 
+/* Generische Elemente im Pilot-Scope: Token-Nachzug zur Shell-Basis oben.
+   Bewusst gibt es keine globalen Regeln für button, input und select: So eine
+   Regel wäre spezifischer als Seitengestaltung wie .edit auf dem Board und
+   würde sie überschreiben. Die nackten Vorkommen tragen entweder spezifische
+   Regeln (.zeile, .neu, .weg, .filter, .ctx-controls) oder sind Checkboxen.
+   Nackte Tabellen kommen auf Pilot-Seiten nicht vor (alle tragen .ds-table),
+   h1 steht durchweg im Pilot-Header, und .tag, .warnung, .hint sowie .err
+   sind in den Seitenabschnitten bereits auf Tokens migriert. */
+
+body.pilot code { font-family: var(--font-family-mono); }
+
+body.pilot pre {
+  padding: var(--spacing-3) var(--spacing-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-default);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot details > summary {
+  cursor: pointer;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot input[type="checkbox"],
+body.pilot input[type="radio"] { accent-color: var(--color-accent-default); }
+
+/* #out liegt über dem Inhaltsbereich des Pilot-Rasters; die Media-Regeln
+   weiter unten passen die offsets an die schmaleren Raster an. */
+body.pilot #out {
+  left: 80px;
+  right: 340px;
+  padding: var(--spacing-3) var(--spacing-6);
+  border-top: var(--border-width-thin) solid var(--color-border-default);
+  background: var(--color-surface-base);
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+/* Statuspunkte im 4px-Raster; die Farbe kommt weiterhin inline aus farbe. */
+body.pilot .punkt {
+  width: var(--spacing-2);
+  height: var(--spacing-2);
+  margin-right: var(--spacing-2);
+  border-radius: var(--radius-pill);
+}
+
+body.pilot .punkt.klein {
+  width: var(--spacing-1);
+  height: var(--spacing-1);
+  margin-right: var(--spacing-1);
+}
+
 /* Kopf und Live-Status des freigegebenen Leerzustands. */
 body.pilot .pilot-header {
   display: flex;
@@ -232,6 +389,9 @@ body.pilot .pilot-header h1 {
   font-weight: var(--font-weight-bold);
   line-height: 40px;
   letter-spacing: -.02em;
+  /* Lange deutsche Komposita (etwa "Architekturentscheidungen") brechen bei
+     schmalen Viewports um, statt den Dokument-Overflow zu treiben. */
+  overflow-wrap: break-word;
 }
 
 body.pilot .pilot-subtitle {
@@ -922,6 +1082,7 @@ body.pilot .budget-actions { justify-content: space-between; }
   body.pilot nav.leiste a.punkt-nav { width: 56px; }
   body.pilot main#inhalt,
   body.pilot aside#probleme { padding: var(--spacing-5); }
+  body.pilot #out { left: 72px; right: 300px; }
 }
 
 @media (max-width: 900px) {
@@ -978,6 +1139,7 @@ body.pilot .budget-actions { justify-content: space-between; }
 
   body.pilot .pilot-header {
     flex-direction: column;
+    align-items: stretch;
     gap: var(--spacing-4);
     margin-bottom: var(--spacing-5);
   }
@@ -1267,6 +1429,20 @@ body.pilot .ctx-control {
 }
 body.pilot .ctx-control span { color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
 body.pilot .ctx-control select { width: 100%; border: 0; background: transparent; color: var(--color-text-default); font-family: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); line-height: 22px; }
+
+/* Der Noscript-Abschickknopf der Kontrollleiste trägt keine eigene Klasse. */
+body.pilot .ctx-controls button {
+  padding: var(--spacing-2) var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
 body.pilot .ctx-tabs { display: flex; gap: 20px; margin-top: 24px; border-bottom: var(--border-width-thin) solid var(--color-border-default); color: var(--color-text-muted); font-size: var(--font-size-sm); }
 body.pilot .ctx-tabs span { display: block; padding: 8px 0 12px; }
 body.pilot .ctx-tabs .on { color: var(--color-semantic-info); font-weight: var(--font-weight-semibold); box-shadow: inset 0 -2px var(--color-accent-default); }
@@ -1332,3 +1508,1110 @@ body.pilot .ctx-interactive-panel[hidden] { display: none !important; }
 @media (max-width: 640px) {
   body.pilot.kontext { display: block; grid-template-columns: none; }
 }
+
+/* Generische Karte, Tabelle und Formulare nach Penpot "04 Seiten"
+   (zuerst Sprint-Liste). Die Bausteine sind bewusst allgemein gehalten,
+   damit weitere Seiten (Läufe, Probleme, ADRs) dieselben Muster verwenden. */
+body.pilot .card {
+  margin-bottom: var(--spacing-5);
+  padding: var(--spacing-5);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+body.pilot .card h2 {
+  margin: 0 0 var(--spacing-4);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: 28px;
+}
+
+body.pilot .muted { color: var(--color-text-muted); }
+
+/* Fehlerbox der Shell im Pilot-Scope (chrome.html .err). */
+body.pilot .err {
+  margin-bottom: var(--spacing-5);
+  padding: var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-semantic-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-semantic-danger-surface);
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+/* Tabelle: Kopfzeile und Zeilen mit Trennlinien, erste Spalte bündig mit
+   dem Kartenrand. Links tragen die Akzentfarbe. */
+body.pilot .ds-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+  line-height: 24px;
+}
+
+body.pilot .ds-table th {
+  padding: var(--spacing-3) var(--spacing-4);
+  border-bottom: var(--border-width-thin) solid var(--color-border-default);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+  white-space: nowrap;
+}
+
+body.pilot .ds-table td {
+  padding: var(--spacing-3) var(--spacing-4);
+  border-bottom: var(--border-width-thin) solid var(--color-border-default);
+  vertical-align: middle;
+}
+
+body.pilot .ds-table tbody tr:last-child td { border-bottom: 0; }
+
+body.pilot .ds-table th:first-child,
+body.pilot .ds-table td:first-child { padding-left: 0; }
+
+body.pilot .ds-table th:last-child,
+body.pilot .ds-table td:last-child { padding-right: 0; }
+
+body.pilot .ds-table a {
+  color: var(--color-accent-default);
+  text-decoration: none;
+}
+
+body.pilot .ds-table a:hover { text-decoration: underline; }
+
+/* Formularraster: ein breites Feld und drei kompakte Wertfelder in einer
+   Reihe, der Knopf darunter über die volle Breite linksbündig. */
+body.pilot .form-grid {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) repeat(3, minmax(0, 160px));
+  gap: var(--spacing-5);
+  align-items: start;
+}
+
+body.pilot .form-grid > .button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+@media (max-width: 1200px) {
+  body.pilot .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  body.pilot .card {
+    padding: var(--spacing-4);
+    border-radius: var(--radius-md);
+  }
+
+  body.pilot .form-grid { grid-template-columns: minmax(0, 1fr); }
+
+  body.pilot .form-grid > .button { width: 100%; }
+
+  /* Gestapelte Tabelle: Kopfzeile entfällt, jede Zelle zeigt ihr
+     data-label als beschriftete Zeile; die erste Zelle wird zur
+     Zeilenüberschrift. */
+  body.pilot .ds-table thead { display: none; }
+
+  body.pilot .ds-table,
+  body.pilot .ds-table tbody,
+  body.pilot .ds-table tr,
+  body.pilot .ds-table td { display: block; }
+
+  body.pilot .ds-table tr {
+    padding: var(--spacing-3) 0;
+    border-bottom: var(--border-width-thin) solid var(--color-border-default);
+  }
+
+  body.pilot .ds-table tbody tr:last-child { border-bottom: 0; }
+
+  body.pilot .ds-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    padding: var(--spacing-1) 0;
+    border-bottom: 0;
+  }
+
+  body.pilot .ds-table td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+  }
+
+  body.pilot .ds-table td:first-child {
+    display: block;
+    padding-bottom: var(--spacing-2);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  body.pilot .ds-table td:first-child::before { content: none; }
+}
+
+/* Board nach Penpot "04 Seiten" → "Board · Desktop"/"Board · Recovery".
+   Die Spalten behalten ihre abgeleitete Staatsfarbe als obere Kante
+   (farbe in pages.go); Karten, Chips und Abstände folgen den Tokens. */
+body.pilot .form-grid.zwei { grid-template-columns: minmax(120px, 160px) minmax(240px, 320px); }
+
+body.pilot .board-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--spacing-4);
+  align-items: start;
+  margin-bottom: var(--spacing-5);
+}
+
+body.pilot .board-col {
+  min-width: 0;
+  padding: var(--spacing-3);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-top: 3px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+body.pilot .board-col-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-3);
+}
+
+body.pilot .board-col-head h2 {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+body.pilot .board-col-head > span {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .board-empty {
+  margin: 0;
+  color: var(--color-text-faint);
+  font-size: var(--font-size-sm);
+}
+
+body.pilot .board-task {
+  display: block;
+  margin-bottom: var(--spacing-2);
+  padding: var(--spacing-3);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-base);
+}
+
+body.pilot .board-task:last-child { margin-bottom: 0; }
+
+body.pilot .board-task-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin-bottom: var(--spacing-2);
+}
+
+body.pilot .board-task-title {
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 20px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+body.pilot .board-task-title:hover { text-decoration: underline; }
+
+body.pilot .board-task-fanout {
+  margin: 0 0 var(--spacing-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+}
+
+body.pilot .board-task-moves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-1);
+}
+
+body.pilot .board-move,
+body.pilot .board-advance {
+  padding: 2px var(--spacing-2);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 18px;
+  cursor: pointer;
+}
+
+body.pilot .board-move:hover { background: var(--color-border-default); }
+
+body.pilot .board-advance {
+  border-color: var(--color-accent-default);
+  background: var(--color-accent-surface);
+  color: var(--color-accent-default);
+}
+
+body.pilot .board-kontext {
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  text-decoration: none;
+}
+
+body.pilot .board-kontext:hover { color: var(--color-text-default); }
+
+/* Gestrandete Spalten: Warnkarte mit linker Markierung (Wie Budget-Alert). */
+body.pilot .stranded-card {
+  border-color: var(--color-semantic-warning);
+  border-left: var(--spacing-1) solid var(--color-semantic-warning);
+  background: var(--color-semantic-warning-surface);
+}
+
+/* Titel wie der Fließtext kontraststark über den Default-Token; die
+   Warn-Semantik der Karte tragen Fläche und linke Kante (wcag2aa). */
+body.pilot .stranded-title {
+  color: var(--color-text-default);
+  font-size: var(--font-size-base);
+}
+
+body.pilot .stranded-why {
+  margin: 0 0 var(--spacing-4);
+  color: var(--color-text-default);
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+}
+
+body.pilot .stranded-col {
+  margin-bottom: var(--spacing-3);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+body.pilot .stranded-actions { display: flex; gap: var(--spacing-2); }
+
+body.pilot .stranded-remove { color: var(--color-semantic-danger); }
+
+body.pilot .stranded-task {
+  margin: var(--spacing-1) 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 640px) {
+  body.pilot .form-grid.zwei { grid-template-columns: minmax(0, 1fr); }
+  body.pilot .board-grid { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
+}
+
+/* Aufgabenseite nach Penpot "04 Seiten" → "Aufgabe · Desktop".
+   Die Bestands-Klassen bleiben erhalten (Kontext-Hooks .zwei/.liste/.inhalt,
+   Reiter class="on", Formular-Haken titel/data-alt und textarea[data-section]);
+   die Gestaltung kommt über diese Overrides, das Markup bleibt unverändert. */
+body.pilot .zwei { gap: var(--spacing-5); }
+
+body.pilot .liste {
+  flex: 0 0 280px;
+  top: var(--spacing-5);
+  padding: var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+body.pilot .liste .gruppe {
+  margin: var(--spacing-4) 0 var(--spacing-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+body.pilot .liste .gruppe:first-child { margin-top: var(--spacing-2); }
+
+body.pilot .liste a {
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+}
+
+body.pilot .liste a:hover { background: var(--color-surface-sunken); }
+
+body.pilot .liste a.on {
+  background: var(--color-accent-surface);
+  color: var(--color-accent-default);
+  font-weight: var(--font-weight-semibold);
+}
+
+body.pilot .liste a .id {
+  margin-right: var(--spacing-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .liste a.on .id { color: var(--color-accent-default); }
+
+body.pilot .liste .leer { color: var(--color-text-faint); font-size: var(--font-size-sm); }
+
+/* flex-wrap gegen die Legacy-Anlegezeile ohne Umbruch: Feld und Knopf
+   passen bei schmalen Viewports nicht nebeneinander. */
+body.pilot .neu { flex-wrap: wrap; gap: var(--spacing-3); margin-bottom: var(--spacing-4); }
+
+body.pilot .neu label {
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+body.pilot .neu input {
+  padding: var(--spacing-2) var(--spacing-3);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-default);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+}
+
+body.pilot .neu input:focus-visible {
+  border-color: var(--color-focus-default);
+  border-width: var(--border-width-focus);
+  outline: none;
+}
+
+body.pilot .neu button,
+body.pilot .zeile button {
+  padding: 10px var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 20px;
+  cursor: pointer;
+}
+
+body.pilot .neu button:hover,
+body.pilot .zeile button:hover { background: var(--color-surface-sunken); }
+
+body.pilot .zeile button:first-child {
+  border-color: var(--color-accent-default);
+  background: var(--color-accent-default);
+  color: var(--color-text-inverse);
+}
+
+body.pilot .zeile button:first-child:hover { background: var(--color-accent-hover); }
+
+body.pilot .kopfzeile { margin-bottom: var(--spacing-3); }
+
+body.pilot .kopfzeile input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--spacing-3) var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: 28px;
+}
+
+body.pilot .kopfzeile input:focus-visible {
+  border-color: var(--color-focus-default);
+  border-width: var(--border-width-focus);
+  outline: none;
+}
+
+body.pilot .lage {
+  margin: 0 0 var(--spacing-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* Lange Pfade im Code der Lagezeile brechen um, statt bei schmalen
+   Viewports den Dokument-Overflow zu treiben. */
+body.pilot .lage code { font-family: var(--font-family-mono); font-size: var(--font-size-xs); overflow-wrap: break-word; }
+
+body.pilot .lage .zug { margin-left: var(--spacing-3); }
+
+body.pilot .lage .zug button {
+  margin-left: var(--spacing-1);
+  padding: 2px var(--spacing-2);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 18px;
+  cursor: pointer;
+}
+
+body.pilot .lage .zug button.adv {
+  border-color: var(--color-accent-default);
+  background: var(--color-accent-surface);
+  color: var(--color-accent-default);
+}
+
+/* flex-wrap gegen die Legacy-Reiterzeile ohne Umbruch: die drei Reiter
+   passen bei schmalen Viewports nicht nebeneinander. */
+body.pilot .reiter {
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-5);
+  border-bottom-color: var(--color-border-default);
+}
+
+body.pilot .reiter a {
+  padding: var(--spacing-2) var(--spacing-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+body.pilot .reiter a:hover { color: var(--color-text-default); }
+
+body.pilot .reiter a.on {
+  color: var(--color-accent-default);
+  border-bottom-color: var(--color-accent-default);
+}
+
+body.pilot .abschnitt {
+  margin-bottom: var(--spacing-4);
+  padding: var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+body.pilot .abschnitt h3 {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: 26px;
+}
+
+body.pilot .abschnitt h3 .wer {
+  margin-left: var(--spacing-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+}
+
+body.pilot .abschnitt.fehlt h3 .wer { color: var(--color-semantic-warning); }
+
+body.pilot .abschnitt textarea {
+  width: 100%;
+  min-height: 96px;
+  box-sizing: border-box;
+  margin-top: var(--spacing-2);
+  padding: var(--spacing-3);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-default);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  resize: vertical;
+}
+
+body.pilot .abschnitt textarea:focus-visible {
+  border-color: var(--color-focus-default);
+  border-width: var(--border-width-focus);
+  outline: none;
+}
+
+body.pilot .abschnitt.fehlt textarea {
+  border-style: dashed;
+  border-color: var(--color-semantic-warning);
+}
+
+@media (max-width: 900px) {
+  /* align-items: stretch gegen das Legacy-align-items: flex-start aus dem
+     Inline-Stil: In der Spalte würde .inhalt sonst auf seine Max-Content-
+     Breite schrumpfen statt auf die Viewport-Breite zu wachsen (Overflow). */
+  body.pilot .zwei { flex-direction: column; align-items: stretch; }
+  body.pilot .liste { position: static; flex: 1 1 auto; width: 100%; box-sizing: border-box; }
+}
+
+/* Läufe und Verlauf nach Penpot "04 Seiten". Wie bei der Aufgabenseite
+   bleiben Markup und die Stil-Blöcke in laeufe.html/verlauf.html wegen der
+   dichten Pins unverändert (die Regeln .richter und .rot sind gepinnt);
+   die Gestaltung kommt über diese Overrides. */
+body.pilot .filter {
+  /* flex-wrap gegen die Legacy-Zeile ohne Umbruch: Filterfeld, Rolle,
+     Checkbox und Knopf passen bei schmalen Viewports nicht in eine Zeile. */
+  flex-wrap: wrap;
+  gap: var(--spacing-4);
+  margin-bottom: var(--spacing-5);
+  padding: var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  font-size: var(--font-size-sm);
+}
+
+body.pilot .filter label {
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+body.pilot .filter input[type=text] {
+  width: 10rem;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+
+body.pilot .filter input[type=text]:focus-visible {
+  border-color: var(--color-focus-default);
+  border-width: var(--border-width-focus);
+  outline: none;
+}
+
+body.pilot .filter button {
+  padding: 10px var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-accent-default);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-default);
+  color: var(--color-text-inverse);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 20px;
+  cursor: pointer;
+}
+
+body.pilot .filter button:hover { background: var(--color-accent-hover); }
+
+/* Das Status-Symbol bleibt über seine Form unterscheidbar; als Text auf
+   heller Fläche ist die Success-Farbe nicht kontraststark genug (wcag2aa). */
+body.pilot .ds-table td.ok { color: var(--color-text-default); }
+
+body.pilot .ds-table td.fail,
+body.pilot .ds-table td.fail a { color: var(--color-semantic-danger); }
+
+/* Im Light-Theme ist die Warnfarbe als Text nicht kontraststark genug
+   (wcag2aa); der Richter-Hinweis bleibt über Größe und Gewicht sichtbar. */
+body.pilot .richter {
+  color: var(--color-text-default);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+body.pilot .rot { color: var(--color-semantic-danger); }
+
+/* Zeitleiste und Laufansicht (verlauf.html). */
+body.pilot .verlauf { gap: var(--spacing-5); }
+
+body.pilot .zeitleiste {
+  flex: 0 0 280px;
+  padding: var(--spacing-3);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  font-size: var(--font-size-sm);
+}
+
+body.pilot .zeitleiste .eintrag {
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+}
+
+body.pilot .zeitleiste a.eintrag:hover { background: var(--color-surface-sunken); }
+
+body.pilot .zeitleiste .eintrag.on {
+  background: var(--color-accent-surface);
+  color: var(--color-accent-default);
+  font-weight: var(--font-weight-semibold);
+}
+
+body.pilot .zeitleiste .eintrag .at {
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .zeitleiste .eintrag.fail .mark { color: var(--color-semantic-danger); }
+
+body.pilot .lauf .kopf {
+  margin-bottom: var(--spacing-2);
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+body.pilot .lauf .modell {
+  margin-bottom: var(--spacing-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+body.pilot .lauf .modell.mismatch {
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-semantic-warning-surface);
+  color: var(--color-text-default);
+}
+
+body.pilot .chat { gap: var(--spacing-3); margin-top: var(--spacing-4); }
+
+body.pilot .blase {
+  max-width: 85%;
+  padding: var(--spacing-3) var(--spacing-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+}
+
+body.pilot .blase.user { background: var(--color-accent-surface); }
+
+body.pilot .blase .wer {
+  margin-bottom: var(--spacing-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .chat details summary {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+body.pilot .chat details pre,
+body.pilot .lauf pre {
+  margin: var(--spacing-2) 0;
+  padding: var(--spacing-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-default);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot .chat details.fehler {
+  padding: var(--spacing-1) var(--spacing-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-semantic-danger-surface);
+}
+
+body.pilot .abgelehnt {
+  margin: var(--spacing-2) 0;
+  padding: var(--spacing-3) var(--spacing-4);
+  border-left: var(--spacing-1) solid var(--color-semantic-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-semantic-danger-surface);
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+}
+
+body.pilot .warnung {
+  margin: var(--spacing-2) 0;
+  padding: var(--spacing-3) var(--spacing-4);
+  border-left: var(--spacing-1) solid var(--color-semantic-warning);
+  border-radius: var(--radius-sm);
+  background: var(--color-semantic-warning-surface);
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+}
+
+@media (max-width: 900px) {
+  body.pilot .verlauf { flex-direction: column; }
+  body.pilot .zeitleiste { flex: 1 1 auto; width: 100%; box-sizing: border-box; }
+}
+
+/* Probleme nach Penpot "04 Seiten" → "Probleme · Desktop". Das Fragment
+   "teil" der Probleme-Spalte bleibt wegen der dichten Pins bytegleich
+   (OOB-Zähler, Karten mit class="karte sevN", Link "alle … ansehen"); seine
+   Gestaltung kommt über diese Overrides. Die Vollseite nutzt Pilot-Header,
+   card und ds-table, die Zeilenklasse problem bleibt als gepinnter Hook
+   erhalten. sev2 ist bei der App-Schale weiter oben definiert. */
+
+/* Die Karten der Spalte sind Karten, keine Links: Text in der normalen
+   Textfarbe statt der Akzentfarbe, der Mehrfach-Zähler gedämpft. */
+body.pilot aside#probleme a.karte { color: var(--color-text-default); }
+
+body.pilot aside#probleme a.karte:hover { border-color: var(--color-border-strong); }
+
+body.pilot aside#probleme a.karte .n { color: var(--color-text-muted); }
+
+body.pilot aside#probleme a.alle { font-size: var(--font-size-xs); }
+
+/* Severity-Kanten als semantische Tokens: danger für abgelehnte Gates,
+   warning für Zurückstellung, Kostenlimit, Werkzeugverweigerung und
+   Modellabweichung, info für Drift. Gescheiterte Läufe (sev2) stehen bei
+   der App-Schale. Die Zuordnung ist eine neue Festlegung dieses Blocks und
+   im Penpot-Board "Probleme · Desktop" gespiegelt; Browser-Prüfung offen. */
+body.pilot aside#probleme a.karte.sev1 { border-left-color: var(--color-semantic-warning); }
+
+body.pilot aside#probleme a.karte.sev3 { border-left-color: var(--color-semantic-warning); }
+
+body.pilot aside#probleme a.karte.sev4 {
+  border-left-color: var(--color-semantic-danger);
+  background: var(--color-semantic-danger-surface);
+}
+
+body.pilot aside#probleme a.karte.sev5 { border-left-color: var(--color-semantic-warning); }
+
+body.pilot aside#probleme a.karte.sev6 { border-left-color: var(--color-semantic-warning); }
+
+body.pilot aside#probleme a.karte.sev7 { border-left-color: var(--color-semantic-info); }
+
+/* Einstellungen und Workflow-Detail nach Penpot "04 Seiten" →
+   "Einstellungen · Desktop" (x=10500) und "Workflow-Detail · Desktop"
+   (x=12000). Muster B wie bei Aufgabe, Läufe und Probleme: Markup und
+   Stil-Blöcke von einstellungen.html und detail.html bleiben wegen der
+   dichten Pins unverändert (class="on", Inline-Farbe border-left, id="spec"
+   und id="brief", die g- und k-Felder des Gate-Editors, die nur-Zeilen und
+   alle onclick-Haken); die Gestaltung kommt über diese Overrides. Alle
+   Regeln stehen unter body.pilot.einstellungen — der seitenspezifischen
+   body-Klasse aus chrome.html —, damit Aufgabe, Kontext und Einstellungen
+   nicht unbeabsichtigt voreinander übernehmen. Bewusst geteilt mit der
+   Aufgabenseite bleiben die generischen body.pilot-Regeln für .zwei,
+   .liste, .liste .gruppe, .liste a und .liste a.on (Abschnitt
+   "Aufgabenseite"): Sie geben der Gruppenliste dieselbe Karten-Optik wie
+   der Aufgabenliste; die Inline-Farbe der Spalten, Gewerke und Agenten
+   bleibt als linke Kante erhalten. Browser-Prüfung offen. */
+
+/* Detailbereich: Überschriften und Erklärtext der rechten Seite. */
+body.pilot.einstellungen .inhalt > h2 {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: 28px;
+}
+
+body.pilot.einstellungen .inhalt > .warum {
+  max-width: 46rem;
+  margin: 0 0 var(--spacing-5);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Jeder Abschnitt des Details wird eine Karte. */
+body.pilot.einstellungen .inhalt .feld {
+  margin-bottom: var(--spacing-5);
+  padding: var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+body.pilot.einstellungen .feld h3 {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+body.pilot.einstellungen .feld > .warum {
+  margin: 0 0 var(--spacing-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+body.pilot.einstellungen .feld textarea {
+  border-color: var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-default);
+  font-family: var(--font-family-mono);
+}
+
+/* Entfernen-Knöpfe bleiben gefährlichrot, jetzt als semantisches Token;
+   die Regel steht hinter den generischen zeile-Knopf-Regeln und hat bei
+   gleicher Spezifität das letzte Wort. */
+body.pilot.einstellungen .weg button {
+  padding: var(--spacing-1) var(--spacing-3);
+  border: var(--border-width-thin) solid var(--color-semantic-danger);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-semantic-danger);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+body.pilot.einstellungen .weg button:hover { background: var(--color-semantic-danger-surface); }
+
+/* Kanten und Gates des Workflow-Details: Karten mit gestrichelter
+   Gate-Trennlinie; die Inline-Farbe der Kante bleibt die linke Kante. */
+body.pilot.einstellungen .kante {
+  margin-bottom: var(--spacing-4);
+  padding: var(--spacing-3) var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+body.pilot.einstellungen .gate { border-top-color: var(--color-border-default); }
+
+body.pilot.einstellungen .gate input,
+body.pilot.einstellungen .gate select,
+body.pilot.einstellungen .kante select,
+body.pilot.einstellungen .inhalt form.zeile input,
+body.pilot.einstellungen .inhalt form.zeile select {
+  padding: var(--spacing-1) var(--spacing-2);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-xs);
+}
+
+body.pilot.einstellungen .tag {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-default);
+}
+
+body.pilot.einstellungen .tag.mensch { background: var(--color-semantic-warning-surface); }
+
+body.pilot.einstellungen .tag.zurueck { background: var(--color-semantic-info-surface); }
+
+/* Kanten und Gates im Workflow-Detail: Beschriftungen und Kennungen auf
+   Tokens; Breiten und Abstände, die die Shell-Basis setzt, bleiben bestehen. */
+body.pilot.einstellungen .kante .kopf { gap: var(--spacing-2); }
+
+body.pilot.einstellungen .platz {
+  color: var(--color-text-faint);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot.einstellungen .ziel { font-weight: var(--font-weight-semibold); }
+
+body.pilot.einstellungen label.an {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot.einstellungen .gate label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+body.pilot.einstellungen .g-name { font-weight: var(--font-weight-semibold); }
+
+/* Anlege-Formulare der Seitenleiste und der Eintragslisten. */
+body.pilot.einstellungen .liste a .zusatz { color: var(--color-text-muted); }
+
+body.pilot.einstellungen .liste form input {
+  padding: var(--spacing-1) var(--spacing-2);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-xs);
+}
+
+body.pilot.einstellungen .liste form button {
+  padding: var(--spacing-1) var(--spacing-3);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-text-default);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+body.pilot.einstellungen .liste form button:hover { background: var(--color-surface-sunken); }
+
+/* ADR-Liste, Detail, Editor, Graph und Historie nach Penpot "04 Seiten" →
+   "ADR-Liste · Desktop" (x=13500) und "ADR-Detail · Desktop" (x=15000).
+   Muster B wie bei Einstellungen, Probleme, Aufgabe und Läufe: Markup,
+   Stil-Block und JS-Haken von adrs.html bleiben wegen der dichten Pins
+   unverändert (class="adr-eintrag on", die adr-graph-Klassen des SVG, die
+   Filter- und Formularfelder mit ihren Namen, createADR/editADR/
+   replaceADR und die Routen /api/adr/*); die Gestaltung kommt über diese
+   Overrides. Alle Regeln stehen unter body.pilot.adr — der
+   seitenspezifischen body-Klasse aus chrome.html —, damit die übrigen
+   Pilot-Seiten nicht unbeabsichtigt voreinander übernehmen. Einzige
+   Markup-Ergänzung: der Pilot-Header mit Eyebrow "PROJEKT / ADR", in den
+   die bisherige h1 gewandert ist (Text bytegleich, nur der Ort neu).
+   Browser-/Responsive-Prüfung der Overrides offen. */
+
+body.pilot.adr .adr-seite { gap: var(--spacing-5); }
+
+/* Liste und Sektionen als Karten. */
+body.pilot.adr .adr-liste,
+body.pilot.adr .adr-verweise,
+body.pilot.adr .adr-filter,
+body.pilot.adr .adr-formular {
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+body.pilot.adr .adr-liste { padding: var(--spacing-2); }
+
+body.pilot.adr .adr-liste-kopf { color: var(--color-text-muted); }
+
+body.pilot.adr .adr-eintrag { border-radius: var(--radius-md); }
+
+body.pilot.adr .adr-eintrag:hover { background: var(--color-surface-sunken); }
+
+body.pilot.adr .adr-eintrag.on { background: var(--color-accent-surface); }
+
+body.pilot.adr .adr-id {
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+}
+
+body.pilot.adr .adr-status { color: var(--color-text-muted); }
+
+body.pilot.adr .adr-kopf { color: var(--color-text-muted); }
+
+body.pilot.adr .tag {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-default);
+}
+
+/* Sektionsüberschriften der Detailseite (Verweise, Graph, Historie, Zeit);
+   der Markdown-Rumpf in article.adr-body bleibt unangetastet. */
+body.pilot.adr section > h3 {
+  margin: 0 0 var(--spacing-2);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  line-height: 26px;
+}
+
+/* Metadaten: Trennlinien in Token-Farbe. */
+body.pilot.adr .adr-metadaten { border-color: var(--color-border-default); }
+
+body.pilot.adr .adr-metadaten > div { border-bottom-color: var(--color-border-default); }
+
+body.pilot.adr .adr-metadaten dt { color: var(--color-text-muted); }
+
+/* Beziehungsgraph: Kanten nach Richtung in semantischen Tokens, fehlendes
+   Ziel gefährlichrot; die gepinnten Klassen incoming/outgoing/central/
+   missing bleiben die Hooks. */
+body.pilot.adr .adr-graph {
+  border-color: var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+body.pilot.adr .adr-graph-edge { stroke: var(--color-border-strong); }
+
+body.pilot.adr .adr-graph-edge.incoming { stroke: var(--color-semantic-info); }
+
+body.pilot.adr .adr-graph-edge.outgoing { stroke: var(--color-semantic-success); }
+
+body.pilot.adr .adr-graph-arrow { fill: var(--color-border-strong); }
+
+body.pilot.adr .adr-graph-edge-label { fill: var(--color-text-muted); }
+
+body.pilot.adr .adr-graph-node rect {
+  fill: var(--color-surface-base);
+  stroke: var(--color-border-strong);
+}
+
+body.pilot.adr .adr-graph-node.missing rect { stroke: var(--color-semantic-danger); }
+
+body.pilot.adr .adr-graph-node .adr-graph-node-title { fill: var(--color-text-muted); }
+
+body.pilot.adr .adr-graph-node a:hover rect { fill: var(--color-surface-sunken); }
+
+/* Markdown-Rumpf und Verweise. */
+body.pilot.adr .adr-body blockquote {
+  border-left-color: var(--color-border-default);
+  color: var(--color-text-muted);
+}
+
+body.pilot.adr .adr-fehlt { color: var(--color-semantic-danger); }
+
+/* Historie und Zeitverlauf: Linie und Punkte in Token-Farbe. */
+body.pilot.adr .adr-commits li { border-left-color: var(--color-border-default); }
+
+body.pilot.adr .adr-commits li::before { background: var(--color-border-strong); }
+
+body.pilot.adr .adr-commit-kopf { color: var(--color-text-muted); }
+
+body.pilot.adr .adr-zeit time {
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+}
+
+/* Übersichtskarten der Liste. */
+body.pilot.adr .adr-karte {
+  border-color: var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+body.pilot.adr .adr-karte:hover { background: var(--color-surface-sunken); }
+
+body.pilot.adr .adr-karte > span:last-child { color: var(--color-text-muted); }
+
+/* Filter und Editor: Felder in Token-Optik. */
+body.pilot.adr .adr-filter label,
+body.pilot.adr .adr-edit-form label { color: var(--color-text-muted); }
+
+body.pilot.adr .adr-filter input,
+body.pilot.adr .adr-edit-form input,
+body.pilot.adr .adr-edit-form textarea,
+body.pilot.adr .adr-edit-form select {
+  border-color: var(--color-border-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-base);
+  color: var(--color-text-default);
+}
+
+body.pilot.adr .adr-edit-form textarea { font-family: var(--font-family-mono); }
+
+body.pilot.adr .adr-formular > summary { color: var(--color-text-default); }
+
+/* Submit-Knöpfe als Primary-Button des Design Systems. */
+body.pilot.adr .adr-filter-actions button,
+body.pilot.adr .adr-edit-form button {
+  padding: var(--spacing-2) var(--spacing-4);
+  border: var(--border-width-thin) solid var(--color-accent-default);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-default);
+  color: var(--color-text-inverse);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+body.pilot.adr .adr-filter-actions button:hover,
+body.pilot.adr .adr-edit-form button:hover { background: var(--color-accent-hover); }

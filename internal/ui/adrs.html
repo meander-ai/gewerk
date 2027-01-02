@@ -1,4 +1,15 @@
 {{template "kopf" .}}
+{{if .Pilot}}<header class="pilot-header">
+  <div>
+    <p class="pilot-eyebrow">PROJEKT / ADR</p>
+    {{if .Selected}}
+    <h1>ADR {{.Selected.ID}} — {{.Selected.Title}}</h1>
+    {{else}}
+    <h1>Architekturentscheidungen</h1>
+    <p class="pilot-subtitle">Die ADRs liegen als Markdown unter <code>docs/adr</code>. Verweise und Historie werden aus denselben Dateien gelesen.</p>
+    {{end}}
+  </div>
+</header>{{end}}
 <div class="adr-seite">
   <aside class="adr-liste" aria-label="ADR-Liste">
     <div class="adr-liste-kopf"><a href="/adr/">ADR</a><span>{{len .Documents}}</span></div>
@@ -16,7 +27,6 @@
   <section class="adr-inhalt">
     {{if .Selected}}
     <p class="hint"><a href="/adr/">Alle ADRs</a> · <code>{{.Selected.Path}}</code></p>
-    <h1>ADR {{.Selected.ID}} — {{.Selected.Title}}</h1>
     <p class="adr-kopf">
       {{if .Selected.Status}}<span class="tag">{{.Selected.Status}}</span>{{end}}
       {{if .Selected.Date}}<span>{{.Selected.Date | zeit}}</span>{{end}}
@@ -142,9 +152,6 @@
       {{end}}
     </section>
     {{else}}
-    <h1>Architekturentscheidungen</h1>
-    <p class="hint">Die ADRs liegen als Markdown unter <code>docs/adr</code>. Verweise und Historie werden aus denselben Dateien gelesen.</p>
-
     <form class="adr-filter" method="get" action="/adr/">
       <div class="adr-filter-grid">
         <label>Volltext <input type="search" name="q" value="{{.Filter.Query}}" placeholder="Titel, Text, Metadaten"></label>

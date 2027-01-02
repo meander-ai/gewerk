@@ -43,10 +43,12 @@ type feldDaten struct {
 
 // statusBadge speist das Partial dsStatus. Class ist eine optionale
 // Zusatzklasse produktiver Sonderformen (running-state, budget-status);
-// Ton und Text bleiben immer sichtbar, die Farbe ist nie die einzige
-// Information.
+// Title trägt ein optionales title-Attribut (etwa den Fehlertext einer
+// kaputten Sprint-Datei). Ton und Text bleiben immer sichtbar, die Farbe
+// ist nie die einzige Information.
 type statusBadge struct {
 	Tone  string `json:"tone"`
 	Label string `json:"label"`
 	Class string `json:"class,omitempty"`
+	Title string `json:"title,omitempty"`
 }

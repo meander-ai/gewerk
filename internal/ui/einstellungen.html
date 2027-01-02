@@ -1,4 +1,11 @@
 {{template "kopf" .}}
+{{if .Pilot}}<header class="pilot-header">
+  <div>
+    <p class="pilot-eyebrow">PROJEKT / EINSTELLUNGEN</p>
+    <h1>Einstellungen</h1>
+    <p class="pilot-subtitle">Projekt, Spalten, Gewerke, Agenten, Rechte und Ausführung — die Ebenen der Kaskade, aus denen Prompt und Käfig entstehen (ADR 0017, ADR 0018).</p>
+  </div>
+</header>{{end}}
 
 {{define "stil"}}
   .zwei { display: flex; gap: 1.5rem; align-items: flex-start; }

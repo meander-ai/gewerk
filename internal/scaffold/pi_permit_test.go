@@ -20,7 +20,7 @@ const piPermitCfg = `{
  "toolsets":{
    "lesen":{"tools":["read","grep"]},
    "schreiben":{"tools":["edit","write"]},
-   "bauen":{"tools":["bash"],"bash":["go test *"]}},
+   "bauen":{"tools":["bash","powershell"],"bash":["go test *"]}},
  "roles":{"fe":{"grant":["webCode"],"commands":["next"],
    "tools":["lesen","schreiben","bauen"]}}}`
 

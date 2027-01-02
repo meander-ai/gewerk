@@ -269,3 +269,90 @@ func TestUnbekanntesKommandoInDerRolle(t *testing.T) {
 		t.Fatalf("Fehler = %v", err)
 	}
 }
+
+// TestAssignAufUndefinierteRolleWirdAbgelehnt: Wie `fanout` muss auch
+// `assign` eine definierte Rolle nennen. Eine Zuweisung ins Leere wurde
+// sonst still gewählt — die Kante existierte, die Rolle nie (Pilot-Befund).
+func TestAssignAufUndefinierteRolleWirdAbgelehnt(t *testing.T) {
+	voll := `{
+  "version": 1,
+  "board": {"states": ["backlog", "doing", "review", "done"]},
+  "transitions": [
+    {"from": "backlog", "to": "doing", "assign": "ghost"},
+    {"from": "doing", "to": "review"},
+    {"from": "review", "to": "doing"},
+    {"from": "review", "to": "done"}
+  ],
+  "roles": {"dev": {"commands": ["task.show"]}}
+}`
+	if _, err := Load(write(t, voll)); err == nil || !strings.Contains(err.Error(), "`assign` nennt die Rolle \"ghost\"") {
+		t.Fatalf("Load ohne assign-Fehler: %v", err)
+	}
+	// Mit definierter Rolle lädt dieselbe Config.
+	if _, err := Load(write(t, strings.Replace(voll, "\"ghost\"", "\"dev\"", 1))); err != nil {
+		t.Fatalf("Load mit definierter assign-Rolle: %v", err)
+	}
+}
+
+// TestShadowHintsMachenDieGateFalleSichtbar: Eine Vorwärtskante ohne Gates
+// vor einer Vorwärtskante mit Gates aus demselben Ausgang wird gemeldet —
+// `advance` nimmt die erste und wertet das Gate der zweiten nie aus. Die
+// Reihenfolge selbst bleibt die Routing-Tabelle; der Hinweis ändert sie
+// nicht, er macht sie sichtbar.
+func TestShadowHintsMachenDieGateFalleSichtbar(t *testing.T) {
+	vorlage := func(kanten string) string {
+		return `{
+  "version": 1,
+  "board": {"states": ["backlog", "ready", "doing", "review", "done"]},
+  "transitions": [` + kanten + `]
+}`
+	}
+	gate := `{"type": "cmd", "run": "true"}`
+
+	// Falle: erst die Kante ohne Gates, dann die gatterte aus demselben Ausgang.
+	c, err := Load(write(t, vorlage(
+		`{"from": "backlog", "to": "ready"},`+
+			`{"from": "ready", "to": "doing"},`+
+			`{"from": "ready", "to": "review", "gates": [`+gate+`]},`+
+			`{"from": "doing", "to": "review"},`+
+			`{"from": "review", "to": "done", "requireHuman": true}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hints := c.shadowHints()
+	if len(hints) != 1 {
+		t.Fatalf("hints = %v, erwartet genau einen", hints)
+	}
+	if !strings.Contains(hints[0], "ready -> doing") || !strings.Contains(hints[0], "ready -> review") {
+		t.Errorf("Hinweis nennt die Kanten nicht: %q", hints[0])
+	}
+
+	// Gate zuerst: dieselben Kanten in anderer Reihenfolge, kein Hinweis.
+	c2, err := Load(write(t, vorlage(
+		`{"from": "backlog", "to": "ready"},`+
+			`{"from": "ready", "to": "review", "gates": [`+gate+`]},`+
+			`{"from": "ready", "to": "doing"},`+
+			`{"from": "doing", "to": "review"},`+
+			`{"from": "review", "to": "done", "requireHuman": true}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hints := c2.shadowHints(); len(hints) != 0 {
+		t.Errorf("hints trotz Gate zuerst: %v", hints)
+	}
+
+	// Rückwärtskanten nimmt advance nicht in die Routing-Tabelle auf —
+	// eine Rückwärtskante ohne Gates vor einer gatterten löst keinen Hinweis aus.
+	c3, err := Load(write(t, vorlage(
+		`{"from": "backlog", "to": "ready"},`+
+			`{"from": "ready", "to": "doing"},`+
+			`{"from": "doing", "to": "review"},`+
+			`{"from": "review", "to": "doing"},`+
+			`{"from": "review", "to": "done", "requireHuman": true, "gates": [`+gate+`]}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hints := c3.shadowHints(); len(hints) != 0 {
+		t.Errorf("hints durch Rückwärtskante: %v", hints)
+	}
+}

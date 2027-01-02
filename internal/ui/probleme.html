@@ -9,20 +9,30 @@
 {{else}}<span id="probleme-zahl" hx-swap-oob="true"></span><span id="mobile-probleme-zahl" class="mobile-problem-count" hx-swap-oob="true"></span><p class="hint">Keine Probleme.<span class="pilot-only"> Neue Probleme erscheinen hier automatisch.</span></p>{{end}}{{end}}{{end}}
 
 {{template "kopf" .}}
-<h1>Probleme</h1>
+<header class="pilot-header">
+  <div>
+    <p class="pilot-eyebrow">PROJEKT / PROBLEME</p>
+    <h1>Probleme</h1>
+    <p class="pilot-subtitle">Alle Probleme des Projekts mit Schwere, Art und Verweis auf Aufgabe, Lauf oder Agent.</p>
+  </div>
+  <span class="live-status neutral" role="status">Live bereit</span>
+</header>
 {{if not .Probleme}}<p class="hint">Keine Probleme.</p>{{else}}
-<table>
-<tr><th>Schwere</th><th>Art</th><th>Aufgabe</th><th>Lauf</th><th>Rolle</th><th>Zeit</th><th>Summary</th><th>Anzahl</th></tr>
+<section class="card" aria-label="Probleme">
+<table class="ds-table">
+<thead><tr><th>Schwere</th><th>Art</th><th>Aufgabe</th><th>Lauf</th><th>Rolle</th><th>Zeit</th><th>Summary</th><th>Anzahl</th></tr></thead>
+<tbody>
 {{range .Probleme}}<tr class="problem">
-  <td>{{.Severity}}</td>
-  <td>{{problemSymbol .Kind}} {{.Kind}}</td>
-  <td>{{if .Task}}<a href="{{problemLink .}}">{{.Task}}</a>{{end}}</td>
-  <td>{{.Run}}</td>
-  <td>{{if .Role}}{{if eq .Kind "model_conflict"}}<a href="{{problemLink .}}">{{.Role}}</a>{{else}}{{.Role}}{{end}}{{end}}</td>
-  <td>{{zeit .At}}</td>
-  <td>{{.Summary}}</td>
-  <td>{{if gt .Count 1}}{{.Count}}×{{end}}</td>
+  <td data-label="Schwere">{{.Severity}}</td>
+  <td data-label="Art">{{problemSymbol .Kind}} {{.Kind}}</td>
+  <td data-label="Aufgabe">{{if .Task}}<a href="{{problemLink .}}">{{.Task}}</a>{{end}}</td>
+  <td data-label="Lauf">{{.Run}}</td>
+  <td data-label="Rolle">{{if .Role}}{{if eq .Kind "model_conflict"}}<a href="{{problemLink .}}">{{.Role}}</a>{{else}}{{.Role}}{{end}}{{end}}</td>
+  <td data-label="Zeit">{{zeit .At}}</td>
+  <td data-label="Summary">{{.Summary}}</td>
+  <td data-label="Anzahl">{{if gt .Count 1}}{{.Count}}×{{end}}</td>
 </tr>
-{{end}}</table>
+{{end}}</tbody></table>
+</section>
 {{end}}
 {{template "fuss" .}}

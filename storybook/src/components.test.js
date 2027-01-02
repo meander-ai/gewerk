@@ -80,6 +80,17 @@ function hexColors(source) {
   return [...source.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map(match => match[0]);
 }
 
+// taskReferenzenEntfernen nimmt dezimale Aufgaben-Referenzen wie #104 aus
+// gerendertem Fixture-HTML, bevor der naive Hex-Farben-Scan läuft: Das
+// produktive Markup schreibt die Aufgaben-Kennung als #{{.ID}} (etwa
+// „#104 · OAuth Refresh“), und „104“ besteht zufällig nur aus Hex-Ziffern.
+// Das ist Inhalt, keine Farbquelle. Der Scan der CSS- und Story-Dateien
+// bleibt unverändert scharf (dort stehen keine Aufgaben-Referenzen); auch
+// rein dezimale Hexfarben wie #123456 werden in CSS weiter gefunden.
+function taskReferenzenEntfernen(html) {
+  return html.replace(/#\d+\b/g, "");
+}
+
 test("Button-CSS entspricht den Penpot-Token-Bindungen", () => {
   assert.equal(declaration(app, "body.pilot .button.danger", "background"), "var(--color-semantic-danger)");
   assert.equal(declaration(app, "body.pilot .button.danger", "color"), "var(--color-text-inverse)");
@@ -315,15 +326,29 @@ test("Produktive Templates verwenden die geteilten Partials", () => {
     assert.match(components, new RegExp(`\\{\\{-? define "${partial}"\\}\\}`), `Partial fehlt: ${partial}`);
   }
   const sprints = read("../../internal/ui/sprints.html");
+  const sprintcards = read("../../internal/ui/sprintcards.html");
   const board = read("../../internal/ui/board.html");
+  const mobileboard = read("../../internal/ui/mobileboard.html");
   assert.match(sprints, /\{\{template "dsStatus" /, "sprints.html ohne Status-Partial");
-  assert.match(sprints, /\{\{template "dsField" /, "sprints.html ohne Feld-Partial");
   assert.match(sprints, /\{\{template "dsButton" /, "sprints.html ohne Button-Partial");
+  // Die Sprint-Detail-Hüllen liegen seit der Partial-Extraktion in
+  // sprintcards.html (sprintRunningCard/sprintBudgetCard/sprintPlanningCard);
+  // dort nutzen sie Feld-, Status- und Button-Partial wie zuvor inline.
+  assert.match(sprintcards, /\{\{template "dsField" /, "sprintcards.html ohne Feld-Partial");
+  assert.match(sprintcards, /\{\{template "dsStatus" /, "sprintcards.html ohne Status-Partial");
+  assert.match(sprintcards, /\{\{template "dsButton" /, "sprintcards.html ohne Button-Partial");
   assert.match(board, /\{\{template "dsButton" /, "board.html ohne Button-Partial");
+  // Das mobile Board liegt seit der Partial-Extraktion in mobileboard.html
+  // (mobileBoardNewTask/mobileBoardTask/mobileBoardColumn/mobileBoard); das
+  // Anlege-Formular nutzt dort das Button-Partial wie zuvor inline.
+  assert.match(mobileboard, /\{\{template "dsButton" /, "mobileboard.html ohne Button-Partial");
+  assert.match(mobileboard, /\{\{template "mobileBoardTask" /, "mobileboard.html ohne Karten-Partial");
   // Rückfall-Schutz: kein inline Status-Badge mit Template-Ton und kein
   // inline Submit-Knopf mehr — Markup gehört nur in components.html.
   assert.doesNotMatch(sprints, /class="status-badge \{\{/, "sprints.html pflegt Status-Markup inline");
+  assert.doesNotMatch(sprintcards, /class="status-badge \{\{/, "sprintcards.html pflegt Status-Markup inline");
   assert.doesNotMatch(board, /<button type="submit" class="button/, "board.html pflegt Button-Markup inline");
+  assert.doesNotMatch(mobileboard, /<button type="submit" class="button/, "mobileboard.html pflegt Button-Markup inline");
 });
 
 test("HTML-Dateien und fixtures.json sind konsistent", () => {
@@ -399,9 +424,15 @@ test("Katalogdateien und Fixtures enthalten keine zweite Farb- oder Fontquelle",
     "./generated/fixtures.json",
   ];
   assert.deepEqual(hexColors("color: #fff;"), ["#fff"], "Negativprobe muss Hexfarben finden");
+  assert.deepEqual(hexColors("color: #123456;"), ["#123456"], "Negativprobe muss dezimale Hexfarben finden");
+  // Aufgaben-Referenzen im gerenderten Fixture-HTML sind Inhalt, keine
+  // Farben; der Scan nimmt sie vor dem Vergleich heraus.
+  assert.deepEqual(hexColors(taskReferenzenEntfernen("<h1>#104 · OAuth Refresh</h1>")), [], "Task-Referenz muss herausfallen");
+  assert.deepEqual(hexColors("<h1>#104 · OAuth Refresh</h1>"), ["#104"], "Negativprobe: ohne Filter würde die Task-Referenz anschlagen");
   for (const file of files) {
     const source = read(file);
-    assert.deepEqual(hexColors(source), [], `${file} enthält hart kodierte Farben`);
+    const scan = file.endsWith("fixtures.json") ? taskReferenzenEntfernen(source) : source;
+    assert.deepEqual(hexColors(scan), [], `${file} enthält hart kodierte Farben`);
     assert.doesNotMatch(source, /system-ui|IBM Plex Mono/, file);
   }
 });
