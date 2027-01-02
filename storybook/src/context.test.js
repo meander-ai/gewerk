@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { desktopPrototype, kbInteractive, metricsFixture, taskFixture } from "./context.js";
 import { fixtureData, fixtureHtml, fixtureNames } from "./fixtures.js";
@@ -14,7 +14,7 @@ function contextComponentClasses(app, mobile) {
 }
 
 function duplicateComponentRules(dev, componentClasses) {
-  const prototypeChrome = /(?:^|[^\w-])\.(?:ctx-device|ctx-mobile-content|ctx-mobile-title-row|ctx-takeover-prototype|story-mobile-frame)(?![\w-])/;
+  const prototypeChrome = /(?:^|[^\w-])\.(?:story-device|story-mobile-content|story-mobile-title-row|ctx-takeover-prototype|story-mobile-frame)(?![\w-])/;
   const duplicates = [];
   const css = dev.replace(/\/\*[\s\S]*?\*\//g, "");
   for (const match of css.matchAll(/([^{}]+)\{/g)) {
@@ -424,6 +424,60 @@ test("Storybook-Chrome definiert keine produktiven Kontextkomponenten erneut", (
       `Duplikatprüfung muss anschlagen: ${rule}`,
     );
   }
+})
+
+test("Device-Hüllen sind story-*-Kataloginfrastruktur ohne produktive Gegenstelle", () => {
+  // Wächter gegen Rückbenennung: Die drei alten ctx-Device-Namen dürfen in
+  // aktuellem Storybook-Quelltext/CSS nicht wieder auftauchen. Testdateien
+  // sind ausgenommen, sie tragen die Verbotsliste selbst.
+  const alteDeviceNamen = /(?<![\w-])(?:ctx-device|ctx-mobile-content|ctx-mobile-title-row)(?![\w-])/;
+  const quelldateien = [];
+  for (const wurzel of ["./", "../.storybook/"]) {
+    for (const eintrag of readdirSync(new URL(wurzel, import.meta.url), { recursive: true })) {
+      if (/\.(?:js|mjs|css|html|json)$/.test(eintrag) && !/\.test\.(?:js|mjs)$/.test(eintrag)) {
+        quelldateien.push(`${wurzel}${eintrag}`);
+      }
+    }
+  }
+  assert.ok(quelldateien.length > 0, "Scan darf nicht leer sein");
+  for (const datei of quelldateien) {
+    assert.doesNotMatch(read(datei), alteDeviceNamen, `${datei}: alter Device-Klassenname ist zurückgekehrt`);
+  }
+  // Die neuen Hüllen stehen in Markup und CSS und haben bewusst keine
+  // produktive Gegenstelle: story-* darf nicht in den produktiven UI-Quellen
+  // auftauchen (keine erfundenen Go-Partials/Regeln dafür).
+  const context = read("./context.js");
+  const css = read("./context.css");
+  const produktiveQuellen = [
+    "../../internal/ui/static/app.css",
+    "../../internal/ui/static/mobile.css",
+    "../../internal/ui/kontext.html",
+    "../../internal/ui/chrome.html",
+    "../../internal/ui/components.html",
+  ];
+  for (const name of ["story-device", "story-mobile-content", "story-mobile-title-row"]) {
+    assert.ok(context.includes(name), `context.js: Hülle ${name} fehlt im Markup`);
+    assert.ok(css.includes(`.${name}`), `context.css: Hülle .${name} fehlt`);
+    for (const quelle of produktiveQuellen) {
+      assert.ok(!read(quelle).includes(name), `${quelle}: unerwartete produktive Gegenstelle für ${name}`);
+    }
+  }
+  // Getrennte Bewertung bleibt erhalten: Dieselbe produktive Klasse ist
+  // innerhalb eines Hüllen-Selektors als reine Positionierung erlaubt
+  // (Hüllen-Kontext), außerhalb davon als Neudefinition verboten.
+  const app = read("../../internal/ui/static/app.css");
+  const mobile = read("../../internal/ui/static/mobile.css");
+  const componentClasses = contextComponentClasses(app, mobile);
+  assert.ok(componentClasses.has("ctx-summary"), "Positivkontrolle: ctx-summary muss produktiv sein");
+  assert.deepEqual(
+    duplicateComponentRules(".story-mobile-content > .ctx-summary { margin-bottom: 24px; }", componentClasses),
+    [],
+    "Hüllen-Nachfahrenregel darf nicht als produktives Duplikat gewertet werden",
+  );
+  assert.ok(
+    duplicateComponentRules(".ctx-summary { margin-bottom: 24px; }", componentClasses).length > 0,
+    "Dieselbe produktive Klasse außerhalb der Hülle muss als Duplikat anschlagen",
+  );
 });
 
 test("Kontext-Kaskade erhält Einzelspalte und 72px-Navigation", () => {

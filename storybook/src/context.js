@@ -134,12 +134,16 @@ export function desktopPrototype() {
 
 // mobilePrototype kombiniert die generierten Chrome-/Kontext-Fixtures in der
 // Device-Hülle. Kopf und Navigation kommen aus den produktiven Partialen:
-// Im Kontext ist „Aufgaben“ aktiv (aria-current), nicht Board.
+// Im Kontext ist „Aufgaben“ aktiv (aria-current), nicht Board. Die Hüllen
+// selbst (story-device, story-mobile-content, story-mobile-title-row) sind
+// ausdrücklich storybook-seitige Kataloginfrastruktur ohne produktive
+// Gegenstelle; das Präfix story-* hält sie von produktiven ctx-*-Klassen
+// getrennt.
 export function mobilePrototype() {
-  return `<div class="ctx-device">
+  return `<div class="story-device">
     ${fixtureHtml("mobile-kopf-kontext")}
-    <main class="ctx-mobile-content">
-      <div class="ctx-mobile-title-row"><div><h1>#${taskFixture.id} · ${taskFixture.title}</h1><p>Kontext · Spalte ${taskFixture.state}</p></div><button class="button primary ctx-desktop-link" type="button">Desktop</button></div>
+    <main class="story-mobile-content">
+      <div class="story-mobile-title-row"><div><h1>#${taskFixture.id} · ${taskFixture.title}</h1><p>Kontext · Spalte ${taskFixture.state}</p></div><button class="button primary ctx-desktop-link" type="button">Desktop</button></div>
       ${fixtureHtml("summary-messages")}
       <div class="ctx-section-heading"><h2>Message-Liste</h2><span>${metricsFixture.messages}</span></div>
       <div class="ctx-stack">
