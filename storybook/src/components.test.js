@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import postcss from "postcss";
 import { fixtureData, fixtureNames } from "./fixtures.js";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -9,129 +10,55 @@ const mobile = read("../../internal/ui/static/mobile.css");
 const generated = JSON.parse(read("./generated/fixtures.json"));
 const fixtures = generated.fixtures;
 
-// Minimaler CSS-Parser für die vorhandenen produktiven Dateien: Er zerlegt
-// Regel-/Selektorlisten vollständig (gruppierte Selektoren in jeder
-// Position und Regeln in verschachtelten Media-Blöcken), statt per Regex
-// nur den ersten Treffer am Zeilenanfang zu finden. So dürfen die
-// Negativproben gruppierte Alt-Regeln nicht übersehen.
-function splitSelektoren(prelude) {
-  const teile = [];
-  let tiefe = 0;
-  let start = 0;
-  for (let i = 0; i < prelude.length; i += 1) {
-    const zeichen = prelude[i];
-    if (zeichen === '"' || zeichen === "'") {
-      const ende = prelude.indexOf(zeichen, i + 1);
-      i = ende === -1 ? prelude.length : ende;
-      continue;
-    }
-    if (zeichen === "(" || zeichen === "[") tiefe += 1;
-    else if (zeichen === ")" || zeichen === "]") tiefe -= 1;
-    else if (zeichen === "," && tiefe === 0) {
-      teile.push(prelude.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  teile.push(prelude.slice(start).trim());
-  return teile.filter(teil => teil.length > 0);
-}
-
-// Liest ab position (zeigt auf "{") einen Block bis zur passenden "}"
-// (Klammerzählung ab tiefe 1 für die öffnende Klammer; Kommentare und
-// Strings werden übersprungen).
-function liesBlock(text, position) {
-  let tiefe = 1;
-  let pos = position + 1;
-  const start = pos;
-  while (pos < text.length) {
-    const zeichen = text[pos];
-    if (zeichen === "/" && text[pos + 1] === "*") {
-      const ende = text.indexOf("*/", pos + 2);
-      pos = ende === -1 ? text.length : ende + 2;
-      continue;
-    }
-    if (zeichen === '"' || zeichen === "'") {
-      const ende = text.indexOf(zeichen, pos + 1);
-      pos = ende === -1 ? text.length : ende + 1;
-      continue;
-    }
-    if (zeichen === "{") tiefe += 1;
-    else if (zeichen === "}") {
-      tiefe -= 1;
-      if (tiefe === 0) return { inhalt: text.slice(start, pos), ende: pos + 1 };
-    }
-    pos += 1;
-  }
-  return { inhalt: text.slice(start), ende: text.length };
-}
-
-function parseEbene(text, media, regeln) {
-  let pos = 0;
-  while (pos < text.length) {
-    for (;;) {
-      while (pos < text.length && /\s/.test(text[pos])) pos += 1;
-      if (text.startsWith("/*", pos)) {
-        const ende = text.indexOf("*/", pos + 2);
-        pos = ende === -1 ? text.length : ende + 2;
-      } else break;
-    }
-    if (pos >= text.length) return;
-    // Prelude bis "{", ";" oder "}" auf Klammerebene 0 lesen.
-    const start = pos;
-    let tiefe = 0;
-    for (; pos < text.length; pos += 1) {
-      const zeichen = text[pos];
-      if (zeichen === '"' || zeichen === "'") {
-        const ende = text.indexOf(zeichen, pos + 1);
-        pos = ende === -1 ? text.length : ende;
-        continue;
-      }
-      if (zeichen === "(" || zeichen === "[") tiefe += 1;
-      else if (zeichen === ")" || zeichen === "]") tiefe -= 1;
-      else if (tiefe === 0 && (zeichen === "{" || zeichen === "}" || zeichen === ";")) break;
-    }
-    const prelude = text.slice(start, pos).trim();
-    const stop = text[pos];
-    if (stop === ";" || stop === "}") { pos += 1; continue; }
-    if (stop !== "{") return; // Dateiende ohne Block
-    const block = liesBlock(text, pos);
-    pos = block.ende;
-    if (prelude.startsWith("@media")) {
-      // Verschachtelte Media-Regeln rekursiv auswerten.
-      parseEbene(block.inhalt, [...media, prelude], regeln);
-    } else if (!prelude.startsWith("@")) {
-      regeln.push({ selektoren: splitSelektoren(prelude), koerper: block.inhalt, media });
-    }
-    // Andere At-Rules (@font-face, @keyframes, ...) haben keine
-    // Selektorliste und werden übersprungen.
-  }
-}
-
+// CSS-Zugriff ausschließlich über postcss (exakt gepinnte DevDependency)
+// statt einem eigenen Parser: postcss.parse zerlegt Regeln, Selektorlisten
+// (rule.selectors) und Deklarationen korrekt — inklusive Kommentaren in
+// Selektorlisten und escapten Anführungszeichen in String-Werten. Es gibt
+// keine eigene Parser-Logik mehr zu pflegen.
 const regelCache = new Map();
 
-// Alle Regeln in Dateireihenfolge, deren Selektorliste den exakten
-// Selektor enthält — auch als zweites oder späteres Listenelement und
-// auch innerhalb von Media-Blöcken.
+// Media-Kette einer Regel (älteste zuerst) über die Eltern-Kette des
+// postcss-AST; Nicht-Media-At-Rules werden nicht als Media gezählt.
+function mediaKette(regel) {
+  const kette = [];
+  for (let eltern = regel.parent; eltern; eltern = eltern.parent) {
+    if (eltern.type === "atrule" && eltern.name === "media") {
+      kette.unshift(`@media ${eltern.params}`);
+    }
+  }
+  return kette;
+}
+
+// Alle Regeln in Dateireihenfolge — auch innerhalb von Media-Blöcken —,
+// deren Selektorliste den exakten Selektor enthält (an jeder Listenposition).
 function regelnFuer(css, selector) {
   if (!regelCache.has(css)) {
     const regeln = [];
-    parseEbene(css, [], regeln);
+    postcss.parse(css).walkRules(regel => {
+      regeln.push({ selektoren: regel.selectors, regel, media: mediaKette(regel) });
+    });
     regelCache.set(css, regeln);
   }
-  return regelCache.get(css).filter(regel => regel.selektoren.includes(selector));
+  return regelCache.get(css).filter(eintrag => eintrag.selektoren.includes(selector));
 }
 
-function declarationInRegel(koerper, property) {
-  const entry = koerper.split(";").map(part => part.trim())
-    .find(part => part.startsWith(`${property}:`));
-  return entry ? entry.slice(property.length + 1).trim() : null;
+// Erste Deklaration der Property direkt in der Regel; null, wenn sie
+// fehlt. Der Wert enthält " !important" wie im Quelltext, damit die
+// Prüfungen quelltextnah bleiben.
+function declarationInRegel(regel, property) {
+  for (const node of regel.nodes ?? []) {
+    if (node.type === "decl" && node.prop === property) {
+      return node.value + (node.important ? " !important" : "");
+    }
+  }
+  return null;
 }
 
 function declaration(css, selector, property) {
   const regeln = regelnFuer(css, selector);
   assert.ok(regeln.length > 0, `CSS-Regel fehlt: ${selector}`);
-  for (const regel of regeln) {
-    const wert = declarationInRegel(regel.koerper, property);
+  for (const eintrag of regeln) {
+    const wert = declarationInRegel(eintrag.regel, property);
     if (wert !== null) return wert;
   }
   assert.fail(`${property} fehlt in ${selector}`);
@@ -142,8 +69,8 @@ function declaration(css, selector, property) {
 // beides bedeutet "keine Deklaration"). Es werden alle passenden Regeln
 // geprüft, nicht nur die erste.
 function optionalDeclaration(css, selector, property) {
-  for (const regel of regelnFuer(css, selector)) {
-    const wert = declarationInRegel(regel.koerper, property);
+  for (const eintrag of regelnFuer(css, selector)) {
+    const wert = declarationInRegel(eintrag.regel, property);
     if (wert !== null) return wert;
   }
   return null;
@@ -224,11 +151,11 @@ test("Summary-Metrikwerte nutzen die generische kontraststarke Textfarbe", () =>
   );
 });
 
-test("CSS-Parser: Blockgrenzen bei aufeinanderfolgenden Regeln und Media-Verschachtelung", () => {
-  // Direktprobe für liesBlock/parseEbene: Die Blockgrenze muss exakt die
-  // passende schließende Klammer treffen — zwei aufeinanderfolgende Regeln
-  // dürfen nicht verschmelzen, eine Media-Regel muss rekursiv gelesen
-  // werden und die Regel danach wieder auf oberster Ebene liegen.
+test("CSS-Struktur über postcss: Regelgrenzen, Selektorlisten und Media-Verschachtelung", () => {
+  // Direkte Probe der postcss-basierten Leseweise: Aufeinanderfolgende
+  // Regeln dürfen nicht verschmelzen, gruppierte Selektoren werden an
+  // jeder Position gelesen, eine Media-Regel wird rekursiv erfasst und die
+  // Regel danach liegt wieder auf oberster Ebene.
   const css = [
     ".a { color: rot; }",
     ".b, .c { color: blau; }",
@@ -239,24 +166,21 @@ test("CSS-Parser: Blockgrenzen bei aufeinanderfolgenden Regeln und Media-Verscha
     ".f { color: lila; }",
   ].join("\n");
   const regeln = [];
-  parseEbene(css, [], regeln);
+  postcss.parse(css).walkRules(regel => {
+    regeln.push({ selektoren: regel.selectors, regel, media: mediaKette(regel) });
+  });
   assert.deepEqual(
-    regeln.map(regel => regel.selektoren),
+    regeln.map(eintrag => eintrag.selektoren),
     [[".a"], [".b", ".c"], [".d"], [".e"], [".f"]],
     "Regelgrenzen und Selektorlisten müssen exakt gelesen werden",
   );
-  assert.equal(declarationInRegel(regeln[0].koerper, "color"), "rot");
-  assert.equal(declarationInRegel(regeln[1].koerper, "color"), "blau");
-  assert.equal(declarationInRegel(regeln[2].koerper, "color"), "gruen");
-  assert.equal(declarationInRegel(regeln[3].koerper, "color"), "gelb");
-  assert.equal(declarationInRegel(regeln[4].koerper, "color"), "lila");
+  assert.equal(declarationInRegel(regeln[0].regel, "color"), "rot");
+  assert.equal(declarationInRegel(regeln[1].regel, "color"), "blau");
+  assert.equal(declarationInRegel(regeln[2].regel, "color"), "gruen");
+  assert.equal(declarationInRegel(regeln[3].regel, "color"), "gelb");
+  assert.equal(declarationInRegel(regeln[4].regel, "color"), "lila");
   assert.deepEqual(regeln[2].media, ["@media (max-width: 640px)"]);
   assert.deepEqual(regeln[4].media, [], "Regel nach dem Media-Block liegt wieder auf oberster Ebene");
-  // liesBlock direkt: Inhalt ohne die äußerste Klammer, Ende direkt hinter
-  // der passenden schließenden Klammer (nicht erst am Dateiende).
-  const block = liesBlock(css, css.indexOf("{"));
-  assert.equal(block.inhalt.trim(), "color: rot;");
-  assert.equal(css[block.ende], "\n", "Blockende muss direkt hinter der passenden } liegen");
 });
 
 test("CSS-Selektorlisten: Negativproben erkennen direkte und gruppierte Alt-Regeln (Mutationsproben)", () => {
@@ -296,6 +220,27 @@ test("CSS-Selektorlisten: Negativproben erkennen direkte und gruppierte Alt-Rege
       selector: "body.pilot .ctx-metric.ctx-success dd",
       wert: "var(--color-semantic-success)",
       mutation: "body.pilot .ctx-metric dt, body.pilot .ctx-metric.ctx-success dd { color: var(--color-semantic-success); }",
+    },
+    {
+      // Review-Fall exakt: Komma innerhalb eines Kommentars ZWISCHEN den
+      // Selektoren einer Liste. postcss entfernt Kommentare aus
+      // rule.selector vollständig (rule.selectors bleibt kommentarfrei),
+      // daher ist keine eigene Normalisierung nötig — der Zielselektor
+      // wird exakt gefunden.
+      name: "Review exakt: Komma innerhalb eines Kommentars zwischen Selektoren",
+      selector: "body.pilot .running-status.info",
+      wert: "var(--color-semantic-info)",
+      mutation: "body.pilot .status-badge, /* kommentar, */ body.pilot .running-status.info { color: var(--color-semantic-info); }",
+    },
+    {
+      // Review-Fall exakt: escaped Anführungszeichen vor "}" in einem
+      // CSS-String einer VORANGEHENDEN eigenen Regel. Die Blockgrenze
+      // darf nicht in die folgende Regel hineinrutschen — deren
+      // color-Deklaration muss trotzdem gefunden werden.
+      name: "Review exakt: escaped Anführungszeichen vor } in vorangehender Regel",
+      selector: "body.pilot .running-status.info",
+      wert: "var(--color-semantic-info)",
+      mutation: ".a { content: \"a\\\"}b\"; }\nbody.pilot .running-status.info { color: var(--color-semantic-info); }",
     },
   ];
   for (const { name, selector, wert, mutation } of faelle) {
