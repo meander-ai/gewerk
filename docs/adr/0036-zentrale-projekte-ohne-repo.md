@@ -144,6 +144,37 @@ Variablen unverändert gültig.
 Desktop-Eintrag `gewerk-standalone.desktop`), damit eine bestehende
 `gewerk`-Installation unangetastet bleibt.
 
+### Nachtrag 2026-01-02, später: native App mit Wails
+
+Das Modul `desktop-wails/` baut die App als echte native Anwendung
+(System-Webview statt Chromium). Drei Entscheidungen daraus:
+
+**Eigenes Modul.** Wails zieht cgo/webkit2gtk-Abhängigkeiten mit, die im
+Hauptmodul `go build ./...` und `go test ./...` brechen würden. Das Modul
+heißt `github.com/meander-ai/gewerk/desktop-wails` — erst dieser Name
+macht die internal-Importe regelkonform (die Prüfung folgt dem Importpfad,
+nicht dem Dateisystem), die replace-Direktive bindet `../` ein.
+
+**Brücke statt wails://-Oberfläche.** Erprobt und verworfen wurde, die
+bestehende UI direkt über den AssetServer unter `wails://` zu serven:
+Ressourcen über absolute Pfade laden dort korrekt (nachgewiesen mit
+`/static/app.css -> 200`), aber die Webview folgt keinen HTTP-Redirects
+(`GET / -> 303` blieb ohne Folgeanfrage). Da die UI für HTTP gebaut ist
+(Redirects, htmx, SSE), startet die App stattdessen den bekannten
+localhost-Server der Hülle, und ein JavaScript-Einzeiler navigiert die
+Webview beim Start dorthin. Verifiziert bis in den Schreibpfad: Übersicht,
+Projektwahl mit Cookie, Board, API lesend und schreibend, statische
+Ressourcen — alles über den Server der laufenden nativen App.
+
+**Build-Tags.** `webkit2_41` für das installierte webkit2gtk-4.1 und
+`production`, das sonst das wails CLI setzt; ohne es verweigert Wails zur
+Laufzeit den Start. Beides steht in desktop-wails/README.md.
+
+**Installation.** Die native App liegt als `~/.local/bin/gewerk-desktop`
+und trägt den Menüeintrag "gewerk Standalone"; die Chromium-Variante
+bleibt als `gewerk-standalone desktop` per CLI erhalten. `desktop.
+NeutralisiereUmgebung` ist für beide Varianten exportiert.
+
 **Weiter offen:** Der Werkzeug-Käfig (`registry/permit.go`) bestimmt seine
 Pfadbasis weiterhin aus `GEWERK_WORKSPACE` beziehungsweise der Wurzel und
 ist nicht auf die Registry-Verknüpfung umgestellt — bei zentralen Projekten

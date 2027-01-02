@@ -55,7 +55,7 @@ var startBrowser = func(url string) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
-// neutralisiereUmgebung räumt die beiden globalen Overrides ab, bevor die
+// NeutralisiereUmgebung räumt die beiden globalen Overrides ab, bevor die
 // App Projekte parallel bedient (ADR 0036).
 //
 // GEWERK_ROOT hat in engine.FindRoot den härtesten Vorrang — geerbt aus der
@@ -67,7 +67,7 @@ var startBrowser = func(url string) (*exec.Cmd, error) {
 // globale Antwort auf eine Frage, die jetzt pro Projekt gestellt wird.
 // Die App löst beides selbst auf: Projekt über die Registry, Code über
 // deren Workspace-Verknüpfung.
-func neutralisiereUmgebung() {
+func NeutralisiereUmgebung() {
 	os.Unsetenv(brand.EnvRoot)
 	os.Unsetenv("GEWERK_WORKSPACE")
 }
@@ -78,7 +78,7 @@ func neutralisiereUmgebung() {
 // ist lokal, und kein Board soll je auf einer öffentlichen Schnittstelle
 // liegen. Endet das Fenster, wird der Server über die defers geschlossen.
 func (a *App) Run() (string, error) {
-	neutralisiereUmgebung()
+	NeutralisiereUmgebung()
 	ln, err := a.Listen()
 	if err != nil {
 		return "", err
