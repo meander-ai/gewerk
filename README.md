@@ -1287,6 +1287,8 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 
 ## Nachschlagen
 
+- **[Design System](docs/design-system/coverage.md)** — Coverage, Drift und
+  offene Designentscheidungen; der verbindliche Workflow steht in ADR 0034.
 - **[Glossar](docs/GLOSSAR.md)** — 81 Begriffe: was sie bedeuten, wo sie im
   HANDOVER.md herkommen, und warum sie so geschnitten sind. Samt einer Liste
   der Begriffe, die es bewusst *nicht* gibt.
@@ -1317,6 +1319,7 @@ ersten Kommando und nicht ab dem zweiten Frontend.
 - [0022](docs/adr/0022-fremdfelder-ziehen-um-das-schema-bleibt.md) — Fremdfelder ziehen um, das Schema bleibt
 - [0023](docs/adr/0023-der-dateiname-traegt-die-kennung.md) — der Dateiname trägt die Kennung, und ein Kommando stellt das her
 - [0024](docs/adr/0024-judge-ein-lauf-im-gate.md) — judge: ein Lauf im Gate
+- [0034](docs/adr/0034-design-system-workflow.md) — verbindlicher Workflow und Paritätsnachweis für das Design System
 
 ## Offen
 

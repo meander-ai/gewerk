@@ -21,7 +21,7 @@
 - **Standardbibliothek nur** (ADR 0001). Auch das Tarball-Entpacken läuft über `archive/tar` + `compress/gzip`, nicht über einen Prozess.
 - **Beide Basis-URLs sind für Tests überschreibbar** (`GEWERK_UPDATE_URL` für die API, `GEWERK_BASE_URL` im Skript). Kein Test ruft je die echte Release-Seite auf.
 - Texte, Kommentare und Meldungen auf Deutsch, im Stil des Repos.
-- Jede Task endet mit `go test ./...` grün und einem Commit. `.superpowers/` wird nie committet; `docs/design-tokens/` ist unversioniert und bleibt es (nur einzelne Dateien hinzufügen, nie `git add -A`).
+- Jede Task endet mit `go test ./...` grün und einem Commit. `.superpowers/` wird nie committet. Die ursprünglich angenommene Unversioniertheit von `docs/design-tokens/` ist durch [ADR 0034](../../adr/0034-design-system-workflow.md) ersetzt; `gewerk.tokens.json` ist versioniert. Dennoch nur einzelne Dateien hinzufügen, nie `git add -A`.
 
 **Rulings dieses Plans:**
 

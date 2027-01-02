@@ -1,0 +1,40 @@
+/* Ausschließlich Storybook-Katalogchrome. Produktive Komponentenregeln bleiben
+   in internal/ui/static/app.css und mobile.css. */
+
+.ds-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--spacing-5);
+  align-items: start;
+}
+
+.ds-catalog-state {
+  display: grid;
+  min-width: 0;
+  gap: var(--spacing-3);
+  justify-items: start;
+}
+
+.ds-catalog-state > h3,
+.ds-catalog-state > p { margin: 0; }
+
+.ds-catalog-state > h3 {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ds-catalog-state > p,
+.ds-catalog-doc {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.ds-catalog-doc { max-width: 70ch; }
+.ds-catalog-field { width: min(100%, 320px); }
+
+.ds-catalog-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-3);
+  align-items: center;
+}

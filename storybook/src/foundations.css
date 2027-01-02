@@ -1,0 +1,105 @@
+/* Nur Storybook-Katalog für die Foundations-Stories: ausschließlich
+   Klassen mit Präfix `ds-foundation-`, keine produktiven Komponenten und
+   keine Storybook-Chrome-Klassen aus context.css. Sämtliche Werte
+   referenzieren die produktiven CSS-Variablen aus internal/ui/static/app.css;
+   diese Datei enthält keine zweiten Farb-, Font-, Spacing- oder Radiuswerte. */
+
+.ds-foundation-catalog {
+  display: grid;
+  gap: var(--spacing-5);
+  align-content: start;
+}
+
+.ds-foundation-group {
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.ds-foundation-heading {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+}
+
+.ds-foundation-rows {
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.ds-foundation-row {
+  display: grid;
+  grid-template-columns: var(--spacing-8) minmax(0, 1fr);
+  grid-template-areas:
+    "specimen name"
+    "specimen value";
+  align-items: center;
+  column-gap: var(--spacing-3);
+  row-gap: var(--spacing-1);
+  padding: var(--spacing-2) var(--spacing-3);
+  background: var(--color-surface-raised);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-md);
+}
+
+.ds-foundation-visual {
+  grid-area: specimen;
+  align-self: center;
+  justify-self: start;
+}
+
+.ds-foundation-swatch {
+  width: var(--spacing-8);
+  height: var(--spacing-8);
+  border: var(--border-width-thin) solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+}
+
+.ds-foundation-specimen {
+  min-width: var(--spacing-8);
+  color: var(--color-text-default);
+  text-align: center;
+}
+
+.ds-foundation-bar {
+  height: var(--spacing-2);
+  background: var(--color-accent-default);
+  border-radius: var(--radius-sm);
+}
+
+.ds-foundation-radius-box {
+  width: var(--spacing-8);
+  height: var(--spacing-8);
+  background: var(--color-accent-surface);
+  border: var(--border-width-thin) solid var(--color-accent-default);
+}
+
+.ds-foundation-border-box {
+  width: var(--spacing-8);
+  height: var(--spacing-5);
+  border-style: solid;
+  border-color: var(--color-border-strong);
+}
+
+.ds-foundation-name {
+  grid-area: name;
+  color: var(--color-text-default);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.ds-foundation-value {
+  grid-area: value;
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.ds-foundation-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}

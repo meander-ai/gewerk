@@ -40,7 +40,8 @@ export function transformStorybookCss(code, id) {
 
 export default {
   stories: ["../src/**/*.stories.js"],
-  addons: [],
+  addons: ["@storybook/addon-docs", "@storybook/addon-a11y"],
+  core: { disableTelemetry: true },
   framework: {
     name: "@storybook/html-vite",
     options: {},

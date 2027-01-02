@@ -1,0 +1,427 @@
+{
+  "format": 1,
+  "source": {
+    "file": "Startseite Pilot",
+    "revision": 286
+  },
+  "sets": {
+    "gewerk": {
+      "color.surface.base": {
+        "type": "color",
+        "value": "#ffffff"
+      },
+      "color.text.default": {
+        "type": "color",
+        "value": "#262626"
+      },
+      "color.text.muted": {
+        "type": "color",
+        "value": "#737373"
+      },
+      "color.accent.default": {
+        "type": "color",
+        "value": "#2563eb"
+      },
+      "color.surface.raised": {
+        "type": "color",
+        "value": "#fafafa"
+      },
+      "color.surface.sunken": {
+        "type": "color",
+        "value": "#f0f0f0"
+      },
+      "color.surface.overlay": {
+        "type": "color",
+        "value": "#ffffff"
+      },
+      "color.border.default": {
+        "type": "color",
+        "value": "#d4d4d4"
+      },
+      "color.border.strong": {
+        "type": "color",
+        "value": "#a3a3a3"
+      },
+      "color.text.faint": {
+        "type": "color",
+        "value": "#a3a3a3"
+      },
+      "color.text.inverse": {
+        "type": "color",
+        "value": "#ffffff"
+      },
+      "color.accent.hover": {
+        "type": "color",
+        "value": "#1d4ed8"
+      },
+      "color.accent.surface": {
+        "type": "color",
+        "value": "#eff6ff"
+      },
+      "color.semantic.danger": {
+        "type": "color",
+        "value": "#dc2626"
+      },
+      "color.semantic.dangerSurface": {
+        "type": "color",
+        "value": "#fef2f2"
+      },
+      "color.semantic.warning": {
+        "type": "color",
+        "value": "#d97706"
+      },
+      "color.semantic.warningSurface": {
+        "type": "color",
+        "value": "#fffbeb"
+      },
+      "color.semantic.info": {
+        "type": "color",
+        "value": "#2563eb"
+      },
+      "color.semantic.infoSurface": {
+        "type": "color",
+        "value": "#eff6ff"
+      },
+      "color.semantic.success": {
+        "type": "color",
+        "value": "#16a34a"
+      },
+      "color.semantic.successSurface": {
+        "type": "color",
+        "value": "#ecfdf3"
+      },
+      "color.focus.default": {
+        "type": "color",
+        "value": "#2563eb"
+      },
+      "color.live.default": {
+        "type": "color",
+        "value": "#16a34a"
+      },
+      "font.family.sans": {
+        "type": "fontFamilies",
+        "value": [
+          "Inter"
+        ]
+      },
+      "font.family.mono": {
+        "type": "fontFamilies",
+        "value": [
+          "IBM Plex Mono"
+        ]
+      },
+      "font.size.xs": {
+        "type": "fontSizes",
+        "value": "12px"
+      },
+      "font.size.sm": {
+        "type": "fontSizes",
+        "value": "14px"
+      },
+      "font.size.base": {
+        "type": "fontSizes",
+        "value": "16px"
+      },
+      "font.size.lg": {
+        "type": "fontSizes",
+        "value": "20px"
+      },
+      "font.size.xl": {
+        "type": "fontSizes",
+        "value": "24px"
+      },
+      "font.size.display": {
+        "type": "fontSizes",
+        "value": "30px"
+      },
+      "font.weight.regular": {
+        "type": "fontWeights",
+        "value": "400"
+      },
+      "font.weight.medium": {
+        "type": "fontWeights",
+        "value": "500"
+      },
+      "font.weight.semibold": {
+        "type": "fontWeights",
+        "value": "600"
+      },
+      "font.weight.bold": {
+        "type": "fontWeights",
+        "value": "700"
+      },
+      "spacing.1": {
+        "type": "spacing",
+        "value": "4px"
+      },
+      "spacing.2": {
+        "type": "spacing",
+        "value": "8px"
+      },
+      "spacing.3": {
+        "type": "spacing",
+        "value": "12px"
+      },
+      "spacing.4": {
+        "type": "spacing",
+        "value": "16px"
+      },
+      "spacing.5": {
+        "type": "spacing",
+        "value": "24px"
+      },
+      "spacing.6": {
+        "type": "spacing",
+        "value": "32px"
+      },
+      "spacing.7": {
+        "type": "spacing",
+        "value": "40px"
+      },
+      "spacing.8": {
+        "type": "spacing",
+        "value": "48px"
+      },
+      "radius.sm": {
+        "type": "borderRadius",
+        "value": "4px"
+      },
+      "radius.md": {
+        "type": "borderRadius",
+        "value": "8px"
+      },
+      "radius.lg": {
+        "type": "borderRadius",
+        "value": "12px"
+      },
+      "radius.pill": {
+        "type": "borderRadius",
+        "value": "999px"
+      },
+      "border.width.thin": {
+        "type": "borderWidth",
+        "value": "1px"
+      },
+      "border.width.focus": {
+        "type": "borderWidth",
+        "value": "2px"
+      }
+    },
+    "dark": {
+      "color.surface.base": {
+        "type": "color",
+        "value": "#111418"
+      },
+      "color.surface.raised": {
+        "type": "color",
+        "value": "#181c22"
+      },
+      "color.surface.sunken": {
+        "type": "color",
+        "value": "#0c0f13"
+      },
+      "color.surface.overlay": {
+        "type": "color",
+        "value": "#181c22"
+      },
+      "color.border.default": {
+        "type": "color",
+        "value": "#2d333b"
+      },
+      "color.border.strong": {
+        "type": "color",
+        "value": "#4b5563"
+      },
+      "color.text.default": {
+        "type": "color",
+        "value": "#f3f4f6"
+      },
+      "color.text.muted": {
+        "type": "color",
+        "value": "#a3a3a3"
+      },
+      "color.text.faint": {
+        "type": "color",
+        "value": "#6b7280"
+      },
+      "color.text.inverse": {
+        "type": "color",
+        "value": "#111418"
+      },
+      "color.accent.default": {
+        "type": "color",
+        "value": "#60a5fa"
+      },
+      "color.accent.hover": {
+        "type": "color",
+        "value": "#93c5fd"
+      },
+      "color.accent.surface": {
+        "type": "color",
+        "value": "#172d4a"
+      },
+      "color.semantic.danger": {
+        "type": "color",
+        "value": "#f87171"
+      },
+      "color.semantic.dangerSurface": {
+        "type": "color",
+        "value": "#3b1d1d"
+      },
+      "color.semantic.warning": {
+        "type": "color",
+        "value": "#fbbf24"
+      },
+      "color.semantic.warningSurface": {
+        "type": "color",
+        "value": "#3a2a12"
+      },
+      "color.semantic.info": {
+        "type": "color",
+        "value": "#60a5fa"
+      },
+      "color.semantic.infoSurface": {
+        "type": "color",
+        "value": "#172d4a"
+      },
+      "color.semantic.success": {
+        "type": "color",
+        "value": "#4ade80"
+      },
+      "color.semantic.successSurface": {
+        "type": "color",
+        "value": "#143024"
+      },
+      "color.focus.default": {
+        "type": "color",
+        "value": "#60a5fa"
+      },
+      "color.live.default": {
+        "type": "color",
+        "value": "#4ade80"
+      },
+      "font.family.sans": {
+        "type": "fontFamilies",
+        "value": [
+          "Inter"
+        ]
+      },
+      "font.family.mono": {
+        "type": "fontFamilies",
+        "value": [
+          "IBM Plex Mono"
+        ]
+      },
+      "font.size.xs": {
+        "type": "fontSizes",
+        "value": "12px"
+      },
+      "font.size.sm": {
+        "type": "fontSizes",
+        "value": "14px"
+      },
+      "font.size.base": {
+        "type": "fontSizes",
+        "value": "16px"
+      },
+      "font.size.lg": {
+        "type": "fontSizes",
+        "value": "20px"
+      },
+      "font.size.xl": {
+        "type": "fontSizes",
+        "value": "24px"
+      },
+      "font.size.display": {
+        "type": "fontSizes",
+        "value": "30px"
+      },
+      "font.weight.regular": {
+        "type": "fontWeights",
+        "value": "400"
+      },
+      "font.weight.medium": {
+        "type": "fontWeights",
+        "value": "500"
+      },
+      "font.weight.semibold": {
+        "type": "fontWeights",
+        "value": "600"
+      },
+      "font.weight.bold": {
+        "type": "fontWeights",
+        "value": "700"
+      },
+      "spacing.1": {
+        "type": "spacing",
+        "value": "4px"
+      },
+      "spacing.2": {
+        "type": "spacing",
+        "value": "8px"
+      },
+      "spacing.3": {
+        "type": "spacing",
+        "value": "12px"
+      },
+      "spacing.4": {
+        "type": "spacing",
+        "value": "16px"
+      },
+      "spacing.5": {
+        "type": "spacing",
+        "value": "24px"
+      },
+      "spacing.6": {
+        "type": "spacing",
+        "value": "32px"
+      },
+      "spacing.7": {
+        "type": "spacing",
+        "value": "40px"
+      },
+      "spacing.8": {
+        "type": "spacing",
+        "value": "48px"
+      },
+      "radius.sm": {
+        "type": "borderRadius",
+        "value": "4px"
+      },
+      "radius.md": {
+        "type": "borderRadius",
+        "value": "8px"
+      },
+      "radius.lg": {
+        "type": "borderRadius",
+        "value": "12px"
+      },
+      "radius.pill": {
+        "type": "borderRadius",
+        "value": "999px"
+      },
+      "border.width.thin": {
+        "type": "borderWidth",
+        "value": "1px"
+      },
+      "border.width.focus": {
+        "type": "borderWidth",
+        "value": "2px"
+      }
+    }
+  },
+  "themes": {
+    "light": {
+      "group": "color-scheme",
+      "sets": [
+        "gewerk"
+      ]
+    },
+    "dark": {
+      "group": "color-scheme",
+      "sets": [
+        "dark"
+      ]
+    }
+  }
+}
