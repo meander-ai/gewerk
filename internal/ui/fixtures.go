@@ -294,6 +294,21 @@ func fixtures() []fixture {
 	// produktiv versteckt und wird vor normaler Browsernavigation eingeblendet.
 	out = append(out, fixture{name: "loading", component: "loading", partial: "ctxLoading", data: nil})
 
+	// Die produktiven Controls und Tabs der Kontextseite aus den Partialen
+	// ctxControls und ctxTabs. Die Daten spiegeln die Desktop-Seite des
+	// Kontext-Testprojekts (Aufgabe 104, Rolle dev, Format messages,
+	// desktop=1) über dieselben produktiven Builder wie die Produktion und
+	// erscheinen bei gleichen Daten bytegleich auf der produktiven Seite
+	// (Go-Test TestKontextControlsTabsFixturesErscheinenInProduktion).
+	controlsSeite := aufgabenData{ID: "104", Roles: []string{"dev"}, Role: "dev",
+		Format: registry.FormatMessages, Desktop: true}
+	out = append(out,
+		fixture{name: "kontext-controls", component: "kontext", partial: "ctxControls",
+			data: controlsSeite.CtxControlsDaten()},
+		fixture{name: "kontext-tabs", component: "kontext", partial: "ctxTabs",
+			data: controlsSeite.CtxTabsDaten()},
+	)
+
 	// KB-Karten aus den geteilten Partialen. kb-vorschlag und kb-already
 	// spiegeln die Registry-Ausgabe des Kontext-Testprojekts und erscheinen
 	// bei gleichen Daten bytegleich auf der produktiven Seite. Das

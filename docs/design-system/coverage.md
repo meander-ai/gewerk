@@ -110,6 +110,10 @@ Prinzipien für die Chrome- und Kontext-Partials: `mobileKopf` und
 `internal/ui/kontext.html` (die beiden letzteren mit typisierten Daten aus
 `kontext.go`: `ctxEmptyDaten`, `ctxErrorDaten`; `ctxTakeoverControls` mit
 `ctxTakeoverControlsDaten` für Modus und Takeover-Vorschau). Seit der
+Partial-Migration der Prototyp-Hüllen kommen `ctxControls` (GET-Formular mit
+Rollen-/Format-/Sichtwechsel) und `ctxTabs` (Aufgabenbereiche-Navigation) mit
+`ctxControlsDaten`/`ctxTabsDaten` hinzu (Abschnitt „Prototyp-Hüllen
+2027-01-02“). Seit der
 Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
 `internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
 expliziter `Mode=planning|running`). Der Generator `cmd/fixtures` parst alle
@@ -135,7 +139,12 @@ Create-/Append-Seiten in
 `TestTakeoverControlsFixturesErscheinenInProduktion`, deren
 Partial-Einzelquelle zusätzlich in
 `TestKontextTakeoverControlsPartialIstEinzigeMarkupQuelle` quelltextseitig
-gesichert ist).
+gesichert ist). Seit der Partial-Migration der Prototyp-Hüllen prüfen
+`TestKontextControlsTabsFixturesErscheinenInProduktion` (Controls- und
+Tabs-Fixtures bytegleich auf der produktiven Desktop-Kontextseite) und
+`TestKontextControlsTabsPartialSindEinzigeMarkupQuelle` (Formular und
+Navigation genau einmal als Partial definiert und aufgerufen) die neuen
+Partials `ctxControls`/`ctxTabs`.
 
 Grenzen: Die Parität gilt nur für die gerenderten Varianten und Daten. Knöpfe
 mit `onclick`/`data-action` und Link-Buttons bleiben außerhalb der
@@ -164,7 +173,7 @@ keine angelegt).
 | Mobile Sprint-Startkarte und Formulare | `internal/ui/sprints.html:49-110`, `mobile.css` | Penpot vorhanden, Stories und Parität fehlen |
 | Sprint-Liste und Anlegeformular | `internal/ui/sprints.html:1-42` | nur Go |
 | Mobile Board und Legacy-Board einschließlich Recovery | `internal/ui/board.html`, `mobile.css:472-659` | teilweise Penpot, Stories und Parität fehlen |
-| Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontext.html` | Komponentenmarkup aus geteilten Partialen; Controls-/Tabs-Hüllen in Storybook bleiben dokumentierte Übergangsrenderer |
+| Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontext.html` | Komponentenmarkup aus geteilten Partialen; Controls und Tabs der Prototyp-Stories seit der Partial-Migration aus den Fixtures der Partials `ctxControls`/`ctxTabs`, Titelzeile und Device-Rahmen bleiben dokumentierte Übergangsrenderer |
 | Weitere Kontext-Zustände (Keine Rolle definiert, Kontext nicht verfügbar) | `internal/ui/kontext.html` | eigene States fehlen; KB-Leerzustand und beide Fehlerhüllen haben seit der Empty-/Error-Migration Partials und Fixtures (Matrix #36/#37) |
 | ADR-Liste, Detail, Editor, Graph und Historie | `internal/ui/adrs.html` | nur Go |
 | Einstellungen und Workflow-Detail | `internal/ui/einstellungen.html`, `detail.html` | nur Go |
@@ -219,8 +228,10 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    trägt den Footer seit Revision 317 (siehe Matrix #34).
 4. **Desktop-/Mobile-Hüllen (teilweise):** Mobile Kopf und Navigation kommen
    aus den geteilten Chrome-Partials mit produktiven Linktexten/-zielen und
-   `aria-current="page"` am aktiven Link. Controls, Tabs, Titelzeile und
-   Device-Rahmen der Prototyp-Stories bleiben dokumentierte
+   `aria-current="page"` am aktiven Link. Controls und Tabs der
+   Prototyp-Stories kommen seit der Partial-Migration aus den geteilten
+   Partialen `ctxControls`/`ctxTabs` (Abschnitt „Prototyp-Hüllen
+   2027-01-02“); Titelzeile und Device-Rahmen bleiben dokumentierte
    Übergangsrenderer.
 5. **Button, Feld und Status (größtenteils erledigt):** Die Übergangsrenderer
    in `storybook/src/components.js` sind durch generierte Fixtures aus den
@@ -240,10 +251,13 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    gegen Fixtures in `kb-interaktion.test.js` und im echten Browser gegen den
    Storybook-Build). Verbleiben die Prototyp-Hüllen
    `desktopPrototype()`/`mobilePrototype()`: Deren **Controls und Tabs**
-   haben produktive Gegenstellen (GET-Formulare und Tab-Navigation in
-   `kontext.html`), bilden sie aber nicht nach — dokumentiert außerhalb der
-   Partial-Parität, ebenso die übrigen `onclick`-/`data-action`-Markup-Formen
-   und der statische Prototyp-Button in `desktopPrototype()` (ohne Panel).
+   bilden seit der Partial-Migration die produktiven Gegenstellen (GET-
+   Formular und Tab-Navigation in `kontext.html`) über die geteilten
+   Partials `ctxControls`/`ctxTabs` und deren Fixtures nach (Abschnitt
+   „Prototyp-Hüllen 2027-01-02“), der statische Prototyp-Button kommt aus
+   dem Controls-Fixture des Partials `ctxTakeoverControls`. Dokumentiert
+   außerhalb der Partial-Parität bleiben die übrigen
+   `onclick`-/`data-action`-Markup-Formen.
    **Reine Storybook-Device-Hüllen ohne produktive Gegenstelle** sind
    `ctx-device`, `ctx-mobile-content` und `ctx-mobile-title-row` (nur in
    Storybook vorhanden; es gibt bewusst keine produktiv ungenutzten
@@ -1049,6 +1063,65 @@ und „Nächste Iteration“ sind entsprechend umgestellt; datierte historische
 Abschnitte bleiben unverändert). Bei einer künftigen Architektur-Entscheidung
 (z. B. Streaming oder htmx) kann der Punkt wieder aufgegriffen werden.
 
+## Prototyp-Hüllen 2027-01-02
+
+Follow-up auf Basis `5c36317` (SSR-Cold-Start-Doku, PR #28), Branch
+`vibe/prototyp-hu-llen-partials`. Die dokumentierten Übergangsrenderer
+Controls, Tabs und statischer Prototyp-Button der Desktop-Prototyp-Hülle
+`desktopPrototype()` sind auf die produktiven Gegenstellen umgestellt — nach
+demselben Muster wie die Controls-Migration (PR #25): geteilte Partials mit
+typisierten Daten, generierte Fixtures, Byte-Parität go-getestet.
+
+- **Partial `ctxControls`** (kontext.html) enthält das produktive
+  GET-Formular mit Rollen-, Format- und Sichtwechsel, Hidden-Inputs,
+  Desktop-Link und noscript-Fallback. Die Daten kommen typisiert aus
+  `kontext.go` (`ctxControlsDaten` mit `CtxControlsDaten()` auf
+  `aufgabenData`; die Desktop-URL wird über denselben produktiven Pfad
+  `kontextURL(d, true)` berechnet wie bisher). Die Rollen-Guard
+  `{{if .Roles}}` bleibt an der Aufrufstelle.
+- **Partial `ctxTabs`** (kontext.html) enthält die
+  Aufgabenbereiche-Navigation (Verlauf, Beschreibung, Kontext mit
+  `aria-current="page"`); Daten aus `ctxTabsDaten` mit `CtxTabsDaten()`
+  (Kontext-URL über `kontextURL(d, false)`).
+- **Fixtures:** `kontext-controls` und `kontext-tabs` spiegeln die
+  Desktop-Seite des Kontext-Testprojekts (Aufgabe 104, Rolle dev, Format
+  messages, desktop=1) und sind committed unter `storybook/src/generated/`.
+- **Storybook:** `desktopPrototype()` kombiniert die Fixtures
+  `kontext-controls`, `kontext-tabs` und `takeover-controls-create-initial`
+  statt Inline-Attrappen; der bisherige Inline-Button mit Fußzeile ist
+  ersetzt, `nextId` entfällt. Die Mobil-Hülle `mobilePrototype()` bleibt
+  unverändert (Titelzeile/Device-Rahmen ohne produktive Gegenstelle).
+
+**Nachweise dieses Standes (real ausgeführt):**
+
+- **Render-Diff gegen `5c36317`** über acht produktive Szenarien
+  (Kontext messages/markdown/explain je ohne und mit desktop=1,
+  Append-Variante, Seite ohne Rollen; Tempdir-Pfade normalisiert): **alle
+  byte-identisch** — die Partial-Extraktion ändert kein gerendertes Byte,
+  inklusive des Rollen-Guard-Falsch-Pfads. Der temporäre Dump-Test wurde
+  danach entfernt.
+- `env -u LD_LIBRARY_PATH /usr/bin/go test ./...`: vollständig bestanden,
+  einschließlich der neuen `TestKontextControlsTabsFixturesErscheinenInProduktion`
+  (Controls- und Tabs-Fixtures bytegleich auf der produktiven
+  Desktop-Kontextseite) und `TestKontextControlsTabsPartialSindEinzigeMarkupQuelle`.
+- In `storybook/`: `npm ci`, `npm test` **96/96**, `npm run build`,
+  `npm run test:browser` **3/3** (Story-Pass unverändert **44 IDs/88
+  Checks** ohne Befund — die Prototyp-Stories mit dem produktiven
+  Formular-Markup bestehen Overflow-, ID-, Konsolen- und axe-Prüfung auf
+  beiden Viewports; ein erster Lauf scheiterte an einem axe-Concurrency-
+  Fehler des Test-Harness vor dem ersten Story-Check, der Wiederholungslauf
+  bestand 3/3), `npm run test:visual` **22/22** ohne Pixel-Diff,
+  `npm run candidate:visual -- --only button-matrix-light` Exit 0,
+  `npm audit --audit-level=high` **0 Vulnerabilities**. SHA-256-Nachweis:
+  alle **23 Baseline-Dateien** (22 PNGs + `manifest.json`) vor und nach den
+  Läufen identisch.
+- **Grenzen:** Die Parität gilt für die gespiegelte Desktop-Variante
+  (desktop=1); die Mobil-Hülle und ihre Titelzeile/Device-Rahmen
+  (`ctx-device`, `ctx-mobile-content`, `ctx-mobile-title-row`) bleiben
+  bewusste dokumentierte Grenzen ohne produktive Gegenstelle, ebenso die
+  übrigen `onclick`-/`data-action`-Formen. Repository-Builds verändern
+  weiterhin keine Penpot-Datei (Revision 317 unverändert).
+
 ## Nächste Iteration
 
 1. **Entschiedene Designfragen (Designreview 2027-01-02, erledigt):** Das
@@ -1079,11 +1152,13 @@ Abschnitte bleiben unverändert). Bei einer künftigen Architektur-Entscheidung
    Storybook importiert dieselbe Datei). Der Takeover-Bedienblock ist seit
    der Controls-Migration **ebenfalls erledigt**: `ctxTakeoverControls`
    mit typisierten Daten, generierte Controls-Fixtures, `kbInteractive()`
-   und die Interaktions-Testhüllen ohne zweite Markup-Wahrheit. Offen
-   bleiben die Controls-/Tabs-Hüllen der Prototypen (produktive Gegenstellen
-   vorhanden, nicht nachgebildet), der statische Prototyp-Button in
-   `desktopPrototype()` und die reinen Storybook-Device-Hüllen `ctx-device`,
-   `ctx-mobile-content`, `ctx-mobile-title-row` ohne produktive Gegenstelle.
+   und die Interaktions-Testhüllen ohne zweite Markup-Wahrheit. Seit der
+   Partial-Migration der Prototyp-Hüllen sind auch die Controls-/Tabs-Hüllen
+   und der statische Prototyp-Button **erledigt** (Abschnitt „Prototyp-Hüllen
+   2027-01-02“). Offen bleiben die reinen Storybook-Device-Hüllen
+   `ctx-device`, `ctx-mobile-content`, `ctx-mobile-title-row` ohne
+   produktive Gegenstelle und die übrigen `onclick`-/`data-action`-Formen
+   als bewusste dokumentierte Grenzen.
 5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
    Revision und die Token-JSON aktualisieren; Repository-Builds verändern
    weiterhin keine Penpot-Themes oder Komponenten.
