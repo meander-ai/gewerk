@@ -4,7 +4,7 @@
 - Designquelle: Penpot-Datei **Startseite Pilot** in `https://design.penpot.app`, Token-Revision 307; die Migration zur lokalen Instanz ist vorbereitet, aber noch nicht als erfolgt verbucht
 - Lokale Zielinstanz: http://127.0.0.1:9001 (Penpot 2.19.6); nach Import und Sichtprüfung wird sie zusammen mit der neuen Revision hier und in der Token-JSON führend
 - Codequelle: Branch `vibe/fix-visual-regression-bugs` auf `vibe/design-system-a11y` (Basis-Merge `6d650b3`, PR #19); Review-Nachzug zur visuellen Regression als Follow-up-PR auf diese Basis
-- Katalogstand: 133 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 44 Kontext/Mobil/Workflow, 8 Sprint-Liste, 8 Sprint-Start, 7 Board, 7 Mobile Startkarte, 7 Sprint-Detail, 12 Mobil Board); 120 generierte Fixtures
+- Katalogstand: 133 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 44 Kontext/Mobil/Workflow, 8 Sprint-Liste, 8 Sprint-Start, 7 Board, 7 Mobile Startkarte, 7 Sprint-Detail, 12 Mobil Board); 135 generierte Fixtures
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md) und [ADR 0037](../adr/0037-lokale-design-werkbank.md); lokale Startanleitung: [`penpot/README.md`](../../penpot/README.md)
 
 Diese Matrix ist ein Arbeitsstand, kein Qualitätsversprechen. **Vorhanden**
@@ -71,10 +71,10 @@ benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 | 33 | Kontext / KB Already | `kontext.html` (Partial `ctxKBAlready`); `.ctx-already` | `kb.stories.js` `AlreadyInContext` | abgedeckt; byte-identische Partial-Extraktion ohne Designänderung; Already-Karten ohne Eingabefeld stören die Bindung nicht (Integrationstest); strukturelle Gegenprobe |
 | 34 | Kontext / Summary | `kontext.html` (Partial `ctxSummary`); `.ctx-summary` | `states.stories.js` `Summary`/`SummaryMobile` | **strukturell geprüft**: Storybook wie Go immer `ctx-mobile` und Footer, Desktop/Mobil nur über Scope `data-mobile`; Fixture bytegleich. **Offen (Penpot-Review):** ob Penpot Desktop ohne Footer zeigt — visuelle Designfrage, nicht als gelöst behauptet |
 | 35 | Kontext / State / Loading | `kontext.html` (Partial `ctxLoading`); `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` `Loading` | **strukturell geprüft + browser-belegt**: Reload-/Navigationsindikator an GET-Formularen und Retry-Links mit `aria-busy`, `pageshow` stellt wieder her; Browser-Test mit verzögerter lokaler Antwort bestanden. **Offen:** SSR-Cold-Start bleibt ausdrücklich offen |
-| 36 | Kontext / State / Empty | KB-Leerzustand `kontext.html` | `states.stories.js` `Empty` | abgedeckt für den konkreten KB-Empty; wie vereinbart keine produktive Designänderung, nur strukturelle Gegenprobe (Texte in beiden Quellen); `empty()` bleibt dokumentierter Übergangsrenderer |
-| 37 | Kontext / State / Error | `kontext.html` (Partial `ctxErrorActions` an beiden Fehlerstellen) | `states.stories.js` `Error` | **strukturell geprüft**: produktiver Retry-**Link** kanonisch, Storybook-Fixture daraus; bestehende Retry-URL-Tests erhalten; Fehlerhülle bleibt Übergangsrenderer |
-| 38 | Kontext / Takeover / Create | `kontext.html` (Partial `ctxTakeover`), `kontext.go` | `takeover.stories.js` `CreateInitial`/`CreateBeispiel` | **strukturell geprüft**: produktiver Initialstate leer (`kb: []`), Beispielstate ausdrücklich benannt; Fixture bytegleich; Beispielpfade aus tatsächlichen Registry-Suggestions |
-| 39 | Kontext / Takeover / Append | wie #38 | `takeover.stories.js` `AppendInitial`/`AppendBeispiel` | wie #38; Modusvergleich nur als ausdrücklich benannte `TakeoverModeMatrix`; Interaktion mit genau einem Modus |
+| 36 | Kontext / State / Empty | Partial `ctxKbEmpty` (`kontextstates.html`), Fixture `kb-empty` | `states.stories.js` `Empty` | **produktiv seit D1 (2027-01-02) partiabel**: bytegleiche Extraktion, Fixture bytegleich auf Template- und echter Handler-Seite (Aufgabe 105, TestKontextZustaendeFixturesErscheinenInProduktion); wie vereinbart keine produktive Designänderung. **Storybook-Seite seit D2 (2027-01-02) auf Fixtures umgestellt**: `empty()` rendert das Fixture `kb-empty` bytegleich statt einer Hand-Kopie; die strukturelle Gegenprobe heißt jetzt „Empty-Fixture und Already-Karte bleiben strukturell deckungsgleich“ (Texte gegen `ctxKbEmpty` in `kontextstates.html` und gegen das Fixture, `empty()` === Fixture, keine JS-Kopie mehr in `context.js`) und ist grün |
+| 37 | Kontext / State / Error | Partiale `ctxStateError`/`ctxKbError` (`kontextstates.html`) mit `ctxErrorActions`, Fixtures `state-error`/`kb-error` | `states.stories.js` `Error` | **strukturell geprüft**: produktiver Retry-**Link** kanonisch, Storybook-Fixture `error-actions` daraus; bestehende Retry-URL-Tests erhalten; seit D1 (2027-01-02) liegen beide Fehlerhüllen bytegleich in eigenen Partialen mit Fixtures (Parität auf Template- und Handler-Ebene, echte Fehlerseite mit Rolle gibtsnicht; `kb-error` als benannter Beispielstate auf Template-Ebene). **Storybook-Seite seit D2 (2027-01-02) auf Fixtures umgestellt**: `errorState(message)` parametrisiert die Hülle aus dem Fixture `state-error` — die feste Beispiel-Meldung inkl. Retry-URL (Rolle gibtsnicht) wird durch die variable Meldung und das bestehende `error-actions`-Fixture ersetzt (Entscheidung dokumentiert in `context.js` und im D2-Abschnitt); die Probe „Produktive Templates verwenden die geteilten Kontext-/Chrome-Partials“ erwartet den `ctxErrorActions`-Aufruf jetzt in `ctxStateError`/`ctxKbError` in `kontextstates.html` (Zählproben über beide Dateien) und ist grün |
+| 38 | Kontext / Takeover / Create | `kontext.html` (Partial `ctxTakeover`), `kontext.go`; seit D1 die Modus-Fußnote aus `ctxTakeoverModeNote` (`kontextstates.html`) | `takeover.stories.js` `CreateInitial`/`CreateBeispiel` | **strukturell geprüft**: produktiver Initialstate leer (`kb: []`), Beispielstate ausdrücklich benannt; Fixture bytegleich; Beispielpfade aus tatsächlichen Registry-Suggestions; seit D1 (2027-01-02) liegt die umgebende Modus-Fußnote bytegleich im Partial `ctxTakeoverModeNote` (Fixture `takeover-mode-note-create`, Handler-Parität auf der echten Create-Seite); seit D2 (2027-01-02) rendert die Storybook-Hülle `kbInteractive()` die Modus-Fußnote aus dem Fixture `takeover-mode-note-create` (bytegleich zur bisherigen Inline-Form), `bindKbInteractive` bleibt als Verhaltens-Bindung dokumentierter Restpunkt |
+| 39 | Kontext / Takeover / Append | wie #38 | `takeover.stories.js` `AppendInitial`/`AppendBeispiel` | wie #38; Modusvergleich nur als ausdrücklich benannte `TakeoverModeMatrix`; Interaktion mit genau einem Modus; seit D1 (2027-01-02) zusätzlich Fixture `takeover-mode-note-append` mit Handler-Parität auf dem Bestandsprojekt mit vorhandenem KB-Block sowie `takeover-none-note` (fehlender Registry-Modus) als ausdrücklich benannter Beispielstate auf Template-Ebene; seit D2 (2027-01-02) bleiben `takeover-mode-note-append`/`takeover-none-note` ohne Story-Nutzung (Story-Gate: neue Stories nur mit `stories.test.mjs`-Nachpflege) und die Matrix-Fußnote der `TakeoverModeMatrix` bewusst inline (Storybook-only, kein 1:1-Produktionsblock) |
 
 **Ergebnis:** Die Basis-States #1–16 haben eigene Stories, die seit dem
 Fixture-Generator ausschließlich Markup aus den geteilten Partials in
@@ -102,7 +102,7 @@ Prinzipien für die Chrome- und Kontext-Partials: `mobileKopf` und
 `ctxTakeover`, `ctxErrorActions`, `ctxSummary`, `ctxKBSuggestion`,
 `ctxKBAlready` und `ctxLoading` in `internal/ui/kontext.html` und seit dem
 Kontext-Shell-Slice `ctxShellHeader`, `ctxControls` und `ctxTabs` in
-`internal/ui/kontextshell.html`. Seit der
+`internal/ui/kontextshell.html`. Seit dem D1-Slice (2027-01-02) kommen die Kontext-Zustands- und Inhaltsblöcke aus den Partialen `ctxStateNoRole`, `ctxStateError`, `ctxExplainReport`, `ctxListHeading`, `ctxMarkdownBlock`, `ctxTokensFootnote`, `ctxExchangeFootnote`, `ctxKbError`, `ctxKbEmpty`, `ctxTakeoverModeNote`, `ctxTakeoverReadonlyNote` und `ctxTakeoverNoneNote` in `internal/ui/kontextstates.html` hinzu. Seit der
 Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
 `internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
 expliziter `Mode=planning|running`), seit dem Hüllen-Slice (2027-01-02) die
@@ -122,6 +122,7 @@ braucht kein Go). `TestGenerierteFixturesSindAktuell` meldet veraltete oder
 verwaiste Dateien; `TestFixtureMarkupErscheintInProduktion`,
 `TestKontextFixturesErscheinenInProduktion`,
 `TestKontextShellFixturesErscheinenInProduktion`,
+seit dem D1-Slice `TestKontextZustaendeFixturesErscheinenInProduktion`,
 `TestSprintTaskFixturesErscheinenInProduktion`, seit dem Hüllen-Slice
 `TestSprintKartenFixturesErscheinenInProduktion`, seit dem Header-Slice
 `TestSprintHeaderFixturesErscheinenInProduktion` und seit dem Mobil-Board-Slice
@@ -130,7 +131,7 @@ Fixture-Markup in produktiven Seiten (Board-Anlegen-Knopf, Readonly-Feld und
 Statuszeile der Sprint-Planung, Kostenlimit der mobilen Startkarte sowie
 Message-Karten, Summary, KB-Karten, Takeover-Initialstate, mobiler Kopf und
 Navigation auf den Kontext-/Board-/Sprint-Seiten, die Kontext-Shell auf
-Messages-/Explain-/Desktop-Seiten, die Sprintzeilen auf
+Messages-/Explain-/Desktop-Seiten, seit dem D1-Slice die extrahierten Kontext-Zustände und Inhaltsblöcke (Hüllen, Listen-Köpfe, Markdown-Block, Explain-Bericht, Fußnoten, Takeover-Fußnoten) auf Messages-/Markdown-/Explain-/Fehler-/KB-leer-/Append-/Ohne-Rollen-Seiten, die Sprintzeilen auf
 Planungs-, Lauf- und Budgetseite, die Sprint-Detail-Hüllen auf
 Planungs-, Lauf- und Budgetseite inklusive des Beispielstates ohne
 Preistabelle, seit dem Header-Slice die Sprint-Header und den Leer-Zustand
@@ -168,8 +169,8 @@ keine angelegt).
 | Mobile Sprint-Startkarte und Formulare | `internal/ui/mobilecards.html` (Partiale `mobileSprintCard`, `mobileAddCard`, `mobileValuesCard`, `mobileProblemsLink`), `sprints.html`, `mobile.css` | **nachgeholt** (2027-01-02): Markup unverändert aus der Inline-Form in eigene Partiale extrahiert (mobile_test.go bleibt grün); 4 Fixtures aus geteilten Beispieldaten (mobileBeispielDaten, abgeleitet über mobileSprintStatus wie Produktion) mit Byte-Parität gegen die gerenderte Detailseite (TestMobileKartenFixturesErscheinenInProduktion); Stories `mobil-startkarte.stories.js` im Scope data-mobile="start" mit jsdom-Gegenprobe; Penpot „07 · Mobil Startseite“ vorhanden. Real-Seiten-Byte-Parität der Handler-Daten bleibt über die mobilen Bestands-Tests gepinnt |
 | Sprint-Liste und Anlegeformular | `internal/ui/sprints.html` (`liste`, `sprintListeZeile`), `app.css` (`.card`, `.ds-table`, `.form-grid`) | **migriert** (2027-01-02): Penpot „04 Seiten“ → „Sprint-Liste · Desktop/Mobil“; Pilot-Scope auf `/sprint/`; Zeilen-Partial `sprintListeZeile` mit 5 Fixtures und Byte-Parität (TestSprintListeFixturesErscheinenInProduktion), Badge-Abbildung gepinnt (TestSprintListeBadgeDesignSystem), Stories `sprint-liste.stories.js` mit jsdom-Gegenprobe; mobiler Scope bewusst weiter aus (TestMobileScopeNurStartUndBoard), schmale Ansicht über responsive Pilot-Regeln mit gestapelter Tabelle (data-label) |
 | Mobile Board und Legacy-Board einschließlich Recovery | `internal/ui/board.html`, `boardtask.html`, `mobileboard.html`, `mobile.css` | **Desktop migriert** (2027-01-02): Penpot „04 Seiten“ → „Board · Desktop“/„Board · Recovery“; Pilot-Scope auf `/board`; Karten-Partial `boardTask` mit 3 Fixtures und Real-Seiten-Byte-Parität (TestBoardTaskFixturesErscheinenInProduktion), Stories `board.stories.js` mit jsdom-Gegenprobe; **mobiles Board nachgeholt** (2027-01-02): Markup bytegleich aus der Inline-Form in `mobileboard.html` extrahiert (Partiale `mobileBoardNewTask`/`mobileBoardTask`/`mobileBoardColumn`/`mobileBoard`; in `page()` in board.go und `fixtureTemplates()` registriert; Wrapper und `{{if .Mobile}}`-Guard in board.html bleiben, mobileTeil greift weiter), Render-Diff über fünf Szenarien byte-identisch, alle mobilen Bestands-Tests unverändert grün; 9 Fixtures aus geteilten Beispieldaten (mobileBoardBeispielDaten spiegelt TestMobileBoardSpaltenUndAktionen) mit Byte-Parität auf Template- und Handler-Ebene (TestMobileBoardFixturesErscheinenInProduktion), Stories `mobil-board.stories.js` (12) mit jsdom-Gegenprobe `mobil-board.test.js` im Scope data-mobile="board"; Penpot „08 · Mobil Board“ verifiziert, fehlendes geöffnetes Anlege-Formular als „Mobil Board · Anlegeformular“ (x=18000, „04 Seiten“) ergänzt; Recovery als Warnkarte umgebaut, mobile.css-Haken (.stranded .col/.task) erhalten; seit dem B6-Slice (2027-01-02) liegt das Recovery-Markup bytegleich im Partial `boardStranded` (`boardrecovery.html`) mit Fixture `board-stranded` und Story `Recovery`. **Erledigt (2027-01-02):** B5-Fanout-Real-Seiten-Parität (echtes Registry-Szenario in TestBoardTaskFixturesErscheinenInProduktion) und B6-eigene Recovery-Story; die Board-Stories sind seit dem Gate-Ausbau im Browser-Gate (Story-Gate, jetzt 94 IDs/188 Checks) grün. **Offen:** Fanout-Zeile der mobilen Karte ohne eigenes Fixture (wie B5, Desktop-Parität jetzt belegt), Responsive-Prüfung über die zwei Gate-Viewports hinaus **erledigt** (2027-01-02: produktive Browser-Prüfung auf /board über sechs Breiten 320–1440px; das Storybook-Gate bleibt bei zwei Viewports) |
-| Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontextshell.html` (Partiale `ctxShellHeader`, `ctxControls`, `ctxTabs`), `internal/ui/kontext.html` | **Shell nachgeholt** (2027-01-02): Header mit Eyebrow/Titel/Subtitle, das Controls-GET-Formular (Rollen-/Format-/Sicht-Selects mit onchange-Submit, Desktop-Link über `kontextURL`, noscript-Knopf, Roles-Guard) und die Tabs-Navigation sind aus der Inline-Form in `kontext.html` in eigene Partiale nach `kontextshell.html` extrahiert (eigene Datei wie `mobilecards.html`/`boardtask.html`; in `page()` in aufgaben.go und `fixtureTemplates()` registriert). Markup bytegleich: alle Kontext-Bestands-Tests unverändert grün, zusätzlich Byte-Vergleich alt gegen neu über sieben Shell-Zustände (messages mit KB, ohne Rollen, Fehler, Explain, Desktop/Markdown, ohne View, KB-Fehler). 6 Fixtures aus geteilten Beispieldaten (`kontextShellBeispielDaten`, spiegelt das Kontext-Testprojekt 104/dev/backlog, URLs über `kontextURL` wie die Produktion) mit Byte-Parität auf Template- und Handler-Ebene (TestKontextShellFixturesErscheinenInProduktion); Stories `kontext-shell.stories.js` (9 Stories) mit jsdom-Gegenprobe `kontext-shell.test.js`. Die Storybook-Hüllen spiegeln Controls/Tabs nicht mehr von Hand: `desktopPrototype()` und der Loading-Interaktionstest kombinieren die Shell-Fixtures. Penpot „04 Seiten“ → **„Kontext · Shell“** (x=16500, 1440×900: App-Shell mit aktivem Nav-Punkt „Aufgaben“ — produktiv ist im Kontext Aufgaben aktiv —, ctx-Header mit Eyebrow „AUFGABE / KONTEXT“, Controls-Zeile Rolle/Format/Sicht mit Desktop-Link, Tabs mit aktivem „Kontext“); der Prototyp „Proto / Kontext / Desktop“ auf „03 Kontext“ zeigt Header/Controls/Tabs bereits als Komponentenprototyp (ohne Sicht-Select und ohne App-Shell), das neue Board ist deshalb kein Duplikat. **Weiterhin dokumentierte Übergangsrenderer (unverändert, #34–#39):** Markdown-/Explain-Darstellung (Block-Liste, Explain-Bericht), die Zustands-Hüllen `empty()`/Fehlerhülle und die Takeover-Interaktions-Hülle |
-| Weitere Kontext-Zustände und KB-Fehlerfälle | `internal/ui/kontext.html:29-41,68-99,108-114` | eigene States fehlen |
+| Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontextshell.html` (Partiale `ctxShellHeader`, `ctxControls`, `ctxTabs`), `internal/ui/kontext.html` | **Shell nachgeholt** (2027-01-02): Header mit Eyebrow/Titel/Subtitle, das Controls-GET-Formular (Rollen-/Format-/Sicht-Selects mit onchange-Submit, Desktop-Link über `kontextURL`, noscript-Knopf, Roles-Guard) und die Tabs-Navigation sind aus der Inline-Form in `kontext.html` in eigene Partiale nach `kontextshell.html` extrahiert (eigene Datei wie `mobilecards.html`/`boardtask.html`; in `page()` in aufgaben.go und `fixtureTemplates()` registriert). Markup bytegleich: alle Kontext-Bestands-Tests unverändert grün, zusätzlich Byte-Vergleich alt gegen neu über sieben Shell-Zustände (messages mit KB, ohne Rollen, Fehler, Explain, Desktop/Markdown, ohne View, KB-Fehler). 6 Fixtures aus geteilten Beispieldaten (`kontextShellBeispielDaten`, spiegelt das Kontext-Testprojekt 104/dev/backlog, URLs über `kontextURL` wie die Produktion) mit Byte-Parität auf Template- und Handler-Ebene (TestKontextShellFixturesErscheinenInProduktion); Stories `kontext-shell.stories.js` (9 Stories) mit jsdom-Gegenprobe `kontext-shell.test.js`. Die Storybook-Hüllen spiegeln Controls/Tabs nicht mehr von Hand: `desktopPrototype()` und der Loading-Interaktionstest kombinieren die Shell-Fixtures. Penpot „04 Seiten“ → **„Kontext · Shell“** (x=16500, 1440×900: App-Shell mit aktivem Nav-Punkt „Aufgaben“ — produktiv ist im Kontext Aufgaben aktiv —, ctx-Header mit Eyebrow „AUFGABE / KONTEXT“, Controls-Zeile Rolle/Format/Sicht mit Desktop-Link, Tabs mit aktivem „Kontext“); der Prototyp „Proto / Kontext / Desktop“ auf „03 Kontext“ zeigt Header/Controls/Tabs bereits als Komponentenprototyp (ohne Sicht-Select und ohne App-Shell), das neue Board ist deshalb kein Duplikat. **Produktive Seite seit D1 (2027-01-02) partiabel:** Markdown-/Explain-Darstellung, Listen-Köpfe, Fußnoten, Zustands-Hüllen und Takeover-Fußnoten liegen bytegleich in `kontextstates.html` (12 Partiale, 15 Fixtures, Parität auf Template- und Handler-Ebene — Details im Abschnitt „Kontext-Zustände produktiv partiabel (D1, 2027-01-02)“). **Storybook-seitig seit D2 (2027-01-02) auf die D1-Fixtures umgestellt (#36–#39):** `empty()`/`errorState()`, Listen-Köpfe und Fußnoten in `context.js` rendern aus den Fixtures; die zwei seit D1 roten strukturellen Proben in `context.test.js` sind angepasst und grün (Testnamen im D2-Abschnitt). Bewusst inline bleiben die Hüllen ohne eigenes Partial (mobile Titelzeile, Device-Rahmen, KB-Überschrift mit Zählern, Takeover-Knopf/-Panel, Matrix-Fußnote) sowie die Interaktions-Bindung `bindKbInteractive` |
+| Weitere Kontext-Zustände und KB-Fehlerfälle | `internal/ui/kontextstates.html` (Partiale `ctxStateNoRole`, `ctxStateError`, `ctxExplainReport`, `ctxListHeading`, `ctxMarkdownBlock`, `ctxTokensFootnote`, `ctxExchangeFootnote`, `ctxKbError`, `ctxKbEmpty`, `ctxTakeoverModeNote`, `ctxTakeoverReadonlyNote`, `ctxTakeoverNoneNote`), `internal/ui/kontext.html` (Ketten und bewusste Inline-Reste) | **produktiv seit D1 (2027-01-02) partiabel**: bytegleiche Extraktion mit Render-Diff über zwölf Zustände (define- und Vollseiten-Ebene), 15 Fixtures mit Byte-Parität auf Template- und Handler-Ebene (TestKontextZustaendeFixturesErscheinenInProduktion); bewusst inline geblieben: If/Else-Ketten und Datenfluss-Logik, KB-Überschrift mit Zählern, AlreadyReferenced-Fußnote, Takeover-Knopf/-Panel (data-action-Haken) und die Schluss-Hülle „Kontext ist nicht verfügbar“ (außerhalb des D1-Scopes, kein Storybook-Gegenstück). **Storybook-Seite seit D2 (2027-01-02) umgestellt:** `empty()` → `kb-empty`, `errorState()` → `state-error`-Hülle (parametrisiert) + `error-actions`, `desktopPrototype()` → `list-heading-messages`/`exchange-footnote`/`takeover-readonly-note`, `mobilePrototype()` → `list-heading-messages` (bewusste Angleichung: mobil zeigt jetzt wie produktiv „4 EINTRÄGE“), `kbInteractive()` → `takeover-mode-note-create`; `states.stories.js`/`prototypes.stories.js`/`takeover.stories.js`/`kb.stories.js` nutzen die umgestellten Helfer unverändert weiter (Story-IDs unverändert, `stories.test.mjs`-Gate grün). Offen bleiben: neun der 15 D1-Fixtures ohne Story-Nutzung (`state-no-role`, `explain-report`, `list-heading-blocks`, `markdown-block`, `tokens-footnote-messages`/`-markdown`, `kb-error`, `takeover-mode-note-append`, `takeover-none-note`) und die bewusst inline gebliebenen Hüllen (Details im D2-Abschnitt) |
 | ADR-Liste, Detail, Editor, Graph und Historie | `internal/ui/adrs.html`, `adrs.go`, `adrgraph.go`, `markdown.go`, `chrome.html` (body-Klasse), `app.css` (Overrides ab „ADR-Liste, Detail, Editor, Graph und Historie“) | **Gestaltung migriert** (2027-01-02) nach **Muster B** (Pilot-Scope + CSS-Overrides), weil die Pin-Dichte hoch ist: Tests pinnen `class="adr-eintrag on"` (TestADRSeiteListetZeitverlaufUndVerlinktDetail), die SVG-Graph-Klassen `<svg class="adr-graph"`, `adr-graph-edge outgoing/incoming`, `adr-graph-node central/missing` (TestADRBeziehungsgraphZeigtRichtungenUndFehlendeZiele), das Maskierungsverhalten (TestADRSeiteMaskiertRohesHTML), die Filterfelder `name="q"/"status"/"topic"/"from"/"to"` mit `method="get"` (TestADRFilterNachStatusThemaVolltextUndDatum) und alle JS-Haken `createADR`/`editADR`/`replaceADR` mit den Routen `/api/adr/*` (TestADRSchreibvorgängeÜberHTTP). `adrs()` setzt `d.Pilot = true` für Liste und Detail (Muster wie problemeVoll/einstellungen); Markup, Stil-Block (define „stil“ inklusive @media) und Graph-Layout von adrs.html/adrgraph.go bleiben unverändert, die Gestaltung kommt über `body.pilot.adr`-Overrides in app.css. Einzige Markup-Ergänzung als Muster-A-Element: Pilot-Header mit Eyebrow „PROJEKT / ADR“ ({{if .Pilot}}-Guard in adrs.html), in den die bisherige h1 gewandert ist (Text bytegleich, nur der Ort neu; der Listen-Hinweis als pilot-subtitle). `markdown.go` bleibt unverändert — es rendert ausschließlich die ADR-Seite (einziger Aufrufer ist adrs.go), das Escaping-Verhalten ist gepinnt. Penpot „04 Seiten“ → **„ADR-Liste · Desktop“** (x=13500, 1440×900: Shell mit aktivem Nav-Punkt „ADR“ (§, Name aus chrome.html), Seitenkopf via `storage.mkPageHeader`, ADR-Liste mit aktivem Eintrag, Filter-Karte, Anlege-Karte, Zeitverlauf, Übersichtskarten) und **„ADR-Detail · Desktop“** (x=15000, 1440×900: Metadaten, Verknüpfungen, Beziehungsgraph mit eingehender/ausgehender Kante und zentralem Knoten, Änderungsverlauf) — Live-Pille bewusst entfernt, die ADR-Seite ist nicht live. **Scope-Entscheidung:** chrome.html vergibt der Seite die seitenspezifische body-Klasse `adr` (`<body class="pilot adr">`); alle neuen Overrides in app.css stehen unter `body.pilot.adr`, damit die übrigen Pilot-Seiten nicht unbeabsichtigt voreinander übernehmen. **Vertragsanpassung:** Die Negativprobe auf /adr/ in TestProblemeVollseiteTraegtDenPilotScope ist entfallen — /adr/ trägt jetzt gewollt den Pilot-Scope, und es gibt keine Legacy-Vollseite mehr (alle Vollseiten: /, /sprint, /board, /aufgabe, /lauf/, /probleme, /einstellungen, /adr); die Fragment-Negativprobe auf /teil/probleme bleibt als Wächter erhalten, der neue Test TestADRSeiteTraegtDenPilotScope pinnt den Scope auf /adr/ und /adr/0001. **Markup-Klassen Bestand, keine Partial-Parität, keine neuen Stories** (Katalogstand 96/93 unverändert); alle Bestands-Tests grün; Browser-/Responsive-Prüfung der Overrides **erfolgt** (2027-01-02, produktiv, sechs Breiten; Overflow-Fixe an .pilot-header und h1); der Editor (Bearbeiten-/Ersetzen-Dialoge des Details) ist in Penpot nur über die Anlege-Karte der Listen-Seite als Beispiel enthalten, eine eigene Editor-Darstellung im Detail-Board bleibt offen |
 | Einstellungen und Workflow-Detail | `internal/ui/einstellungen.html`, `detail.html`, `einstellungen.go`, `chrome.html` (body-Klasse), `app.css` (Overrides ab „Einstellungen und Workflow-Detail“) | **Gestaltung migriert** (2027-01-02) nach **Muster B** (Pilot-Scope + CSS-Overrides), weil die Pin-Dichte hoch ist: Tests pinnen `class="on"`, die Inline-Farbe `border-left:3px solid {{farbe …}}` (TestFarbenSindAbgeleitetUndStabil), `id="spec"`/`id="brief"`, die `g-*`/`k-*`-Felder und `nur-*`-Zeilen des Gate-Editors (TestGateEditorHatTypischeFelder, TestGateEditorKenntJudge), alle `onclick`/`onsubmit`-Haken und JS-Funktionsnamen (neuAnlegen, eintragSpeichern, eintragWeg, briefSpeichern, gateSpeichern, spalteWeg u. a.). `einstellungen()` setzt `d.Pilot = true` für alle Unterseiten (Muster wie problemeVoll); Markup und Stil-Blöcke von einstellungen.html/detail.html bleiben bytegleich, die Gestaltung kommt über `body.pilot`-Overrides. Einzige Markup-Ergänzung als Muster-A-Element auf der Übersichtsseite: Pilot-Header mit Eyebrow „PROJEKT / EINSTELLUNGEN“ ({{if .Pilot}}-Guard in einstellungen.html). Penpot „04 Seiten“ → **„Einstellungen · Desktop“** (x=10500, 1440×900) und **„Workflow-Detail · Desktop“** (x=12000, 1440×900): Shell mit aktivem Nav-Punkt „Einrichten“ (⚙, Name aus chrome.html), Seitenkopf via `storage.mkPageHeader` mit Eyebrow „PROJEKT / EINSTELLUNGEN“ — Live-Pille bewusst entfernt, die Einstellungsseiten sind nicht live (TestEinstellungenSindNichtLive) —, links die Gruppenliste mit aktivem Eintrag und den abgeleiteten Spalten-/Gewerk-/Agenten-Farben (FNV-1a-Hash wie `farbe` in pages.go, im Board als Hex gespiegelt), rechts exemplarisch das Projekt-Detail bzw. das Spalten-Detail mit Gate-Editor (Kante doing→done, Gate „tests“ vom Typ cmd mit Kommando-Feld). **Scope-Entscheidung:** chrome.html vergibt der Seite die seitenspezifische body-Klasse `einstellungen` (`<body class="pilot einstellungen">`); alle neuen Overrides in app.css stehen unter `body.pilot.einstellungen`, damit Aufgabe, Kontext und Einstellungen nicht unbeabsichtigt voreinander übernehmen. Bewusst **geteilt** mit dem Aufgaben-Slice bleiben die generischen `body.pilot`-Regeln für `.zwei`/`.liste`/`.liste .gruppe`/`.liste a(.on)`: Sie geben der Gruppenliste dieselbe Karten-Optik wie der Aufgabenliste; die gepinnte Inline-Farbe bleibt als linke Kante erhalten. **Wechselwirkung in der Review erledigt (2027-01-02):** TestProblemeVollseiteTraegtDenPilotScope pinnte /einstellungen zunächst als „nicht im Pilot-Scope“; die Negativprobe lag danach auf /adr/ und ist mit der ADR-Migration (2027-01-02) entfallen — sämtliche Vollseiten tragen jetzt den Pilot-Scope, Wächter ist die Fragment-Negativprobe auf /teil/probleme. Der Test TestEinstellungenTraegtDenPilotScope pinnt den gewollten Scope auf /einstellungen, /einstellungen/projekt und /einstellungen/spalte/doing. **Markup-Klassen Bestand, keine Partial-Parität, keine neuen Stories** (Katalogstand 96/93 unverändert); alle Bestands-Tests grün; Browser-/Responsive-Prüfung der Overrides **erfolgt** (2027-01-02, produktiv; Overflow-Fixe an .zwei und .feld .zeile, aria-label an #spec/#brief) |
 | Probleme: Sidebar, Tabelle, Empty und Error | `internal/ui/probleme.html`, `probleme.go`, `app.css` (Overrides ab „Probleme“), `chrome.html` | **Gestaltung migriert** (2027-01-02) nach **Muster B** (Pilot-Scope + CSS-Overrides), weil das Fragment „teil“ von **jeder** Seite geladen und umfangreich gepinnt ist (TestProblemeFragmentLeer, TestProblemeFragmentVerlinktDenLauf, TestProblemeSindMaskiert, TestProblemeSeiteZeigtAlle, TestProblemeSpalteLaedtLive, TestProblemeFehlerLeertDieZahl, TestModellKonfliktVerweistAufDenAgenten, TestMobileProblemzaehlerIstOOBZiel): Fragment-Markup **bytegleich**, `problemeTeil` setzt **kein** Pilot-Flag (OOB-Zähler `hx-swap-oob` und `id="mobile-probleme-zahl"` genau einmal bleiben Pflicht); nur `problemeVoll` setzt `d.Pilot = true`. Penpot „04 Seiten“ → **„Probleme · Desktop“** (x=9000, 1440×900): Shell mit aktivem Nav-Punkt „probleme“ und Zähler, Seitenkopf mit Eyebrow „PROJEKT / PROBLEME“, Aside-Beispielkarten mit Severity-Kanten, Problemtabelle als Karte mit allen sieben Problemarten als Beispielzeilen. Die Vollseite nutzt Muster-A-Elemente (Pilot-Header, `.card` + `.ds-table` mit `data-label` für die Stapelansicht); die gepinnte Zeilenklasse bleibt als Hook erhalten (`<tr class="problem">`, TestProblemeSeiteZeigtAlle). Empty über `.hint`, Error über die Shell-Fehlerbox `body.pilot .err` (Fragment-Fehlerzweig unverändert). **Neu festgelegt:** Severity-Kanten sev1..sev7 als semantische Tokens in `app.css` (danger: run_failed, gate_rejected; warning: deferred, budget_limit, tool_denied, model_mismatch/model_conflict; info: drift; sev2 bestand bereits) — im Penpot-Board gespiegelt, **Design-Review offen; Browser-Prüfung erfolgt** (2027-01-02, produktiv). Karten-Text in Textfarbe statt Akzent, Zähler gedämpft. **Markup-Klassen Bestand, keine Partial-Parität, keine neuen Stories** (Katalogstand 96/93 unverändert); neuer Scope-Test TestProblemeVollseiteTraegtDenPilotScope; alle Bestands-Tests grün; Browser-/Responsive-Prüfung der Overrides **erfolgt** (2027-01-02, produktiv) |
@@ -1359,6 +1360,186 @@ keine Stories (bewusst, siehe Befund oben). Erledigt mit Paket E: der
 Light-Theme-Kontrast der Live-Pille (`.live-status.neutral`) — behoben, die
 ID-freien Header haben jetzt die LightDark-Story `HeaderLightDark`.
 
+### Kontext-Zustände produktiv partiabel (D1, 2027-01-02)
+
+Die letzten inline stehenden Zustands- und Inhaltsblöcke des Kontext-Renderers
+lagen im define „kontext“ von `internal/ui/kontext.html` und hatten produktiv
+keine Partiale. Sie sind bytegleich in eine eigene Datei
+`internal/ui/kontextstates.html` extrahiert (eigene Datei wie
+`kontextshell.html`/`boardrecovery.html`; bewusste Kohäsions-Entscheidung:
+Shell-Chrome (Header/Controls/Tabs in `kontextshell.html`) und Inhalts-Zustände
+sind verschiedene Blöcke; in `page()` in aufgaben.go und `fixtureTemplates()`
+in fixtures.go registriert, Allowlist in `TestFixtureNamenSindEindeutig`
+erweitert). Define-Namen: `ctxStateNoRole` und `ctxStateError` (Zustands-Hüllen
+„Keine Rolle definiert“ bzw. „Kontext konnte nicht geladen werden“ mit
+`ctxErrorActions`), `ctxExplainReport` (Explain-Block mit Überschrift, Bericht
+und Fußnote), `ctxListHeading` (Message-/Block-Listen-Köpfe mit Zählern; Daten
+über `ctxListHeadingDaten` und die Methoden `CtxMessageListHeading`/
+`CtxBlockListHeading` am aufgabenData, Muster `CtxSummary`), `ctxMarkdownBlock`
+(pre.ctx-markdown), `ctxTokensFootnote` und `ctxExchangeFootnote` (Fußnoten),
+`ctxKbError` und `ctxKbEmpty` (KB-Fehler- bzw. Leerzustand) sowie
+`ctxTakeoverModeNote`, `ctxTakeoverReadonlyNote` und `ctxTakeoverNoneNote`
+(Takeover-Fußnoten inkl. `role="alert"`). Whitespace-Vertrag wie
+mobileboard.html/boardrecovery.html: Trim-Marker am define-Anfang,
+Kommentar-Shield am Dateianfang, kein Zeilenumbruch nach dem letzten define
+(kein Root-Text-Leck); die Einrückung in den Defines entspricht der bisherigen
+Inline-Position.
+
+**Render-Diff-Nachweis:** ein temporärer Test (danach entfernt) verglich die
+Ausgabe des alten Inline-Templates (Kopie von HEAD) mit der neuen Partial-Form
+über zwölf Zustände (messages, markdown, explain, ohne Rollen, Fehler, ohne
+View, KB-Fehler, KB-leer, Takeover create/append/ohne Modus, Desktop,
+AlreadyReferenced) — auf define- und Vollseiten-Ebene byte-identisch, Root-Text
+unverändert. Alle Kontext-Bestands-Tests (kontext_test.go komplett, Kontext-
+Pins in ui_test.go und mobile_test.go) unverändert grün; keine der 120
+Bestands-Fixtures verändert (fixtures.json-Diff: nur Hinweis-String plus 15
+neue Einträge).
+
+**Fixtures und Parität:** 15 Fixtures aus geteilten Beispieldaten
+(`kontextStatesBeispielDaten` spiegelt das Kontext-Testprojekt 104/dev/backlog;
+Markdown-Serialisierung, Explain-Bericht und Rollen-Fehlermeldung stehen als
+Konstanten aus der echten Registry-Ausgabe daneben, bewusst ohne absolute
+Pfade) mit Byte-Parität auf Template- und Handler-Ebene
+(`TestKontextZustaendeFixturesErscheinenInProduktion`): Listen-Köpfe,
+Markdown-Block, Explain-Bericht, Token-/Austausch-Fußnoten und Takeover-
+Fußnoten auf den echten Seiten `/aufgabe/104?tab=kontext&role=dev` (messages,
+markdown, explain=1), Fehler-Hülle auf der echten Fehlerseite (Rolle
+gibtsnicht), KB-Leerzustand auf der echten Aufgabe 105, Append-Modus auf dem
+Bestandsprojekt mit vorhandenem KB-Block, No-Role-Hülle auf einem Projekt ohne
+Rollen in der Config. Ausdrücklich benannte Beispielstates, die die Produktion
+im Testprojekt nicht ohne Weiteres erzeugt (Template-Ebene nachgewiesen):
+`kb-error` (KB-Fehler) und `takeover-none-note` (fehlender Registry-Modus).
+
+**Bewusst inline geblieben (mit Begründung):** die If/Else-Ketten und die
+Datenfluss-Logik (Ranges, Zähler, Guards) bleiben an den Aufrufstellen in
+`kontext.html`; dazu die KB-Vorschläge-Überschrift mit ihren Zählern, die
+AlreadyReferenced-Fußnote (Range über Pfade), der Takeover-Knopf mit
+Interaktions-Panel (data-action-Haken für das Takeover-Skript) und die
+Schluss-Hülle „Kontext ist nicht verfügbar“ — letztere außerhalb des
+D1-Scopes (die enumerierten Zeilenbereiche enden vor ihr; sie hat kein
+Storybook-Gegenstück und kein D2-Rewiring-Ziel).
+
+**Verifikation (sequenziell, D1 2027-01-02):** `go build ./...` grün;
+`go test -count=1 ./internal/ui/ ./internal/registry/` grün; in `storybook`:
+`env -u LD_LIBRARY_PATH npm run build` grün, `npm run test:browser` 3/3 grün
+(inkl. produktions-seiten.test.mjs mit echtem Kontext-Tab; nach chrom-Cleanup
+und Rerun), `npm run test:visual` 28/28 grün. **`npm test` 148/150 — zwei rote
+Proben in `storybook/src/context.test.js`, offen für D2** (storybook/src blieb
+in D1 nach Scope-Entscheidung unangetastet): „Empty-Übergangsrenderer und
+Already-Karte bleiben strukturell deckungsgleich“ (liest die KB-Leerzustands-
+Texte aus `kontext.html`, die jetzt in `kontextstates.html` stehen) und
+„Produktive Templates verwenden die geteilten Kontext-/Chrome-Partials“
+(erwartet den `ctxErrorActions`-Aufruf in `kontext.html`, der jetzt in den
+Defines `ctxStateError`/`ctxKbError` steht). Beide Proben pinnen exakt das
+Markup, das D2 mit dem Rewiring von `empty()`/`errorState()` auf die neuen
+Fixtures umstellt; bei HEAD waren sie nachweislich grün (20/20 in
+context.test.js). Katalogstand nachgezählt und gesetzt: **133 Stories /
+135 Fixtures** (Stories unverändert; die 15 neuen Fixtures haben noch keine
+Stories — die dazu gehören zu D2).
+
+**Offen für D2 (Storybook-Seite) — erledigt mit D2 (2027-01-02), Ergebnis im
+Abschnitt „Storybook-Rewiring auf die D1-Fixtures (D2, 2027-01-02)“ unten:**
+Auftragsliste war: `context.js` `empty()` → Fixture `kb-empty`; `errorState()`
+→ Fixture `state-error` (Hülle) mit bestehendem `error-actions`; die
+Listen-Kopf-/Fußnoten-Reste in `desktopPrototype()`, `mobilePrototype()` und
+`kbInteractive()` → Fixtures `list-heading-messages`/`list-heading-blocks`,
+`exchange-footnote`, `takeover-readonly-note`, `takeover-mode-note-create`;
+`takeoverModeMatrix()` und die Stories `states.stories.js`,
+`prototypes.stories.js`, `takeover.stories.js` auf die neuen Fixtures
+umstellen; die zwei oben genannten Proben in `context.test.js` dabei anpassen.
+
+### Storybook-Rewiring auf die D1-Fixtures (D2, 2027-01-02)
+
+Paket D2 stellt die Storybook-Handspiegel in `storybook/src/context.js` auf die
+mit D1 generierten Fixtures um; produktives Markup (`internal/ui/`) blieb
+unverändert, ebenso alle Bestands-Fixtures und die Story-IDs.
+
+**Rewiring (alt → neu):**
+- `empty()`: handgeschriebenes KB-Leerzustands-HTML → `fixtureHtml("kb-empty")`
+  (Partial `ctxKbEmpty`). Ausgabe nur in der Einrückung (Whitespace zwischen
+  Tags) geändert, sichtbare Texte bytegleich.
+- `errorState(message)`: handgeschriebene Fehlerhülle + `error-actions` →
+  Hülle aus `fixtureHtml("state-error")` (Partial `ctxStateError`),
+  parametrisiert. **Entscheidung:** Das Fixture trägt eine feste Beispiel-
+  Meldung inkl. Retry-URL (Rolle „gibtsnicht“). Statt den Beispielstate in
+  der Story ausdrücklich zu benennen, wird die Hülle für variable Meldungen
+  parametrisiert: die Beispiel-Meldung wird per Platzhalter-Ersatz durch die
+  übergebene (HTML-escapte) Meldung ersetzt, der Beispiel-Aktionsblock durch
+  das bestehende `error-actions`-Fixture (Retry-Link Rolle dev, wie bisher);
+  die Ersetzung wirft, wenn die Platzhalter im Fixture fehlen. Aufrufer
+  (`states.stories.js` Error/LightDark) bleiben unverändert bedient; Ausgabe
+  nur in Einrückungs-Whitespace geändert, Meldung und Retry-URL wie bisher.
+- `desktopPrototype()`: inline Listen-Kopf → `list-heading-messages`, inline
+  „Dieselbe Blockliste…“-Fußnote → `exchange-footnote`, inline „Nur lesen…“-
+  Fußnote → `takeover-readonly-note`. Ausgabe **byte-identisch** zur
+  bisherigen Story (Render-Diff alt/neu nachgewiesen).
+- `mobilePrototype()`: inline Message-Kopf → `list-heading-messages`.
+  **Entscheidung (EINTRÄGE):** mobil stand bisher ohne „EINTRÄGE“ (nur die
+  Zahl), produktiv (`ctxListHeading`) mit. Bewusst **an die Produktion
+  angeglichen** — kein Test-Pin und keine visuelle Baseline betrafen die
+  Abweichung (Prototyp-Stories haben keine Visual-Cases); einziger sichtbarer
+  Unterschied der Story: „4“ → „4 EINTRÄGE“.
+- `kbInteractive()`: inline „Modus laut Registry: create…“-Fußnote →
+  `takeover-mode-note-create` (byte-identisch); `bindKbInteractive` bleibt als
+  Verhaltens-Bindung (kein Markup) bestehen — der mittelfristige Punkt
+  (geteiltes Skript) bleibt dokumentiert.
+- `takeoverModeMatrix()`: **Entscheidung:** die abschließende Fußnote bleibt
+  bewusst inline — sie erklärt den Storybook-only-Modusvergleich und hat
+  keinen 1:1-Produktionsblock (kein Fixture vorhanden).
+- Stories: `states.stories.js` (Empty/Error/LightDark), `prototypes.stories.js`,
+  `takeover.stories.js`, `kb.stories.js` nutzen die umgestellten Helfer mit
+  unveränderten Signaturen weiter; nur Kommentare nachgezogen. **Story-IDs
+  unverändert** (`stories.test.mjs`-Gate grün: 102 IDs, 204 Checks).
+
+**Probe-Anpassungen in `context.test.js`** (beide weiterhin strukturelle
+Deckungsgleichheits-Proben zur Produktion, nicht verwässert):
+- (a) „Empty-Fixture und Already-Karte bleiben strukturell deckungsgleich“
+  (vorher „Empty-Übergangsrenderer und Already-Karte …“): die drei Texte
+  werden gegen `ctxKbEmpty` in `kontextstates.html` und gegen das
+  `kb-empty`-Fixture geprüft statt gegen `kontext.html`/`context.js`; neu
+  gepinnt: `empty()` === `fixtureHtml("kb-empty")` (Byte-Gleichheit) und
+  keine Markup-Kopie des Leerzustands mehr in `context.js`.
+- (b) „Produktive Templates verwenden die geteilten Kontext-/Chrome-Partials“:
+  Define-Prüfung jetzt über beide Dateien (`kontext.html` + `kontextstates.html`,
+  inkl. der zwölf D1-Defines); Aufrufe in `kontext.html` um die D1-Partiale
+  erweitert; der `ctxErrorActions`-Aufruf wird jetzt in `ctxStateError`/
+  `ctxKbError` in `kontextstates.html` erwartet (genau zwei Aufrufe, keiner
+  mehr in `kontext.html`); die Zählproben („eine Markup-Wahrheit“) laufen über
+  beide Dateien zusammen und pinnen zusätzlich die drei Zustands-Überschriften
+  (je genau einmal über beide Dateien). Chrome-Teil unverändert.
+- Zusätzlich gepinnt im bestehenden Test „Error-Fixture ist der produktive
+  Retry-Link mit View-State“: die `errorState()`-Parametrisierung (Hülle aus
+  `state-error`, variable Meldung, `error-actions` eingebettet, keine
+  gibtsnicht-Reste, HTML-Escaping). Testzahl bleibt 150.
+
+**Bewusst inline geblieben (kein Fixture vorhanden, dokumentiert):** KB-
+Überschrift mit Zählern (Desktop-Prototyp), mobile KB-Überschrift und
+Titelzeile, Device-Rahmen, Takeover-Knopf/-Panel (data-action-Haken),
+AlreadyReferenced-Fußnote (kein Storybook-Gegenstück), Schluss-Hülle
+„Kontext ist nicht verfügbar“ (kein Storybook-Gegenstück),
+TakeoverModeMatrix-Fußnote.
+
+**Verifikation (sequenziell, D2 2027-01-02):** `go build ./...` grün;
+`go test -count=1 ./internal/ui/ ./internal/registry/` grün; in `storybook`:
+`env -u LD_LIBRARY_PATH npm test` **150/150 grün** (vorher 148/150 — die zwei
+angepassten Proben jetzt grün); `env -u LD_LIBRARY_PATH npm run build` grün;
+`env -u LD_LIBRARY_PATH npm run test:browser` 3/3 grün (204 Checks,
+Story-Gate unverändert); `env -u LD_LIBRARY_PATH npm run test:visual`
+**28/28 grün, kein Baseline-Diff** — `kontext-states-light`/`-dark` bleiben
+grün, weil `empty()`/`errorState()` nur Einrückungs-Whitespace zwischen Tags
+ändern (sichtbare Texte bytegleich, Render-Diff alt/neu nachgewiesen) und
+`desktopPrototype()`/`kbInteractive()` byte-identisch rendern; die
+mobile-EINTRÄGE-Angleichung betrifft keinen Visual-Case (Prototyp-Stories
+haben keine Baselines). Kein Baseline-Update nötig, kein offener Pixel-Diff.
+
+**Offen nach D2:** neun der 15 D1-Fixtures haben weiterhin keine Story-Nutzung
+(`state-no-role`, `explain-report`, `list-heading-blocks`, `markdown-block`,
+`tokens-footnote-messages`/`-markdown`, `kb-error`, `takeover-mode-note-append`,
+`takeover-none-note`) — neue Stories nur mit `stories.test.mjs`-Nachpflege
+(`erwarteteStoryIds` + Check-Zahl); `bindKbInteractive` mittelfristig durch
+ein geteiltes Skript ersetzen; die oben benannten inline gebliebenen Hüllen.
+Katalogstand unverändert nachgezählt: **133 Stories / 135 Fixtures**.
+
 ## Nächste Iteration
 
 1. **Offene Designfragen klären (Penpot-Review):** Kostenformat der
@@ -1377,11 +1558,15 @@ ID-freien Header haben jetzt die LightDark-Story `HeaderLightDark`.
    die tatsächlichen produktiven Anwendungsfälle bestimmen und erst dann als
    implementiert markieren.
 3. **Loading-Cold-Start** nach SSR/htmx-Entscheidung.
-4. **Übergangsrenderer zurückbauen:** `empty()` und die Fehlerhülle auf
-   generierte Fixtures umstellen, sobald die produktiven Gegenstellen
-   partiable sind (die Controls-/Tabs-Hüllen der Prototypen sind mit dem
-   Kontext-Shell-Slice auf die Shell-Fixtures umgestellt); `bindKbInteractive`
-   mittelfristig durch ein geteiltes Skript ersetzen.
+4. **Erledigt mit Paket D2 (2027-01-02):** die Übergangsrenderer `empty()`/
+   Fehlerhülle/Listen-Köpfe/Fußnoten sind auf die D1-Fixtures umgestellt
+   (Details im D2-Abschnitt „Storybook-Rewiring auf die D1-Fixtures“), die
+   zwei seit D1 roten strukturellen Proben in `context.test.js` sind
+   angepasst und grün (`npm test` 150/150), `test:visual` 28/28 ohne
+   Baseline-Diff. **Offen geblieben:** neun der 15 D1-Fixtures ohne
+   Story-Nutzung (neue Stories nur mit `stories.test.mjs`-Nachpflege:
+   `erwarteteStoryIds` + Check-Zahl) und `bindKbInteractive` mittelfristig
+   durch ein geteiltes Skript ersetzen.
 5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
    Revision und die Token-JSON aktualisieren; Repository-Builds verändern
    weiterhin keine Penpot-Themes oder Komponenten.

@@ -20,7 +20,9 @@ export const AlreadyInContext = {
 };
 
 // Interaktion mit genau einem Modus (create) und produktivem Leerstart:
-// ungecheckt, Button disabled, Panel hidden, Code leer.
+// ungecheckt, Button disabled, Panel hidden, Code leer. Karten, Takeover und
+// die Modus-Fußnote kommen aus generierten Fixtures (seit Paket D2 auch
+// takeover-mode-note-create); bindKbInteractive bleibt die Verhaltens-Bindung.
 export const InteraktionCreate = {
   render: () => {
     const root = scope(kbInteractive());

@@ -10,14 +10,16 @@ export const Loading = {
   render: () => scope(loadingSichtbar()),
 };
 
-// Empty bleibt ein dokumentierter Übergangsrenderer ohne produktive
-// Designänderung; die strukturelle Gegenprobe steht in context.test.js.
+// Empty rendert seit Paket D2 das generierte Fixture kb-empty (Partial
+// ctxKbEmpty in kontextstates.html) statt einer Hand-Kopie; die strukturelle
+// Gegenprobe steht in context.test.js.
 export const Empty = {
   render: () => scope(empty()),
 };
 
-// Fehlerhülle mit dem generierten ctxErrorActions-Fixture: produktiver
-// Retry-Link statt funktionslosem Button.
+// Fehlerhülle seit Paket D2 aus dem Fixture state-error (Partial ctxStateError)
+// mit parametrisierter Meldung und dem generierten error-actions-Fixture:
+// produktiver Retry-Link statt funktionslosem Button.
 export const Error = {
   render: () => scope(errorState("Die Registry meldet: Projektkonfiguration ungültig.")),
 };

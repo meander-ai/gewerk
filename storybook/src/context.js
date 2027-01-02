@@ -2,10 +2,15 @@
 //
 // Das Komponentenkmarkup kommt aus den generierten Fixtures
 // (go run ./cmd/fixtures) aus den geteilten Go-Partials
-// (internal/ui/components.html, chrome.html, kontext.html); diese Datei baut
-// kein Komponentenmarkup mehr in JavaScript nach. Was hier bleibt, sind
-// Scope-Helfer, Interaktions-Bindung und ausdrücklich dokumentierte
-// Übergangsrenderer (Prototyp-Hüllen, Empty-Zustand).
+// (internal/ui/components.html, chrome.html, kontext.html, kontextshell.html,
+// kontextstates.html); diese Datei baut kein Komponentenmarkup mehr in
+// JavaScript nach. Was hier bleibt, sind Scope-Helfer, die Interaktions-
+// Bindung (bindKbInteractive — Verhalten, kein Markup) und die Prototyp-
+// Hüllen ohne eigenes Partial: Device-Rahmen und mobile Titelzeile,
+// KB-Überschrift mit Zählern, Takeover-Knopf mit Panel (data-action-Haken)
+// und die Fußnote der TakeoverModeMatrix (Storybook-only, kein 1:1-
+// Produktionsblock). Empty, Fehlerhülle, Listen-Köpfe und Fußnoten rendern
+// seit Paket D2 aus den D1-Fixtures (kontextstates.html).
 import { fixtureHtml } from "./fixtures.js";
 
 export function escapeHtml(value) {
@@ -25,6 +30,11 @@ export const taskFixture = {
   state: "backlog",
 };
 
+// Beispieldatensatz des Kontext-Testprojekts 104/dev/backlog. Die Listen-
+// Köpfe rendern seit D2 aus den Fixtures list-heading-messages/-blocks; der
+// Datensatz bleibt als rechnerische Gegenprobe gegen die Fixture-Daten
+// gepinnt (context.test.js „Task- und Token-Fixtures bleiben rechnerisch
+// konsistent“).
 export const metricsFixture = {
   total: "~44",
   stable: "~23",
@@ -66,27 +76,31 @@ export function loadingSichtbar() {
   return html.replace(" hidden>", ">");
 }
 
-// empty ist ein verbleibender Übergangsrenderer: Der KB-Leerzustand hat wie
-// vereinbart keine produktive Designänderung bekommen; eine strukturelle
-// Gegenprobe gegen kontext.html steht in context.test.js.
+// empty rendert seit Paket D2 das generierte Fixture kb-empty (Partial
+// ctxKbEmpty in internal/ui/kontextstates.html) statt einer eigenen
+// Markup-Kopie; der KB-Leerzustand hat wie vereinbart keine produktive
+// Designänderung bekommen. Die strukturelle Gegenprobe steht in
+// context.test.js.
 export function empty() {
-  return `<section class="ctx-state ctx-info" role="status">
-    <h3>Keine KB-Vorschläge</h3>
-    <p>Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.</p>
-    <footer>Normaler Leerzustand · der Kontext bleibt sichtbar.</footer>
-  </section>`;
+  return fixtureHtml("kb-empty");
 }
 
-// errorState kombiniert die Storybook-Hülle des Kontext-Fehlers mit dem
-// generierten ctxErrorActions-Fixture: der produktive Retry-Link statt eines
-// funktionslosen Buttons. Die Hülle (Überschrift, Meldungstext) bleibt ein
-// dokumentierter Übergangsrenderer.
+// errorState rendert seit Paket D2 die Hülle aus dem generierten Fixture
+// state-error (Partial ctxStateError in kontextstates.html) mit dem
+// bestehenden error-actions-Fixture: der produktive Retry-Link statt eines
+// funktionslosen Buttons. Das state-error-Fixture trägt eine feste Beispiel-
+// Meldung inkl. Retry-URL (Rolle „gibtsnicht“); für variable Meldungen wird
+// die Hülle parametrisiert — die Beispiel-Meldung wird durch die übergebene
+// Meldung ersetzt, der Beispiel-Aktionsblock durch das error-actions-Fixture
+// (Retry-Link der Rolle dev, wie bisher). Die Ersetzung ist gegen das
+// Fixture abgesichert und wirft, wenn die Platzhalter fehlen.
 export function errorState(message) {
-  return `<section class="ctx-state ctx-error" role="alert">
-    <h3>Kontext konnte nicht geladen werden</h3>
-    <p>${escapeHtml(message)}</p>
-    ${fixtureHtml("error-actions")}
-  </section>`;
+  const huelle = fixtureHtml("state-error");
+  const mitMeldung = huelle.replace(/<p>[\s\S]*?<\/p>/, () => `<p>${escapeHtml(message)}</p>`);
+  if (mitMeldung === huelle) throw new Error("state-error-Fixture: Beispiel-Meldung nicht gefunden");
+  const fertig = mitMeldung.replace(/<div class="ctx-error-actions">[\s\S]*?<\/div>/, () => fixtureHtml("error-actions"));
+  if (fertig === mitMeldung) throw new Error("state-error-Fixture: Beispiel-Aktionsblock nicht gefunden");
+  return fertig;
 }
 
 // bindKbInteractive spiegelt das produktive Takeover-Skript aus kontext.html:
@@ -131,8 +145,11 @@ export function bindKbInteractive(root) {
 
 // kbInteractive ist die Interaktions-Hülle mit genau einem Modus (create) und
 // produktivem Leerstart: ungecheckt, Button disabled, Panel hidden, Code leer.
-// Karten und Takeover kommen aus generierten Fixtures; der Button mit
+// Karten, Takeover und die Modus-Fußnote kommen aus generierten Fixtures
+// (takeover-mode-note-create aus ctxTakeoverModeNote); der Button mit
 // data-action bleibt wie in der Produktion außerhalb der Partial-Parität.
+// bindKbInteractive bleibt die Verhaltens-Bindung (mittelfristig durch ein
+// geteiltes Skript zu ersetzen, siehe coverage.md).
 export function kbInteractive() {
   return `<div class="ctx-interactive" data-kontext-root>
     <div class="ctx-stack">${fixtureHtml("kb-vorschlag")}${fixtureHtml("kb-vorschlag-sonderzeichen")}${fixtureHtml("kb-already")}</div>
@@ -140,7 +157,7 @@ export function kbInteractive() {
     <section class="ctx-interactive-panel" data-takeover-panel hidden>
       <button class="button secondary" type="button" data-action="back">Zurück</button>
       <div class="ctx-takeover-grid ctx-single">${fixtureHtml("takeover-create-initial")}</div>
-      <p class="ctx-footnote">Modus laut Registry: create · keine automatische Änderung der Task-Datei.</p>
+      ${fixtureHtml("takeover-mode-note-create")}
     </section>
   </div>`;
 }
@@ -148,7 +165,11 @@ export function kbInteractive() {
 // desktopPrototype ist eine Prototyp-Hülle, die generierte Fixtures
 // kombiniert. Header, Controls und Tabs kommen aus den geteilten Partialen
 // in internal/ui/kontextshell.html (Fixtures kontext-shell-header und
-// kontext-shell-tabs); in JavaScript steht kein Shell-Markup mehr. Die
+// kontext-shell-tabs); Listen-Kopf und Fußnoten seit Paket D2 aus den
+// D1-Fixtures (list-heading-messages, exchange-footnote,
+// takeover-readonly-note). Bewusst inline bleiben die KB-Überschrift mit
+// ihren Zählern und der Takeover-Knopf (kein Fixture vorhanden, siehe
+// coverage.md). In JavaScript steht kein Komponentenmarkup mehr. Die
 // KB-Karten starten wie in der Produktion ungecheckt (Initial-Fixtures); der
 // Selected-Beispielstate bleibt allein der ausdrücklich benannten
 // SelectedBeispiel-Story vorbehalten, damit Hülle und disabled Button
@@ -160,14 +181,14 @@ export function desktopPrototype() {
     <div class="ctx-desktop-grid">
       <div class="ctx-stack">
         ${fixtureHtml("summary-messages")}
-        <div class="ctx-section-heading"><h2>Message-Liste</h2><span>${metricsFixture.messages} EINTRÄGE</span></div>
+        ${fixtureHtml("list-heading-messages")}
         <div class="ctx-stack">
           ${fixtureHtml("message-rolle")}
           ${fixtureHtml("message-system")}
           ${fixtureHtml("message-user")}
           ${fixtureHtml("message-auftrag")}
         </div>
-        <p class="ctx-footnote">Dieselbe Blockliste · Markdown und Messages bleiben austauschbar</p>
+        ${fixtureHtml("exchange-footnote")}
       </div>
       <aside class="ctx-stack">
         <div class="ctx-section-heading"><div><h2>KB-Vorschläge</h2><p>2 neu · 1 bereits im Kontext</p></div></div>
@@ -175,7 +196,7 @@ export function desktopPrototype() {
         ${fixtureHtml("kb-vorschlag-zweit")}
         ${fixtureHtml("kb-already")}
         <button class="button primary ctx-takeover-button" type="button" disabled>Vorschau vorbereiten (0)</button>
-        <p class="ctx-footnote">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>
+        ${fixtureHtml("takeover-readonly-note")}
       </aside>
     </div>
   </div>`;
@@ -183,14 +204,20 @@ export function desktopPrototype() {
 
 // mobilePrototype kombiniert die generierten Chrome-/Kontext-Fixtures in der
 // Device-Hülle. Kopf und Navigation kommen aus den produktiven Partialen:
-// Im Kontext ist „Aufgaben“ aktiv (aria-current), nicht Board.
+// Im Kontext ist „Aufgaben“ aktiv (aria-current), nicht Board. Der Message-
+// Listen-Kopf kommt seit Paket D2 aus dem Fixture list-heading-messages und
+// zeigt damit wie produktiv „4 EINTRÄGE“ — bewusste Angleichung an die
+// Produktion (vorher stand mobil nur die Zahl ohne „EINTRÄGE“); kein Test-Pin
+// und keine visuelle Baseline betrafen die Abweichung. Bewusst inline bleiben:
+// die mobile Titelzeile, der Device-Rahmen und die KB-Überschrift (kein
+// Fixture vorhanden).
 export function mobilePrototype() {
   return `<div class="ctx-device">
     ${fixtureHtml("mobile-kopf-kontext")}
     <main class="ctx-mobile-content">
       <div class="ctx-mobile-title-row"><div><h1>#${taskFixture.id} · ${taskFixture.title}</h1><p>Kontext · Spalte ${taskFixture.state}</p></div><button class="button primary ctx-desktop-link" type="button">Desktop</button></div>
       ${fixtureHtml("summary-messages")}
-      <div class="ctx-section-heading"><h2>Message-Liste</h2><span>${metricsFixture.messages}</span></div>
+      ${fixtureHtml("list-heading-messages")}
       <div class="ctx-stack">
         ${fixtureHtml("message-rolle")}
         ${fixtureHtml("message-system")}
@@ -206,7 +233,10 @@ export function mobilePrototype() {
 
 // takeoverModeMatrix ist der einzige erlaubte Modusvergleich, ausdrücklich
 // als Matrix benannt. Sie zeigt Beispielstates mit den tatsächlichen
-// Registry-Suggestions; die produktiven Initialstates starten leer.
+// Registry-Suggestions; die produktiven Initialstates starten leer. Die
+// abschließende Fußnote bleibt bewusst inline: Sie erklärt den
+// Storybook-only-Modusvergleich und hat keinen 1:1-Produktionsblock (kein
+// Fixture vorhanden, siehe coverage.md).
 export function takeoverModeMatrix() {
   return `<div class="ctx-takeover-prototype">
     <header class="ctx-desktop-header"><div><p class="ctx-eyebrow">AUFGABE #${taskFixture.id} / KB-ÜBERNAHME</p><h1>Verweise bewusst übernehmen</h1><p class="ctx-subtitle">Create und Append im Vergleich · keine automatische Änderung der Task-Datei</p></div></header>

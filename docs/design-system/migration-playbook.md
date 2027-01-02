@@ -31,8 +31,12 @@ Kontext-Shell/Controls/Tabs, Sprint-Detail-Hüllen und mobiles Board
 (Partial-Extraktion), B5-Fanout-Real-Seiten-Parität und B6-Recovery-Story
 (Partial-Extraktion `boardStranded` + Registry-Szenario), Sprint-Header und
 Leer-Zustand (Partial-Extraktion `sprintheader.html` + Stories
-`sprint-start.stories.js`). Katalogstand:
-**133 Stories / 120 Fixtures** (nachzählen:
+`sprint-start.stories.js`), Kontext-Zustände produktiv partiabel (Paket D1:
+`kontextstates.html`, 12 Partiale, 15 Fixtures) und Storybook-Rewiring auf
+diese Fixtures (Paket D2: `empty()`/`errorState()`/Listen-Köpfe/Fußnoten in
+`context.js` rendern aus den Fixtures, die zwei seit D1 roten strukturellen
+Proben in `context.test.js` angepasst und grün). Katalogstand:
+**133 Stories / 135 Fixtures** (nachzählen:
 `grep -c "^export const" storybook/src/*.stories.js`,
 `ls storybook/src/generated/*.html | wc -l`).
 
@@ -40,7 +44,11 @@ Offen: nichts mehr aus den Seiten-Blöcken — alle acht Vollseiten und die
 App-Shell sind migriert (Stand 2027-01-02). Dauerhaft offen benannte Punkte
 (in der Coverage geführt): Browser-/Responsive-Prüfung der Overrides und neuer
 Stories, Fanout-Zeile der mobilen Board-Karte ohne eigenes Fixture,
-Übergangsrenderer Markdown/Explain/empty/Fehlerhülle/Takeover,
+verbleibende Prototyp-Hüllen ohne eigenes Partial in `context.js` (mobile
+Titelzeile, Device-Rahmen, KB-Überschrift mit Zählern, Takeover-Knopf/-Panel,
+TakeoverModeMatrix-Fußnote) sowie die Interaktions-Bindung `bindKbInteractive`
+(Verhalten, mittelfristig geteiltes Skript), neun der 15 D1-Fixtures ohne
+Story-Nutzung (Story-Gate: neue Stories nur mit stories.test.mjs-Nachpflege),
 Legacy-Detailansicht ohne Stories (produktiv erreichbar,
 bewusst Bestand). Erledigt mit Paket E (2027-01-02): die sieben
 wcag2aa-Kontrastpunkte (inkl. Light-Theme-Kontrast der Live-Pille — die

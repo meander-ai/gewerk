@@ -24,6 +24,9 @@ export const AppendBeispiel = {
 };
 
 // Der einzige erlaubte Modusvergleich, ausdrücklich als Matrix benannt.
+// Die abschließende Fußnote der Matrix bleibt bewusst inline (Storybook-only,
+// kein 1:1-Produktionsblock); die Modus-Fußnoten der Interaktion kommen aus
+// den Fixtures takeover-mode-note-create/-append.
 export const TakeoverModeMatrix = {
   render: () => scope(takeoverModeMatrix(), { className: "ctx-canvas" }),
 };

@@ -1,5 +1,5 @@
 {
-  "hinweis": "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, sprints.html, sprintcards.html, sprintheader.html, boardtask.html, boardrecovery.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
+  "hinweis": "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, kontextstates.html, sprints.html, sprintcards.html, sprintheader.html, boardtask.html, boardrecovery.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
   "fixtures": {
     "board-stranded": {
       "component": "board",
@@ -258,6 +258,71 @@
       "html": "<div class=\"ctx-error-actions\">\n        <footer>Lesender Zugriff · keine Änderung am Projekt</footer>\n        <a class=\"button primary ctx-retry\" href=\"/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext\">Erneut versuchen</a>\n      </div>",
       "data": "/aufgabe/104?desktop=1&format=messages&role=dev&tab=kontext"
     },
+    "exchange-footnote": {
+      "component": "kontext-inhalt",
+      "partial": "ctxExchangeFootnote",
+      "html": "<p class=\"ctx-footnote\">Dieselbe Blockliste · Markdown und Messages bleiben austauschbar</p>",
+      "data": null
+    },
+    "explain-report": {
+      "component": "kontext-inhalt",
+      "partial": "ctxExplainReport",
+      "html": "<div class=\"ctx-section-heading\"><h2>Warum dieser Kontext</h2><span>EXPLAIN</span></div>\n          <pre class=\"ctx-markdown\">board      —\ngewerk     keins für diese Spalte zuständig\nspalte     backlog: —\nrolle      dev: gewährt docs\naufgabe    —\n\ndocs/conventions/api.md   ok  layer.kb -&gt; role.dev -&gt; scope.docs   ~14 tok\ndocs/intern/geheim.md     --  deny: role.dev\n\n                          ~34 tok gerendert, davon ~20 tok im cachefähigen Präfix\n</pre>\n          <p class=\"ctx-footnote\">Der Bericht erklärt die Registry-Entscheidungen; er ist keine zweite Kontextquelle.</p>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "",
+        "Title": "",
+        "State": "",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": null,
+        "Role": "",
+        "Explain": false,
+        "Format": "",
+        "Desktop": false,
+        "View": null,
+        "Report": "board      —\ngewerk     keins für diese Spalte zuständig\nspalte     backlog: —\nrolle      dev: gewährt docs\naufgabe    —\n\ndocs/conventions/api.md   ok  layer.kb -> role.dev -> scope.docs   ~14 tok\ndocs/intern/geheim.md     --  deny: role.dev\n\n                          ~34 tok gerendert, davon ~20 tok im cachefähigen Präfix\n",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 0,
+        "StableTokens": 0,
+        "KB": null,
+        "KBError": "",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
+      }
+    },
     "field-dark-default": {
       "component": "field",
       "partial": "dsField",
@@ -461,6 +526,71 @@
         "path": "docs/conventions/api.md",
         "reason": "begriffe: oauth (text), refresh (text)",
         "contextVia": "kb"
+      }
+    },
+    "kb-empty": {
+      "component": "kb",
+      "partial": "ctxKbEmpty",
+      "html": "<section class=\"ctx-state ctx-info\" role=\"status\">\n            <h3>Keine KB-Vorschläge</h3>\n            <p>Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.</p>\n            <footer>Normaler Leerzustand · der Kontext bleibt sichtbar.</footer>\n          </section>",
+      "data": null
+    },
+    "kb-error": {
+      "component": "kb",
+      "partial": "ctxKbError",
+      "html": "<section class=\"ctx-state ctx-error\" role=\"alert\">\n            <h3>KB-Vorschläge konnten nicht geladen werden</h3>\n            <p>kaputt</p>\n            <div class=\"ctx-error-actions\">\n        <footer>Lesender Zugriff · keine Änderung am Projekt</footer>\n        <a class=\"button primary ctx-retry\" href=\"/aufgabe/104?format=messages&amp;role=dev&amp;tab=kontext\">Erneut versuchen</a>\n      </div>\n          </section>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "104",
+        "Title": "",
+        "State": "",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": null,
+        "Role": "dev",
+        "Explain": false,
+        "Format": "messages",
+        "Desktop": false,
+        "View": null,
+        "Report": "",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 0,
+        "StableTokens": 0,
+        "KB": null,
+        "KBError": "kaputt",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
       }
     },
     "kb-vorschlag": {
@@ -894,11 +1024,35 @@
         }
       }
     },
+    "list-heading-blocks": {
+      "component": "kontext-inhalt",
+      "partial": "ctxListHeading",
+      "html": "<div class=\"ctx-section-heading\"><h2>Block-Liste</h2><span>2 EINTRÄGE</span></div>",
+      "data": {
+        "title": "Block-Liste",
+        "count": 2
+      }
+    },
+    "list-heading-messages": {
+      "component": "kontext-inhalt",
+      "partial": "ctxListHeading",
+      "html": "<div class=\"ctx-section-heading\"><h2>Message-Liste</h2><span>4 EINTRÄGE</span></div>",
+      "data": {
+        "title": "Message-Liste",
+        "count": 4
+      }
+    },
     "loading": {
       "component": "loading",
       "partial": "ctxLoading",
       "html": "<section class=\"ctx-state ctx-loading\" data-ctx-loading role=\"status\" aria-live=\"polite\" hidden>\n  <span class=\"ctx-meta\">SEITE WIRD GELADEN</span>\n  <span class=\"ctx-skeleton\" style=\"width:25%\" aria-hidden=\"true\"></span>\n  <span class=\"ctx-skeleton\" style=\"width:86%\" aria-hidden=\"true\"></span>\n  <span class=\"ctx-skeleton\" style=\"width:75%\" aria-hidden=\"true\"></span>\n  <footer>Die aktuelle Ansicht wird neu geladen …</footer>\n</section>",
       "data": null
+    },
+    "markdown-block": {
+      "component": "kontext-inhalt",
+      "partial": "ctxMarkdownBlock",
+      "html": "<pre class=\"ctx-markdown\"># Rolle: dev\n\n## Wissensbasis\n\n### docs/conventions/api.md\n\n# API-Konventionen\n\nOAuth Refresh für alle Endpunkte.\n\n## Aufgabe\n\n### Beschreibung\n\nOAuth Refresh mit Token-Rotation umsetzen.\n\n## Auftrag\n\nAufgabe 104 — OAuth Refresh\n</pre>",
+      "data": "# Rolle: dev\n\n## Wissensbasis\n\n### docs/conventions/api.md\n\n# API-Konventionen\n\nOAuth Refresh für alle Endpunkte.\n\n## Aufgabe\n\n### Beschreibung\n\nOAuth Refresh mit Token-Rotation umsetzen.\n\n## Auftrag\n\nAufgabe 104 — OAuth Refresh\n"
     },
     "message-auftrag": {
       "component": "message",
@@ -3468,6 +3622,71 @@
         "currency": "USD"
       }
     },
+    "state-error": {
+      "component": "kontext-state",
+      "partial": "ctxStateError",
+      "html": "<section class=\"ctx-state ctx-error\" role=\"alert\">\n      <h3>Kontext konnte nicht geladen werden</h3>\n      <p>rolle &#34;gibtsnicht&#34; ist nicht definiert</p>\n      <div class=\"ctx-error-actions\">\n        <footer>Lesender Zugriff · keine Änderung am Projekt</footer>\n        <a class=\"button primary ctx-retry\" href=\"/aufgabe/104?format=messages&amp;role=gibtsnicht&amp;tab=kontext\">Erneut versuchen</a>\n      </div>\n    </section>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "rolle \"gibtsnicht\" ist nicht definiert",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "104",
+        "Title": "",
+        "State": "",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": null,
+        "Role": "gibtsnicht",
+        "Explain": false,
+        "Format": "messages",
+        "Desktop": false,
+        "View": null,
+        "Report": "",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 0,
+        "StableTokens": 0,
+        "KB": null,
+        "KBError": "",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
+      }
+    },
+    "state-no-role": {
+      "component": "kontext-state",
+      "partial": "ctxStateNoRole",
+      "html": "<section class=\"ctx-state ctx-info\" role=\"status\">\n      <h3>Keine Rolle definiert</h3>\n      <p>Ohne eine Rolle gibt es keinen Kontext zu rendern.</p>\n      <footer>Die Rolle kann unter <a href=\"/einstellungen/agent\">Agenten</a> eingerichtet werden.</footer>\n    </section>",
+      "data": null
+    },
     "status-bereit": {
       "component": "status",
       "partial": "dsStatus",
@@ -3601,6 +3820,164 @@
         "body": "Die Vorschläge werden nicht automatisch geschrieben. Prüfe den Block und übernimm ihn bewusst ins Frontmatter.",
         "code": "kb: []",
         "footer": "Modus: create · Block vor dem Übernehmen prüfen"
+      }
+    },
+    "takeover-mode-note-append": {
+      "component": "takeover",
+      "partial": "ctxTakeoverModeNote",
+      "html": "<p class=\"ctx-footnote\">Modus laut Registry: append · keine automatische Änderung der Task-Datei.</p>",
+      "data": "append"
+    },
+    "takeover-mode-note-create": {
+      "component": "takeover",
+      "partial": "ctxTakeoverModeNote",
+      "html": "<p class=\"ctx-footnote\">Modus laut Registry: create · keine automatische Änderung der Task-Datei.</p>",
+      "data": "create"
+    },
+    "takeover-none-note": {
+      "component": "takeover",
+      "partial": "ctxTakeoverNoneNote",
+      "html": "<p class=\"ctx-footnote\" role=\"alert\">Keine Übernahmvorschau: Der Registry-Modus fehlt oder ist unbekannt.</p>",
+      "data": null
+    },
+    "takeover-readonly-note": {
+      "component": "takeover",
+      "partial": "ctxTakeoverReadonlyNote",
+      "html": "<p class=\"ctx-footnote\">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>",
+      "data": null
+    },
+    "tokens-footnote-markdown": {
+      "component": "kontext-inhalt",
+      "partial": "ctxTokensFootnote",
+      "html": "<p class=\"ctx-footnote\">Spalte backlog · ~34 Token, davon ~20 im cachefähigen Präfix.</p>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "",
+        "Title": "",
+        "State": "",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": null,
+        "Role": "",
+        "Explain": false,
+        "Format": "",
+        "Desktop": false,
+        "View": {
+          "task": "",
+          "role": "",
+          "state": "backlog",
+          "markdown": "",
+          "blocks": null,
+          "tokens": 0,
+          "stable_tokens": 0
+        },
+        "Report": "",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 34,
+        "StableTokens": 20,
+        "KB": null,
+        "KBError": "",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
+      }
+    },
+    "tokens-footnote-messages": {
+      "component": "kontext-inhalt",
+      "partial": "ctxTokensFootnote",
+      "html": "<p class=\"ctx-footnote\">Spalte backlog · ~44 Token, davon ~23 im cachefähigen Präfix.</p>",
+      "data": {
+        "Brand": "",
+        "Root": "",
+        "Nav": "",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": false,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Spalten": null,
+        "NextID": "",
+        "Task": false,
+        "ID": "",
+        "Title": "",
+        "State": "",
+        "Path": "",
+        "Drift": "",
+        "Moves": null,
+        "CanAdvance": false,
+        "Tab": "",
+        "Sections": null,
+        "History": null,
+        "Lauf": null,
+        "LaufID": "",
+        "Dauer": "",
+        "Laeufe": 0,
+        "Roles": null,
+        "Role": "",
+        "Explain": false,
+        "Format": "",
+        "Desktop": false,
+        "View": {
+          "task": "",
+          "role": "",
+          "state": "backlog",
+          "markdown": "",
+          "blocks": null,
+          "tokens": 0,
+          "stable_tokens": 0
+        },
+        "Report": "",
+        "Messages": null,
+        "MessageCount": 0,
+        "BlockCount": 0,
+        "Tokens": 44,
+        "StableTokens": 23,
+        "KB": null,
+        "KBError": "",
+        "TakeoverMode": "",
+        "Takeover": {
+          "mode": "",
+          "title": "",
+          "body": "",
+          "code": "",
+          "footer": ""
+        }
       }
     }
   }

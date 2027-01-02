@@ -27,38 +27,28 @@
   {{template "ctxLoading" .}}
 
   {{if not .Roles}}
-    <section class="ctx-state ctx-info" role="status">
-      <h3>Keine Rolle definiert</h3>
-      <p>Ohne eine Rolle gibt es keinen Kontext zu rendern.</p>
-      <footer>Die Rolle kann unter <a href="/einstellungen/agent">Agenten</a> eingerichtet werden.</footer>
-    </section>
+    {{template "ctxStateNoRole" .}}
   {{else if .Err}}
-    <section class="ctx-state ctx-error" role="alert">
-      <h3>Kontext konnte nicht geladen werden</h3>
-      <p>{{.Err}}</p>
-      {{template "ctxErrorActions" (kontextURL . false)}}
-    </section>
+    {{template "ctxStateError" .}}
   {{else if .View}}
     <div class="ctx-desktop-grid{{if .Explain}} ctx-single{{end}}">
       <div class="ctx-stack">
         {{if .Explain}}
-          <div class="ctx-section-heading"><h2>Warum dieser Kontext</h2><span>EXPLAIN</span></div>
-          <pre class="ctx-markdown">{{.Report}}</pre>
-          <p class="ctx-footnote">Der Bericht erklärt die Registry-Entscheidungen; er ist keine zweite Kontextquelle.</p>
+          {{template "ctxExplainReport" .}}
         {{else}}
           {{template "ctxSummary" .CtxSummary}}
-          <p class="ctx-footnote">Spalte {{.View.State}} · ~{{.Tokens}} Token, davon ~{{.StableTokens}} im cachefähigen Präfix.</p>
+          {{template "ctxTokensFootnote" .}}
 
           {{if eq .Format "messages"}}
-          <div class="ctx-section-heading"><h2>Message-Liste</h2><span>{{.MessageCount}} EINTRÄGE</span></div>
+          {{template "ctxListHeading" .CtxMessageListHeading}}
           <div class="ctx-stack">
             {{range .Messages}}{{template "ctxMessage" .}}{{end}}
           </div>
           {{else}}
-          <div class="ctx-section-heading"><h2>Block-Liste</h2><span>{{.BlockCount}} EINTRÄGE</span></div>
-          <pre class="ctx-markdown">{{.View.Markdown}}</pre>
+          {{template "ctxListHeading" .CtxBlockListHeading}}
+          {{template "ctxMarkdownBlock" .View.Markdown}}
           {{end}}
-          <p class="ctx-footnote">Dieselbe Blockliste · Markdown und Messages bleiben austauschbar</p>
+          {{template "ctxExchangeFootnote" .}}
         {{end}}
       </div>
 
@@ -66,11 +56,7 @@
       <aside class="ctx-stack">
         <div class="ctx-section-heading"><div><h2>KB-Vorschläge</h2>{{if .KB}}<p>{{len .KB.Suggestions}} neu · {{len .KB.AlreadyInContext}} bereits im Kontext</p>{{end}}</div></div>
         {{if .KBError}}
-          <section class="ctx-state ctx-error" role="alert">
-            <h3>KB-Vorschläge konnten nicht geladen werden</h3>
-            <p>{{.KBError}}</p>
-            {{template "ctxErrorActions" (kontextURL . false)}}
-          </section>
+          {{template "ctxKbError" .}}
         {{else if .KB}}
           {{range $index, $suggestion := .KB.Suggestions}}
           {{template "ctxKBSuggestion" (kbSuggestionCard $index $suggestion)}}
@@ -79,11 +65,7 @@
           {{template "ctxKBAlready" (kbAlreadyCard .)}}
           {{end}}
           {{if and (not .KB.Suggestions) (not .KB.AlreadyInContext)}}
-          <section class="ctx-state ctx-info" role="status">
-            <h3>Keine KB-Vorschläge</h3>
-            <p>Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.</p>
-            <footer>Normaler Leerzustand · der Kontext bleibt sichtbar.</footer>
-          </section>
+          {{template "ctxKbEmpty" .}}
           {{end}}
           {{if .KB.AlreadyReferenced}}
           <p class="ctx-footnote">Bereits in <code>kb:</code> referenziert: {{range $i, $path := .KB.AlreadyReferenced}}{{if $i}}, {{end}}<code>{{$path}}</code>{{end}}</p>
@@ -94,11 +76,11 @@
             <section class="ctx-interactive-panel" data-takeover-panel hidden>
               <button class="button secondary" type="button" data-action="back">Zurück</button>
               <div class="ctx-takeover-grid ctx-single">{{template "ctxTakeover" .Takeover}}</div>
-              <p class="ctx-footnote">Modus laut Registry: {{.TakeoverMode}} · keine automatische Änderung der Task-Datei.</p>
+              {{template "ctxTakeoverModeNote" .TakeoverMode}}
             </section>
-            <p class="ctx-footnote">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>
+            {{template "ctxTakeoverReadonlyNote" .}}
             {{else}}
-            <p class="ctx-footnote" role="alert">Keine Übernahmvorschau: Der Registry-Modus fehlt oder ist unbekannt.</p>
+            {{template "ctxTakeoverNoneNote" .}}
             {{end}}
           {{end}}
         {{end}}

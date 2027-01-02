@@ -139,6 +139,25 @@ func (d aufgabenData) CtxSummary() ctxSummaryDaten {
 	}
 }
 
+// ctxListHeadingDaten speist das Listen-Kopf-Partial ctxListHeading
+// (kontextstates.html) mit Titel und Zähler. Produktion und Fixture-
+// Generator füllen dieselben Felder; die Format-Verzweigung bleibt an der
+// Aufrufstelle in kontext.html.
+type ctxListHeadingDaten struct {
+	Title string `json:"title"`
+	Count int    `json:"count"`
+}
+
+// CtxMessageListHeading speist den Kopf der Message-Liste mit deren Zähler.
+func (d aufgabenData) CtxMessageListHeading() ctxListHeadingDaten {
+	return ctxListHeadingDaten{Title: "Message-Liste", Count: d.MessageCount}
+}
+
+// CtxBlockListHeading speist den Kopf der Block-Liste mit deren Zähler.
+func (d aufgabenData) CtxBlockListHeading() ctxListHeadingDaten {
+	return ctxListHeadingDaten{Title: "Block-Liste", Count: d.BlockCount}
+}
+
 // kbCardDaten speist die KB-Karten-Partials ctxKBSuggestion und ctxKBAlready.
 // Selected wird produktiv nie gesetzt — die Auswahl startet leer und
 // ungecheckt; das Feld existiert für ausdrücklich benannte Beispiel-Fixtures

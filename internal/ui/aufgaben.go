@@ -23,7 +23,10 @@ var kontextHTML string
 //go:embed kontextshell.html
 var kontextshellHTML string
 
-var aufgabenTmpl = page("aufgaben", aufgabenHTML+verlaufHTML+kontextHTML+kontextshellHTML)
+//go:embed kontextstates.html
+var kontextstatesHTML string
+
+var aufgabenTmpl = page("aufgaben", aufgabenHTML+verlaufHTML+kontextHTML+kontextshellHTML+kontextstatesHTML)
 
 // aufgabenData ist die Aufgabenansicht: links die Liste, rechts eine Aufgabe.
 //

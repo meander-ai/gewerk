@@ -81,6 +81,10 @@ func TestFixtureNamenSindEindeutig(t *testing.T) {
 			"ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary",
 			"ctxKBSuggestion", "ctxKBAlready", "ctxLoading",
 			"ctxShellHeader", "ctxControls", "ctxTabs",
+			"ctxStateNoRole", "ctxStateError", "ctxExplainReport",
+			"ctxListHeading", "ctxMarkdownBlock", "ctxTokensFootnote",
+			"ctxExchangeFootnote", "ctxKbError", "ctxKbEmpty",
+			"ctxTakeoverModeNote", "ctxTakeoverReadonlyNote", "ctxTakeoverNoneNote",
 			"sprintTask", "sprintListeZeile", "boardTask", "boardStranded",
 			"sprintRunningCard", "sprintBudgetCard", "sprintPlanningCard", "sprintMetrics",
 			"sprintStartHeader", "sprintStartEmpty", "sprintListeHeader",
@@ -685,6 +689,149 @@ func TestKontextShellFixturesErscheinenInProduktion(t *testing.T) {
 	if !strings.Contains(desktopSeite, fixtureHTML(t, "kontext-shell-controls-desktop")) {
 		t.Error("Desktop-Seite enthält kontext-shell-controls-desktop nicht bytegleich")
 	}
+}
+
+// TestKontextZustaendeFixturesErscheinenInProduktion prüft die Byte-Parität
+// der Fixtures aus kontextstates.html (Paket D1: Zustands-Hüllen, Explain-
+// Block, Listen-Köpfe, Markdown-Block, Fußnoten, KB-Zustände und Takeover-
+// Fußnoten): Die produktive Kontextseite rendert die Blöcke über dieselben
+// Partiale, die die Fixtures speisen. Der Test rendert zum einen über das
+// Produktiv-Template mit den geteilten Beispieldaten
+// (kontextStatesBeispielDaten, Muster
+// TestKontextShellFixturesErscheinenInProduktion) und zum anderen über die
+// echten Handler des Kontext-Testprojekts aus kontext_test.go; bei gleichen
+// Daten muss jedes Fixture-Markup bytegleich erscheinen. Ausdrücklich
+// benannte Beispielstates, die die Produktion im Testprojekt nicht ohne
+// Weiteres erzeugt (kb-error, takeover-none-note), sind auf Template-Ebene
+// nachgewiesen.
+func TestKontextZustaendeFixturesErscheinenInProduktion(t *testing.T) {
+	// Kein t.Parallel: die Server setzen Umgebungsvariablen.
+	render := func(t *testing.T, d aufgabenData) string {
+		t.Helper()
+		d.Pilot, d.Kontext = true, true
+		var buf bytes.Buffer
+		if err := aufgabenTmpl.ExecuteTemplate(&buf, "kontext", d); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+	erwarte := func(t *testing.T, html, zustand string, namen ...string) {
+		t.Helper()
+		for _, name := range namen {
+			if !strings.Contains(html, fixtureHTML(t, name)) {
+				t.Errorf("%s: Fixture %s erscheint nicht bytegleich", zustand, name)
+			}
+		}
+	}
+
+	// Template-Ebene: dieselben Beispieldaten speisen Fixtures und
+	// Produktiv-Template.
+	states := kontextStatesBeispielDaten()
+
+	// Messages mit KB im Create-Modus.
+	erwarte(t, render(t, states), "Template messages",
+		"list-heading-messages", "tokens-footnote-messages", "exchange-footnote",
+		"takeover-mode-note-create", "takeover-readonly-note")
+
+	// Markdown: Block-Listen-Kopf, Markdown-Block und die Token-Fußnote mit
+	// den Block-Kennzahlen (wie loadKontext übernimmt das Markdown-Format die
+	// Kennzahlen des Views).
+	markdown := states
+	markdown.Format = registry.FormatMarkdown
+	markdown.Tokens, markdown.StableTokens = 34, 20
+	erwarte(t, render(t, markdown), "Template markdown",
+		"list-heading-blocks", "markdown-block", "tokens-footnote-markdown", "exchange-footnote")
+
+	// Explain: Bericht mit Überschrift und Fußnote.
+	explain := states
+	explain.Explain = true
+	explain.Format = registry.FormatMarkdown
+	erwarte(t, render(t, explain), "Template explain", "explain-report")
+
+	// Ohne Rollen: die No-Role-Hülle (Beispielstate: Config ohne Rollen).
+	ohneRollen := states
+	ohneRollen.Roles = nil
+	ohneRollen.Role = ""
+	erwarte(t, render(t, ohneRollen), "Template ohne Rollen", "state-no-role")
+
+	// Fehler: unbekannte Rolle mit der Registry-Meldung und produktivem
+	// Retry-Link.
+	fehler := states
+	fehler.View = nil
+	fehler.KB = nil
+	fehler.Role = "gibtsnicht"
+	fehler.Err = kontextStatesRollenFehler
+	fehler.TakeoverMode = ""
+	erwarte(t, render(t, fehler), "Template Fehler", "state-error")
+
+	// KB-Fehler (ausdrücklich benannter Beispielstate).
+	kbFehler := states
+	kbFehler.KB = nil
+	kbFehler.KBError = "kaputt"
+	kbFehler.TakeoverMode = ""
+	erwarte(t, render(t, kbFehler), "Template KB-Fehler", "kb-error")
+
+	// KB-leer: keine Vorschläge, keine Already-Karten.
+	kbLeer := states
+	kbLeer.KB = &registry.KBSuggestView{Task: "104", Role: "dev", State: "backlog",
+		Suggestions: []registry.KBSuggestion{}, AlreadyInContext: []registry.KBSuggestion{}}
+	kbLeer.TakeoverMode = ""
+	kbLeer.Takeover = kontextTakeover{}
+	erwarte(t, render(t, kbLeer), "Template KB-leer", "kb-empty")
+
+	// Takeover ohne Modus (ausdrücklich benannter Beispielstate):
+	// Vorschläge da, Registry-Modus fehlt.
+	keinModus := states
+	keinModus.KB.TakeOver = nil
+	keinModus.TakeoverMode, keinModus.Takeover = kontextTakeoverView(keinModus.KB)
+	erwarte(t, render(t, keinModus), "Template Takeover ohne Modus", "takeover-none-note")
+
+	// Append-Modus.
+	appendModus := states
+	appendModus.KB.TakeOver = &registry.KBTakeOver{Mode: "append"}
+	appendModus.TakeoverMode, appendModus.Takeover = kontextTakeoverView(appendModus.KB)
+	erwarte(t, render(t, appendModus), "Template Takeover append", "takeover-mode-note-append")
+
+	// Handler-Ebene: echte Seiten des Kontext-Testprojekts. Jeder Server
+	// wird vollständig benutzt, bevor der nächste entsteht (GEWERK_ROOT
+	// überschreibt die Wurzelsuche beim Öffnen des Engine, engine.go).
+	s, _ := kontextFixtureServer(t, false)
+	messages := seite(t, s, "/aufgabe/104?tab=kontext&role=dev&format=messages")
+	erwarte(t, messages, "Messages-Seite",
+		"list-heading-messages", "tokens-footnote-messages", "exchange-footnote",
+		"takeover-mode-note-create", "takeover-readonly-note")
+	markdownSeite := seite(t, s, "/aufgabe/104?tab=kontext&role=dev")
+	erwarte(t, markdownSeite, "Markdown-Seite",
+		"list-heading-blocks", "markdown-block", "tokens-footnote-markdown", "exchange-footnote",
+		"takeover-mode-note-create", "takeover-readonly-note")
+	explainSeite := seite(t, s, "/aufgabe/104?tab=kontext&role=dev&explain=1")
+	erwarte(t, explainSeite, "Explain-Seite", "explain-report")
+	fehlerSeite := seite(t, s, "/aufgabe/104?tab=kontext&role=gibtsnicht&format=messages")
+	erwarte(t, fehlerSeite, "Fehler-Seite", "state-error")
+
+	// KB-leer über die echte Aufgabe 105 (Muster
+	// TestKontextLeerUndFehlerZustaende).
+	if code, env := post(t, s, Route("task.create"), map[string]any{"task": "105", "title": "Quantencomputing"}); code != 200 {
+		t.Fatalf("task.create: %d %+v", code, env.Error)
+	}
+	if code, env := post(t, s, Route("task.edit"), map[string]any{
+		"task": "105", "section": "Beschreibung", "text": "Verschränkung und Superposition.",
+	}); code != 200 {
+		t.Fatalf("task.edit: %d %+v", code, env.Error)
+	}
+	erwarte(t, seite(t, s, "/aufgabe/105?tab=kontext&role=dev&format=messages"), "KB-leer-Seite", "kb-empty")
+
+	// Append-Modus über das Bestandsprojekt mit vorhandenem KB-Block.
+	s2, _ := kontextFixtureServer(t, true)
+	erwarte(t, seite(t, s2, "/aufgabe/104?tab=kontext&role=dev&format=messages"),
+		"Append-Seite", "takeover-mode-note-append")
+
+	// Ohne Rollen über ein Projekt, dessen Config keine Rollen kennt.
+	s3, _ := server(t)
+	if code, env := post(t, s3, Route("task.create"), map[string]any{"task": "1", "title": "Erste"}); code != 200 {
+		t.Fatalf("task.create: %d %+v", code, env.Error)
+	}
+	erwarte(t, seite(t, s3, "/aufgabe/1?tab=kontext"), "Ohne-Rollen-Seite", "state-no-role")
 }
 
 // sprintPlanningHandlerServer baut das Planungs-Szenario der Beispieldaten

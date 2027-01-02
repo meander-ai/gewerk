@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { desktopPrototype, metricsFixture, taskFixture } from "./context.js";
+import { desktopPrototype, empty, errorState, metricsFixture, taskFixture } from "./context.js";
 import { fixtureData, fixtureHtml, fixtureNames } from "./fixtures.js";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -145,6 +145,17 @@ test("Error-Fixture ist der produktive Retry-Link mit View-State", () => {
   const html = fixtureHtml("error-actions");
   assert.ok(html.includes('<a class="button primary ctx-retry" href="/aufgabe/104?desktop=1&amp;format=messages&amp;role=dev&amp;tab=kontext">Erneut versuchen</a>'));
   assert.doesNotMatch(html, /<button/);
+  // errorState parametrisiert seit D2 die Hülle aus dem Fixture state-error:
+  // variable Meldung plus bestehendes error-actions-Fixture, ohne die feste
+  // Beispiel-Meldung/Retry-URL des Fixtures (Rolle „gibtsnicht“).
+  const story = errorState("Die Registry meldet: Projektkonfiguration ungültig.");
+  assert.ok(story.startsWith('<section class="ctx-state ctx-error" role="alert">'), "Hülle aus state-error");
+  assert.ok(story.includes("<h3>Kontext konnte nicht geladen werden</h3>"), "Überschrift aus state-error");
+  assert.ok(story.includes("<p>Die Registry meldet: Projektkonfiguration ungültig.</p>"), "parametrisierte Meldung");
+  assert.ok(story.includes(fixtureHtml("error-actions")), "error-actions-Fixture eingebettet");
+  assert.doesNotMatch(story, /gibtsnicht/, "Beispiel-Meldung/Retry-URL des Fixtures ersetzt");
+  // HTML-Escaping der variablen Meldung bleibt erhalten.
+  assert.ok(errorState('<kaputt & "laut">').includes("<p>&lt;kaputt &amp; &quot;laut&quot;&gt;</p>"));
 });
 
 test("Navigations-Fixtures haben genau einen aktiven Link mit aria-current", () => {
@@ -188,19 +199,28 @@ test("Task- und Token-Fixtures bleiben rechnerisch konsistent", () => {
   assert.equal(summary.messageCount, 4);
 });
 
-test("Empty-Übergangsrenderer und Already-Karte bleiben strukturell deckungsgleich", () => {
-  // Empty hat wie vereinbart keine produktive Designänderung bekommen; die
-  // Texte des KB-Leerzustands stehen in beiden Quellen.
-  const kontext = read("../../internal/ui/kontext.html");
+test("Empty-Fixture und Already-Karte bleiben strukturell deckungsgleich", () => {
+  // Der KB-Leerzustand steht seit D1 im Partial ctxKbEmpty in
+  // kontextstates.html; empty() rendert seit D2 das daraus generierte
+  // Fixture kb-empty statt einer eigenen Markup-Kopie. Die Probe pinnt die
+  // Texte in beiden produktiven Quellen und die Fixture-Nutzung in context.js.
+  const states = read("../../internal/ui/kontextstates.html");
   const context = read("./context.js");
+  const fixture = fixtureHtml("kb-empty");
+  assert.match(states, /\{\{-?\s?define "ctxKbEmpty"\}\}/, "Partial ctxKbEmpty fehlt in kontextstates.html");
   for (const text of [
     "Keine KB-Vorschläge",
     "Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.",
     "Normaler Leerzustand · der Kontext bleibt sichtbar.",
   ]) {
-    assert.ok(kontext.includes(text), `kontext.html: ${text}`);
-    assert.ok(context.includes(text), `context.js: ${text}`);
+    assert.ok(states.includes(text), `kontextstates.html (ctxKbEmpty): ${text}`);
+    assert.ok(fixture.includes(text), `kb-empty-Fixture: ${text}`);
   }
+  // Die Story rendert das Fixture unverändert (Byte-Gleichheit) und hält
+  // keine zweite Markup-Kopie des Leerzustands mehr in JavaScript.
+  assert.equal(empty(), fixture, "empty() muss das kb-empty-Fixture bytegleich rendern");
+  assert.ok(context.includes('fixtureHtml("kb-empty")'), "context.js: empty() nutzt das kb-empty-Fixture");
+  assert.doesNotMatch(context, /Keine KB-Vorschläge/, "context.js: keine zweite Markup-Kopie des Leerzustands");
   // Already-Karte aus dem Partial ctxKBAlready, ohne Eingabefeld.
   const already = fixtureHtml("kb-already");
   assert.match(already, /ctx-kb ctx-success ctx-already/);
@@ -210,17 +230,34 @@ test("Empty-Übergangsrenderer und Already-Karte bleiben strukturell deckungsgle
 
 test("Produktive Templates verwenden die geteilten Kontext-/Chrome-Partials", () => {
   const kontext = read("../../internal/ui/kontext.html");
+  const states = read("../../internal/ui/kontextstates.html");
+  const beide = kontext + states;
+  // Defines: die Kontext-Partiale stehen in kontext.html, die seit D1
+  // extrahierten Zustands- und Inhaltsblöcke in kontextstates.html.
   for (const partial of ["ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary", "ctxKBSuggestion", "ctxKBAlready", "ctxLoading"]) {
-    assert.match(kontext, new RegExp(`\\{\\{-?\\s?define "${partial}"\\}\\}`), `Partial fehlt: ${partial}`);
+    assert.match(kontext, new RegExp(`\\{\\{-?\\s?define "${partial}"\\}\\}`), `Partial fehlt in kontext.html: ${partial}`);
   }
-  for (const aufruf of ['{{template "ctxErrorActions"', '{{template "ctxSummary"', '{{template "ctxKBSuggestion"', '{{template "ctxKBAlready"', '{{template "ctxLoading"']) {
-    assert.ok(kontext.includes(aufruf), `Aufruf fehlt: ${aufruf}`);
+  for (const partial of ["ctxStateNoRole", "ctxStateError", "ctxExplainReport", "ctxListHeading", "ctxMarkdownBlock", "ctxTokensFootnote", "ctxExchangeFootnote", "ctxKbError", "ctxKbEmpty", "ctxTakeoverModeNote", "ctxTakeoverReadonlyNote", "ctxTakeoverNoneNote"]) {
+    assert.match(states, new RegExp(`\\{\\{-?\\s?define "${partial}"\\}\\}`), `Partial fehlt in kontextstates.html: ${partial}`);
   }
-  // Eine Markup-Wahrheit: Die extrahierten Blöcke stehen nur noch im Define.
-  assert.equal(kontext.match(/<div class="ctx-error-actions">/g).length, 1);
-  assert.equal(kontext.match(/<section class="ctx-summary /g).length, 1);
-  assert.equal(kontext.match(/<article class="ctx-kb ctx-info/g).length, 1);
-  assert.equal(kontext.match(/<article class="ctx-kb ctx-success ctx-already/g).length, 1);
+  // Aufrufe: die If/Else-Ketten rufen die Partiale in kontext.html auf.
+  for (const aufruf of ['{{template "ctxMessage"', '{{template "ctxTakeover"', '{{template "ctxSummary"', '{{template "ctxKBSuggestion"', '{{template "ctxKBAlready"', '{{template "ctxLoading"', '{{template "ctxStateNoRole"', '{{template "ctxStateError"', '{{template "ctxExplainReport"', '{{template "ctxListHeading"', '{{template "ctxMarkdownBlock"', '{{template "ctxTokensFootnote"', '{{template "ctxExchangeFootnote"', '{{template "ctxKbError"', '{{template "ctxKbEmpty"', '{{template "ctxTakeoverModeNote"', '{{template "ctxTakeoverReadonlyNote"', '{{template "ctxTakeoverNoneNote"']) {
+    assert.ok(kontext.includes(aufruf), `Aufruf fehlt in kontext.html: ${aufruf}`);
+  }
+  // Der ctxErrorActions-Aufruf steht seit D1 in den Fehlerhüllen ctxStateError
+  // und ctxKbError in kontextstates.html (je genau einmal), nicht mehr in
+  // kontext.html.
+  assert.equal(states.match(/\{\{template "ctxErrorActions"/g).length, 2, "ctxErrorActions-Aufrufe in kontextstates.html (ctxStateError + ctxKbError)");
+  assert.ok(!kontext.includes('{{template "ctxErrorActions"'), "ctxErrorActions-Aufruf darf nicht mehr in kontext.html stehen");
+  // Eine Markup-Wahrheit über beide Dateien: die extrahierten Blöcke stehen
+  // nur noch in den Defines, nicht zusätzlich inline an den Aufrufstellen.
+  assert.equal(beide.match(/<div class="ctx-error-actions">/g).length, 1);
+  assert.equal(beide.match(/<section class="ctx-summary /g).length, 1);
+  assert.equal(beide.match(/<article class="ctx-kb ctx-info/g).length, 1);
+  assert.equal(beide.match(/<article class="ctx-kb ctx-success ctx-already/g).length, 1);
+  assert.equal(beide.match(/<h3>Kontext konnte nicht geladen werden<\/h3>/g).length, 1);
+  assert.equal(beide.match(/<h3>KB-Vorschläge konnten nicht geladen werden<\/h3>/g).length, 1);
+  assert.equal(beide.match(/<h3>Keine KB-Vorschläge<\/h3>/g).length, 1);
   const chrome = read("../../internal/ui/chrome.html");
   assert.match(chrome, /\{\{-?\s?define "mobileKopf"\}\}/);
   assert.match(chrome, /\{\{-?\s?define "mobileNavigation"\}\}/);

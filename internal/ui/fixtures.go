@@ -191,6 +191,59 @@ func kontextShellBeispielDaten() aufgabenData {
 	}
 }
 
+// kontextStatesMarkdown, kontextStatesReport und kontextStatesRollenFehler
+// spiegeln die Registry-Ausgabe des Kontext-Testprojekts aus kontext_test.go
+// (Aufgabe 104 „OAuth Refresh“, Rolle dev, Spalte backlog): die Markdown-
+// Serialisierung der Block-Ansicht, der Explain-Bericht und die Meldung bei
+// unbekannter Rolle. Alle drei enthalten bewusst keine absoluten Pfade,
+// damit die Fixtures deterministisch bleiben; der Paritätstest beweist die
+// Byte-Gleichheit mit den echten Handler-Seiten.
+const kontextStatesMarkdown = "# Rolle: dev\n\n## Wissensbasis\n\n### docs/conventions/api.md\n\n# API-Konventionen\n\nOAuth Refresh für alle Endpunkte.\n\n## Aufgabe\n\n### Beschreibung\n\nOAuth Refresh mit Token-Rotation umsetzen.\n\n## Auftrag\n\nAufgabe 104 — OAuth Refresh\n"
+
+const kontextStatesReport = "board      —\ngewerk     keins für diese Spalte zuständig\nspalte     backlog: —\nrolle      dev: gewährt docs\naufgabe    —\n\ndocs/conventions/api.md   ok  layer.kb -> role.dev -> scope.docs   ~14 tok\ndocs/intern/geheim.md     --  deny: role.dev\n\n                          ~34 tok gerendert, davon ~20 tok im cachefähigen Präfix\n"
+
+const kontextStatesRollenFehler = "rolle \"gibtsnicht\" ist nicht definiert"
+
+// kontextStatesBeispielDaten baut die Daten der extrahierten Kontext-Zustands-
+// und Inhaltsblöcke (kontextstates.html) für Fixtures und Paritätstest. Die
+// Werte spiegeln das Kontext-Testprojekt (Aufgabe 104 „OAuth Refresh“, Rolle
+// dev, Spalte backlog, Format messages mit KB-Vorschlägen im Create-Modus);
+// die URLs entstehen über denselben Helfer wie in der Produktion (kontextURL).
+// Fixtures und Paritätstest speisen dieselben Daten, damit das Block-Markup
+// bytegleich in der gerenderten Produktivseite erscheint.
+func kontextStatesBeispielDaten() aufgabenData {
+	d := kontextShellBeispielDaten()
+	d.Tab = "kontext"
+	d.Task = true
+	d.View = &registry.ContextView{Task: "104", Role: "dev", State: "backlog",
+		Markdown: kontextStatesMarkdown, Tokens: 34, StableTokens: 20}
+	d.Tokens, d.StableTokens = 44, 23
+	d.MessageCount, d.BlockCount = 4, 2
+	d.Report = kontextStatesReport
+	d.Messages = kontextMessageViews([]renderpkg.Message{
+		{Role: renderpkg.RoleSystem, Kind: renderpkg.KindRole, Stable: true, Content: "Rolle: dev"},
+		{Role: renderpkg.RoleSystem, Kind: "kb", Stable: true, Title: "docs/conventions/api.md",
+			Content: "# API-Konventionen\n\nOAuth Refresh für alle Endpunkte."},
+		{Role: renderpkg.RoleUser, Kind: "taskSections", Title: "Beschreibung",
+			Content: "OAuth Refresh mit Token-Rotation umsetzen."},
+		{Role: renderpkg.RoleUser, Kind: renderpkg.KindAuftrag, Content: "Aufgabe 104 — OAuth Refresh"},
+	})
+	d.KB = &registry.KBSuggestView{Task: "104", Role: "dev", State: "backlog",
+		Suggestions: []registry.KBSuggestion{
+			{Path: "docs/glossary/refresh-token.md", Score: 12,
+				Reason: "begriffe: refresh (pfad), token (pfad), oauth (text), rotation (text)"},
+			{Path: "docs/adr/0009-anbieterkosten.md", Score: 5,
+				Reason: "begriffe: oauth (text), refresh (text), token (text)"},
+		},
+		AlreadyInContext: []registry.KBSuggestion{
+			{Path: "docs/conventions/api.md", Reason: "begriffe: oauth (text), refresh (text)", ContextVia: "kb"},
+		},
+		TakeOver: &registry.KBTakeOver{Mode: "create"},
+	}
+	d.TakeoverMode, d.Takeover = kontextTakeoverView(d.KB)
+	return d
+}
+
 // sprintBeispielZeile baut eine Sprintzeile der Hüllen-Beispieldaten mit
 // denselben Abbildungsfunktionen wie die Produktion (statusTone,
 // statusSymbole, statusBadge in sprints.go); Mode und Currency entsprechen
@@ -770,6 +823,42 @@ func fixtures() []fixture {
 		takeover("takeover-create-beispiel", "create", beispielPfade),
 		takeover("takeover-append-beispiel", "append", beispielPfade),
 	)
+
+	// Zustands- und Inhaltsblöcke aus den Partialen in kontextstates.html
+	// (Paket D1). Die Daten spiegen das Kontext-Testprojekt 104/dev/backlog
+	// (kontextStatesBeispielDaten und die Konstanten daneben); die Retry-URLs
+	// entstehen über kontextURL wie in der Produktion. Ausdrücklich benannte
+	// Beispielstates, die die Produktion im Testprojekt nicht ohne Weiteres
+	// erzeugt: state-no-role (Projekt ohne Rollen in der Config), kb-error
+	// (KB-Fehler) und takeover-none-note (fehlender Registry-Modus) — ihre
+	// Parität steht auf Template-Ebene im Paritätstest.
+	states := kontextStatesBeispielDaten()
+	rollenFehler := aufgabenData{ID: "104", Role: "gibtsnicht", Format: registry.FormatMessages}
+	rollenFehler.Err = kontextStatesRollenFehler
+	out = append(out,
+		fixture{name: "state-no-role", component: "kontext-state", partial: "ctxStateNoRole", data: nil},
+		fixture{name: "state-error", component: "kontext-state", partial: "ctxStateError", data: rollenFehler},
+		fixture{name: "explain-report", component: "kontext-inhalt", partial: "ctxExplainReport",
+			data: aufgabenData{Report: kontextStatesReport}},
+		fixture{name: "list-heading-messages", component: "kontext-inhalt", partial: "ctxListHeading",
+			data: states.CtxMessageListHeading()},
+		fixture{name: "list-heading-blocks", component: "kontext-inhalt", partial: "ctxListHeading",
+			data: states.CtxBlockListHeading()},
+		fixture{name: "markdown-block", component: "kontext-inhalt", partial: "ctxMarkdownBlock",
+			data: kontextStatesMarkdown},
+		fixture{name: "tokens-footnote-messages", component: "kontext-inhalt", partial: "ctxTokensFootnote",
+			data: aufgabenData{View: &registry.ContextView{State: "backlog"}, Tokens: 44, StableTokens: 23}},
+		fixture{name: "tokens-footnote-markdown", component: "kontext-inhalt", partial: "ctxTokensFootnote",
+			data: aufgabenData{View: &registry.ContextView{State: "backlog"}, Tokens: 34, StableTokens: 20}},
+		fixture{name: "exchange-footnote", component: "kontext-inhalt", partial: "ctxExchangeFootnote", data: nil},
+		fixture{name: "kb-error", component: "kb", partial: "ctxKbError",
+			data: aufgabenData{ID: "104", Role: "dev", Format: registry.FormatMessages, KBError: "kaputt"}},
+		fixture{name: "kb-empty", component: "kb", partial: "ctxKbEmpty", data: nil},
+		fixture{name: "takeover-mode-note-create", component: "takeover", partial: "ctxTakeoverModeNote", data: "create"},
+		fixture{name: "takeover-mode-note-append", component: "takeover", partial: "ctxTakeoverModeNote", data: "append"},
+		fixture{name: "takeover-readonly-note", component: "takeover", partial: "ctxTakeoverReadonlyNote", data: nil},
+		fixture{name: "takeover-none-note", component: "takeover", partial: "ctxTakeoverNoneNote", data: nil},
+	)
 	return out
 }
 
@@ -793,20 +882,21 @@ func renderFixture(t *template.Template, f fixture) (string, error) {
 
 // fixtureTemplates parst alle geteilten Partials, die der Generator rendert:
 // Basiskomponenten (components.html), Chrome (chrome.html), Kontext
-// (kontext.html) und Kontext-Shell (kontextshell.html), Sprint-Seiten
-// (sprints.html), Sprint-Detail-Hüllen (sprintcards.html) und Sprint-Header
-// (sprintheader.html) sowie die Board-Aufgabenkarte (boardtask.html), die
-// Recovery-Warnkarte (boardrecovery.html), die mobilen Startkarten
-// (mobilecards.html) und das mobile Board (mobileboard.html). Produktion und
-// Generator verwenden dieselben Definitionen. Die board.html selbst bleibt
-// draußen: ihr define "stil" kollidierte mit dem von sprints.html
-// (html/template duldet keine mehrfachen Definitionen), und kein Fixture
-// rendert die Seitenwurzel. mobileboard.html, boardrecovery.html und
-// sprintheader.html tragen kein define "stil" und dank der Trim-Marker
+// (kontext.html), Kontext-Shell (kontextshell.html) und Kontext-Zustände
+// (kontextstates.html), Sprint-Seiten (sprints.html), Sprint-Detail-Hüllen
+// (sprintcards.html) und Sprint-Header (sprintheader.html) sowie die
+// Board-Aufgabenkarte (boardtask.html), die Recovery-Warnkarte
+// (boardrecovery.html), die mobilen Startkarten (mobilecards.html) und das
+// mobile Board (mobileboard.html). Produktion und Generator verwenden
+// dieselben Definitionen. Die board.html selbst bleibt draußen: ihr define
+// "stil" kollidierte mit dem von sprints.html (html/template duldet keine
+// mehrfachen Definitionen), und kein Fixture rendert die Seitenwurzel.
+// mobileboard.html, boardrecovery.html, sprintheader.html und
+// kontextstates.html tragen kein define "stil" und dank der Trim-Marker
 // keinen Root-Text, darum sind sie hier sicher dabei.
 func fixtureTemplates() *template.Template {
 	return template.Must(template.New("fixtures").Funcs(funcs).
-		Parse(chromeHTML + componentsHTML + kontextHTML + kontextshellHTML + sprintsHTML + boardTaskHTML + mobilecardsHTML + sprintcardsHTML + sprintheaderHTML + mobileBoardHTML + boardRecoveryHTML))
+		Parse(chromeHTML + componentsHTML + kontextHTML + kontextshellHTML + kontextstatesHTML + sprintsHTML + boardTaskHTML + mobilecardsHTML + sprintcardsHTML + sprintheaderHTML + mobileBoardHTML + boardRecoveryHTML))
 }
 
 // renderFixtures rendert alle Fixtures mit den geteilten Partials.
@@ -845,7 +935,7 @@ func fixturesDokument(gerendert []gerendertesFixture) ([]byte, error) {
 		Hinweis  string                        `json:"hinweis"`
 		Fixtures map[string]fixtureJSONEintrag `json:"fixtures"`
 	}{
-		Hinweis:  "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, sprints.html, sprintcards.html, sprintheader.html, boardtask.html, boardrecovery.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
+		Hinweis:  "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, kontextstates.html, sprints.html, sprintcards.html, sprintheader.html, boardtask.html, boardrecovery.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
 		Fixtures: eintraege,
 	}
 	var buf bytes.Buffer
