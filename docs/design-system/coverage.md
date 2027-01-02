@@ -1,8 +1,8 @@
 # Design-System-Coverage
 
 - Stand: 2027-01-02
-- Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen; Token-Revision 286
-- Codequelle: `main` nach Merge von PR #12 (`54422fa`) plus aktuelle Arbeitsänderung
+- Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 301
+- Codequelle: Stacked Branch `vibe/design-system-penpot-sync` auf PR #14 (`d890c8c`) plus aktuelle Arbeitsänderung
 - Katalogstand: 56 Stories (26 Bestand, 7 Foundations, 23 Button/Feld/Status)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
@@ -25,7 +25,12 @@ vorhandener Baustein kann also weiterhin Drift enthalten.
 - **nur Penpot:** kein eindeutiger produktiver oder Storybook-Gegenpart.
 - **nur Go:** produktiver Bestand außerhalb des bisherigen Penpot-Piloten.
 
-## Penpot: 39 Komponenten und States
+## Penpot: 39 logische States in 18 Library-Einträgen
+
+Die 39 Matrixzeilen bezeichnen weiterhin die fachlichen Design-States. Seit
+Revision 301 sind sie in Penpot in **18 Library-Einträgen** organisiert:
+**9 Standardkomponenten und 9 echte Variant-Gruppen**. Die Zeilenbezeichnungen
+benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 
 | # | Penpot-Komponente | Go / CSS | Storybook | Status und offene Prüfung |
 |---:|---|---|---|---|
@@ -39,12 +44,12 @@ vorhandener Baustein kann also weiterhin Drift enthalten.
 | 8 | Feld / Focus | `.field input:focus-visible` | `field.stories.js` mit echtem Fokus | **kataloggeprüft**; Go-Focus-Parität offen |
 | 9 | Feld / Error | `.field.error`, `aria-invalid`, beschriebene Hilfe | `field.stories.js` | **kataloggeprüft**, aber weiter **Design-first** ohne produktiven Anwendungsfall; Error-Fixture aus `dsField` (`aria-invalid`) vorhanden |
 | 10 | Feld / Disabled | native Disabled-CSS; Readonly separat in `sprints.html` | `field.stories.js` für beide States | **kataloggeprüft**; Disabled design-first; Readonly-Feld rendert produktiv über `dsField`, Bytegleichheit go-getestet |
-| 11 | Status / Bereit | `statusTone`, `.status-badge.neutral` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus`; Fixture-Bytegleichheit in Planungszeilen go-getestet; **kataloggeprüft**; Penpot-Sync der A11y-Textfarbe offen |
-| 12 | Status / Laeuft | `statusTone`, `.status-badge.info` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture mit produktivem Text `läuft`); **kataloggeprüft**; Penpot-Sync der A11y-Textfarbe offen |
-| 13 | Status / Fertig | `statusTone`, `.status-badge.success` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `fertig`); **kataloggeprüft**; Penpot-Sync der A11y-Textfarbe offen |
-| 14 | Status / Wartet | `statusTone`, `.status-badge.warning` | `status.stories.js` | Go-Mapping inklusive „wartet auf Mensch“ aus `dsStatus`-Fixtures; **kataloggeprüft**; Penpot-Sync offen |
-| 15 | Status / Zurueckgestellt | `statusTone`, `.status-badge.danger` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `zurückgestellt`); **kataloggeprüft**; Penpot-Sync der A11y-Textfarbe offen |
-| 16 | Status / Kostenlimit | `sprints.html`, `.budget-status` | `status.stories.js` | Fixture ableitet über `mobileSprintStatus` (wie mobile Startkarte), Bytegleichheit go-getestet; Budgetansicht nutzt `dsStatus` mit Klasse `budget-status`; **kataloggeprüft**; weiter außerhalb von `statusTone`; Penpot-Sync offen |
+| 11 | Status / Bereit | `statusTone`, `.status-badge.neutral` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus`; Fixture-Bytegleichheit in Planungszeilen go-getestet; **kataloggeprüft**; Penpot-Statusfarben mit Revision 301 synchronisiert |
+| 12 | Status / Laeuft | `statusTone`, `.status-badge.info` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture mit produktivem Text `läuft`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 301 synchronisiert |
+| 13 | Status / Fertig | `statusTone`, `.status-badge.success` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `fertig`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 301 synchronisiert |
+| 14 | Status / Wartet | `statusTone`, `.status-badge.warning` | `status.stories.js` | Go-Mapping inklusive „wartet auf Mensch“ aus `dsStatus`-Fixtures; **kataloggeprüft**; Penpot-Statusfarben mit Revision 301 synchronisiert |
+| 15 | Status / Zurueckgestellt | `statusTone`, `.status-badge.danger` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `zurückgestellt`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 301 synchronisiert |
+| 16 | Status / Kostenlimit | `sprints.html`, `.budget-status` | `status.stories.js` | Fixture ableitet über `mobileSprintStatus` (wie mobile Startkarte), Bytegleichheit go-getestet; Budgetansicht nutzt `dsStatus` mit Klasse `budget-status`; **kataloggeprüft**; weiter außerhalb von `statusTone`; Penpot-Statusfarben mit Revision 301 synchronisiert |
 | 17 | Sprintzeile / Bereit | `sprints.html:234,401`; `.planning-task`, `.running-task` | — | Drift/unklar: zwei productive Markup-Formen |
 | 18 | Sprintzeile / Laeuft | wie #17 | — | Drift/unklar: zwei productive Markup-Formen |
 | 19 | Sprintzeile / Fertig | wie #17 | — | Drift/unklar: zwei productive Markup-Formen |
@@ -135,22 +140,43 @@ oder als Legacy mit eigenem Migrationsplan geführt.
    Offen bleiben produktive Knöpfe mit `onclick`/`data-action` und Link-Formen
    außerhalb der Partial-Parität sowie die Drift-Punkte 1–4.
 
-## Token- und Variantenschulden
+## Token- und Variantenstand
 
-- Penpot-Revision 286 enthält zwei Sets mit je 49 Tokens. Die jetzt
-  versionierte `docs/design-tokens/gewerk.tokens.json` bildet beide Sets und
-  die Themes ab. `tokens.test.js` vergleicht sie mit Light/Dark-CSS und mit
-  den 49 Katalognamen; produktive Font-Fallbacks werden separat geprüft.
-  Der automatische Abgleich ersetzt nicht die nächste Penpot-Revision.
-- Penpot-Varianten sind als einzelne Komponenten angelegt; echte Variant
-  Container werden nicht verwendet. Die Umstellung erfolgt nur mit gesonderter
-  Freigabe an der externen Penpot-Datei.
-- **Offene Gegenrichtung:** Die axe-Befunde haben die Status-Textfarbe in der
-  produktiven CSS auf `color-text-default` geändert; die Punkte behalten die
-  semantischen Farben. Diese durch axe ausgelöste Abweichung ist in Penpot
-  noch nicht nachgezogen und bleibt bis zum Design-Review ausdrücklich offen.
+- Penpot-Revision 301 enthält zwei Sets mit je 49 Tokens. Die versionierte
+  `docs/design-tokens/gewerk.tokens.json` wurde aus dieser Revision neu
+  exportiert und bildet beide Sets sowie die Themes ab. Die Tokenwerte waren
+  gegenüber Revision 286 unverändert; `tokens.test.js` vergleicht sie mit
+  Light/Dark-CSS und den 49 Katalognamen. Produktive Font-Fallbacks werden
+  separat geprüft.
+- Die neun Variant-Gruppen sind **Status** (`Zustand`), **Button Primary**
+  (`Zustand`), **Feld** (`Zustand`), **Sprintzeile** (`Status`), **Mobil /
+  Navigation** (`Aktiv`), **Kontext / Mobile Message** (`Rolle`), **Kontext /
+  KB Vorschlag** (`Auswahl`), **Kontext / State** (`Zustand`) und **Kontext /
+  Takeover** (`Modus`). Inhaltlich verschiedene Message-Typen sowie
+  Einzelkomponenten ohne State-Alternative bleiben bewusst separat.
+- **Statusfarben synchronisiert:** Alle sechs Status-Texte verwenden
+  `color.text.default`; Punkte und Flächen behalten ihre semantischen Tokens.
+  „Laeuft“ verwendet jetzt wie die Produktion `color.semantic.infoSurface`
+  und `color.semantic.info` statt der bisherigen Accent-Tokens. Alle sechs
+  Varianten wurden nach dem Schreiben frisch gelesen und exakt geprüft.
+- **Light/Dark verifiziert:** Beide Themes der Gruppe `color-scheme` wurden
+  tatsächlich umgeschaltet und an einer Statusfläche gemessen. Light nutzt
+  `gewerk`, Dark nutzt `dark`; final ist Light aktiv und Dark als Theme
+  verfügbar. Repository-Builds verändern weiterhin keine Penpot-Datei.
+- Wiederherstellbare Versionen: **„Design System: Sicherung vor Status-,
+  Varianten- und Theme-Sync“** (Ausgangsrevision 286) und **„Design System:
+  Status, Varianten und Light/Dark synchronisiert“** (Revision 301).
 - Fehlt ein produktiver State, wird er in Storybook als **offen** markiert und
   nicht durch eine erfundene zweite Designwahrheit versteckt.
+
+### Penpot-Sync verifiziert am 2027-01-02
+
+- Fresh Read nach den Änderungen: Revision 301, 18 Library-Einträge davon
+  9 Variant-Gruppen; alle sechs Status-Tokentripel exakt wie oben.
+- Prototype-Erhalt: **7 Flows, 37 Interaktionen, 37 `navigate-to`-Aktionen
+  und 0 fehlende Ziele** (02 Prototype: 5/32; 03 Kontext: 2/5).
+- Theme-Umschaltung mit Messwerten: Light Fertig `#ecfdf3` / Text `#262626`;
+  Dark Fertig `#143024` / Text `#f3f4f6`; abschließend erneut Light aktiv.
 
 ## Verifikation am 2027-01-02
 
@@ -201,6 +227,6 @@ oder als Legacy mit eigenem Migrationsplan geführt.
    produktiven Markup-Formen beziehungsweise aktiven States parallelisieren.
 4. **Kontext-Drift:** Summary, Loading, Error, Takeover, KB-YAML und aktive
    Navigation gegen die produktiven Initialzustände abgleichen.
-5. **Penpot-Abgleich:** Status-Textfarben und echte Varianten nur nach
-   gesonderter Freigabe an der externen Datei ändern; Repository-Builds
-   verändern keine Penpot-Themes oder Komponenten.
+5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
+   Revision und die Token-JSON aktualisieren; Repository-Builds verändern
+   weiterhin keine Penpot-Themes oder Komponenten.
