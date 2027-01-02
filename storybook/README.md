@@ -653,9 +653,12 @@ keine produktiven Go-Breakpoint-Tests.
   ansonsten wie in der Produktion außerhalb der Partial-Parität — etwa der
   statische Prototyp-Button in `desktopPrototype()` (ohne Panel) und die
   übrigen `onclick`-Formen.
-- **Offene Designfragen (nicht als gelöst behauptet):** der SSR-Cold-Start
-  beim Loading (der implementierte Indikator deckt nur Reload/Navigation ab).
-  Entschieden im Designreview am 2027-01-02 und in Penpot umgesetzt
+- **SSR-Cold-Start (entschieden 2027-01-02, bewusste Grenze):** Das
+  Browser-eigene Ladeverhalten beim kalten Start wird akzeptiert; der
+  implementierte Indikator deckt Reload/Navigation ab, ein eigener
+  Cold-Start-Indikator ist ausdrücklich nicht vorgesehen (Details in der
+  [Coverage](../docs/design-system/coverage.md), Abschnitt
+  „SSR-Cold-Start 2027-01-02“). Entschieden im Designreview am 2027-01-02 und in Penpot umgesetzt
   (Revision 317): der Summary-Footer `Cache-Präfix zusammenhängend` bleibt
   auf Desktop und Mobil überall (Penpot Desktop nachgezogen) und das
   Sprintzeilen-Kostenformat bleibt die bestätigte Modusvariante; `wartet auf
