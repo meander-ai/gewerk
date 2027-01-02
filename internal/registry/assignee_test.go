@@ -160,3 +160,33 @@ func TestProblemsMeldetUndefiniertenAssignee(t *testing.T) {
 		}
 	}
 }
+
+// TestBoardShowReichtAssigneeNach: board.show trägt den assignee aus der
+// Datei an die projizierten Aufgaben — wie den Titel Datei-Wissen, nicht wie
+// den State. Ohne assignee bleibt das Feld leer (omitempty).
+func TestBoardShowReichtAssigneeNach(t *testing.T) {
+	c, p := assigneeTestProject(t)
+	if _, err := p.Create("106", "Karte", engine.Human()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Create("107", "Ohne", engine.Human()); err != nil {
+		t.Fatal(err)
+	}
+	setAssigneeTest(t, p, "106", "dev-senior")
+	v, err := showBoard(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]string{}
+	for _, col := range v.Columns {
+		for _, tk := range col.Tasks {
+			seen[tk.ID] = tk.Assignee
+		}
+	}
+	if got := seen["106"]; got != "dev-senior" {
+		t.Fatalf("assignee = %q, erwartet dev-senior", got)
+	}
+	if got := seen["107"]; got != "" {
+		t.Fatalf("assignee ohne Vorlage = %q, erwartet leer", got)
+	}
+}

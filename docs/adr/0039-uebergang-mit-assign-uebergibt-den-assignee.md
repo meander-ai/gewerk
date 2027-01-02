@@ -47,6 +47,6 @@ Wert. Das geschieht im `commit` der Engine, also auf dem gemeinsamen Weg von
 
 ## Was bewusst offen bleibt
 
-- Eine Anzeige des assignee in der Board-UI (Karten) bleibt offen; Formularfeld
-  im Aufgaben-Editor, `task show` und `task edit --assignee` decken den
-  Komfort auf UI und CLI ab.
+- Nichts mehr aus der Ursprungsfassung: Die Anzeige des assignee auf den
+  Board-Karten ist nachgezogen (Chip auf der Karte in `board.html`; `board.show`
+  reicht ihn wie den Titel aus der Datei nach).

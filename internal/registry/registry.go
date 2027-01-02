@@ -911,17 +911,23 @@ func showBoard(c *Ctx) (*BoardView, error) {
 	states := c.Project.Config.Board.States
 	grouped := board.ByState(states)
 	v := &BoardView{}
-	// Titel kommen aus den Task-Dateien, nicht aus dem Log.
+	// Titel und assignee kommen aus den Task-Dateien, nicht aus dem Log.
 	//
 	// Im Log steht der Titel, den die Aufgabe beim Anlegen trug; die Datei
 	// trägt den, der heute gilt. `task show` liest ihn schon immer von dort —
 	// täte das Board es nicht, sähe ein Umbenennen aus wie ein Fehlschlag.
-	// Invariante 2 steht dem nicht entgegen: sie handelt vom `state`, und der
-	// bleibt eine Projektion über dem Log.
-	titles := currentTitles(c.Project.TasksDir())
+	// Der assignee ist ebenso Datei-Wissen: Das Log kennt nur die assigned_to-
+	// Beziehung einer Kante mit assign (ADR 0039), eine von Hand gesetzte
+	// Default-Rolle steht nur in der Datei. Invariante 2 steht dem nicht
+	// entgegen: sie handelt vom `state`, und der bleibt eine Projektion über
+	// dem Log.
+	files := currentFileFields(c.Project.TasksDir())
 	for _, t := range board.Tasks() {
-		if title, ok := titles[t.ID]; ok && title != "" {
-			t.Title = title
+		if f, ok := files[t.ID]; ok {
+			if f.title != "" {
+				t.Title = f.title
+			}
+			t.Assignee = f.assignee
 		}
 	}
 	v.Stranded = engine.Stranded(board, c.Project.Config)

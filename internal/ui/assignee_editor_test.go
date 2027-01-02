@@ -87,3 +87,35 @@ func TestAssigneeImAufgabenEditor(t *testing.T) {
 		t.Error("assignee wurde nicht entfernt")
 	}
 }
+
+// TestAssigneeChipAufDerBoardkarte: Die Board-Karte zeigt den assignee als
+// Chip — über den echten Pfad: task.edit setzt ihn, board.show reicht ihn
+// aus der Datei nach, das Partial boardTask rendert ihn.
+func TestAssigneeChipAufDerBoardkarte(t *testing.T) {
+	s, root := server(t)
+	cfg := `{
+	  "board": {"states": ["backlog", "doing", "done"]},
+	  "transitions": [{"from": "backlog", "to": "doing"}, {"from": "doing", "to": "done"}],
+	  "roles": {"dev": {}, "reviewer": {}}
+	}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, env := post(t, s, Route("task.create"),
+		map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %d %+v", code, env.Error)
+	}
+	// Ohne assignee: kein Chip. (Geprüft wird das Markup mit class="…" —
+	// der Klassenname steht durch die Stil-Regel auch ohne Chip im HTML.)
+	if p := seite(t, s, "/board"); strings.Contains(p, `class="board-task-assignee"`) {
+		t.Fatal("Chip ohne assignee")
+	}
+	if code, env := post(t, s, Route("task.edit"),
+		map[string]any{"task": "1", "assignee": "dev"}); code != http.StatusOK {
+		t.Fatalf("assignee setzen: %d %+v", code, env.Error)
+	}
+	p := seite(t, s, "/board")
+	if !strings.Contains(p, `class="board-task-assignee"`) || !strings.Contains(p, ">dev</span>") {
+		t.Fatal("assignee-Chip fehlt auf der Board-Karte")
+	}
+}
