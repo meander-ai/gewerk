@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/version"
 	"github.com/meander-ai/gewerk/internal/workspace"
 )
 
@@ -35,9 +36,10 @@ func (a *App) uebersicht(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		Brand         string
 		Home          string
+		Version       string
 		NativeDialoge bool
 		Projekte      []projektZeile
-	}{Brand: brand.Name, Home: a.Home, NativeDialoge: a.NativeDialoge}
+	}{Brand: brand.Name, Home: a.Home, Version: version.Number, NativeDialoge: a.NativeDialoge}
 	for _, name := range names {
 		e := reg.Projects[name]
 		data.Projekte = append(data.Projekte, projektZeile{

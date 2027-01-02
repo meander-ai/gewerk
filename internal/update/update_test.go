@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -25,8 +26,8 @@ func TestCompare(t *testing.T) {
 		{"0.25.0", "v0.26.0", -1},
 		{"v0.26.0", "0.26.0", 0},
 		{"0.26.0", "0.25.9", 1},
-		{"0.9.0", "0.10.0", -1}, // numerisch, nicht lexikografisch
-		{"0.26", "0.26.0", 0},  // fehlende Stellen zählen als 0
+		{"0.9.0", "0.10.0", -1},      // numerisch, nicht lexikografisch
+		{"0.26", "0.26.0", 0},        // fehlende Stellen zählen als 0
 		{"0.26.0-rc1", "0.26.0", -1}, // der Kandidat verliert gegen das Release
 		{"0.26.0", "0.26.0-rc1", 1},
 		{"0.26.0-rc1", "0.26.0-rc2", -1},
@@ -254,5 +255,110 @@ func TestReplaceErsetztAtomar(t *testing.T) {
 	reste, _ := filepath.Glob(filepath.Join(dir, ".gewerk-update-*"))
 	if len(reste) > 0 {
 		t.Fatalf("Temp-Reste: %v", reste)
+	}
+}
+
+func TestAssetForWähltFamilie(t *testing.T) {
+	r := &Release{Tag: "v0.27.2", Assets: []Asset{
+		{Name: "gewerk_0.27.2_linux_amd64.tar.gz", URL: "cli"},
+		{Name: "gewerk-desktop_0.27.2_linux_amd64.tar.gz", URL: "desk"},
+	}}
+	if a := r.AssetFor("gewerk-desktop", "linux", "amd64", "0.27.2"); a == nil || a.URL != "desk" {
+		t.Fatalf("Desktop-Asset = %+v", a)
+	}
+	// Die CLI findet weiterhin ihr eigenes Tarball.
+	if a := r.Asset("linux", "amd64", "0.27.2"); a == nil || a.URL != "cli" {
+		t.Fatalf("CLI-Asset = %+v", a)
+	}
+	if a := r.AssetFor("gewerk-desktop", "darwin", "arm64", "0.27.2"); a != nil {
+		t.Fatalf("fremde Plattform darf nicht finden: %+v", a)
+	}
+}
+
+func TestExtractAsBenenntDieBinary(t *testing.T) {
+	dir := t.TempDir()
+	pfad := schreibeTarball(t, tarball(t, map[string]string{"gewerk-desktop": "#!/bin/sh\necho app\n"}))
+	out, err := ExtractAs(pfad, dir, "gewerk-desktop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(out) != "gewerk-desktop" {
+		t.Fatalf("entpackt nach %q", out)
+	}
+	// Die CLI-Sicht lehnt das Desktop-Tarball ab.
+	if _, err := Extract(pfad, t.TempDir()); err == nil {
+		t.Fatal("Extract akzeptierte das Desktop-Tarball")
+	}
+}
+
+// fauxReleaseAPI baut einen Release-Server mit genau einem Binary-Asset der
+// Familie binaryName plus checksums.txt — so, wie der Release-Workflow sie
+// ablegt.
+func fauxReleaseAPI(t *testing.T, version, binaryName, binaryInhalt string) *httptest.Server {
+	t.Helper()
+	asset := fmt.Sprintf("%s_%s_%s_%s.tar.gz", binaryName, version, runtime.GOOS, runtime.GOARCH)
+	inhalt := tarball(t, map[string]string{binaryName: binaryInhalt})
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/releases/latest":
+			fmt.Fprintf(w, `{"tag_name":"v%s","assets":[`+
+				`{"name":%q,"browser_download_url":%q},`+
+				`{"name":"checksums.txt","browser_download_url":%q}]}`,
+				version, asset, srv.URL+"/assets/"+asset, srv.URL+"/assets/checksums.txt")
+		case "/assets/" + asset:
+			w.Write(inhalt)
+		case "/assets/checksums.txt":
+			fmt.Fprintf(w, "%s  %s\n", sha256Hex(inhalt), asset)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestCheckMeldetVerfügbarkeitUndAktualität(t *testing.T) {
+	srv := fauxReleaseAPI(t, "9.9.9", "gewerk-desktop", "#!/bin/sh\necho neu\n")
+	r, err := Check(srv.URL, "0.0.1", "gewerk-desktop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Available || r.UpToDate || r.To != "9.9.9" || r.From != "0.0.1" {
+		t.Fatalf("Check = %+v", r)
+	}
+	r, err = Check(srv.URL, "9.9.9", "gewerk-desktop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.UpToDate || r.Available {
+		t.Fatalf("Check aktuell = %+v", r)
+	}
+	// Eine Familie ohne Asset am Release ist ein Befund mit Hinweis.
+	if _, err := Check(srv.URL, "0.0.1", "gibtsnicht"); err == nil {
+		t.Fatal("Check ohne passendes Asset akzeptiert")
+	}
+}
+
+func TestInstallErsetztDieBinary(t *testing.T) {
+	srv := fauxReleaseAPI(t, "9.9.9", "gewerk-desktop", "#!/bin/sh\necho neu\n")
+	exe := filepath.Join(t.TempDir(), "gewerk-desktop")
+	if err := os.WriteFile(exe, []byte("alt"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Install(srv.URL, "0.0.1", "gewerk-desktop", exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.From != "0.0.1" || r.To != "9.9.9" || r.Asset == "" {
+		t.Fatalf("Install = %+v", r)
+	}
+	b, err := os.ReadFile(exe)
+	if err != nil || !strings.Contains(string(b), "echo neu") {
+		t.Fatalf("Binary nach Install = %q, %v", b, err)
+	}
+	// Kein neueres Release: nichts wird angefasst.
+	if r, err := Install(srv.URL, "9.9.9", "gewerk-desktop", exe); err != nil || !r.UpToDate {
+		t.Fatalf("Install aktuell = %+v, %v", r, err)
 	}
 }
