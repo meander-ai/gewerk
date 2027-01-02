@@ -83,6 +83,8 @@ func TestFixtureNamenSindEindeutig(t *testing.T) {
 			"ctxShellHeader", "ctxControls", "ctxTabs",
 			"sprintTask", "sprintListeZeile", "boardTask", "boardStranded",
 			"sprintRunningCard", "sprintBudgetCard", "sprintPlanningCard", "sprintMetrics",
+			"sprintStartHeader", "sprintStartEmpty", "sprintListeHeader",
+			"sprintRunningHeader", "sprintBudgetHeader", "sprintPlanningHeader",
 			"mobileSprintCard", "mobileAddCard", "mobileValuesCard", "mobileProblemsLink",
 			"mobileBoardNewTask", "mobileBoardTask", "mobileBoardColumn", "mobileBoard":
 		default:
@@ -857,5 +859,89 @@ func TestSprintKartenFixturesErscheinenInProduktion(t *testing.T) {
 	}
 	if want := fixtureHTML(t, "sprint-budget-card"); !strings.Contains(seite(t, sprintBudgetHandlerServer(t), "/sprint/s1"), want) {
 		t.Error("Budgetseite enthält sprint-budget-card nicht bytegleich")
+	}
+}
+
+// TestSprintHeaderFixturesErscheinenInProduktion prüft die Byte-Parität der
+// Sprint-Header und des Leer-Zustands (sprintheader.html: sprintStartHeader,
+// sprintStartEmpty, sprintListeHeader, sprintRunningHeader, sprintBudgetHeader,
+// sprintPlanningHeader) gegen die produktiven Seiten: Die Fixture-Daten
+// spiegeln die Handler-Szenarien (sprintStartBeispielDaten wie
+// TestPilotLeerzustandUndScope; die Detail-Header wie die Karten-Beispieldaten);
+// bei gleichen Daten muss das Fixture-Markup bytegleich erscheinen — auf
+// Template-Ebene (Muster TestSprintKartenFixturesErscheinenInProduktion) und
+// auf den echten Handler-Seiten. Die gepinnten Strings aus
+// TestPilotLeerzustandUndScope (class="empty-card", class="button primary",
+// „Live bereit“, href="/sprint/#anlegen“) und TestStromHaengtAmUmschlag
+// (SSE-Skript in chrome.html) bleiben davon unberührt.
+func TestSprintHeaderFixturesErscheinenInProduktion(t *testing.T) {
+	// Kein t.Parallel: die Handler-Server setzen Umgebungsvariablen.
+	render := func(t *testing.T, name string, d any) string {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := sprintsTmpl.ExecuteTemplate(&buf, name, d); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+
+	// Template-Ebene Startseite: Leer-Zustand mit den geteilten Beispieldaten.
+	start := render(t, "start", sprintStartBeispielDaten())
+	for _, name := range []string{"sprint-start-header", "sprint-start-empty"} {
+		if want := fixtureHTML(t, name); !strings.Contains(start, want) {
+			t.Errorf("Startseite enthält Fixture %s nicht bytegleich", name)
+		}
+	}
+	// Gepinnte Strings des Leer-Zustands (TestPilotLeerzustandUndScope).
+	for _, want := range []string{`class="empty-card"`, `class="button primary"`,
+		`Live bereit`, `href="/sprint/#anlegen"`, `Vorhandenen Sprint öffnen`} {
+		if !strings.Contains(start, want) {
+			t.Errorf("Startseite: gepinnter String fehlt %q", want)
+		}
+	}
+
+	// Template-Ebene Sprint-Liste: Listen-Kopf.
+	liste := render(t, "liste", sprintListData{chrome: chrome{Brand: brand.Name, Nav: "sprint", Pilot: true},
+		Sprints: sprintListeBeispielEintraege()})
+	if want := fixtureHTML(t, "sprint-liste-header"); !strings.Contains(liste, want) {
+		t.Error("Sprint-Liste enthält sprint-liste-header nicht bytegleich")
+	}
+
+	// Template-Ebene Detail: die drei Header-Varianten.
+	if want := fixtureHTML(t, "sprint-running-header"); !strings.Contains(render(t, "detail", sprintRunningBeispielDaten()), want) {
+		t.Error("Lauf-Detailseite enthält sprint-running-header nicht bytegleich")
+	}
+	if want := fixtureHTML(t, "sprint-budget-header"); !strings.Contains(render(t, "detail", sprintBudgetBeispielDaten()), want) {
+		t.Error("Budget-Detailseite enthält sprint-budget-header nicht bytegleich")
+	}
+	if want := fixtureHTML(t, "sprint-planning-header"); !strings.Contains(render(t, "detail", sprintPlanningBeispielDaten()), want) {
+		t.Error("Planungs-Detailseite enthält sprint-planning-header nicht bytegleich")
+	}
+
+	// Handler-Ebene Startseite: leeres Projekt rendert den Leer-Zustand.
+	s, _ := server(t)
+	startSeite := seite(t, s, "/")
+	for _, name := range []string{"sprint-start-header", "sprint-start-empty"} {
+		if want := fixtureHTML(t, name); !strings.Contains(startSeite, want) {
+			t.Errorf("Startseite (Handler) enthält Fixture %s nicht bytegleich", name)
+		}
+	}
+
+	// Handler-Ebene Sprint-Liste: der Listen-Kopf erscheint bytegleich.
+	if want := fixtureHTML(t, "sprint-liste-header"); !strings.Contains(seite(t, s, "/sprint/"), want) {
+		t.Error("Sprint-Liste (Handler) enthält sprint-liste-header nicht bytegleich")
+	}
+
+	// Handler-Ebene Detail: die Header auf den echten Seiten derselben
+	// Szenarien wie TestSprintKartenFixturesErscheinenInProduktion.
+	if want := fixtureHTML(t, "sprint-planning-header"); !strings.Contains(seite(t, sprintPlanningHandlerServer(t), "/sprint/s1"), want) {
+		t.Error("Planungsseite (Handler) enthält sprint-planning-header nicht bytegleich")
+	}
+	sLauf, _ := sprintRunningHandlerServer(t)
+	if want := fixtureHTML(t, "sprint-running-header"); !strings.Contains(seite(t, sLauf, "/sprint/s1"), want) {
+		t.Error("Laufseite (Handler) enthält sprint-running-header nicht bytegleich")
+	}
+	if want := fixtureHTML(t, "sprint-budget-header"); !strings.Contains(seite(t, sprintBudgetHandlerServer(t), "/sprint/s1"), want) {
+		t.Error("Budgetseite (Handler) enthält sprint-budget-header nicht bytegleich")
 	}
 }

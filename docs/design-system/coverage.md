@@ -4,7 +4,7 @@
 - Designquelle: Penpot-Datei **Startseite Pilot** in `https://design.penpot.app`, Token-Revision 307; die Migration zur lokalen Instanz ist vorbereitet, aber noch nicht als erfolgt verbucht
 - Lokale Zielinstanz: http://127.0.0.1:9001 (Penpot 2.19.6); nach Import und Sichtprüfung wird sie zusammen mit der neuen Revision hier und in der Token-JSON führend
 - Codequelle: Branch `vibe/fix-visual-regression-bugs` auf `vibe/design-system-a11y` (Basis-Merge `6d650b3`, PR #19); Review-Nachzug zur visuellen Regression als Follow-up-PR auf diese Basis
-- Katalogstand: 125 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 44 Kontext/Mobil/Workflow, 8 Sprint-Liste, 7 Board, 7 Mobile Startkarte, 7 Sprint-Detail, 12 Mobil Board); 114 generierte Fixtures
+- Katalogstand: 132 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 44 Kontext/Mobil/Workflow, 8 Sprint-Liste, 7 Sprint-Start, 7 Board, 7 Mobile Startkarte, 7 Sprint-Detail, 12 Mobil Board); 120 generierte Fixtures
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md) und [ADR 0037](../adr/0037-lokale-design-werkbank.md); lokale Startanleitung: [`penpot/README.md`](../../penpot/README.md)
 
 Diese Matrix ist ein Arbeitsstand, kein Qualitätsversprechen. **Vorhanden**
@@ -107,20 +107,24 @@ Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
 `internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
 expliziter `Mode=planning|running`), seit dem Hüllen-Slice (2027-01-02) die
 Sprint-Detail-Hüllen aus den Partialen `sprintRunningCard`, `sprintBudgetCard`,
-`sprintPlanningCard` und `sprintMetrics` in `internal/ui/sprintcards.html` und
-seit dem Mobil-Board-Slice (2027-01-02) das mobile Board aus den Partialen
-`mobileBoardNewTask`, `mobileBoardTask`, `mobileBoardColumn` und `mobileBoard`
-in `internal/ui/mobileboard.html` und seit dem B6-Slice (2027-01-02) die
-Recovery-Warnkarte aus dem Partial `boardStranded` in
-`internal/ui/boardrecovery.html`. Der Generator `cmd/fixtures` parst alle
-Template-Dateien und erzeugt deterministische Fixtures unter
-`storybook/src/generated/` (committed; der Node-Container braucht kein Go).
-`TestGenerierteFixturesSindAktuell` meldet veraltete oder verwaiste Dateien;
-`TestFixtureMarkupErscheintInProduktion`,
+`sprintPlanningCard` und `sprintMetrics` in `internal/ui/sprintcards.html`,
+seit dem Header-Slice (2027-01-02) die Sprint-Header und der Leer-Zustand aus
+den Partialen `sprintStartHeader`, `sprintStartEmpty`, `sprintListeHeader`,
+`sprintRunningHeader`, `sprintBudgetHeader` und `sprintPlanningHeader` in
+`internal/ui/sprintheader.html` und seit dem Mobil-Board-Slice (2027-01-02) das
+mobile Board aus den Partialen `mobileBoardNewTask`, `mobileBoardTask`,
+`mobileBoardColumn` und `mobileBoard` in `internal/ui/mobileboard.html` und
+seit dem B6-Slice (2027-01-02) die Recovery-Warnkarte aus dem Partial
+`boardStranded` in `internal/ui/boardrecovery.html`. Der Generator
+`cmd/fixtures` parst alle Template-Dateien und erzeugt deterministische
+Fixtures unter `storybook/src/generated/` (committed; der Node-Container
+braucht kein Go). `TestGenerierteFixturesSindAktuell` meldet veraltete oder
+verwaiste Dateien; `TestFixtureMarkupErscheintInProduktion`,
 `TestKontextFixturesErscheinenInProduktion`,
 `TestKontextShellFixturesErscheinenInProduktion`,
 `TestSprintTaskFixturesErscheinenInProduktion`, seit dem Hüllen-Slice
-`TestSprintKartenFixturesErscheinenInProduktion` und seit dem Mobil-Board-Slice
+`TestSprintKartenFixturesErscheinenInProduktion`, seit dem Header-Slice
+`TestSprintHeaderFixturesErscheinenInProduktion` und seit dem Mobil-Board-Slice
 `TestMobileBoardFixturesErscheinenInProduktion` prüfen Bytegleichheit von
 Fixture-Markup in produktiven Seiten (Board-Anlegen-Knopf, Readonly-Feld und
 Statuszeile der Sprint-Planung, Kostenlimit der mobilen Startkarte sowie
@@ -129,11 +133,12 @@ Navigation auf den Kontext-/Board-/Sprint-Seiten, die Kontext-Shell auf
 Messages-/Explain-/Desktop-Seiten, die Sprintzeilen auf
 Planungs-, Lauf- und Budgetseite, die Sprint-Detail-Hüllen auf
 Planungs-, Lauf- und Budgetseite inklusive des Beispielstates ohne
-Preistabelle, das mobile Board auf /board auf Template- und
-Handler-Ebene, seit dem B5-Slice (2027-01-02) die Fanout-Karte auf /board in
-einem echten Registry-Szenario mit Quorum-Gate und seit dem B6-Slice
-(2027-01-02) die Recovery-Warnkarte auf /board auf Template- und
-Handler-Ebene über `TestBoardRecoveryFixtureErscheinenInProduktion`). Randnotiz zum naiven Hex-Farben-Scan in
+Preistabelle, seit dem Header-Slice die Sprint-Header und den Leer-Zustand
+auf Start-, Listen-, Planungs-, Lauf- und Budgetseite, das mobile Board auf
+/board auf Template- und Handler-Ebene, seit dem B5-Slice (2027-01-02) die
+Fanout-Karte auf /board in einem echten Registry-Szenario mit Quorum-Gate und
+seit dem B6-Slice (2027-01-02) die Recovery-Warnkarte auf /board auf
+Template- und Handler-Ebene über `TestBoardRecoveryFixtureErscheinenInProduktion`). Randnotiz zum naiven Hex-Farben-Scan in
 `components.test.js`: Gerendertes Fixture-HTML enthält Aufgaben-Referenzen
 wie `#104` (produktives Markup `#{{.ID}}`), die zufällig nur aus Hex-Ziffern
 bestehen; der Scan von `generated/fixtures.json` nimmt dezimale
@@ -159,7 +164,7 @@ keine angelegt).
 | Bereich | Produktiver Ort | Status |
 |---|---|---|
 | App-Shell: Desktop-Leiste, Probleme-Aside, generische Elemente (Tabellen, Tags, Formularfelder, #out) | `internal/ui/chrome.html` (inline nur noch `{{block "stil"}}`), `internal/ui/static/app.css` (Shell-Basis am Dateianfang, body.pilot-Nachzug) | **migriert** (2027-01-02): Das Legacy-Inline-CSS aus `chrome.html` ist wörtlich an den Anfang von `app.css` verlagert (Kaskade erhalten: Shell-Basis vor den Pilot-Regeln, `mobile.css` lädt danach); `chrome.html` behält nur das minimale `<style>` mit dem seitenspezifischen `{{block "stil"}}` (gepinnte Regeln wie `.richter {`/`.rot {` bleiben inline). Generische Elemente, die auf Pilot-Seiten nur über die Legacy-Regeln gestaltet waren, sind unter `body.pilot` mit Design-Tokens nachgezogen — Details, Pin-Befund und offene Punkte im Abschnitt **„App-Shell“** unter Seiten-Migration. Penpot „04 Seiten“ verifiziert: Die Shell (Navigation, Trenner, Problemefläche, Problemezahl) ist auf allen Seiten-Boards designt, keine neuen Boards nötig. Browser-/Responsive-Prüfung der Nachzüge **erfolgt** (2027-01-02, produktive Prüfung über sechs Breiten, siehe Abschnitt „Produktive Browser-Prüfung“); die Storybook-Gates bleiben davon unberührt |
-| Sprint-Desktop: Leer, Header/Live, Planung, Werte, Lauf, Metriken, Budget | `internal/ui/sprints.html`, `internal/ui/sprintcards.html` (Partiale `sprintRunningCard`, `sprintBudgetCard`, `sprintPlanningCard`, `sprintMetrics`), `app.css:212-838` | **Hüllen/Metriken nachgeholt** (2027-01-02): Lauf-Karte, Budget-Karte mit `budget-alert`, Planungs-Karte (inkl. `value-cards`) und der gemeinsame Metrik-Block sind bytegleich aus der Inline-Form in `sprints.html` in eigene Partiale nach `sprintcards.html` extrahiert (eigene Datei wie `mobilecards.html`/`boardtask.html`/`kontextshell.html`; in `page()` in sprints.go und `fixtureTemplates()` registriert) — alle Sprint-Bestands-Tests unverändert grün, die Aufgabenzeilen-Partiale `sprintTask`/`runningTasks` bleiben in `sprints.html` und werden nur eingebunden. 5 Fixtures aus Beispieldaten, die echte Handler-Szenarien spiegeln (Planung/Lauf/Budget wie die Bestands-Tests; „Kosten unbekannt“ als ausdrücklich benannter Beispielstate fehlende Preistabelle), mit Byte-Parität auf Template- und Handler-Ebene (TestSprintKartenFixturesErscheinenInProduktion); Stories `sprint-detail.stories.js` (7 Stories) mit jsdom-Gegenprobe `sprint-detail.test.js`. Penpot „02 Prototype“ → **„02 · Geplant“** (Planungskarte mit Name-Feld, Wert-Karten Versuche/Budget/Parallel, Start-Knopf, Aufgabenliste), **„03 · Laeuft“** (Laufkarte mit Status-Badge, drei Metrik-Karten Kosten/Fortschritt/Läufe, Anhalten-Knopf, Aufgabenliste) und **„04 · Kostenlimit“** (Fehlerbanner „Kostenlimit erreicht“ = budget-alert, Metrik-Karten, Budget-anpassen-Knopf) — running-card/budget-card/planning-card/metric-card sind dort designt, kein Ergänzungs-Board nötig. **Weiterhin ohne Stories (ehrlich benannt):** Leer-Zustand, Header/Live-Leiste inkl. SSE-Skript und die Legacy-Detailansicht (blieben in `sprints.html`); keine kombinierende Matrix- oder LightDark-Story der ID-tragenden Hüllen (doppelte IDs `aufgabe-*`/`sprint-budget`/`hinzu-*`, Vorfall wie bei der mobilen Navigation — nur die ID-freien Metriken haben eine LightDark-Story); Browser-/Responsive-/A11y-Prüfung der neuen Stories offen (Story-Gate und visuelle Baselines kennen sie noch nicht). **Beobachteter Drift:** Die Penpot-Boards zeigen deutsche €-Beträge (z. B. „2,84 €“), die Desktop-Metriken das technische Format („1.25 USD“) — wie die dokumentierte Kostenformat-Frage #17–21, kein still vereinheitlichter Stand |
+| Sprint-Desktop: Leer, Header/Live, Planung, Werte, Lauf, Metriken, Budget | `internal/ui/sprints.html`, `internal/ui/sprintcards.html` (Partiale `sprintRunningCard`, `sprintBudgetCard`, `sprintPlanningCard`, `sprintMetrics`), `internal/ui/sprintheader.html` (Partiale `sprintStartHeader`, `sprintStartEmpty`, `sprintListeHeader`, `sprintRunningHeader`, `sprintBudgetHeader`, `sprintPlanningHeader`), `app.css:212-838` | **Hüllen/Metriken/Header nachgeholt** (2027-01-02): Lauf-Karte, Budget-Karte mit `budget-alert`, Planungs-Karte (inkl. `value-cards`) und der gemeinsame Metrik-Block sind bytegleich aus der Inline-Form in `sprints.html` in eigene Partiale nach `sprintcards.html` extrahiert (eigene Datei wie `mobilecards.html`/`boardtask.html`/`kontextshell.html`; in `page()` in sprints.go und `fixtureTemplates()` registriert) — alle Sprint-Bestands-Tests unverändert grün, die Aufgabenzeilen-Partiale `sprintTask`/`runningTasks` bleiben in `sprints.html` und werden nur eingebunden. 5 Fixtures aus Beispieldaten, die echte Handler-Szenarien spiegeln (Planung/Lauf/Budget wie die Bestands-Tests; „Kosten unbekannt“ als ausdrücklich benannter Beispielstate fehlende Preistabelle), mit Byte-Parität auf Template- und Handler-Ebene (TestSprintKartenFixturesErscheinenInProduktion); Stories `sprint-detail.stories.js` (7 Stories) mit jsdom-Gegenprobe `sprint-detail.test.js`. **Header-Slice (2027-01-02):** Start-Header, Leer-Zustand (empty-card), Listen-Kopf und die drei Detail-Header (running/budget/planung) sind bytegleich in eigene Partiale nach `sprintheader.html` extrahiert (Render-Diff über acht Szenarien byte-identisch; in `page()` in sprints.go und `fixtureTemplates()` registriert, Allowlist erweitert); 6 Fixtures mit Byte-Parität auf Template- und Handler-Ebene (TestSprintHeaderFixturesErscheinenInProduktion); Stories `sprint-start.stories.js` (7 Stories: Playground, StartHeader, LeerZustand, ListenKopf, RunningHeader, BudgetHeader, PlanningHeader) mit jsdom-Gegenprobe `sprint-start.test.js`. Penpot „02 Prototype“ → **„02 · Geplant“** (Planungskarte mit Name-Feld, Wert-Karten Versuche/Budget/Parallel, Start-Knopf, Aufgabenliste), **„03 · Laeuft“** (Laufkarte mit Status-Badge, drei Metrik-Karten Kosten/Fortschritt/Läufe, Anhalten-Knopf, Aufgabenliste) und **„04 · Kostenlimit“** (Fehlerbanner „Kostenlimit erreicht“ = budget-alert, Metrik-Karten, Budget-anpassen-Knopf) — running-card/budget-card/planning-card/metric-card sind dort designt, kein Ergänzungs-Board nötig. **Bewusst ohne Stories (ehrlich benannt):** das SSE-Grundskript (createEventSource, visibilitychange, htmx.process) bleibt chrome-Bestand in `chrome.html` (gepinnt durch TestStromHaengtAmUmschlag; eine Auslagerung würde die Pins brechen oder das Skript duplizieren); die Legacy-Detailansicht (Nicht-Pilot-Zweig in `detail`) ist produktiv weiter erreichbar — auf `/` mit Sprint-Detail (`direct=false` in sprintDetail) und auf `/sprint/<name>` bei geschlossenem Sprint — und bleibt bewusst ohne Stories (Bestands-Markup, gepinnt durch die Legacy-Tests in ui_test.go/fixtures_test.go); keine kombinierende Matrix- oder LightDark-Story der ID-tragenden Hüllen (doppelte IDs `aufgabe-*`/`sprint-budget`/`hinzu-*`/`empty-title`/`sprint-live-status`, Vorfall wie bei der mobilen Navigation — nur die ID-freien Metriken haben eine LightDark-Story); auch die ID-freien Header haben keine LightDark-Story, weil die Live-Pille (`.live-status.neutral`) im Light-Theme einen dokumentierten offenen Kontrastpunkt hat (4,16:1, siehe „Produktive Browser-Prüfung“ — das Story-Gate kennt keine Allowlist, die Korrektur bedarf eines Design-Reviews); Browser-/Responsive-/A11y-Prüfung der neuen Stories erfolgt über das Story-Gate (202 Checks), visuelle Baselines kennen sie noch nicht. **Beobachteter Drift:** Die Penpot-Boards zeigen deutsche €-Beträge (z. B. „2,84 €“), die Desktop-Metriken das technische Format („1.25 USD“) — wie die dokumentierte Kostenformat-Frage #17–21, kein still vereinheitlichter Stand |
 | Mobile Sprint-Startkarte und Formulare | `internal/ui/mobilecards.html` (Partiale `mobileSprintCard`, `mobileAddCard`, `mobileValuesCard`, `mobileProblemsLink`), `sprints.html`, `mobile.css` | **nachgeholt** (2027-01-02): Markup unverändert aus der Inline-Form in eigene Partiale extrahiert (mobile_test.go bleibt grün); 4 Fixtures aus geteilten Beispieldaten (mobileBeispielDaten, abgeleitet über mobileSprintStatus wie Produktion) mit Byte-Parität gegen die gerenderte Detailseite (TestMobileKartenFixturesErscheinenInProduktion); Stories `mobil-startkarte.stories.js` im Scope data-mobile="start" mit jsdom-Gegenprobe; Penpot „07 · Mobil Startseite“ vorhanden. Real-Seiten-Byte-Parität der Handler-Daten bleibt über die mobilen Bestands-Tests gepinnt |
 | Sprint-Liste und Anlegeformular | `internal/ui/sprints.html` (`liste`, `sprintListeZeile`), `app.css` (`.card`, `.ds-table`, `.form-grid`) | **migriert** (2027-01-02): Penpot „04 Seiten“ → „Sprint-Liste · Desktop/Mobil“; Pilot-Scope auf `/sprint/`; Zeilen-Partial `sprintListeZeile` mit 5 Fixtures und Byte-Parität (TestSprintListeFixturesErscheinenInProduktion), Badge-Abbildung gepinnt (TestSprintListeBadgeDesignSystem), Stories `sprint-liste.stories.js` mit jsdom-Gegenprobe; mobiler Scope bewusst weiter aus (TestMobileScopeNurStartUndBoard), schmale Ansicht über responsive Pilot-Regeln mit gestapelter Tabelle (data-label) |
 | Mobile Board und Legacy-Board einschließlich Recovery | `internal/ui/board.html`, `boardtask.html`, `mobileboard.html`, `mobile.css` | **Desktop migriert** (2027-01-02): Penpot „04 Seiten“ → „Board · Desktop“/„Board · Recovery“; Pilot-Scope auf `/board`; Karten-Partial `boardTask` mit 3 Fixtures und Real-Seiten-Byte-Parität (TestBoardTaskFixturesErscheinenInProduktion), Stories `board.stories.js` mit jsdom-Gegenprobe; **mobiles Board nachgeholt** (2027-01-02): Markup bytegleich aus der Inline-Form in `mobileboard.html` extrahiert (Partiale `mobileBoardNewTask`/`mobileBoardTask`/`mobileBoardColumn`/`mobileBoard`; in `page()` in board.go und `fixtureTemplates()` registriert; Wrapper und `{{if .Mobile}}`-Guard in board.html bleiben, mobileTeil greift weiter), Render-Diff über fünf Szenarien byte-identisch, alle mobilen Bestands-Tests unverändert grün; 9 Fixtures aus geteilten Beispieldaten (mobileBoardBeispielDaten spiegelt TestMobileBoardSpaltenUndAktionen) mit Byte-Parität auf Template- und Handler-Ebene (TestMobileBoardFixturesErscheinenInProduktion), Stories `mobil-board.stories.js` (12) mit jsdom-Gegenprobe `mobil-board.test.js` im Scope data-mobile="board"; Penpot „08 · Mobil Board“ verifiziert, fehlendes geöffnetes Anlege-Formular als „Mobil Board · Anlegeformular“ (x=18000, „04 Seiten“) ergänzt; Recovery als Warnkarte umgebaut, mobile.css-Haken (.stranded .col/.task) erhalten; seit dem B6-Slice (2027-01-02) liegt das Recovery-Markup bytegleich im Partial `boardStranded` (`boardrecovery.html`) mit Fixture `board-stranded` und Story `Recovery`. **Erledigt (2027-01-02):** B5-Fanout-Real-Seiten-Parität (echtes Registry-Szenario in TestBoardTaskFixturesErscheinenInProduktion) und B6-eigene Recovery-Story; die Board-Stories sind seit dem Gate-Ausbau im Browser-Gate (Story-Gate, jetzt 94 IDs/188 Checks) grün. **Offen:** Fanout-Zeile der mobilen Karte ohne eigenes Fixture (wie B5, Desktop-Parität jetzt belegt), Responsive-Prüfung über die zwei Gate-Viewports hinaus **erledigt** (2027-01-02: produktive Browser-Prüfung auf /board über sechs Breiten 320–1440px; das Storybook-Gate bleibt bei zwei Viewports) |
@@ -184,7 +189,7 @@ Seite) auf der neuen Seite „04 Seiten“ der Datei „Startseite Pilot“.
 
 | # | Baustein | Go / CSS | Storybook | Status und offene Prüfung |
 |---:|---|---|---|---|
-| L1 | Listen-Kopf (Eyebrow/Titel/Untertitel/Live-Pill) | `liste` in `sprints.html`, `.pilot-header` | Teil der Seiten-Stories | **abgedeckt**; die Sprint-Desktop-Hüllen haben seit dem Hüllen-Slice (2027-01-02) eigene Stories (`sprint-detail.stories.js`), Listen-Kopf, Leer-Zustand und Header/Live der Detailseite weiterhin ohne eigene Story |
+| L1 | Listen-Kopf (Eyebrow/Titel/Untertitel/Live-Pill) | Partial `sprintListeHeader` in `sprintheader.html`, `.pilot-header` | Story `ListenKopf` in `sprint-start.stories.js`, Fixture `sprint-liste-header` | **strukturell geprüft** (seit dem Header-Slice 2027-01-02): Markup bytegleich aus der Inline-Form in `sprints.html` ins Partial extrahiert, Fixture bytegleich auf Template- und Handler-Ebene (TestSprintHeaderFixturesErscheinenInProduktion); Start-Header, Leer-Zustand und Detail-Header haben seit demselben Slice eigene Stories (`sprint-start.stories.js`) |
 | L2 | Tabellen-Karte mit Kopfzeile und Trennlinien | `.card`, `.ds-table` in `app.css` | `sprint-liste.stories.js` (Tabellenkontext) | **strukturell geprüft** (jsdom); Browser-/Responsive-Prüfung offen |
 | L3 | Zeile laufend | `sprintListeZeile` + `Badge()` (info) | Story `Laeuft`, Fixture `sprint-liste-zeile-laeuft` | **strukturell geprüft**; Byte-Parität gegen die gerenderte Liste |
 | L4 | Zeile offen (Kosten unbekannt) | `Badge()` (neutral), `.muted` | Story `Offen` | **strukturell geprüft**; Byte-Parität |
@@ -308,7 +313,7 @@ nächstes freies x dort wäre 18000).
 | S2 | Budget-Karte mit budget-alert (Kostenlimit) | Partial `sprintBudgetCard`, `.budget-alert` | Story `BudgetkarteKostenlimit`, Fixture `sprint-budget-card` | **strukturell geprüft**: Byte-Parität Template + Handler (sprint_finished mit Grund kostenlimit); `role="alert"`, Budget-anpassen-Link gepinnt |
 | S3 | Planungs-Karte inkl. value-cards und Aufgaben-hinzufügen | Partial `sprintPlanningCard`, `.value-cards` | Story `Planungskarte`, Fixture `sprint-planning-card` | **strukturell geprüft**: Byte-Parität Template + Handler (Planungs-Setup der Bestands-Tests); `aktion('start')`/`aktion('close')`/`aktion('remove')`, `id="hinzu-3"`, `werte(event)`/`hinzufügen(event)` gepinnt |
 | S4 | Metrik-Block (Kosten/Fortschritt/Läufe), bekannt und unbekannt | Partial `sprintMetrics` (gemeinsam für Lauf- und Budget-Karte) | Stories `MetrikenKostenBekannt`, `MetrikenKostenUnbekannt`, `MetrikenLightDark`; Fixtures `sprint-metriken-kosten-bekannt`/`-unbekannt` | **strukturell geprüft**: bekannt bytegleich auf der Handler-Laufseite; unbekannt als ausdrücklich benannter Beispielstate „fehlende Preistabelle“ bytegleich auf einer echten Seite ohne pricing.json; einzige LightDark-Story, weil die Hüllen produktive IDs tragen |
-| S5 | Header/Live-Leiste, Leer-Zustand, Legacy-Detailansicht | `sprints.html` (blieben inline), `.pilot-header`, `.live-status` | keine | **offen**: weiterhin ohne Stories; Browser-/Responsive-/A11y-Prüfung der neuen Hüllen-Stories ebenfalls offen (Story-Gate `stories.test.mjs` und visuelle Baselines kennen die neuen Stories noch nicht) |
+| S5 | Header/Live-Leiste, Leer-Zustand, Legacy-Detailansicht | Partiale `sprintStartHeader`/`sprintStartEmpty`/`sprintListeHeader`/`sprintRunningHeader`/`sprintBudgetHeader`/`sprintPlanningHeader` in `sprintheader.html` (Header und Leer-Zustand); Legacy-Zweig bleibt inline in `sprints.html`; `.pilot-header`, `.live-status` | Stories `sprint-start.stories.js` (7): StartHeader, LeerZustand, ListenKopf, RunningHeader, BudgetHeader, PlanningHeader, Playground | **strukturell geprüft** (Header-Slice 2027-01-02): Header und Leer-Zustand bytegleich in `sprintheader.html` extrahiert (Render-Diff über acht Szenarien byte-identisch), 6 Fixtures mit Byte-Parität auf Template- und Handler-Ebene (TestSprintHeaderFixturesErscheinenInProduktion); das SSE-Grundskript bleibt bewusster chrome-Bestand in `chrome.html` (TestStromHaengtAmUmschlag); die Legacy-Detailansicht ist produktiv weiter erreichbar (`/` mit Sprint-Detail, `/sprint/<name>` bei geschlossenem Sprint) und bleibt bewusst ohne Stories; keine LightDark-Story auch für ID-freie Header (Live-Pille mit dokumentiertem offenem Light-Kontrastpunkt, siehe „Produktive Browser-Prüfung“) |
 
 Nachweise: `TestSprintKartenFixturesErscheinenInProduktion` (Byte-Parität
 aller fünf Hüllen-Fixtures auf Template-Ebene über `sprintsTmpl` und auf den
@@ -1217,13 +1222,94 @@ Rerun grün. Die neue Datei läuft als dritte Browser-Datei parallel und
 erhöht die Last etwas; bei roten Browser-Läufen zuerst auf verklemmte
 chromedriver/chrom-Prozesse prüfen und nach Cleanup erneut laufen lassen.
 
+### Sprint-Header und Leer-Zustand (Header-Slice, 2027-01-02)
+
+Die letzten Story-losen Sprint-Bereiche sind nachgeholt: Start-Header,
+Leer-Zustand (empty-card), Listen-Kopf und die drei Detail-Header
+(running/budget/planung) lagen inline in `sprints.html` und hatten keine
+Stories. Sie sind bytegleich in eigene Partiale nach
+`internal/ui/sprintheader.html` extrahiert (`sprintStartHeader`,
+`sprintStartEmpty`, `sprintListeHeader`, `sprintRunningHeader`,
+`sprintBudgetHeader`, `sprintPlanningHeader`; eigene Datei wie
+`sprintcards.html`/`mobilecards.html`/`boardrecovery.html`; in `page()` in
+sprints.go und `fixtureTemplates()` in fixtures.go registriert, Allowlist in
+`TestFixtureNamenSindEindeutig` erweitert). Render-Diff über acht Szenarien
+(Start leer, Sprint-Liste, Board, Planung, Lauf, Budget, Legacy geschlossen,
+Start mit laufendem Sprint) gegen den Stand vor der Extraktion: alle Ausgaben
+byte-identisch (nach Normalisierung der Tempdir-Pfade); alle Sprint-
+Bestands-Tests unverändert grün (`TestPilotLeerzustandUndScope`,
+`TestStromHaengtAmUmschlag`, Planung-/Lauf-/Budget-Seitentests).
+
+**SSE-Skript-Entscheidung:** Das SSE-Grundskript (createEventSource,
+visibilitychange, htmx:sseMessage, lastEventId, .close(), htmx.process,
+/events?seit=) liegt im `fuss`-Define von `chrome.html` und ist durch
+`TestStromHaengtAmUmschlag` auf allen Chrome-Seiten gepinnt. Eine Auslagerung
+würde das Skript aus seinem Kontext (darfAktualisieren, syncMobileScope, post,
+done) reißen oder duplizieren; es bleibt daher bewusster chrome-Bestand und
+ist in `sprintheader.html` als solcher dokumentiert. Das sprint-spezifische
+Live-Status-Skript (htmx:sseOpen/sseError/sseClose-Binding an
+#sprint-live-status) bleibt ebenfalls inline in `sprints.html` (detail-Define).
+
+**Fixtures und Parität:** 6 Fixtures aus geteilten Beispieldaten
+(`sprintStartBeispielDaten` spiegelt TestPilotLeerzustandUndScope: leeres
+Projekt, Hinweis „Noch kein Sprint angelegt.“; die Detail-Header speisen
+dieselben Beispieldaten wie die Karten) mit Byte-Parität auf Template- und
+Handler-Ebene (`TestSprintHeaderFixturesErscheinenInProduktion`): Leer-Zustand
+und Start-Header auf `/`, Listen-Kopf auf `/sprint/`, Running-/Budget-/
+Planning-Header auf den echten Handler-Seiten dreier nachgebauter Szenarien.
+
+**Stories:** `sprint-start.stories.js` (Titel „Components / Sprint-Start“,
+7 Stories: Playground, StartHeader, LeerZustand, ListenKopf, RunningHeader,
+BudgetHeader, PlanningHeader) ausschließlich aus generierten Fixtures, plus
+jsdom-Gegenprobe `sprint-start.test.js`. ID-Disziplin: Der Leer-Zustand trägt
+`id="empty-title"`, die Lauf-/Budget-Header `id="sprint-live-status"` — für
+sie gibt es bewusst keine Matrix-/LightDark-Story (doppelte IDs, Präzedenz
+mobile Navigation). Auch die ID-freien Header haben keine LightDark-Story:
+Die Live-Pille (`.live-status.neutral`) hat im Light-Theme einen
+dokumentierten offenen Kontrastpunkt (4,16:1, siehe „Produktive
+Browser-Prüfung“); das Story-Gate kennt keine Allowlist, eine LightDark-Story
+würde diesen seit langem bekannten Befund als neuen melden. Die Korrektur
+bedarf eines Design-Reviews und wird nicht still mitgeändert.
+
+**Legacy-Detailansicht (Befund):** Die Nicht-Pilot-Detailansicht ist
+produktiv weiter erreichbar und damit relevant: (1) auf der Startseite `/`,
+wenn ein Sprint-Detail gezeigt wird (`direct = r.URL.Path != "/"` in
+sprintDetail → Pilot=false), und (2) auf `/sprint/<name>` bei einem
+geschlossenen Sprint (weder offen noch laufend noch Kostenlimit). Sie bleibt
+bewusst ohne Stories — Bestands-Markup, gepinnt durch die Legacy-Tests
+(`TestSprintTaskFixturesErscheinenInProduktion`-Legacy-Zweig,
+`TestPilotBleibtBeiNieGestartetemSprintAus`).
+
+**Gate-Nachpflege:** `storybook/src/browser/stories.test.mjs` um den Titel
+„Components / Sprint-Start“ und 7 Story-IDs erweitert (sortiert eingefügt),
+Check-Zahl von 188 auf 202 (101 Stories × Desktop/Mobil) angehoben, Kommentar
+nachgezogen.
+
+**Verifikation (alle grün, sequenziell):** `go build ./...`;
+`go test -count=1 ./internal/ui/ ./internal/registry/`; in `storybook`:
+`env -u LD_LIBRARY_PATH npm test` (150/150), `npm run build`,
+`npm run test:browser` (3/3, 202 Checks, 0 Befunde), `npm run test:visual`
+(28/28, keine Baseline gekippt). Katalogstand nachgezählt und gesetzt:
+**132 Stories / 120 Fixtures** (`grep -c "^export const"
+storybook/src/*.stories.js` = 132, `ls storybook/src/generated/*.html | wc -l`
+= 120).
+
+**Offen (ehrlich benannt):** für die neuen Header-Stories gibt es wie für alle
+neuen Stories keine visuelle Baseline (`npm run test:visual` ist kein
+CI-Gate und kennt nur die 28 Cases); der Light-Theme-Kontrast der Live-Pille
+(`.live-status.neutral`, 4,16:1) bleibt ein offener Design-Punkt, der ein
+Design-Review erwartet; die Legacy-Detailansicht hat weiter keine Stories
+(bewusst, siehe Befund oben).
+
 ## Nächste Iteration
 
 1. **Offene Designfragen klären (Penpot-Review):** Kostenformat der
    Sprintzeile (Planung `%.4f`/„Kosten unbekannt“ gegen Lauf/Budget
    `%.2f`/„—“ — derzeit bewusste Modusvariante, keine neue visuelle
-   Wahrheit) und Summary-Footer in Penpot (Desktop mit oder ohne Footer).
-   Die früheren Kontrastbefunde sind mit Revision 307 behoben.
+   Wahrheit), Summary-Footer in Penpot (Desktop mit oder ohne Footer) und
+   der Light-Theme-Kontrast der Live-Pille (`.live-status.neutral`, 4,16:1 —
+   blockiert eine LightDark-Story der Sprint-Header). Die früheren
+   Kontrastbefunde sind mit Revision 307 behoben.
 2. **Design-first-States:** Für Button Loading/Danger sowie Feld Error/Disabled
    die tatsächlichen produktiven Anwendungsfälle bestimmen und erst dann als
    implementiert markieren.

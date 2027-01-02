@@ -21,8 +21,9 @@ import (
 
 // Fixtures für Storybook: benannte Anwendungen der geteilten Partials aus
 // components.html, chrome.html, kontext.html, kontextshell.html,
-// sprints.html, sprintcards.html, boardtask.html, boardrecovery.html,
-// mobilecards.html und mobileboard.html mit deterministischen Daten.
+// sprints.html, sprintcards.html, sprintheader.html, boardtask.html,
+// boardrecovery.html, mobilecards.html und mobileboard.html mit
+// deterministischen Daten.
 // Produktion und Generator rendern dasselbe Template; ein Go-Test
 // (fixtures_test.go) meldet, wenn die committed Dateien unter
 // storybook/src/generated veraltet sind.
@@ -299,6 +300,19 @@ func sprintMetrikenUnbekanntBeispielDaten() sprintDetailData {
 	d.View.Cost = 0
 	d.View.CostKnown = false
 	d.View.Currency = ""
+	return d
+}
+
+// sprintStartBeispielDaten baut die Daten des Startseiten-Leerzustands
+// (sprintStartHeader, sprintStartEmpty) für Fixtures und Paritätstest. Das
+// Szenario spiegelt startHint mit leerer Sprintliste: Pilot-Scope an, Hinweis
+// „Noch kein Sprint angelegt.“ — derselbe Text, den TestPilotLeerzustandUndScope
+// auf / erwartet.
+func sprintStartBeispielDaten() sprintStartData {
+	d := sprintStartData{Hinweis: "Noch kein Sprint angelegt."}
+	d.Brand = brand.Name
+	d.Nav = "sprint"
+	d.Pilot = true
 	return d
 }
 
@@ -589,6 +603,30 @@ func fixtures() []fixture {
 		fixture{name: "sprint-metriken-kosten-unbekannt", component: "sprint-detail", partial: "sprintMetrics", data: sprintMetrikenUnbekanntBeispielDaten()},
 	)
 
+	// Sprint-Header und Leer-Zustand aus den Partialen in sprintheader.html
+	// (sprintStartHeader, sprintStartEmpty, sprintListeHeader,
+	// sprintRunningHeader, sprintBudgetHeader, sprintPlanningHeader). Die
+	// Startseiten-Fixtures speisen sprintStartBeispielDaten (Leer-Zustand
+	// wie in TestPilotLeerzustandUndScope), der Listen-Kopf ist statisch;
+	// die Detail-Header speisen dieselben Beispieldaten wie die Karten
+	// (sprintRunningBeispielDaten/sprintBudgetBeispielDaten/
+	// sprintPlanningBeispielDaten). Der Paritätstest
+	// TestSprintHeaderFixturesErscheinenInProduktion prüft die Bytegleichheit
+	// auf Template- und Handler-Ebene. Die Lauf- und Budget-Header tragen
+	// die produktive ID "sprint-live-status", der Leer-Zustand die ID
+	// "empty-title" — deshalb gibt es für sie bewusst keine kombinierende
+	// Matrix- oder LightDark-Story (doppelte IDs wären ein Gate-Befund,
+	// Präzedenz mobile Navigation); nur die ID-freien Header (Start,
+	// Liste, Planung) haben eine LightDark-Story.
+	out = append(out,
+		fixture{name: "sprint-start-header", component: "sprint-start", partial: "sprintStartHeader", data: sprintStartBeispielDaten()},
+		fixture{name: "sprint-start-empty", component: "sprint-start", partial: "sprintStartEmpty", data: sprintStartBeispielDaten()},
+		fixture{name: "sprint-liste-header", component: "sprint-start", partial: "sprintListeHeader", data: sprintListData{chrome: chrome{Brand: brand.Name, Nav: "sprint", Pilot: true}}},
+		fixture{name: "sprint-running-header", component: "sprint-start", partial: "sprintRunningHeader", data: sprintRunningBeispielDaten()},
+		fixture{name: "sprint-budget-header", component: "sprint-start", partial: "sprintBudgetHeader", data: sprintBudgetBeispielDaten()},
+		fixture{name: "sprint-planning-header", component: "sprint-start", partial: "sprintPlanningHeader", data: sprintPlanningBeispielDaten()},
+	)
+
 	// Chrome-Fixtures: mobiler Kopf und mobile Navigation rendern aus den
 	// geteilten Chrome-Partials in chrome.html. Die Daten tragen nur die
 	// Felder, die die Partials lesen; die Produktion übergibt die Seitendaten
@@ -756,18 +794,19 @@ func renderFixture(t *template.Template, f fixture) (string, error) {
 // fixtureTemplates parst alle geteilten Partials, die der Generator rendert:
 // Basiskomponenten (components.html), Chrome (chrome.html), Kontext
 // (kontext.html) und Kontext-Shell (kontextshell.html), Sprint-Seiten
-// (sprints.html) und Sprint-Detail-Hüllen (sprintcards.html) sowie die
-// Board-Aufgabenkarte (boardtask.html), die Recovery-Warnkarte
-// (boardrecovery.html), die mobilen Startkarten (mobilecards.html) und das
-// mobile Board (mobileboard.html). Produktion und Generator verwenden
-// dieselben Definitionen. Die board.html selbst bleibt draußen: ihr
-// define "stil" kollidierte mit dem von sprints.html (html/template duldet
-// keine mehrfachen Definitionen), und kein Fixture rendert die Seitenwurzel.
-// mobileboard.html und boardrecovery.html tragen kein define "stil" und dank
-// der Trim-Marker keinen Root-Text, darum sind sie hier sicher dabei.
+// (sprints.html), Sprint-Detail-Hüllen (sprintcards.html) und Sprint-Header
+// (sprintheader.html) sowie die Board-Aufgabenkarte (boardtask.html), die
+// Recovery-Warnkarte (boardrecovery.html), die mobilen Startkarten
+// (mobilecards.html) und das mobile Board (mobileboard.html). Produktion und
+// Generator verwenden dieselben Definitionen. Die board.html selbst bleibt
+// draußen: ihr define "stil" kollidierte mit dem von sprints.html
+// (html/template duldet keine mehrfachen Definitionen), und kein Fixture
+// rendert die Seitenwurzel. mobileboard.html, boardrecovery.html und
+// sprintheader.html tragen kein define "stil" und dank der Trim-Marker
+// keinen Root-Text, darum sind sie hier sicher dabei.
 func fixtureTemplates() *template.Template {
 	return template.Must(template.New("fixtures").Funcs(funcs).
-		Parse(chromeHTML + componentsHTML + kontextHTML + kontextshellHTML + sprintsHTML + boardTaskHTML + mobilecardsHTML + sprintcardsHTML + mobileBoardHTML + boardRecoveryHTML))
+		Parse(chromeHTML + componentsHTML + kontextHTML + kontextshellHTML + sprintsHTML + boardTaskHTML + mobilecardsHTML + sprintcardsHTML + sprintheaderHTML + mobileBoardHTML + boardRecoveryHTML))
 }
 
 // renderFixtures rendert alle Fixtures mit den geteilten Partials.
@@ -806,7 +845,7 @@ func fixturesDokument(gerendert []gerendertesFixture) ([]byte, error) {
 		Hinweis  string                        `json:"hinweis"`
 		Fixtures map[string]fixtureJSONEintrag `json:"fixtures"`
 	}{
-		Hinweis:  "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, sprints.html, sprintcards.html, boardtask.html, boardrecovery.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
+		Hinweis:  "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, sprints.html, sprintcards.html, sprintheader.html, boardtask.html, boardrecovery.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
 		Fixtures: eintraege,
 	}
 	var buf bytes.Buffer

@@ -16,9 +16,9 @@ const axeQuelle = readFileSync(new URL("../../node_modules/axe-core/axe.min.js",
 const index = JSON.parse(readFileSync(new URL("../../storybook-static/index.json", import.meta.url), "utf8"));
 
 // Geänderte und neue Stories dieses Branch. Die Titelauswahl wird gegen eine
-// feste Liste der aktuell 94 Story-IDs gegengerechnet (Story-Gate): Neue oder
+// feste Liste der aktuell 101 Story-IDs gegengerechnet (Story-Gate): Neue oder
 // entfernte Stories unter diesen Titeln lassen den Test fehlschlagen, statt
-// still mitgezählt zu werden; die dokumentierten 188 Checks (94 × Desktop/
+// still mitgezählt zu werden; die dokumentierten 202 Checks (101 × Desktop/
 // Mobil) werden ebenfalls erzwungen.
 const titles = [
   "Mobil / Kopf",
@@ -34,6 +34,7 @@ const titles = [
   "Components / Mobile Startkarte",
   "Components / Sprint-Detail",
   "Components / Sprint-Liste",
+  "Components / Sprint-Start",
   "Kontext / Shell",
 ];
 const erwarteteStoryIds = [
@@ -78,6 +79,13 @@ const erwarteteStoryIds = [
   "components-sprint-liste--light-dark",
   "components-sprint-liste--offen",
   "components-sprint-liste--playground",
+  "components-sprint-start--budget-header",
+  "components-sprint-start--leer-zustand",
+  "components-sprint-start--listen-kopf",
+  "components-sprint-start--planning-header",
+  "components-sprint-start--playground",
+  "components-sprint-start--running-header",
+  "components-sprint-start--start-header",
   "components-sprintzeile--bereit",
   "components-sprintzeile--fertig",
   "components-sprintzeile--laeuft",
@@ -241,7 +249,7 @@ test("Browser: geänderte Stories in Desktop und Mobil (Overflow, IDs, Konsole, 
     }
   }
 
-  assert.equal(befunde.length, 188, `erwartet 188 Checks (94 Stories × Desktop/Mobil), gefunden: ${befunde.length}`);
+  assert.equal(befunde.length, 202, `erwartet 202 Checks (101 Stories × Desktop/Mobil), gefunden: ${befunde.length}`);
   const probleme = befunde.filter(b =>
     b.overflowX || b.dupes.length > 0 || b.axe.length > 0 || b.konsole.length > 0);
   for (const b of befunde) {

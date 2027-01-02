@@ -27,7 +27,10 @@ var mobilecardsHTML string
 //go:embed sprintcards.html
 var sprintcardsHTML string
 
-var sprintsTmpl = page("sprints", sprintsHTML+mobilecardsHTML+sprintcardsHTML)
+//go:embed sprintheader.html
+var sprintheaderHTML string
+
+var sprintsTmpl = page("sprints", sprintsHTML+mobilecardsHTML+sprintcardsHTML+sprintheaderHTML)
 
 // renderSprints rendert ein benanntes Template der Sprint-Seiten.
 func renderSprints(w http.ResponseWriter, name string, d any) {
@@ -276,14 +279,20 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 	s.sprintDetail(w, r, last.Name, true)
 }
 
+// sprintStartData ist die Antwort der Startseite / ohne Sprint-Detail
+// (Leer-Zustand oder Hinweis): der Pilot-Header (sprintStartHeader) und die
+// empty-card (sprintStartEmpty) lesen nur .Hinweis; der Nicht-Pilot-Zweig
+// rendert den Hinweis mit dem Link „Sprint planen“.
+type sprintStartData struct {
+	chrome
+	Hinweis string
+}
+
 // startHint rendert den Fall ohne Start: einen Fehler (über .Err) oder den
 // Hinweistext, der zwischen „keine Sprints“ und „nie gestartet“ unterscheidet.
 // pilot wird ausschließlich bei einer leeren Sprintliste gesetzt.
 func (s *Server) startHint(w http.ResponseWriter, r *http.Request, err error, hinweis string, pilot bool) {
-	d := struct {
-		chrome
-		Hinweis string
-	}{chrome: s.chrome(r, "sprint", true), Hinweis: hinweis}
+	d := sprintStartData{chrome: s.chrome(r, "sprint", true), Hinweis: hinweis}
 	d.Pilot = err == nil && pilot
 	if err != nil {
 		d.Err = err.Error()

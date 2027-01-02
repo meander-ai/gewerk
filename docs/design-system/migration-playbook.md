@@ -29,8 +29,10 @@ Board Desktop + Recovery (voller Umbau), mobile Sprint-Startkarte
 CSS-Overrides), Probleme, Einstellungen/Workflow-Detail und ADRs (Muster B),
 Kontext-Shell/Controls/Tabs, Sprint-Detail-Hüllen und mobiles Board
 (Partial-Extraktion), B5-Fanout-Real-Seiten-Parität und B6-Recovery-Story
-(Partial-Extraktion `boardStranded` + Registry-Szenario). Katalogstand:
-**125 Stories / 114 Fixtures** (nachzählen:
+(Partial-Extraktion `boardStranded` + Registry-Szenario), Sprint-Header und
+Leer-Zustand (Partial-Extraktion `sprintheader.html` + Stories
+`sprint-start.stories.js`). Katalogstand:
+**132 Stories / 120 Fixtures** (nachzählen:
 `grep -c "^export const" storybook/src/*.stories.js`,
 `ls storybook/src/generated/*.html | wc -l`).
 
@@ -39,8 +41,9 @@ App-Shell sind migriert (Stand 2027-01-02). Dauerhaft offen benannte Punkte
 (in der Coverage geführt): Browser-/Responsive-Prüfung der Overrides und neuer
 Stories, Fanout-Zeile der mobilen Board-Karte ohne eigenes Fixture,
 Übergangsrenderer Markdown/Explain/empty/Fehlerhülle/Takeover,
-Sprint-Detail-Leerzustand und Header/Live-Leiste ohne Stories,
-#out-Feinjusterung 901–1200px.
+Light-Theme-Kontrast der Live-Pille (blockiert LightDark-Stories der
+Sprint-Header), Legacy-Detailansicht ohne Stories (produktiv erreichbar,
+bewusst Bestand), #out-Feinjusterung 901–1200px.
 
 Bewährte Muster aus den fertigen Blöcken:
 
