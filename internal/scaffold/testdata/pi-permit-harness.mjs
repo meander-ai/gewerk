@@ -9,6 +9,10 @@
 // gestartet. Ein Stub namens `bwrap` genügt der Existenzprüfung der
 // Erweiterung; die echten Ausführungsproben sind Ebene 2 der
 // Sandbox-Evaluierung und brauchen eine gesonderte Freigabe.
+//
+// Die Umhüllung ist Opt-in (Rollout 2027-01-02): Die Bestandsfälle oben
+// laufen mit unset GEWERK_BWRAP, also ohne Mutation. Die Mutationsfälle
+// schalten sie ausdrücklich über GEWERK_BWRAP=1 ein.
 
 import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -54,6 +58,8 @@ const faelle = [
 	["read gesperrt", "read", { path: ".env.local" }, false, "TOOL_DENIED"],
 	["read mit @", "read", { path: "@.env.local" }, false, "TOOL_DENIED"],
 	["read mit ~", "read", { path: "~/.ssh/id_ed25519" }, false, "TOOL_DENIED"],
+	["read auf ~/.pi/agent/auth.json", "read", { path: "~/.pi/agent/auth.json" }, false, "TOOL_DENIED"],
+	["edit auf ~/.pi/agent/auth.json", "edit", { path: "~/.pi/agent/auth.json" }, false, "TOOL_DENIED"],
 	["read über ..", "read", { path: "src/web/../../../etc/passwd" }, false, "TOOL_DENIED"],
 	["edit ohne Pfad", "edit", {}, false, "TOOL_DENIED"],
 	["grep ohne Pfad (Wurzel)", "grep", { pattern: "x" }, false, "TOOL_DENIED"],
@@ -86,7 +92,21 @@ process.env.GEWERK_BIN = join(root, "gibt-es-nicht");
 await fall("gewerk fehlt", "edit", { path: "src/web/x.ts" }, false, "nicht aufrufbar");
 process.env.GEWERK_BIN = bin;
 
-/* --- Eingabe-Mutation: die Sandbox pro Werkzeugaufruf --- */
+/* --- Opt-in: Default ist AUS, Permit bleibt in jedem Fall wirksam --- */
+
+delete process.env.GEWERK_BWRAP;
+await mutationsfall("Default (Opt-in aus): bash erlaubt bleibt unmutiert", "bash", { command: "go test ./..." }, (r, input) => {
+	if (r !== undefined) return `blockiert: ${r.reason.split("\n")[0]}`;
+	return input.command === "go test ./..." ? true : "trotz Default-aus mutiert";
+});
+await mutationsfall("Default (Opt-in aus): Permit bleibt wirksam", "bash", { command: "go test ./... | tee log" }, (r) => {
+	return r !== undefined && r.block === true ? true : "nicht blockiert";
+});
+
+/* --- Eingabe-Mutation: die Sandbox pro Werkzeugaufruf (aktiviert) --- */
+
+// Ab hier ist die Umhüllung ausdrücklich über GEWERK_BWRAP=1 eingeschaltet.
+process.env.GEWERK_BWRAP = "1";
 
 // Ein Mutationsfall prüft zusätzlich zum Block-Urteil den Eingang
 // selbst: `pruefe` bekommt (ergebnis, input, inputVorher) und antwortet
@@ -104,10 +124,11 @@ function unveraendert(input, vorher) {
 	return JSON.stringify(input) === vorher ? true : "Eingabe wurde verändert";
 }
 
-// (1) Ein erlaubtes bash-Kommando wird nachweisbar umhüllt: bwrap-
-// Aufruf mit den Namespace-Schaltern, Workspace-Bind und dem Original
-// als gequotetes letztes Argument.
-await mutationsfall("bash erlaubt wird in bwrap umhüllt", "bash", { command: "go test ./..." }, (r, input) => {
+// (1) Aktivierungsfall: mit GEWERK_BWRAP=1 wird ein erlaubtes bash-
+// Kommando nachweisbar umhüllt — bwrap-Aufruf mit den Namespace-
+// Schaltern, Workspace-Bind und dem Original als gequotetes letztes
+// Argument.
+await mutationsfall("GEWERK_BWRAP=1: bash erlaubt wird in bwrap umhüllt", "bash", { command: "go test ./..." }, (r, input) => {
 	if (r !== undefined) return `blockiert: ${r.reason.split("\n")[0]}`;
 	const c = input.command;
 	if (c === "go test ./...") return "Kommando unverändert";
@@ -188,18 +209,19 @@ await mutationsfall("powershell erlaubt wird in bwrap umhüllt", "powershell", {
 	process.env.GEWERK_BWRAP_BIN = gespeichert;
 }
 
-// Der Kill-Schalter: GEWERK_BWRAP=0 schaltet nur die Umhüllung ab,
-// Permit bleibt wirksam.
+// Der Explizit-aus-Schalter: GEWERK_BWRAP=0 schaltet nur die Umhüllung
+// ab, Permit bleibt wirksam. Danach wird für die restlichen Fälle
+// wieder auf 1 gestellt.
 {
 	process.env.GEWERK_BWRAP = "0";
 	await mutationsfall("GEWERK_BWRAP=0: bash erlaubt, unmutiert", "bash", { command: "go test ./..." }, (r, input) => {
 		if (r !== undefined) return `blockiert: ${r.reason.split("\n")[0]}`;
-		return input.command === "go test ./..." ? true : "trotz Kill-Schalter mutiert";
+		return input.command === "go test ./..." ? true : "trotz Explizit-aus mutiert";
 	});
 	await mutationsfall("GEWERK_BWRAP=0: bash mit Pipe blockt weiter", "bash", { command: "go test ./... | tee log" }, (r) => {
 		return r !== undefined && r.block === true ? true : "nicht blockiert";
 	});
-	delete process.env.GEWERK_BWRAP;
+	process.env.GEWERK_BWRAP = "1";
 }
 
 // GEWERK_BWRAP_ARGS: kaputt blockiert fail-closed, gültig erscheint in
@@ -262,5 +284,6 @@ einheit("psQuote mit Quote", mod.psQuote("a'b"), "'a''b'");
 	einheit("umhuellen powershell endet beim Command", p.endsWith("'-Command' 'go test ./...'"), true);
 }
 
+delete process.env.GEWERK_BWRAP;
 await rm(stubDir, { recursive: true, force: true });
 process.exit(fehler ? 1 : 0);

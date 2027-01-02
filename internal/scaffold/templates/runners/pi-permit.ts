@@ -7,9 +7,10 @@
  * `block`. Was erlaubt ist, steht in `.gewerk/config.json`, nicht hier.
  *
  * Seit der Sandbox-Erweiterung (ADR 0026, Option B) kommt eine zweite
- * Aufgabe dazu: ein erlaubter Shell-Aufruf wird vor der Ausführung in
- * einen `bwrap`-Aufruf umgeschrieben — die Sandbox pro Werkzeugaufruf.
- * Pi selbst läuft außerhalb der Sandbox; sein Key erreicht die
+ * Aufgabe dazu: ein erlaubter Shell-Aufruf kann vor der Ausführung in
+ * einen `bwrap`-Aufruf umgeschrieben werden — die Sandbox pro
+ * Werkzeugaufruf. Bis die Proben grün sind, ist das Opt-in über
+ * `GEWERK_BWRAP=1` (Regel 4). Pi selbst läuft außerhalb der Sandbox; sein Key erreicht die
  * Werkzeug-Namespaces nie. Die Umhüllung engt ein, was permit erlaubt
  * hat, sie erweitert es nie. Die Reihenfolge im Handler ist deshalb
  * verbindlich: erst fragen, dann umhüllen. Bei Verweigerung bleibt der
@@ -29,10 +30,12 @@
  * 3. Kein `--actor`. `permit` steht nicht auf der Agentenfläche; mit einer
  *    Rolle als Akteur würde jede Frage als COMMAND_DENIED abgewiesen. Wer
  *    fragt, steht in GEWERK_ROLE, GEWERK_STATE und GEWERK_TASK.
- * 4. Die Umhüllung ist fail-closed, wo sie verlangt ist: fehlt `bwrap`
- *    oder ist `GEWERK_BWRAP_ARGS` kaputt, blockiert der Aufruf, statt
- *    ungeprüft zu laufen. `GEWERK_BWRAP=0` schaltet die Umhüllung ganz ab
- *    (Permit bleibt wirksam) — für Proben und für Rechner ohne bwrap.
+ * 4. Die Umhüllung ist **Opt-in**: Solange die Proben der
+ *    Sandbox-Evaluierung (Phase 2) nicht grün sind, ist sie standardmäßig
+ *    AUS und wird über `GEWERK_BWRAP=1` eingeschaltet. Permit bleibt in
+ *    jedem Fall wirksam. Ist die Umhüllung an und fail-closed verletzt
+ *    (fehlendes `bwrap`, kaputtes `GEWERK_BWRAP_ARGS`), blockiert der
+ *    Aufruf, statt ungeprüft zu laufen.
  *
  * Diese Datei gehört dir wie `pi.sh`. Ein eigenes Werkzeug mit anderem
  * Feldnamen trägst du in `ziel()` nach.
@@ -221,10 +224,15 @@ export function umhuellen(
 	return "exec " + tokens.map(shellToken).join(" ");
 }
 
-/** Die Umhüllung ist an, solange niemand sie ausdrücklich abschaltet. */
+/**
+ * Die Umhüllung ist Opt-in (Rollout-Entscheidung 2027-01-02): aus,
+ * solange niemand sie ausdrücklich über `GEWERK_BWRAP=1` (oder
+ * on/true/ja/yes) einschaltet. Permit bleibt davon unberührt wirksam.
+ * Unklare Werte gelten als aus — aktiviert wird nur Explizites.
+ */
 function sandboxAn(): boolean {
 	const v = (process.env.GEWERK_BWRAP ?? "").trim().toLowerCase();
-	return v === "" || !["0", "off", "false", "nein"].includes(v);
+	return ["1", "on", "true", "ja", "yes"].includes(v);
 }
 
 /**
@@ -292,10 +300,11 @@ export default function (pi: ExtensionAPI) {
 			return { block: true, reason: grund };
 		}
 
-		// Erlaubt. Shell-Aufrufe laufen in der Sandbox (Option B): das
-		// Kommando wird umgeschrieben, bevor Pi es ausführt. Nicht-Shell-
-		// Werkzeuge (read/edit/grep/…) bleiben unverändert — sie laufen
-		// außerhalb der Sandbox, geführt allein von permit.
+		// Erlaubt. Shell-Aufrufe laufen in der Sandbox (Option B), sobald
+		// GEWERK_BWRAP=1 die Umhüllung aktiviert hat: das Kommando wird
+		// umgeschrieben, bevor Pi es ausführt. Nicht-Shell-Werkzeuge
+		// (read/edit/grep/…) bleiben unverändert — sie laufen außerhalb
+		// der Sandbox, geführt allein von permit.
 		if (!SHELL.has(event.toolName) || !sandboxAn()) return undefined;
 		// Ohne Kommandozeile hätte permit schon abgelehnt; zur Sicherheit.
 		if (typeof input.command !== "string") return undefined;
@@ -305,8 +314,8 @@ export default function (pi: ExtensionAPI) {
 			return {
 				block: true,
 				reason: [
-					`bwrap nicht gefunden (GEWERK_BWRAP_BIN=${process.env.GEWERK_BWRAP_BIN || "bwrap"}) — die Sandbox ist verlangt, aber nicht installiert.`,
-					"Installiere bwrap oder setze GEWERK_BWRAP=0, um die Umhüllung abzuschalten (Permit bleibt wirksam).",
+					`bwrap nicht gefunden (GEWERK_BWRAP_BIN=${process.env.GEWERK_BWRAP_BIN || "bwrap"}) — die Umhüllung ist über GEWERK_BWRAP=1 aktiviert, aber bwrap ist nicht installiert.`,
+					"Installiere bwrap oder schalte die Umhüllung mit GEWERK_BWRAP=0 wieder ab (Permit bleibt wirksam).",
 					"(das ist keine Regel, sondern ein Fehler im Aufbau — melde es)",
 				].join("\n"),
 			};
