@@ -237,7 +237,7 @@ npm-Volume; das ist nur für einen bewussten Neuaufbau nötig.
 Mit installierten npm-Abhängigkeiten (Node 22 oder neuer):
 
 ```sh
-npm test          # 69 Tests, inklusive jsdom-Integrationstests
+npm test          # 71 Tests, inklusive jsdom-Integrationstests
 npm run build
 ```
 
@@ -291,37 +291,28 @@ mit chromedriver, `npm run test:browser`):
 - **Story-Pass:** 33 geänderte/neue Stories in Desktop (1440×1000) und Mobil
   (390×844) — 66 Checks ohne Dokument-Overflow, doppelte IDs, schwere
   Konsolenfehler oder neue axe-Verstöße (`wcag2a`/`wcag2aa`/`wcag21aa`).
-- **Vorbeständiger Befund (gegen Basis-Commit 4b13bcf verifiziert):** axe
-  `color-contrast` am Cache-Präfix-Wert der Summary (`.ctx-metric.ctx-success
-  dd`) im Light-Theme — `--color-semantic-success` (#16a34a) auf heller Fläche
-  erreicht 3,15:1 statt 4,5:1. Produktives CSS/Token aus dem Basis-Commit,
-  in diesem Branch unverändert; als offene Designfrage fürs Penpot-Review
-  geführt. Der Test meldet ihn weiter, wertet ihn aber nicht als neuen
-  Fehler.
+- **Historischer Kontrastbefund:** Der Cache-Präfix-Wert der Summary wurde
+  zunächst mit 3,15:1 statt 4,5:1 gemessen und allowlistet. Der folgende
+  A11y-Nachzug hat produktive CSS und Penpot korrigiert; die Allowlist ist
+  vollständig entfernt.
 
-Für die Sprintzeilen-Parität und Review-Fixes (2027-01-02, gleiche
-Infrastruktur): Loading-Test bestanden inklusive Modifier-Fällen
+Für die Sprintzeilen-Parität, Review-Fixes und den A11y-Nachzug (2027-01-02,
+gleiche Infrastruktur): Loading-Test bestanden inklusive Modifier-Fällen
 (Ctrl-Klick/Mittelklick am Retry-Link zeigen den Indikator nicht); Story-Pass
-über 43 Stories der geänderten/neuen Titel in Desktop und Mobil — 86 Checks
-ohne Overflow, doppelte IDs, schwere Konsolenfehler oder **neue** axe-
-Verstöße. Die Axe-Allowlist filtert seit dem Review-Fix **node-genau** und
-bindet jede Ausnahme exakt an Regel, Story-ID, Theme, Viewport und Target;
-eine Violation mit weiteren nicht erlaubten Nodes bleibt vollständig als neuer
-Befund bestehen (Fail-closed-Negativprobe ausgeführt). Allowlistet sind
-ausschließlich vorbeständige Befunde in gegenüber 05e9edb unverändertem
-produktivem CSS/Token (`git diff internal/ui/static` leer): der
-Summary-Cache-Präfix-Kontrast in Light (drei Stories × zwei Viewports) und
-drei `running-status`-Kontraste (success/warning in Light) der neuen
-Sprintzeilen-LightDark-Story — letzterer ein neuer Messpunkt an
-unverändertem CSS, offene Designfrage fürs Penpot-Review.
+über **44 Stories** der geänderten/neuen Titel in Desktop und Mobil — **88
+Checks** ohne Overflow, doppelte IDs, schwere Konsolenfehler oder axe-
+Verstöße. Der Browser-Test enthält jetzt **keine Axe-Allowlist mehr**; alle
+88 axe-Felder waren leer.
 
-Die npm-Suite umfasst 69 Tests (davon jsdom-Integrationstests für die
+Die npm-Suite umfasst **71 Tests** (davon jsdom-Integrationstests für die
 KB-Interaktion, die produktive Loading-Bindung inklusive Modifier-Fällen und
-die strukturelle Sprintzeilen-Gegenprobe). Ein frischer Node-22-
-Container nach dem `run-dev`-Fallback hat `npm ci`, `npm test` und
-`npm run build` erfolgreich ausgeführt. Der separate `podman build` scheitert
-auf diesem Host weiterhin am dokumentierten Buildah-Overlay-Problem; ein
-erfolgreicher Image-Bau wird daher nicht behauptet.
+die strukturelle Sprintzeilen-Gegenprobe). `jsdom` ist exakt auf **31.3.0**
+gepinnt; `npm audit --audit-level=high` meldet **0 Vulnerabilities**. Ein
+frischer Node-22-Container ohne Go nach dem `run-dev`-Fallback hat `npm ci`,
+**71/71 Tests** und `npm run build` erfolgreich ausgeführt. Der separate
+`podman build` scheitert auf diesem Host weiterhin am dokumentierten
+Buildah-Overlay-Problem; ein erfolgreicher Image-Bau wird daher nicht
+behauptet. Penpot und der Token-Export stehen auf **Revision 307**.
 
 ## Grenzen
 
@@ -346,10 +337,10 @@ erfolgreicher Image-Bau wird daher nicht behauptet.
   Knöpfe mit `data-action` bleiben wie in der Produktion außerhalb der
   Partial-Parität.
 - **Offene Designfragen (nicht als gelöst behauptet):** Summary-Footer in
-  Penpot (Desktop mit oder ohne Footer), der vorbeständige Light-Theme-
-  Kontrast am Cache-Präfix-Wert der Summary (siehe Browser-Nachweis) und der
-  SSR-Cold-Start beim Loading (der implementierte Indikator deckt nur
-  Reload/Navigation ab).
+  Penpot (Desktop mit oder ohne Footer) und der SSR-Cold-Start beim Loading
+  (der implementierte Indikator deckt nur Reload/Navigation ab). Die früheren
+  Kontrastbefunde an Summary und `running-status` sind mit Revision 307
+  behoben und ohne Allowlist browser-geprüft.
 - Doppel-IDs auf der Docs-Seite sind weiterhin möglich, wenn mehrere Stories
   dasselbe Fixture mit fester HTML-ID rendern (wie bereits zuvor bei den
   Button-Playground-Fixtures); Matrix-Fixtures tragen deshalb eigene IDs.

@@ -826,17 +826,20 @@ body.pilot .running-status {
   min-width: 0;
   align-items: center;
   gap: var(--spacing-2);
+  color: var(--color-text-default);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
   line-height: 20px;
 }
 
+/* Wie beim Status-Badge trägt nur der Punkt die semantische Farbe; der
+   kleine Text bleibt auf hellen und dunklen Flächen kontraststark. */
 body.pilot .running-status .status-dot { flex: 0 0 auto; }
-body.pilot .running-status.neutral { color: var(--color-text-muted); }
-body.pilot .running-status.info { color: var(--color-semantic-info); }
-body.pilot .running-status.success { color: var(--color-semantic-success); }
-body.pilot .running-status.warning { color: var(--color-semantic-warning); }
-body.pilot .running-status.danger { color: var(--color-semantic-danger); }
+body.pilot .running-status.neutral .status-dot { color: var(--color-text-muted); }
+body.pilot .running-status.info .status-dot { color: var(--color-semantic-info); }
+body.pilot .running-status.success .status-dot { color: var(--color-semantic-success); }
+body.pilot .running-status.warning .status-dot { color: var(--color-semantic-warning); }
+body.pilot .running-status.danger .status-dot { color: var(--color-semantic-danger); }
 
 body.pilot .running-task-meta {
   display: grid;
@@ -1235,7 +1238,9 @@ body.pilot .ctx-metrics { display: grid; grid-template-columns: repeat(3, minmax
 body.pilot .ctx-metric { display: flex; min-width: 0; flex-direction: column-reverse; }
 body.pilot .ctx-metric dd { margin: 0; color: var(--color-text-default); font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); line-height: 30px; }
 body.pilot .ctx-metric dt { color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 20px; }
-body.pilot .ctx-metric.ctx-success dd { color: var(--color-semantic-success); }
+/* Der Cache-Präfix bleibt als Text kontraststark; die semantische Klasse
+   steuert über --ctx-text weiterhin die gemeinsame Kontext-Farblogik. */
+body.pilot .ctx-metric.ctx-success dd { color: var(--ctx-text, var(--color-text-default)); }
 body.pilot .ctx-summary-footer { margin-top: 8px; color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
 
 body.pilot .ctx-takeover {
