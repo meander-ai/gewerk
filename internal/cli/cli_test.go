@@ -191,6 +191,9 @@ func TestAgentflaeche(t *testing.T) {
 func TestOhneProjekt(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv(brand.EnvRoot, "")
+	// Wie in engine.TestFindRootFindetNichts (ADR 0036): die zentrale Ablage
+	// wird isoliert, damit "kein Projekt" hier wirklich kein Projekt heißt.
+	t.Setenv(brand.EnvHome, t.TempDir())
 	c, _, errb := run(t, root, "board", "show")
 	if c == 0 {
 		t.Fatal("Kommando lief ohne Projekt")

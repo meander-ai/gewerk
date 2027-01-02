@@ -26,6 +26,13 @@ import (
 func server(t *testing.T) (*httptest.Server, string) {
 	t.Helper()
 	root := t.TempDir()
+	// Die Fixture bildet ein Repo-Projekt ab: Seit ADR 0036 legt scaffold
+	// .gitkeep und .gitignore nur noch an, wenn unter root ein Git-Repo
+	// liegt, und einzelne Tests lesen diese Artefakte. Die Attrappe genügt
+	// der Prüfung — scaffold führt kein git aus.
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := scaffold.Init(root); err != nil {
 		t.Fatal(err)
 	}
