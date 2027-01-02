@@ -166,7 +166,10 @@ const checkScript = `
 
 test("Browser: produktive Go-UI-Seiten in sechs Breiten (Overflow, IDs, Konsole, Scopes, axe)", async t => {
   const demo = await startDemoServer();
-  const { proc, base } = await startChromedriver(9517);
+  // Port 9519 statt 9517: 9517 belegt seit PR #24 kb-interaktion.test.mjs,
+  // die Testdateien laufen unter node --test parallel (Kollision = toter
+  // chromedriver mitten im Lauf). 9515/9516/9518 sind loading/stories/sprint-actions.
+  const { proc, base } = await startChromedriver(9519);
   const session = await newSession(base);
   t.after(async () => {
     await session.delete().catch(() => {});
