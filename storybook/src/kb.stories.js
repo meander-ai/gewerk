@@ -1,20 +1,27 @@
-import { bindKbInteractive, kb, kbInteractive, kbSuggestion, scope, themeMatrix } from "./context.js";
+import { fixtureHtml } from "./fixtures.js";
+import { bindKbInteractive, kbInteractive, scope, themeMatrix } from "./context.js";
 
 export default { title: "Kontext / KB" };
 
-export const Default = {
-  render: () => scope(kbSuggestion(kb.default)),
+// Initialzustand wie in der Produktion: ungecheckt, keine selected-Klasse,
+// data-yaml als kanonischer Übernahmeswert aus dem Partial ctxKBSuggestion.
+export const VorschlagInitial = {
+  render: () => scope(fixtureHtml("kb-vorschlag")),
 };
 
-export const Selected = {
-  render: () => scope(kbSuggestion(kb.selected)),
+// Ausdrücklicher Beispielstate NACH der Interaktion (angehakt + selected);
+// produktiv entsteht dieser Zustand erst durch die Auswahl.
+export const SelectedBeispiel = {
+  render: () => scope(fixtureHtml("kb-vorschlag-selected-beispiel")),
 };
 
 export const AlreadyInContext = {
-  render: () => scope(kbSuggestion(kb.already)),
+  render: () => scope(fixtureHtml("kb-already")),
 };
 
-export const Interactive = {
+// Interaktion mit genau einem Modus (create) und produktivem Leerstart:
+// ungecheckt, Button disabled, Panel hidden, Code leer.
+export const InteraktionCreate = {
   render: () => {
     const root = scope(kbInteractive());
     bindKbInteractive(root);
@@ -23,5 +30,7 @@ export const Interactive = {
 };
 
 export const LightDark = {
-  render: () => themeMatrix(() => `<div class="ctx-stack">${kbSuggestion(kb.default)}${kbSuggestion(kb.selected)}${kbSuggestion(kb.already)}</div>`),
+  // Matrix-Fixtures mit eigenen HTML-IDs, damit beide Theme-Zellen und die
+  // Docs-Seite keine doppelten IDs zeigen (wie bei den Feld-Fixtures).
+  render: () => themeMatrix(theme => `<div class="ctx-stack">${fixtureHtml(`kb-vorschlag-matrix-${theme}`)}${fixtureHtml("kb-already")}</div>`),
 };

@@ -7,12 +7,14 @@
   "scripts": {
     "dev": "storybook dev --port 6006",
     "build": "storybook build --output-dir storybook-static",
-    "test": "node --test .storybook/*.test.js src/*.test.js"
+    "test": "node --test .storybook/*.test.js src/*.test.js",
+    "test:browser": "node --test src/browser/"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "11.1.2",
     "@storybook/addon-docs": "11.1.2",
     "@storybook/html-vite": "11.1.2",
+    "jsdom": "^26.1.0",
     "storybook": "11.1.2",
     "vite": "8.4.6"
   }

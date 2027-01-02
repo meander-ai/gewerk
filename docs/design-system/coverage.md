@@ -2,8 +2,8 @@
 
 - Stand: 2027-01-02
 - Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 301
-- Codequelle: Stacked Branch `vibe/design-system-penpot-sync` auf PR #14 (`d890c8c`) plus aktuelle Arbeitsänderung
-- Katalogstand: 56 Stories (26 Bestand, 7 Foundations, 23 Button/Feld/Status)
+- Codequelle: Stacked Branch `vibe/drift-korrekturen-mobile-navigation` auf `vibe/design-system-penpot-sync` (PR #13/#14/#15 als Basis) plus aktuelle Arbeitsänderung
+- Katalogstand: 64 Stories (31 Foundations/Button/Feld/Status, 33 Kontext-/Mobil-Stories nach den Drift-Korrekturen)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
 Diese Matrix ist ein Arbeitsstand, kein Qualitätsversprechen. **Vorhanden**
@@ -55,51 +55,66 @@ benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 | 19 | Sprintzeile / Fertig | wie #17 | — | Drift/unklar: zwei productive Markup-Formen |
 | 20 | Sprintzeile / Zurueckgestellt | wie #17 plus Retry | — | Drift/unklar: Aktion und zwei Markup-Formen prüfen |
 | 21 | Sprintzeile / Wartet | wie #17 | — | Drift/unklar: zwei productive Markup-Formen |
-| 22 | Mobil / Kopf | `chrome.html:105`; `mobile.css:49` | im Kontext-Prototyp | Drift/unklar: Menü und Links weichen ab |
-| 23 | Mobil / Navigation / Sprint | `chrome.html:117`; `mobile.css:119` | im Prototyp inaktiv | Drift/unklar: aktiver State fehlt als eigene Story |
-| 24 | Mobil / Navigation / Board | `chrome.html:118` | im Prototyp aktiv | Drift/unklar: Go-Kontext aktiviert „Aufgaben“ |
-| 25 | Kontext / Message / System Stable | `kontext.html:1`, `kontext.go`; `.ctx-message` | `message.stories.js` | abgedeckt; Klassenparität weiterhin testen |
-| 26 | Kontext / Message / User Fluechtig | wie #25 | `message.stories.js` | abgedeckt; Klassenparität weiterhin testen |
-| 27 | Kontext / Message / Rolle | wie #25 | Kombistory `RolleAuftrag` | abgedeckt |
-| 28 | Kontext / Message / Auftrag | wie #25 | Kombistory `RolleAuftrag` | abgedeckt |
-| 29 | Kontext / Mobile Message / System | `kontext.html`, `mobile.css:662` | Kombistory `MobileVarianten` | abgedeckt |
-| 30 | Kontext / Mobile Message / User | wie #29 | Kombistory `MobileVarianten` | abgedeckt |
-| 31 | Kontext / KB Vorschlag / Default | `kontext.html:128`; `.ctx-kb` | `kb.stories.js` | abgedeckt; `data-yaml`-Pfad angleichen |
-| 32 | Kontext / KB Vorschlag / Selected | Checkbox und JS in `kontext.html` | `kb.stories.js` | abgedeckt; Initialzustand nicht mit Selected vermischen |
-| 33 | Kontext / KB Already | `kontext.html:142`; `.ctx-already` | `kb.stories.js` | abgedeckt |
-| 34 | Kontext / Summary | `kontext.html:86`; `.ctx-summary` | `states.stories.js` | Drift/unklar: Go setzt stets `ctx-mobile` und Footer; Storybook nicht |
-| 35 | Kontext / State / Loading | produktive CSS `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` | Drift/unklar: Go-Markup fehlt |
-| 36 | Kontext / State / Empty | KB-Leerzustand `kontext.html:150` | `states.stories.js` | abgedeckt für den konkreten KB-Empty |
-| 37 | Kontext / State / Error | `kontext.html:70,118` | `states.stories.js` | Drift/unklar: Go Retry-Link versus Storybook-Button |
-| 38 | Kontext / Takeover / Create | `kontext.html:13`, `kontext.go` | `takeover.stories.js` | Drift/unklar: Story mit zwei Pfaden, produktiver Start leer |
-| 39 | Kontext / Takeover / Append | wie #38 | `takeover.stories.js` | Drift/unklar: Initialstate und Registry-Ist-Modus trennen |
+| 22 | Mobil / Kopf | `chrome.html` (Partial `mobileKopf`); `mobile.css` | `mobil-kopf.stories.js` | **strukturell geprüft**: Fixture bytegleich auf produktiven Seiten (Go-Test); Marke als Startlink, Menü ADR/Einrichten wie produktiv; kataloggeprüft (Browser/axe) |
+| 23 | Mobil / Navigation / Sprint | `chrome.html` (Partial `mobileNavigation`); `mobile.css` | `mobil-navigation.stories.js` `NavigationSprintAktiv` | **strukturell geprüft**: genau ein aktiver Link mit `aria-current="page"` (Go- und Storybook-Test); Fixture bytegleich auf `/sprint`; kataloggeprüft |
+| 24 | Mobil / Navigation / Board | wie #23 | `NavigationBoardAktiv`, `NavigationAufgabenAktivKontext` | **strukturell geprüft**: Im Kontext ist produktiv „Aufgaben“ aktiv, nie Board; aktiver Link mit `aria-current`; Fixture bytegleich auf der Kontextseite; kataloggeprüft |
+| 25 | Kontext / Message / System Stable | `kontext.html` (Partial `ctxMessage`), `kontext.go`; `.ctx-message` | `message.stories.js` `SystemStable` | **strukturell geprüft**: Markup aus geteiltem Partial, Fixture bytegleich auf der Produktivseite; Klassenmodell go- und storybook-getestet (Basis immer `ctx-mobile`) |
+| 26 | Kontext / Message / User Fluechtig | wie #25 | `message.stories.js` `UserFluechtig` | wie #25 |
+| 27 | Kontext / Message / Rolle | wie #25 | Kombistory `RolleAuftrag` | wie #25; compact ergänzt `ctx-compact ctx-mobile-compact` |
+| 28 | Kontext / Message / Auftrag | wie #25 | Kombistory `RolleAuftrag` | wie #27 |
+| 29 | Kontext / Mobile Message / System | `kontext.html`, `mobile.css` | `message.stories.js` `MobileVarianten` | **strukturell geprüft**: dieselben Fixtures wie Desktop, Mobil nur über Scope `data-mobile`; kataloggeprüft |
+| 30 | Kontext / Mobile Message / User | wie #29 | `MobileVarianten`, `MobileKompakt` | wie #29 |
+| 31 | Kontext / KB Vorschlag / Default | `kontext.html` (Partial `ctxKBSuggestion`); `.ctx-kb` | `kb.stories.js` `VorschlagInitial` | **strukturell geprüft**: `data-yaml` kanonischer Übernahmeswert (Fixture bytegleich auf Produktivseite); Initial ungecheckt; jsdom-Integrationstest Attribut→Auswahl→Code |
+| 32 | Kontext / KB Vorschlag / Selected | Checkbox und JS in `kontext.html` | `kb.stories.js` `SelectedBeispiel` | **strukturell geprüft**: Selected nur als ausdrücklicher Nach-Interaktions-/Beispielstate; produktiver Initialzustand leer/disabled (Integrationstest) |
+| 33 | Kontext / KB Already | `kontext.html` (Partial `ctxKBAlready`); `.ctx-already` | `kb.stories.js` `AlreadyInContext` | abgedeckt; byte-identische Partial-Extraktion ohne Designänderung; Already-Karten ohne Eingabefeld stören die Bindung nicht (Integrationstest); strukturelle Gegenprobe |
+| 34 | Kontext / Summary | `kontext.html` (Partial `ctxSummary`); `.ctx-summary` | `states.stories.js` `Summary`/`SummaryMobile` | **strukturell geprüft**: Storybook wie Go immer `ctx-mobile` und Footer, Desktop/Mobil nur über Scope `data-mobile`; Fixture bytegleich. **Offen (Penpot-Review):** ob Penpot Desktop ohne Footer zeigt — visuelle Designfrage, nicht als gelöst behauptet |
+| 35 | Kontext / State / Loading | `kontext.html` (Partial `ctxLoading`); `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` `Loading` | **strukturell geprüft + browser-belegt**: Reload-/Navigationsindikator an GET-Formularen und Retry-Links mit `aria-busy`, `pageshow` stellt wieder her; Browser-Test mit verzögerter lokaler Antwort bestanden. **Offen:** SSR-Cold-Start bleibt ausdrücklich offen |
+| 36 | Kontext / State / Empty | KB-Leerzustand `kontext.html` | `states.stories.js` `Empty` | abgedeckt für den konkreten KB-Empty; wie vereinbart keine produktive Designänderung, nur strukturelle Gegenprobe (Texte in beiden Quellen); `empty()` bleibt dokumentierter Übergangsrenderer |
+| 37 | Kontext / State / Error | `kontext.html` (Partial `ctxErrorActions` an beiden Fehlerstellen) | `states.stories.js` `Error` | **strukturell geprüft**: produktiver Retry-**Link** kanonisch, Storybook-Fixture daraus; bestehende Retry-URL-Tests erhalten; Fehlerhülle bleibt Übergangsrenderer |
+| 38 | Kontext / Takeover / Create | `kontext.html` (Partial `ctxTakeover`), `kontext.go` | `takeover.stories.js` `CreateInitial`/`CreateBeispiel` | **strukturell geprüft**: produktiver Initialstate leer (`kb: []`), Beispielstate ausdrücklich benannt; Fixture bytegleich; Beispielpfade aus tatsächlichen Registry-Suggestions |
+| 39 | Kontext / Takeover / Append | wie #38 | `takeover.stories.js` `AppendInitial`/`AppendBeispiel` | wie #38; Modusvergleich nur als ausdrücklich benannte `TakeoverModeMatrix`; Interaktion mit genau einem Modus |
 
 **Ergebnis:** Die Basis-States #1–16 haben eigene Stories, die seit dem
 Fixture-Generator ausschließlich Markup aus den geteilten Partials in
 `internal/ui/components.html` rendern. #4 und #9 sind weiter Design-first ohne
 produktiven Anwendungsfall (ihre Fixtures entstehen aus denselben Partials);
-#6 hat produktive CSS, aber noch keine festgelegten Einsatzorte. #17–24 haben
-weiterhin keine eigene Story. Die 25 bisherigen ProduktStories konzentrierten
-sich auf den Kontext. **Kataloggeprüft** ersetzt nicht die Parität mit dem
-Go-Template; die Fixture-Parität gilt nur für die tatsächlich gerenderten
-Varianten (siehe nächster Abschnitt).
+#6 hat produktive CSS, aber noch keine festgelegten Einsatzorte. #17–21
+(Sprintzeile) haben weiterhin keine eigene Story und kommen in einer späteren
+Session. #22–24 (Mobil/Kopf und Navigation) haben seit den Drift-Korrekturen
+eigene Stories aus den geteilten Chrome-Partials. #25–39 rendern überwiegend
+generierte Fixtures aus den Kontext-Partials in `kontext.html`; verbleibende
+Übergangsrenderer sind unten ehrlich aufgelistet. **Kataloggeprüft** ersetzt
+nicht die Parität mit dem Go-Template; die Fixture-Parität gilt nur für die
+tatsächlich gerenderten Varianten (siehe nächster Abschnitt).
 
 ## Generierte Fixtures (Template-Parität)
 
 Produktion und Storybook rendern Button, Feld und Status aus denselben
 Go-Partials (`dsButton`, `dsField`, `dsStatus` in
-`internal/ui/components.html`). Der Generator `cmd/fixtures` erzeugt
-deterministische Fixtures unter `storybook/src/generated/` (committed; der
-Node-Container braucht kein Go). `TestGenerierteFixturesSindAktuell` meldet
-veraltete oder verwaiste Dateien; `TestFixtureMarkupErscheintInProduktion`
-prüft Bytegleichheit von Fixture-Markup in produktiven Seiten
-(Board-Anlegen-Knopf, Readonly-Feld der Sprint-Planung, bereit-Statuszeile,
-Kostenlimit der mobilen Startkarte).
+`internal/ui/components.html`). Seit den Drift-Korrekturen gelten dieselben
+Prinzipien für die Chrome- und Kontext-Partials: `mobileKopf` und
+`mobileNavigation` in `internal/ui/chrome.html` sowie `ctxMessage`,
+`ctxTakeover`, `ctxErrorActions`, `ctxSummary`, `ctxKBSuggestion`,
+`ctxKBAlready` und `ctxLoading` in `internal/ui/kontext.html`. Der Generator
+`cmd/fixtures` parst alle drei Template-Dateien und erzeugt deterministische
+Fixtures unter `storybook/src/generated/` (committed; der Node-Container
+braucht kein Go). `TestGenerierteFixturesSindAktuell` meldet veraltete oder
+verwaiste Dateien; `TestFixtureMarkupErscheintInProduktion` und
+`TestKontextFixturesErscheinenInProduktion` prüfen Bytegleichheit von
+Fixture-Markup in produktiven Seiten (Board-Anlegen-Knopf, Readonly-Feld und
+Statuszeile der Sprint-Planung, Kostenlimit der mobilen Startkarte sowie
+Message-Karten, Summary, KB-Karten, Takeover-Initialstate, mobiler Kopf und
+Navigation auf den Kontext-/Board-/Sprint-Seiten).
 
 Grenzen: Die Parität gilt nur für die gerenderten Varianten und Daten. Knöpfe
 mit `onclick`/`data-action`, Link-Buttons und die `running-status`-Zeilen
 bleiben außerhalb der Partial-Parität; Browser-, Responsive- und A11y-Prüfungen
-sind davon unberührt und bleiben eigenständig nachzuweisen.
+sind davon unberührt und bleiben eigenständig nachzuweisen. Die KB-Matrix-
+Fixtures tragen eigene HTML-IDs (wie die Feld-Fixtures), damit Matrizen und
+Docs-Seite keine doppelten IDs zeigen; `kb-vorschlag` und `kb-already`
+spiegeln dagegen die produktiven IDs für die Byte-Parität. Die statische ID
+`mobile-probleme-zahl` des Navigations-Partials verbietet eine
+Light/Dark-Matrix der Navigation (bewusst keine angelegt).
 
 ## Produktive Bereiche außerhalb des Penpot-Piloten
 
@@ -110,7 +125,7 @@ sind davon unberührt und bleiben eigenständig nachzuweisen.
 | Mobile Sprint-Startkarte und Formulare | `internal/ui/sprints.html:49-110`, `mobile.css` | Penpot vorhanden, Stories und Parität fehlen |
 | Sprint-Liste und Anlegeformular | `internal/ui/sprints.html:1-42` | nur Go |
 | Mobile Board und Legacy-Board einschließlich Recovery | `internal/ui/board.html`, `mobile.css:472-659` | teilweise Penpot, Stories und Parität fehlen |
-| Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontext.html` | nur teilweise in Storybook; Drift |
+| Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontext.html` | Komponentenmarkup aus geteilten Partialen; Controls-/Tabs-Hüllen in Storybook bleiben dokumentierte Übergangsrenderer |
 | Weitere Kontext-Zustände und KB-Fehlerfälle | `internal/ui/kontext.html:64-78,118-126,157-182` | eigene States fehlen |
 | ADR-Liste, Detail, Editor, Graph und Historie | `internal/ui/adrs.html` | nur Go |
 | Einstellungen und Workflow-Detail | `internal/ui/einstellungen.html`, `detail.html` | nur Go |
@@ -124,21 +139,46 @@ oder als Legacy mit eigenem Migrationsplan geführt.
 
 ## Festgestellte Markup- und Interaktionsdrift
 
-1. **Message:** `storybook/src/context.js` und `internal/ui/kontext.html`
-   setzen `ctx-mobile` und `ctx-mobile-compact` unterschiedlich.
-2. **KB und Takeover:** Go verwendet `data-yaml`; Storybook berechnet YAML aus
-   `data-path`. Die interaktive Story ist vorausgewählt, die produktive
-   Auswahl startet leer und disabled.
-3. **Summary, Loading, Error und Takeover:** Footer, fehlende Go-Loading-
-   Darstellung, Link versus Button sowie unterschiedliche Initialdaten sind
-   offene Paritätsfälle.
-4. **Desktop-/Mobile-Hüllen:** Controls, Tabs, aktive Navigation und Device-
-   Rahmen sind nicht deckungsgleich.
+Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigation`):
+
+1. **Message (erledigt):** Storybook und Go setzen `ctx-mobile` und
+   `ctx-mobile-compact` jetzt gleich: Basis immer `ctx-message ctx-<ton>
+   ctx-mobile`, compact ergänzt `ctx-compact ctx-mobile-compact`; die
+   unabhängige `mobileCompact`-Klassenwahrheit ist entfernt, `mobile` steuert
+   nur den Scope `data-mobile`. Markup aus dem Partial `ctxMessage`.
+2. **KB und Takeover (erledigt):** `data-yaml` ist der kanonische
+   Übernahmeswert; der Storybook-Binder liest `dataset.yaml` statt aus
+   `data-path` zu serialisieren und berücksichtigt nur `.ctx-kb-input`
+   (Already-Karten scheitern nicht). Produktiver Leerstart (ungecheckt,
+   Button disabled, Panel hidden, Code leer) ist von Beispielstates
+   (`…Beispiel`) getrennt; Interaktion mit genau einem Modus, Vergleich nur
+   als `TakeoverModeMatrix`.
+3. **Summary, Loading, Error (erledigt, mit offenen Restpunkten):** Summary
+   rendert in Storybook wie in Go immer `ctx-mobile` und Footer (Partial
+   `ctxSummary`); Loading ist ein echter Reload-/Navigationsindikator
+   (Partial `ctxLoading`, Browser-Test mit verzögerter Antwort bestanden);
+   Error nutzt den produktiven Retry-Link (Partial `ctxErrorActions`).
+   Offen bleiben: die Penpot-Frage zum Desktop-Footer der Summary und der
+   SSR-Cold-Start beim Loading.
+4. **Desktop-/Mobile-Hüllen (teilweise):** Mobile Kopf und Navigation kommen
+   aus den geteilten Chrome-Partials mit produktiven Linktexten/-zielen und
+   `aria-current="page"` am aktiven Link. Controls, Tabs, Titelzeile und
+   Device-Rahmen der Prototyp-Stories bleiben dokumentierte
+   Übergangsrenderer.
 5. **Button, Feld und Status (größtenteils erledigt):** Die Übergangsrenderer
    in `storybook/src/components.js` sind durch generierte Fixtures aus den
    geteilten Go-Partials ersetzt (siehe Abschnitt „Generierte Fixtures“).
    Offen bleiben produktive Knöpfe mit `onclick`/`data-action` und Link-Formen
-   außerhalb der Partial-Parität sowie die Drift-Punkte 1–4.
+   außerhalb der Partial-Parität.
+6. **Verbleibende Übergangsrenderer (ehrlich benannt):** `empty()` in
+   `storybook/src/context.js` (KB-Leerzustand, wie vereinbart ohne
+   produktive Designänderung, strukturelle Gegenprobe in
+   `context.test.js`), die Fehlerhülle in `errorState()` (Überschrift und
+   Meldungstext; Aktionen aus dem Fixture), die Prototyp-Hüllen
+   `desktopPrototype()`/`mobilePrototype()` (Controls, Tabs, Titelzeile,
+   Device-Rahmen) sowie `bindKbInteractive` als storybook-seitige
+   Interaktionsspiegelung des produktiven Skripts (verhaltenstestet gegen
+   Fixtures in `kb-interaktion.test.js`).
 
 ## Token- und Variantenstand
 
@@ -213,20 +253,65 @@ oder als Legacy mit eigenem Migrationsplan geführt.
   drei nur in Whitespace verschieden (Feld-Block-Einrückung, eine führende
   Leerzeile aus `components.html`); kompaktiert alle identisch.
 
+### Kontext-/Mobile-Drift-Korrekturen (2027-01-02)
+
+- `go test ./...`: vollständig bestanden, einschließlich der neuen Tests
+  `TestMobileNavigationGenauEinAktiverLink` (genau ein aktiver mobiler Link
+  mit `aria-current` auf Start, Board, Sprint-Liste und Kontext; im Kontext
+  „Aufgaben“ statt Board), `TestKontextErrorActionsSindDerProduktiveRetryLink`,
+  `TestKontextLoadingIndicatorBindetVorNavigation` (Normal- und Fehlerseite,
+  Bindung vor dem frühen Takeover-Return) und
+  `TestKontextFixturesErscheinenInProduktion` (Byte-Parität der neuen
+  Fixtures auf produktiven Seiten).
+- `npm test`: 60 Tests bestanden (Host, Node 26); `npm run build`: erfolgreich.
+  Neu dabei: jsdom-Integrationstests `kb-interaktion.test.js`
+  (Attribut→Auswahl→Code mit Leerzeichen, `#`, Doppelpunkt, Anführungszeichen
+  und Already-Karte; Create und Append) und `loading-interaktion.test.js`
+  (produktive Skripte wörtlich aus `kontext.html` extrahiert; Formular,
+  select-change, Retry-Link, pageshow; auch Fehlerseite ohne Takeover-Panel).
+- Browser (headless Chromium 159 + chromedriver, `npm run test:browser`):
+  verzögerter Loading-Test bestanden — bei 2 s verzögerter lokaler Antwort
+  wird der Indikator sichtbar (hidden aufgehoben, `aria-busy="true"`,
+  tatsächlich gerendert), die Navigation kommt an, `pageshow` stellt den
+  Ausgangszustand wieder her. Story-Pass über 33 geänderte/neue Stories in
+  Desktop (1440×1000) und Mobil (390×844): 66 Checks ohne Overflow, doppelte
+  IDs, schwere Konsolenfehler oder neue axe-Verstöße (wcag2a/wcag2aa/wcag21aa).
+- **Vorbeständiger Befund (gegen Basis-Commit 4b13bcf verifiziert, dort
+  identisch):** axe `color-contrast` am Cache-Präfix-Wert der Summary
+  (`.ctx-metric.ctx-success dd`) im Light-Theme — `--color-semantic-success`
+  (#16a34a) auf heller Fläche erreicht 3,15:1 statt 4,5:1. Produktives
+  CSS/Token, in diesem Branch unverändert; als offenes Designproblem fürs
+  Penpot-Review geführt, nicht als gelöst behauptet. Der Browser-Test meldet
+  ihn weiter (Allowlist mit Begründung), wertet ihn aber nicht als neuen
+  Fehler.
+- Render-Diff gegen `4b13bcf` über 15 Szenarien (Start, Board, Sprint-Liste,
+  Kontext messages/markdown/explain/desktop/fehler/append, Aufgabe
+  Verlauf/Text, Einstellungen, Probleme, ADR, Läufe): Nicht-Kontext-Seiten
+  unterscheiden sich nur um das beabsichtigte `aria-current="page"` am
+  aktiven mobilen Link; Kontext-Seiten zusätzlich um den beabsichtigten
+  Ladeindikator samt Binding-Skript. Die Partial-Extraktionen (Summary,
+  KB-Karten, Error-Actions, Chrome) sind byte-identisch. Einzige
+  Whitespace-Abweichung: die Einrückung innen am KB-Fehler-Aktionsblock
+  (zweite Aufrufstelle des Partial `ctxErrorActions`), kompaktiert identisch.
+- Grenzen dieses Standes: Summary-Footer-Frage (Penpot) und Loading-Cold-Start
+  bleiben offen; verbleibende Übergangsrenderer sind in der Drift-Liste
+  benannt; Sprintzeile (#17–21) ist weiterhin eigene Session.
+
 ## Nächste Iteration
 
-1. **Templates:** Den Fixture-Generator auf weitere Komponenten ausdehnen
-   (das Kontext-Markup in `kontext.html`/`context.js` ist noch getrennt
-   gepflegt) und prüfen, ob produktive Knöpfe mit `onclick`/`data-action`
-   partiable bleiben. Katalogprüfungen werden nicht mit Template-Parität
-   gleichgesetzt.
+1. **Sprintzeile:** Die zwei produktiven Markup-Formen (`planning-task`/
+   `running-task`) über ein gemeinsames Partial mit Modus zusammenführen;
+   eigene Session gemäß Drift-Analyse.
 2. **Design-first-States:** Für Button Loading/Danger sowie Feld Error/Disabled
    die tatsächlichen produktiven Anwendungsfälle bestimmen und erst dann als
    implementiert markieren.
-3. **Sprintzeile und mobile Navigation:** erst nach Klärung ihrer zwei
-   produktiven Markup-Formen beziehungsweise aktiven States parallelisieren.
-4. **Kontext-Drift:** Summary, Loading, Error, Takeover, KB-YAML und aktive
-   Navigation gegen die produktiven Initialzustände abgleichen.
+3. **Offene Designfragen klären:** Summary-Footer in Penpot (Desktop mit oder
+   ohne Footer) und den Kontrast des Cache-Präfix-Werts im Light-Theme;
+   Loading-Cold-Start nach SSR/htmx-Entscheidung.
+4. **Übergangsrenderer zurückbauen:** Controls-/Tabs-Hüllen der Prototypen,
+   `empty()` und die Fehlerhülle auf generierte Fixtures umstellen, sobald
+   die produktiven Gegenstellen partiable sind; `bindKbInteractive` mittelfristig
+   durch ein geteiltes Skript ersetzen.
 5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
    Revision und die Token-JSON aktualisieren; Repository-Builds verändern
    weiterhin keine Penpot-Themes oder Komponenten.

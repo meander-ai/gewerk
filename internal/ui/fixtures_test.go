@@ -2,7 +2,6 @@ package ui
 
 import (
 	"bytes"
-	"html/template"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -69,7 +68,10 @@ func TestFixtureNamenSindEindeutig(t *testing.T) {
 		}
 		gesehen[f.name] = true
 		switch f.partial {
-		case "dsButton", "dsField", "dsStatus":
+		case "dsButton", "dsField", "dsStatus",
+			"mobileKopf", "mobileNavigation",
+			"ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary",
+			"ctxKBSuggestion", "ctxKBAlready", "ctxLoading":
 		default:
 			t.Errorf("Fixture %s nutzt unbekanntes Partial %q", f.name, f.partial)
 		}
@@ -79,7 +81,7 @@ func TestFixtureNamenSindEindeutig(t *testing.T) {
 // fixtureHTML rendert ein Fixture zum Vergleich mit produktiven Seiten.
 func fixtureHTML(t *testing.T, name string) string {
 	t.Helper()
-	tmpl := template.Must(template.New("fixtures").Funcs(funcs).Parse(componentsHTML))
+	tmpl := fixtureTemplates()
 	for _, f := range fixtures() {
 		if f.name == name {
 			html, err := renderFixture(tmpl, f)
@@ -141,5 +143,38 @@ func TestKostenlimitFixtureErscheintAufMobilerStartkarte(t *testing.T) {
 	s, _ := mobileBudgetServer(t)
 	if want := fixtureHTML(t, "status-kostenlimit"); !strings.Contains(seite(t, s, "/"), want) {
 		t.Errorf("Mobile Startkarte enthält das Kostenlimit-Fixture nicht: %s", want)
+	}
+}
+
+// TestKontextFixturesErscheinenInProduktion prüft die Byte-Parität der
+// Kontext-/Chrome-Fixtures gegen die produktiven Seiten desselben
+// Testprojekts: Die Fixture-Daten spiegeln die Registry-Ausgabe, und bei
+// gleichen Daten muss das Partial-Markup bytegleich in der Seite erscheinen.
+func TestKontextFixturesErscheinenInProduktion(t *testing.T) {
+	// Kein t.Parallel: server(t) setzt Umgebungsvariablen.
+	s, _ := kontextFixtureServer(t, false)
+	messages := seite(t, s, "/aufgabe/104?tab=kontext&role=dev&format=messages")
+	for _, name := range []string{
+		"message-rolle", "message-system", "message-user", "message-auftrag",
+		"summary-messages", "kb-vorschlag", "kb-already",
+		"takeover-create-initial", "mobile-kopf-kontext", "navigation-aufgaben",
+		"loading",
+	} {
+		if want := fixtureHTML(t, name); !strings.Contains(messages, want) {
+			t.Errorf("Messages-Seite enthält Fixture %s nicht bytegleich", name)
+		}
+	}
+	markdown := seite(t, s, "/aufgabe/104?tab=kontext&role=dev&format=markdown")
+	if want := fixtureHTML(t, "summary-markdown"); !strings.Contains(markdown, want) {
+		t.Error("Markdown-Seite enthält summary-markdown nicht bytegleich")
+	}
+	if want := fixtureHTML(t, "navigation-sprint"); !strings.Contains(seite(t, s, "/sprint"), want) {
+		t.Error("Sprint-Liste enthält navigation-sprint nicht bytegleich")
+	}
+	// Das Board zeigt produktiv die Problemezahl; das Kopffixture ist davon
+	// unabhängig und muss trotzdem bytegleich erscheinen.
+	board := seite(t, s, "/board")
+	if want := fixtureHTML(t, "mobile-kopf-board"); !strings.Contains(board, want) {
+		t.Error("Board enthält mobile-kopf-board nicht bytegleich")
 	}
 }
