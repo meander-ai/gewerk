@@ -17,8 +17,20 @@ import (
 	"github.com/meander-ai/gewerk/internal/task"
 )
 
-func TestInitLegtLayoutAn(t *testing.T) {
+// repoRoot legt eine .git-Attrappe an: Init unterscheidet seit ADR 0036,
+// ob unter root ein Git-Repo liegt, und genau das soll dieser Test abbilden.
+// Ein leeres Verzeichnis genügt der Prüfung — Init führt kein git aus.
+func repoRoot(t *testing.T) string {
+	t.Helper()
 	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestInitLegtLayoutAn(t *testing.T) {
+	root := repoRoot(t)
 	if _, err := Init(root); err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +53,7 @@ func TestInitLegtLayoutAn(t *testing.T) {
 }
 
 func TestInitIgnoriertFluechtigeSprintLaufdateien(t *testing.T) {
-	root := t.TempDir()
+	root := repoRoot(t)
 	if _, err := Init(root); err != nil {
 		t.Fatal(err)
 	}
@@ -58,6 +70,37 @@ func TestInitIgnoriertFluechtigeSprintLaufdateien(t *testing.T) {
 	} {
 		if !strings.Contains(string(raw), entry+"\n") {
 			t.Errorf(".gitignore enthält %q nicht:\n%s", entry, raw)
+		}
+	}
+}
+
+// TestInitOhneRepoLegtKeineGitDateienAn ist der Gegenfall zu den beiden
+// Tests oben (ADR 0036): Ein zentrales Projekt hat kein Repo, und dann darf
+// init weder .gitkeep noch .gitignore erzeugen. Jene beschreiben das
+// Versionieren; sie wirkungslos hinzulegen würde eine Repo-Bindung
+// suggerieren, die nicht besteht.
+func TestInitOhneRepoLegtKeineGitDateienAn(t *testing.T) {
+	root := t.TempDir()
+	if _, err := Init(root); err != nil {
+		t.Fatal(err)
+	}
+	// Das Layout selbst muss vollständig dastehen — nur die Git-Artefakte
+	// entfallen, nicht die Projektdateien.
+	for _, p := range []string{
+		"config.json", "config.schema.json", "schema.json",
+		"pricing.json", "pricing.schema.json",
+		"tasks", "events", "gates", "views",
+	} {
+		if _, err := os.Stat(filepath.Join(root, brand.Dir, p)); err != nil {
+			t.Errorf("%s fehlt: %v", p, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, ".gitignore")); !os.IsNotExist(err) {
+		t.Errorf(".gitignore ohne Repo angelegt: %v", err)
+	}
+	for _, d := range []string{"tasks", "events", "gates", "views"} {
+		if _, err := os.Stat(filepath.Join(root, brand.Dir, d, ".gitkeep")); !os.IsNotExist(err) {
+			t.Errorf("%s/.gitkeep ohne Repo angelegt: %v", d, err)
 		}
 	}
 }
