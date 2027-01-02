@@ -48,7 +48,18 @@ func ParsePiAll(r io.Reader, task string) (usage.Report, []transcript.Entry, err
 		var ev piEvent
 		if err := json.Unmarshal([]byte(raw), &ev); err != nil {
 			// Eine unlesbare Zeile im Strom ist kein Grund, den ganzen
-			// Bericht zu verwerfen — der Lauf hat stattgefunden.
+			// Bericht zu verwerfen — der Lauf hat stattgefunden. War die
+			// Zeile aber als message_end deklariert, stecken in ihr echte
+			// Token, die wir nicht lesen konnten (etwa Token als Kommazahl
+			// oder Cost als nackte Zahl): still fallen zu lassen würde den
+			// Bericht unterzählen. Sichtbar machen statt verwerfen —
+			// „unbekannt ist nicht null" (§4.5).
+			var head struct {
+				Type string `json:"type"`
+			}
+			if json.Unmarshal([]byte(raw), &head) == nil && head.Type == "message_end" {
+				rep.Unparsed = append(rep.Unparsed, fmt.Sprintf("zeile %d: %v", line, err))
+			}
 			continue
 		}
 		switch ev.Type {
@@ -59,6 +70,9 @@ func ParsePiAll(r io.Reader, task string) (usage.Report, []transcript.Entry, err
 			// würde sich über die Nachrichten aufaddieren.
 			m := ev.Message
 			if m == nil {
+				// Deklariert, aber ohne Nachricht: auch das ist ein
+				// Ereignis, dessen Token nicht gezählt werden können.
+				rep.Unparsed = append(rep.Unparsed, fmt.Sprintf("zeile %d: message_end ohne message", line))
 				continue
 			}
 			entries = append(entries, m.entries()...)

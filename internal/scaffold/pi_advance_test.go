@@ -292,3 +292,27 @@ func TestPiAdapterAdvanceAbgelehnt(t *testing.T) {
 		t.Errorf("rc = %d", l.rc)
 	}
 }
+
+// TestPiAdapterBewahrtDenStrom: Mit genanntem Run-Verzeichnis liegt der
+// Strom danach als pi-stream.jsonl dort. Das Transkript (ADR 0025) trägt
+// keine Cost-Daten — ohne den Strom ließe sich ein Usage-Bericht nicht
+// nachrechnen und eine Ablehnung nicht nachvollziehen. Bericht und
+// Exitcode bleiben unberührt, und ohne GEWERK_RUN_DIR ändert sich nichts
+// (das pinnen die übrigen Tests, die die Variable nicht setzen).
+func TestPiAdapterBewahrtDenStrom(t *testing.T) {
+	runDir := t.TempDir()
+	l := betreibeAdapter(t, map[string]string{"GEWERK_RUN_DIR": runDir})
+	raw, err := os.ReadFile(filepath.Join(runDir, "pi-stream.jsonl"))
+	if err != nil {
+		t.Fatalf("pi-stream.jsonl fehlt im Run-Verzeichnis: %v", err)
+	}
+	if !strings.Contains(string(raw), `"type":"message_end"`) {
+		t.Errorf("aufbewahrter Strom ohne Inhalt: %q", raw)
+	}
+	if l.stdout != derBericht {
+		t.Errorf("stdout = %q, erwartet nur den Bericht", l.stdout)
+	}
+	if l.rc != 0 {
+		t.Errorf("rc = %d", l.rc)
+	}
+}

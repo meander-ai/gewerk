@@ -2531,7 +2531,9 @@ const advancePiStream = `{"type":"message_end","message":{"role":"assistant","pr
 // legt Aufgabe 104 in doing an. Ein fake pi liegt im PATH und spielt den
 // übergebenen Strom ein; das echte gewerk-Binary liegt ebenfalls im PATH,
 // damit das Skript advance-check, task advance und usage wirklich aufruft.
-func advanceProjekt(t *testing.T, cfg, stream string) string {
+// extraPi sind zusätzliche Zeilen für das fake-pi-Skript (etwa eine
+// stderr-Meldung).
+func advanceProjekt(t *testing.T, cfg, stream string, extraPi ...string) string {
 	t.Helper()
 	root := t.TempDir()
 	t.Setenv(brand.EnvRoot, root)
@@ -2546,7 +2548,8 @@ func advanceProjekt(t *testing.T, cfg, stream string) string {
 	pi := "#!/bin/sh\n" +
 		"mkdir -p \"$(dirname \"$GEWERK_ARTIFACT\")\"\n" +
 		"printf '## Umsetzungsnotiz\\n\\nGetan.\\n' > \"$GEWERK_ARTIFACT\"\n" +
-		"cat \"" + streamFile + "\"\n"
+		"cat \"" + streamFile + "\"\n" +
+		strings.Join(extraPi, "\n") + "\n"
 	if err := os.WriteFile(filepath.Join(fake, "pi"), []byte(pi), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -2633,6 +2636,10 @@ func TestRunnerAdvanceGruenerPfad(t *testing.T) {
 	if !strings.Contains(out, "1 Aufrufe") {
 		t.Errorf("Lauf ohne Nutzungsdaten:\n%s", out)
 	}
+	// Mit Flag kündigt die Abschlussmeldung den Runner an, nicht den Agenten.
+	if !strings.Contains(out, "der Runner hat nach dem Lauf geprüft") {
+		t.Errorf("Abschlusstext ohne Runner-Hinweis trotz Flag:\n%s", out)
+	}
 	if zustand := advanceZustand(t, root); zustand != "review" {
 		t.Errorf("Zustand = %q, erwartet review — der runner-seitige Advance ist nicht durchgegangen", zustand)
 	}
@@ -2643,6 +2650,11 @@ func TestRunnerAdvanceGruenerPfad(t *testing.T) {
 	if actor != "dev" {
 		t.Errorf("Attribuierung = %q, erwartet die Rolle dev", actor)
 	}
+	// F3: Der Pi-Strom liegt im Run-Verzeichnis — das Transkript trägt
+	// keine Cost-Daten, ohne den Strom wäre der Bericht nicht nachrechenbar.
+	if _, err := os.Stat(filepath.Join(advanceRunDir(t, root), "pi-stream.jsonl")); err != nil {
+		t.Errorf("pi-stream.jsonl fehlt im Run-Verzeichnis: %v", err)
+	}
 }
 
 // TestRunnerAdvanceNurMitFlag: Ohne Opt-in advancet der Runner nicht — das
@@ -2651,8 +2663,13 @@ func TestRunnerAdvanceNurMitFlag(t *testing.T) {
 	t.Setenv("GEWERK_RUNNER_ADVANCE", "")
 	root := advanceProjekt(t, advanceCfg, advancePiStream)
 
-	if c, _, errb := run(t, root, "run", "--task", "104", "--role", "dev"); c != 0 {
+	c, out, errb := run(t, root, "run", "--task", "104", "--role", "dev")
+	if c != 0 {
 		t.Fatalf("Lauf: %s", errb)
+	}
+	// Ohne Flag bleibt der Stock-Text: der Übergang ist Sache des Agenten.
+	if !strings.Contains(out, "der Übergang ist Sache des Agenten") {
+		t.Errorf("Stock-Abschlusstext fehlt ohne Flag:\n%s", out)
 	}
 	if zustand := advanceZustand(t, root); zustand != "doing" {
 		t.Errorf("Zustand = %q, erwartet doing — ohne Flag darf der Runner nicht advancen", zustand)
@@ -2708,5 +2725,137 @@ func TestRunnerAdvanceRequireHumanBleibtBlockiert(t *testing.T) {
 	// Die Kante existiert und ist nur Menschen vorbehalten.
 	if c, _, errb := run(t, root, "task", "move", "104", "done"); c != 0 {
 		t.Fatalf("als Mensch müsste die Kante gehen: %s", errb)
+	}
+}
+
+// advanceRunDir liefert das einzige Run-Verzeichnis des Projekts (die
+// .gitignore in runs/ wird herausgefiltert).
+func advanceRunDir(t *testing.T, root string) string {
+	t.Helper()
+	runs, _ := filepath.Glob(filepath.Join(root, brand.Dir, "runs", "*"))
+	var dirs []string
+	for _, r := range runs {
+		if info, err := os.Stat(r); err == nil && info.IsDir() {
+			dirs = append(dirs, r)
+		}
+	}
+	if len(dirs) != 1 {
+		t.Fatalf("%d Run-Verzeichnisse, erwartet 1", len(dirs))
+	}
+	return dirs[0]
+}
+
+// TestRunnerStderrLandetImRunVerzeichnis: Was der Runner auf stderr
+// schreibt, muss der Operator nachlesen können — sonst bleibt eine
+// Ablehnung (ADVANCE_DENIED, BUDGET_EXHAUSTED, REQUIRES_HUMAN) unsichtbar
+// und der Lauf sieht trotz unbewegter Karte ok aus (Pilot-Befund F1).
+func TestRunnerStderrLandetImRunVerzeichnis(t *testing.T) {
+	root := advanceProjekt(t, advanceCfg, advancePiStream, "echo 'pi: meldung vom adapter' >&2")
+
+	c, out, errb := run(t, root, "run", "--task", "104", "--role", "dev")
+	if c != 0 {
+		t.Fatalf("Lauf: %s", errb)
+	}
+	if !strings.Contains(out, "runner-stderr:") {
+		t.Fatalf("Run-Ausgabe ohne runner-stderr-Hinweis:\n%s", out)
+	}
+	runDir := advanceRunDir(t, root)
+	raw, err := os.ReadFile(filepath.Join(runDir, "runner.stderr"))
+	if err != nil {
+		t.Fatalf("runner.stderr fehlt im Run-Verzeichnis: %v", err)
+	}
+	if !strings.Contains(string(raw), "pi: meldung vom adapter") {
+		t.Errorf("runner.stderr ohne die Meldung: %q", raw)
+	}
+	// Das run_finished-Ereignis nennt die Datei, damit auch run show sie
+	// finden kann.
+	logs, _ := filepath.Glob(filepath.Join(root, brand.Dir, "events", "*.jsonl"))
+	var gefunden bool
+	for _, f := range logs {
+		data, _ := os.ReadFile(f)
+		for _, zeile := range strings.Split(string(data), "\n") {
+			if !strings.Contains(zeile, `"run_finished"`) {
+				continue
+			}
+			var e struct {
+				Attrs map[string]any `json:"attrs"`
+			}
+			if err := json.Unmarshal([]byte(zeile), &e); err != nil {
+				t.Fatalf("kaputte Zeile: %v", err)
+			}
+			if sf, _ := e.Attrs["stderr_file"].(string); sf != "" && strings.HasSuffix(sf, "runner.stderr") {
+				gefunden = true
+			}
+		}
+	}
+	if !gefunden {
+		t.Error("run_finished ohne stderr_file-Attribut")
+	}
+}
+
+// TestUsageSummiertAlleMessageEnd pinnt den Pilot-Befund als Gegenprobe:
+// Über mehrere message_end-Ereignisse summiert der usage-Pfad exakt —
+// unterzählt wurde nur dort, wo Ereignisse unlesbar waren (nächster Test).
+func TestUsageSummiertAlleMessageEnd(t *testing.T) {
+	stream := `{"type":"message_end","message":{"role":"assistant","model":"m","usage":{"input":1000,"output":100,"cacheRead":500,"cost":{"total":0.003}}}}` + "\n" +
+		`{"type":"message_end","message":{"role":"user","content":"zwischendrin"}}` + "\n" +
+		`{"type":"message_end","message":{"role":"assistant","model":"m","usage":{"input":2000,"output":200,"cost":{"total":0.004}}}}` + "\n" +
+		`{"type":"message_end","message":{"role":"assistant","model":"m","usage":{"input":3000,"output":300,"cacheRead":2572,"cost":{"total":0.005}}}}` + "\n"
+	c, out, errb := runMitStdin(t, t.TempDir(), stream, "usage", "--from", "pi", "--task", "104")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	var rep struct {
+		Usage []struct {
+			Input     int `json:"input"`
+			Output    int `json:"output"`
+			CacheRead int `json:"cache_read"`
+			Cost      *struct {
+				Total int64 `json:"total_micros"`
+			} `json:"cost"`
+		} `json:"usage"`
+		Unparsed []string `json:"unparsed"`
+	}
+	if err := json.Unmarshal([]byte(out), &rep); err != nil {
+		t.Fatalf("kein Bericht: %v\n%s", err, out)
+	}
+	if len(rep.Usage) != 3 {
+		t.Fatalf("%d Records, erwartet 3 (Nutzer-Nachricht zählt nicht)", len(rep.Usage))
+	}
+	var in, outTok, cache int
+	var micros int64
+	for _, r := range rep.Usage {
+		in += r.Input
+		outTok += r.Output
+		cache += r.CacheRead
+		if r.Cost != nil {
+			micros += r.Cost.Total
+		}
+	}
+	if in != 6000 || outTok != 600 || cache != 3072 || micros != 12000 {
+		t.Errorf("Summen = %d/%d/%d/%d micros, erwartet 6000/600/3072/12000", in, outTok, cache, micros)
+	}
+	if len(rep.Unparsed) != 0 {
+		t.Errorf("unerwartete unparsed-Einträge: %v", rep.Unparsed)
+	}
+}
+
+// TestUsageMeldetUnlesbareEvents: Ein message_end, das nicht ins Schema
+// passt (hier: Cost als nackte Zahl), darf nicht still aus den Summen
+// fallen — der Bericht trägt einen unparsed-Eintrag, das lesbare Ereignis
+// wird weiter gezählt. Die stderr-Warnung pinnt der Test auf
+// usageFrom-Ebene (internal/registry).
+func TestUsageMeldetUnlesbareEvents(t *testing.T) {
+	stream := `{"type":"message_end","message":{"role":"assistant","model":"m","usage":{"input":100,"output":10,"cost":{"total":0.001}}}}` + "\n" +
+		`{"type":"message_end","message":{"role":"assistant","model":"m","usage":{"input":100,"output":10,"cost":0.001}}}` + "\n"
+	c, out, errb := runMitStdin(t, t.TempDir(), stream, "usage", "--from", "pi")
+	if c != 0 {
+		t.Fatalf("exit=%d %s", c, errb)
+	}
+	if !strings.Contains(out, `"unparsed"`) {
+		t.Errorf("Bericht ohne unparsed-Eintrag:\n%s", out)
+	}
+	if !strings.Contains(out, `"input": 100`) {
+		t.Errorf("Bericht ohne das lesbare Ereignis:\n%s", out)
 	}
 }

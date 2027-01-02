@@ -160,4 +160,14 @@ fi
 # gewerk aus demselben Strom den anbieterneutralen Verlauf schreiben, den die
 # Oberfläche anzeigt. Ohne GEWERK_TRANSCRIPT entfällt er.
 gewerk usage --from pi --task "$GEWERK_TASK" ${GEWERK_TRANSCRIPT:+--transcript "$GEWERK_TRANSCRIPT"} < "$stream"
+
+# Den Strom des Laufs aufbewahren, solange das Run-Verzeichnis genannt ist:
+# Das Transkript (ADR 0025) trägt keine Cost-Daten, und ohne den Strom ließe
+# sich ein Usage-Bericht nicht nachrechnen noch eine Ablehnung nachvollziehen.
+# Das Kopieren darf weder den Bericht noch den Exitcode berühren — ein
+# Fehlschlag hier kostet Nachprüfbarkeit, kein Lauf-Fehlschlag. Der trap oben
+# räumt weiterhin nur das mktemp-Original ab.
+if [ -n "${GEWERK_RUN_DIR:-}" ]; then
+  cp "$stream" "$GEWERK_RUN_DIR/pi-stream.jsonl" || true
+fi
 exit "$rc"

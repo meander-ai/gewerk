@@ -37,6 +37,16 @@ type RunResult struct {
 	// ist laut §4.9 ausdrücklich nicht Agentensache.
 	Worktree string `json:"worktree,omitempty"`
 	Branch   string `json:"branch,omitempty"`
+
+	// StderrFile ist der Pfad (relativ zur Projektwurzel) der Datei im
+	// Run-Verzeichnis, in der die stderr-Ausgabe des Runners liegt — sofern
+	// er etwas geschrieben hat. Ablehnungsgründe des Adapters sollen nicht
+	// unsichtbar bleiben.
+	StderrFile string `json:"stderr_file,omitempty"`
+	// RunnerAdvance sagt, ob der Lauf mit GEWERK_RUNNER_ADVANCE gestartet
+	// wurde: dann prüft der Runner nach dem Lauf selbst und übergibt, statt
+	// es dem Agenten zu überlassen. Die Abschlussmeldung richtet sich danach.
+	RunnerAdvance bool `json:"runner_advance,omitempty"`
 }
 
 // ExecuteRun startet einen Agenten und schreibt, was dabei anfällt, ins Log.
@@ -238,6 +248,26 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 
 	res, runErr := runner.Run(spec, req)
 
+	// Der stderr des Runners gehört ins Run-Verzeichnis: Adapter-Meldungen
+	// (etwa die Ablehnungsgründe des advance-check) darf der Operator
+	// nachlesen können, statt dass sie in einem Puffer verschwinden.
+	var stderrRel string
+	if res != nil && res.Stderr != "" {
+		stderrPath := filepath.Join(dir, RunnerStderrFileName)
+		if err := os.WriteFile(stderrPath, []byte(res.Stderr), 0o600); err != nil {
+			fmt.Fprintf(os.Stderr, "warnung: runner-stderr nicht geschrieben: %v\n", err)
+		} else {
+			stderrRel = relTo(p.Root, stderrPath)
+		}
+	}
+	// Unlesbare message_end-Ereignisse zählt der Bericht nicht mit. Der Lauf
+	// selbst bleibt davon unberührt (ein Accounting-Loch ist kein
+	// Modellaufruf-Fehler), aber es muss laut werden.
+	if res != nil && len(res.Report.Unparsed) > 0 {
+		fmt.Fprintf(os.Stderr, "warnung: lauf %s: message_end-Ereignisse unlesbar (%d), in den Usage-Summen nicht enthalten\n",
+			req.Run, len(res.Report.Unparsed))
+	}
+
 	// Der Runner-Prozess kann fehlerfrei enden und trotzdem melden, dass die
 	// Modellaufrufe gescheitert sind. Beides ist ein Fehlschlag, aber aus
 	// verschiedenen Gründen, und der Hinweis muss sie auseinanderhalten:
@@ -250,7 +280,8 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 			"die Aufgabe steht unverändert in " + req.State
 	}
 
-	out := &RunResult{Run: req.Run, Task: req.Task, Role: req.Role, State: req.State, Runner: spec.Name}
+	out := &RunResult{Run: req.Run, Task: req.Task, Role: req.Role, State: req.State, Runner: spec.Name,
+		StderrFile: stderrRel, RunnerAdvance: runnerAdvanceRequested()}
 	if wt != nil {
 		out.Worktree = relTo(p.Root, wt.Path)
 		out.Branch = wt.Branch
@@ -264,6 +295,12 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	}
 
 	finish := map[string]any{"role": req.Role, "runner": spec.Name, "actor": actor.Name}
+	if stderrRel != "" {
+		finish["stderr_file"] = stderrRel
+	}
+	if res != nil && len(res.Report.Unparsed) > 0 {
+		finish["unparsed"] = len(res.Report.Unparsed)
+	}
 	if runErr != nil {
 		finish["ok"] = false
 		finish["error"] = runErr.Error()
@@ -382,6 +419,18 @@ func relTo(root, p string) string {
 		return filepath.ToSlash(r)
 	}
 	return p
+}
+
+// runnerAdvanceRequested liest das Opt-in für den runner-seitigen Advance
+// aus der Umgebung — denselben Kanal, über den proc.Run die Variable an den
+// Runner durchreicht. Werte wie im Template: 1, on, true, ja, yes
+// (Groß-/Kleinschreibung egal, alles andere heißt aus).
+func runnerAdvanceRequested() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("GEWERK_RUNNER_ADVANCE"))) {
+	case "1", "on", "true", "ja", "yes":
+		return true
+	}
+	return false
 }
 
 // runIDUsed prüft die Wahrheit des Logs, nicht nur das Dateisystem. Ein

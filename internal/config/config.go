@@ -507,7 +507,46 @@ func (c *Config) normalizeAndValidate() error {
 	if err := c.validateSprint(); err != nil {
 		return err
 	}
-	return c.validateRoles()
+	if err := c.validateRoles(); err != nil {
+		return err
+	}
+	for _, h := range c.shadowHints() {
+		fmt.Fprintf(os.Stderr, "hinweis: %s\n", h)
+	}
+	return nil
+}
+
+// shadowHints nennt Kanten, die eine spätere Kante derselben Spalte
+// überschatten: eine Vorwärtskante ohne Gates, die in der Datei vor einer
+// Vorwärtskante mit Gates aus demselben Ausgang steht. `advance` probiert in
+// Deklarationsreihenfolge — die erste Kante, deren Gates alle bestehen,
+// gewinnt, und eine Kante ohne Gates besteht immer. Wer die Auffang-Kante vor
+// die gatterte stellt, umgeht das Gate still. Die Reihenfolge ist die
+// Routing-Tabelle und bleibt unangetastet; der Hinweis macht die Falle
+// sichtbar, statt die Semantik zu ändern.
+func (c *Config) shadowHints() []string {
+	rank := map[string]int{}
+	for i, s := range c.Board.States {
+		rank[s] = i
+	}
+	var hints []string
+	for i := range c.Transitions {
+		t := &c.Transitions[i]
+		if len(t.Gates) > 0 || rank[t.To] < rank[t.From] {
+			continue
+		}
+		for j := i + 1; j < len(c.Transitions); j++ {
+			u := &c.Transitions[j]
+			if u.From != t.From || len(u.Gates) == 0 || rank[u.To] < rank[u.From] {
+				continue
+			}
+			hints = append(hints, fmt.Sprintf(
+				"transitions[%d] (%s -> %s) hat keine Gates und steht vor transitions[%d] (%s -> %s) mit Gates — `advance` nimmt zuerst %s -> %s und wertet das Gate nie aus; die gatterte Kante zuerst stellen",
+				i, t.From, t.To, j, u.From, u.To, t.From, t.To))
+			break
+		}
+	}
+	return hints
 }
 
 // Transition sucht die Kante von -> nach.
