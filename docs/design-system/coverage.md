@@ -2,7 +2,7 @@
 
 - Stand: 2027-01-02
 - Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 307
-- Codequelle: Stacked Branch `vibe/visual-regression-setup` auf `vibe/design-system-a11y` (PR #18, Basis `213ba56`) plus Review-Nachzug und visuelle Regression in diesem Branch
+- Codequelle: Stacked Branch `vibe/visual-regression-setup` auf `vibe/design-system-a11y` (PR #18, Basis `213ba56`); Review-Nachzug und visuelle Regression in Commit `a5bda05cb660553bcac173fe7ef01003e448a7e5`, dieser Eintrag im folgenden Doku-Commit
 - Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
