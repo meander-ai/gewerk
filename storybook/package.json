@@ -3,16 +3,27 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
   "description": "Nur Entwicklung: Penpot-Komponenten in Storybook vor der Go-Implementierung abgleichen.",
   "scripts": {
     "dev": "storybook dev --port 6006",
     "build": "storybook build --output-dir storybook-static",
-    "test": "node --test .storybook/*.test.js src/*.test.js"
+    "test": "node --test .storybook/*.test.js src/*.test.js",
+    "test:browser": "node --test src/browser/",
+    "test:visual": "node visual/run.mjs",
+    "candidate:visual": "node visual/candidate.mjs"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "11.1.2",
     "@storybook/addon-docs": "11.1.2",
     "@storybook/html-vite": "11.1.2",
+    "axe-core": "4.14.1",
+    "jsdom": "31.3.0",
+    "pixelmatch": "8.0.0",
+    "pngjs": "8.0.0",
+    "postcss": "8.5.35",
     "storybook": "11.1.2",
     "vite": "8.4.6"
   }

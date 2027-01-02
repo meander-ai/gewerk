@@ -1,0 +1,13 @@
+{{/* Geteilte Design-System-Partials für Button, Feld und Status.
+     Produktion (page in pages.go) und Fixture-Generator (cmd/fixtures)
+     rendern dieselben Definitionen; Komponentenkmarkup steht nur hier.
+     zwischen den Defines steht bewusst kein Text: page() konkateniert die
+     Dateien, und bei Seiten ohne eigene Defines (board, probleme) würde
+     Root-Text mitten in die Ausgabe geraten. */}}
+{{- define "dsButton"}}<button type="{{.Type}}" class="button {{.Variant}}"{{if .Disabled}} disabled{{end}}{{if .Loading}} aria-busy="true"{{end}}>{{.Label}}</button>{{end}}
+{{- define "dsField"}}<div class="field{{if .State}} {{.State}}{{end}}">
+  <label for="{{.ID}}">{{.Label}}</label>
+  <input id="{{.ID}}" name="{{.ID}}" type="text" value="{{.Value}}"{{if .Readonly}} readonly aria-readonly="true"{{end}}{{if eq .State "disabled"}} disabled{{end}}{{if eq .State "error"}} aria-invalid="true"{{end}} aria-describedby="{{.ID}}-help">
+  <p class="field-help" id="{{.ID}}-help">{{.Help}}</p>
+</div>{{end}}
+{{- define "dsStatus"}}<span class="status-badge {{.Tone}}{{if .Class}} {{.Class}}{{end}}"><span class="status-dot" aria-hidden="true"></span>{{.Label}}</span>{{end}}

@@ -56,7 +56,7 @@ async function anlegen(e) {
   <section class="mobile-card mobile-sprint-card" aria-label="Sprint {{.View.Name}}">
     <div class="mobile-card-header">
       <h2>{{.View.Name}}</h2>
-      <span class="status-badge {{.MobileTone}}"><span class="status-dot" aria-hidden="true"></span>{{.MobileStatus}}</span>
+      {{template "dsStatus" .MobileBadge}}
     </div>
     <p class="mobile-meta">{{.MobileMeta}}</p>
     <div class="mobile-progress" role="progressbar" aria-label="Sprintfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Progress}}">
@@ -87,7 +87,7 @@ async function anlegen(e) {
         </label>
         {{end}}
       </div>
-      <button type="submit" class="button secondary">Hinzufügen</button>
+      {{template "dsButton" (dsKnopf "submit" "secondary" "Hinzufügen")}}
     </form>
     {{else}}
     <p class="mobile-meta">Keine freien Aufgaben.</p>
@@ -99,7 +99,7 @@ async function anlegen(e) {
       <label class="mobile-value-field"><span>Budget</span><input name="budget" type="number" min="0" step="any" inputmode="decimal" value="{{if .View.BudgetSet}}{{.View.Budget}}{{end}}" placeholder="keins"></label>
       <label class="mobile-value-field"><span>Parallel</span><input name="parallel" type="number" min="1" step="1" value="{{.View.Parallel}}"></label>
     </div>
-    <button type="submit" class="button secondary">Werte speichern</button>
+    {{template "dsButton" (dsKnopf "submit" "secondary" "Werte speichern")}}
   </form>
   {{end}}
   <a class="mobile-problems-link" href="/probleme">
@@ -123,7 +123,7 @@ async function anlegen(e) {
     <span style="width: {{.Progress}}%"></span>
   </div>
   <div class="running-summary">
-    <span class="status-badge info running-state"><span class="status-dot" aria-hidden="true"></span>läuft{{if .View.Started}} seit {{.RunningSince}}{{end}}</span>
+    {{template "dsStatus" .RunningBadge}}
     <div class="running-metrics">
       <div class="metric-card"><span>Kosten</span><strong>{{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}unbekannt{{end}}</strong></div>
       <div class="metric-card"><span>Fortschritt</span><strong>{{.Done}} / {{len .Rows}}</strong></div>
@@ -169,7 +169,7 @@ async function anlegen(e) {
     </div>
   </div>
   <div class="running-summary budget-summary">
-    <span class="status-badge danger budget-status"><span class="status-dot" aria-hidden="true"></span>Kostenlimit</span>
+    {{template "dsStatus" .BudgetBadge}}
     <div class="running-metrics">
       <div class="metric-card"><span>Kosten</span><strong>{{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}unbekannt{{end}}</strong></div>
       <div class="metric-card"><span>Fortschritt</span><strong>{{.Done}} / {{len .Rows}}</strong></div>
@@ -205,11 +205,7 @@ async function anlegen(e) {
 </header>
 <section class="planning-card" aria-label="Sprint planen">
   <div class="planning-setup">
-    <div class="field">
-      <label for="sprint-name">Name</label>
-      <input id="sprint-name" name="sprint-name" type="text" value="{{.View.Name}}" readonly aria-readonly="true" aria-describedby="sprint-name-help">
-      <p class="field-help" id="sprint-name-help">Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.</p>
-    </div>
+    {{template "dsField" .SprintNameFeld}}
     <form class="value-cards" onsubmit="return werte(event)">
       <label class="value-card"><span>Versuche</span><input name="retries" type="number" min="1" step="1" value="{{.View.Retries}}" required></label>
       <label class="value-card"><span>Budget</span><input id="sprint-budget" name="budget" type="number" min="0" step="any" inputmode="decimal" value="{{if .View.BudgetSet}}{{.View.Budget}}{{end}}" placeholder="keins"></label>
@@ -231,22 +227,7 @@ async function anlegen(e) {
   {{if .Rows}}
   <div class="planning-task-list">
     {{range .Rows}}
-    <article class="planning-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
-      <span class="status-badge {{.Tone}}"><span class="status-dot" aria-hidden="true"></span>{{.Status}}</span>
-      <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
-      <div class="task-main">
-        <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
-        <div class="task-meta">
-          <span class="task-state">{{.State}}</span>
-          <span class="task-runs">{{.Runs}} {{if eq .Runs 1}}Lauf{{else}}Läufe{{end}}</span>
-          <span class="task-cost">{{if .CostKnown}}{{printf "%.4f" .Cost}}{{if $.View.Currency}} {{$.View.Currency}}{{end}}{{else}}Kosten unbekannt{{end}}</span>
-        </div>
-      </div>
-      <div class="task-actions">
-        {{if eq .Status "zurückgestellt"}}<button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button>{{end}}
-        <button type="button" class="task-remove" onclick="aktion('remove', {task: this.closest('[data-task]').dataset.task})" aria-label="Aufgabe {{.Task}} aus Sprint entfernen">Entfernen</button>
-      </div>
-    </article>
+    {{template "sprintTask" .}}
     {{end}}
   </div>
   {{else}}
@@ -266,7 +247,7 @@ async function anlegen(e) {
         </label>
         {{end}}
       </div>
-      <button type="submit" class="button secondary">Ausgewählte hinzufügen</button>
+      {{template "dsButton" (dsKnopf "submit" "secondary" "Ausgewählte hinzufügen")}}
     </form>
   </details>
   {{else}}
@@ -396,21 +377,51 @@ async function werte(e) {
 {{template "fuss" .}}
 {{end}}
 
-{{define "runningTasks"}}
-{{range .Rows}}
-<article class="running-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
+{{/* sprintTask ist die gemeinsame Sprintzeile von Planung, Lauf und Budget.
+     Fachlicher Kanon ist die eingebettete registry.SprintTaskView der Zeile
+     (sprints.go: sprintTaskRow); Mode ist die explizite darstellerische
+     Variante "planning" oder "running". Klassen und responsive Grids beider
+     Varianten bleiben bestehen. „Entfernen“ gibt es nur in der Planung — die
+     Registry lehnt das Entfernen während eines Laufs ab; „Erneut versuchen“
+     steht in beiden Modi nur bei „zurückgestellt“. Das Kostenformat ist eine
+     bewusste Modusvariante (KostenText in sprints.go) und keine still
+     vereinheitlichte Form; die offene Penpot-/Designfrage steht in
+     docs/design-system/coverage.md (#17–21). Produktion und Fixture-
+     Generator (cmd/fixtures) rendern dieses Partial mit denselben Daten. */}}
+{{define "sprintTask"}}{{if eq .Mode "planning"}}<article class="planning-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
+      {{template "dsStatus" .Badge}}
+      <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
+      <div class="task-main">
+        <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
+        <div class="task-meta">
+          <span class="task-state">{{.State}}</span>
+          <span class="task-runs">{{.Runs}} {{if eq .Runs 1}}Lauf{{else}}Läufe{{end}}</span>
+          <span class="task-cost">{{.KostenText}}</span>
+        </div>
+      </div>
+      <div class="task-actions">
+        {{if eq .Status "zurückgestellt"}}<button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button>{{end}}
+        <button type="button" class="task-remove" onclick="aktion('remove', {task: this.closest('[data-task]').dataset.task})" aria-label="Aufgabe {{.Task}} aus Sprint entfernen">Entfernen</button>
+      </div>
+    </article>{{else if eq .Mode "running"}}<article class="running-task" id="aufgabe-{{.Task}}" data-task="{{.Task}}">
   <span class="running-status {{.Tone}}"><span class="status-dot" aria-hidden="true"></span>{{.Status}}</span>
   <a class="task-id" href="/aufgabe/{{.Task}}">#{{.Task}}</a>
   <a class="task-title" href="/aufgabe/{{.Task}}">{{if .Title}}{{.Title}}{{else}}{{.Task}}{{end}}</a>
   <div class="running-task-meta">
     <span class="task-state">{{.State}}</span>
     <span class="task-runs">{{.Runs}} {{if eq .Runs 1}}Lauf{{else}}Läufe{{end}}</span>
-    <span class="task-cost">{{if .CostKnown}}{{printf "%.2f" .Cost}}{{if $.View.Currency}} {{$.View.Currency}}{{end}}{{else}}—{{end}}</span>
+    <span class="task-cost">{{.KostenText}}</span>
   </div>
   {{if eq .Status "zurückgestellt"}}
   <div class="running-task-actions"><button type="button" class="button secondary" onclick="aktion('retry', {task: this.closest('[data-task]').dataset.task})">Erneut versuchen</button></div>
   {{end}}
-</article>
+</article>{{end}}{{end}}
+
+{{/* runningTasks ist der Listenrahmen von Lauf und Budget: jede Zeile kommt
+     aus dem gemeinsamen Partial sprintTask mit Mode "running". */}}
+{{define "runningTasks"}}
+{{range .Rows}}
+{{template "sprintTask" .}}
 {{end}}
 {{end}}
 

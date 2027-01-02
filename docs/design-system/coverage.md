@@ -1,9 +1,9 @@
 # Design-System-Coverage
 
 - Stand: 2027-01-02
-- Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen; Token-Revision 286
-- Codequelle: `main` nach Merge von PR #12 (`54422fa`) plus aktuelle Arbeitsänderung
-- Katalogstand: 56 Stories (26 Bestand, 7 Foundations, 23 Button/Feld/Status)
+- Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 307
+- Codequelle: Branch `vibe/design-system-main` nach `main` (Basis `5c4f253`); konsolidierter Design-Stack bis einschließlich PR #21 (Merge `8ef2a40`), zuvor auf `vibe/design-system-a11y`
+- Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
 Diese Matrix ist ein Arbeitsstand, kein Qualitätsversprechen. **Vorhanden**
@@ -25,66 +25,119 @@ vorhandener Baustein kann also weiterhin Drift enthalten.
 - **nur Penpot:** kein eindeutiger produktiver oder Storybook-Gegenpart.
 - **nur Go:** produktiver Bestand außerhalb des bisherigen Penpot-Piloten.
 
-## Penpot: 39 Komponenten und States
+## Penpot: 39 logische States in 18 Library-Einträgen
+
+Die 39 Matrixzeilen bezeichnen weiterhin die fachlichen Design-States. Seit
+Revision 307 sind sie in Penpot in **18 Library-Einträgen** organisiert:
+**9 Standardkomponenten und 9 echte Variant-Gruppen**. Die Zeilenbezeichnungen
+benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 
 | # | Penpot-Komponente | Go / CSS | Storybook | Status und offene Prüfung |
 |---:|---|---|---|---|
-| 1 | Button / Primary / Default | `sprints.html`, `board.html`, `kontext.html`; `.button.primary` | `button.stories.js` | **kataloggeprüft**; Go-Markup-Parität weiterhin offen |
+| 1 | Button / Primary / Default | `sprints.html`, `board.html`, `kontext.html`; `.button.primary` | `button.stories.js` | **kataloggeprüft**; Markup aus geteiltem Partial `dsButton` (Fixtures); produktive Primary-Knöpfe mit `onclick` bleiben außerhalb der Fixture-Parität |
 | 2 | Button / Primary / Focus | allgemeines `:focus-visible` plus Primary-Regel | `button.stories.js` mit echtem Fokus | **kataloggeprüft**; Penpot-Tokens plus bewusstem Outline, Go-Focus-Parität offen |
-| 3 | Button / Primary / Disabled | native Disabled-Nutzung in `kontext.html`; generische CSS | `button.stories.js` | **kataloggeprüft**; weitere produktive Einsatzorte offen |
-| 4 | Button / Primary / Loading | kein produktiver Anwendungsfall | `button.stories.js` mit `aria-busy` | **kataloggeprüft**, aber weiter **Design-first/nur Penpot** ohne Go-Parität |
-| 5 | Button / Secondary / Default | `.button.secondary`; exakter Block in `board.html` | `button.stories.js` | Go-Markup strukturell und Katalog **browser-/axe-geprüft** |
-| 6 | Button / Danger / Default | neue produktive Klasse `.button.danger` | `button.stories.js` | **kataloggeprüft**; fachliche Go-Einsatzorte offen |
-| 7 | Feld / Default | generische `.field`-CSS statt Planungsscope | `field.stories.js` | Tokens strukturell geprüft; **kataloggeprüft**; produktive Default-Anwendung offen |
+| 3 | Button / Primary / Disabled | native Disabled-Nutzung in `kontext.html`; generische CSS | `button.stories.js` | **kataloggeprüft**; Disabled-Fixture aus `dsButton`; produktive Disabled-Nutzung in `kontext.html` (data-action) bleibt inline, weitere Einsatzorte offen |
+| 4 | Button / Primary / Loading | kein produktiver Anwendungsfall | `button.stories.js` mit `aria-busy` | **kataloggeprüft**, aber weiter **Design-first** ohne produktiven Anwendungsfall; Fixture aus `dsButton` (`aria-busy`), keine Go-Paritätsbehauptung |
+| 5 | Button / Secondary / Default | `.button.secondary`; produktive Submit-Knöpfe in `board.html`, `sprints.html` über Partial `dsButton` | `button.stories.js` | Katalog **browser-/axe-geprüft**; Bytegleichheit Fixture ↔ Board-Anlegen-Knopf go-getestet; Knöpfe mit `onclick` außerhalb |
+| 6 | Button / Danger / Default | neue produktive Klasse `.button.danger` | `button.stories.js` | **kataloggeprüft**; Fixture aus `dsButton`; fachliche Go-Einsatzorte weiter offen |
+| 7 | Feld / Default | generische `.field`-CSS statt Planungsscope | `field.stories.js` | Tokens strukturell geprüft; **kataloggeprüft**; Markup aus `dsField`-Fixtures; produktive Default-Anwendung weiter offen |
 | 8 | Feld / Focus | `.field input:focus-visible` | `field.stories.js` mit echtem Fokus | **kataloggeprüft**; Go-Focus-Parität offen |
-| 9 | Feld / Error | `.field.error`, `aria-invalid`, beschriebene Hilfe | `field.stories.js` | **kataloggeprüft**, aber weiter **Design-first** ohne Go-Error-Template |
-| 10 | Feld / Disabled | native Disabled-CSS; Readonly separat in `sprints.html` | `field.stories.js` für beide States | **kataloggeprüft**; Disabled design-first; Readonly-Go-Markup strukturell identisch |
-| 11 | Status / Bereit | `statusTone`, `.status-badge.neutral` | `status.stories.js` | Go-Mapping strukturell geprüft; **kataloggeprüft**; Penpot-Sync der A11y-Textfarbe offen |
-| 12 | Status / Laeuft | `statusTone`, `.status-badge.info` | `status.stories.js` | Go-Mapping strukturell geprüft; **kataloggeprüft**; Penpot-Sync der A11y-Textfarbe offen |
-| 13 | Status / Fertig | `statusTone`, `.status-badge.success` | `status.stories.js` | Go-Mapping strukturell geprüft; **kataloggeprüft**; Penpot-Sync der A11y-Textfarbe offen |
-| 14 | Status / Wartet | `statusTone`, `.status-badge.warning` | `status.stories.js` | Go-Mapping inklusive „wartet auf Mensch“ strukturell geprüft; **kataloggeprüft**; Penpot-Sync offen |
-| 15 | Status / Zurueckgestellt | `statusTone`, `.status-badge.danger` | `status.stories.js` | Go-Mapping strukturell geprüft; **kataloggeprüft**; Penpot-Sync der A11y-Textfarbe offen |
-| 16 | Status / Kostenlimit | `sprints.html`, `.budget-status` | `status.stories.js` | Mobile Ableitung strukturell geprüft; **kataloggeprüft**; weiter außerhalb von `statusTone`; Penpot-Sync offen |
-| 17 | Sprintzeile / Bereit | `sprints.html:234,401`; `.planning-task`, `.running-task` | — | Drift/unklar: zwei productive Markup-Formen |
-| 18 | Sprintzeile / Laeuft | wie #17 | — | Drift/unklar: zwei productive Markup-Formen |
-| 19 | Sprintzeile / Fertig | wie #17 | — | Drift/unklar: zwei productive Markup-Formen |
-| 20 | Sprintzeile / Zurueckgestellt | wie #17 plus Retry | — | Drift/unklar: Aktion und zwei Markup-Formen prüfen |
-| 21 | Sprintzeile / Wartet | wie #17 | — | Drift/unklar: zwei productive Markup-Formen |
-| 22 | Mobil / Kopf | `chrome.html:105`; `mobile.css:49` | im Kontext-Prototyp | Drift/unklar: Menü und Links weichen ab |
-| 23 | Mobil / Navigation / Sprint | `chrome.html:117`; `mobile.css:119` | im Prototyp inaktiv | Drift/unklar: aktiver State fehlt als eigene Story |
-| 24 | Mobil / Navigation / Board | `chrome.html:118` | im Prototyp aktiv | Drift/unklar: Go-Kontext aktiviert „Aufgaben“ |
-| 25 | Kontext / Message / System Stable | `kontext.html:1`, `kontext.go`; `.ctx-message` | `message.stories.js` | abgedeckt; Klassenparität weiterhin testen |
-| 26 | Kontext / Message / User Fluechtig | wie #25 | `message.stories.js` | abgedeckt; Klassenparität weiterhin testen |
-| 27 | Kontext / Message / Rolle | wie #25 | Kombistory `RolleAuftrag` | abgedeckt |
-| 28 | Kontext / Message / Auftrag | wie #25 | Kombistory `RolleAuftrag` | abgedeckt |
-| 29 | Kontext / Mobile Message / System | `kontext.html`, `mobile.css:662` | Kombistory `MobileVarianten` | abgedeckt |
-| 30 | Kontext / Mobile Message / User | wie #29 | Kombistory `MobileVarianten` | abgedeckt |
-| 31 | Kontext / KB Vorschlag / Default | `kontext.html:128`; `.ctx-kb` | `kb.stories.js` | abgedeckt; `data-yaml`-Pfad angleichen |
-| 32 | Kontext / KB Vorschlag / Selected | Checkbox und JS in `kontext.html` | `kb.stories.js` | abgedeckt; Initialzustand nicht mit Selected vermischen |
-| 33 | Kontext / KB Already | `kontext.html:142`; `.ctx-already` | `kb.stories.js` | abgedeckt |
-| 34 | Kontext / Summary | `kontext.html:86`; `.ctx-summary` | `states.stories.js` | Drift/unklar: Go setzt stets `ctx-mobile` und Footer; Storybook nicht |
-| 35 | Kontext / State / Loading | produktive CSS `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` | Drift/unklar: Go-Markup fehlt |
-| 36 | Kontext / State / Empty | KB-Leerzustand `kontext.html:150` | `states.stories.js` | abgedeckt für den konkreten KB-Empty |
-| 37 | Kontext / State / Error | `kontext.html:70,118` | `states.stories.js` | Drift/unklar: Go Retry-Link versus Storybook-Button |
-| 38 | Kontext / Takeover / Create | `kontext.html:13`, `kontext.go` | `takeover.stories.js` | Drift/unklar: Story mit zwei Pfaden, produktiver Start leer |
-| 39 | Kontext / Takeover / Append | wie #38 | `takeover.stories.js` | Drift/unklar: Initialstate und Registry-Ist-Modus trennen |
+| 9 | Feld / Error | `.field.error`, `aria-invalid`, beschriebene Hilfe | `field.stories.js` | **kataloggeprüft**, aber weiter **Design-first** ohne produktiven Anwendungsfall; Error-Fixture aus `dsField` (`aria-invalid`) vorhanden |
+| 10 | Feld / Disabled | native Disabled-CSS; Readonly separat in `sprints.html` | `field.stories.js` für beide States | **kataloggeprüft**; Disabled design-first; Readonly-Feld rendert produktiv über `dsField`, Bytegleichheit go-getestet |
+| 11 | Status / Bereit | `statusTone`, `.status-badge.neutral` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus`; Fixture-Bytegleichheit in Planungszeilen go-getestet; **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 12 | Status / Laeuft | `statusTone`, `.status-badge.info` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture mit produktivem Text `läuft`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 13 | Status / Fertig | `statusTone`, `.status-badge.success` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `fertig`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 14 | Status / Wartet | `statusTone`, `.status-badge.warning` | `status.stories.js` | Go-Mapping inklusive „wartet auf Mensch“ aus `dsStatus`-Fixtures; **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 15 | Status / Zurueckgestellt | `statusTone`, `.status-badge.danger` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `zurückgestellt`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 16 | Status / Kostenlimit | `sprints.html`, `.budget-status` | `status.stories.js` | Fixture ableitet über `mobileSprintStatus` (wie mobile Startkarte), Bytegleichheit go-getestet; Budgetansicht nutzt `dsStatus` mit Klasse `budget-status`; **kataloggeprüft**; weiter außerhalb von `statusTone`; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 17 | Sprintzeile / Bereit | `sprints.html` (Partial `sprintTask`, Mode `planning`); `.planning-task` | `sprintzeile.stories.js` `Bereit` | **strukturell geprüft + kataloggeprüft**: gemeinsames Partial mit Lauf/Budget, Fixture bytegleich auf der produktiven Planungsseite (Go-Test); `bereit` ist nur Fallback für eine unveränderte Aufgabe, kein globaler Initialstate |
+| 18 | Sprintzeile / Laeuft | wie #17, Mode `running`; `.running-task` | `Laeuft` (Laufvariante) | **strukturell geprüft + kataloggeprüft**: Registry-basierter visueller State; Fixture bytegleich auf Lauf- und Budgetseite |
+| 19 | Sprintzeile / Fertig | wie #17 | `Fertig` | **strukturell geprüft + kataloggeprüft**: wie #17/#18 |
+| 20 | Sprintzeile / Zurueckgestellt | wie #17 plus Retry je Modus | `ZurueckgestelltPlanung`, `ZurueckgestelltLauf` | **strukturell geprüft + kataloggeprüft**: „Erneut versuchen“ in beiden Modi nur bei zurückgestellt; „Entfernen“ nur in der Planung (Registry lehnt während Lauf ab, `sprintRemove`/CodeSprintRunning, registry-seitig getestet); Byte-Parität beider Varianten go-getestet |
+| 21 | Sprintzeile / Wartet | wie #17 | `Wartet` | **strukturell geprüft + kataloggeprüft**: Fixture mit unbekannten Kosten zeigt die Planungsform „Kosten unbekannt“ der Kosten-Modusvariante |
+| 21a | Sprintzeile / WartetAufMensch (produktiv) | wie #17; Status aus `taskStatus`/`onlyHumanAhead` (`sprintstart.go`) | `WartetAufMensch` | **nur Go/Storybook**: separater produktiver Status neben `wartet` ohne eigene Penpot-Variante — die Penpot-Zählung (39 States) bleibt unverändert; als produktiver Zusatzstate sichtbar gemacht, nicht als Penpot-Logik umgedeutet |
+| 22 | Mobil / Kopf | `chrome.html` (Partial `mobileKopf`); `mobile.css` | `mobil-kopf.stories.js` | **strukturell geprüft**: Fixture bytegleich auf produktiven Seiten (Go-Test); Marke als Startlink, Menü ADR/Einrichten wie produktiv; kataloggeprüft (Browser/axe) |
+| 23 | Mobil / Navigation / Sprint | `chrome.html` (Partial `mobileNavigation`); `mobile.css` | `mobil-navigation.stories.js` `NavigationSprintAktiv` | **strukturell geprüft**: genau ein aktiver Link mit `aria-current="page"` (Go- und Storybook-Test); Fixture bytegleich auf `/sprint`; kataloggeprüft |
+| 24 | Mobil / Navigation / Board | wie #23 | `NavigationBoardAktiv`, `NavigationAufgabenAktivKontext` | **strukturell geprüft**: Im Kontext ist produktiv „Aufgaben“ aktiv, nie Board; aktiver Link mit `aria-current`; Fixture bytegleich auf der Kontextseite; kataloggeprüft |
+| 25 | Kontext / Message / System Stable | `kontext.html` (Partial `ctxMessage`), `kontext.go`; `.ctx-message` | `message.stories.js` `SystemStable` | **strukturell geprüft**: Markup aus geteiltem Partial, Fixture bytegleich auf der Produktivseite; Klassenmodell go- und storybook-getestet (Basis immer `ctx-mobile`) |
+| 26 | Kontext / Message / User Fluechtig | wie #25 | `message.stories.js` `UserFluechtig` | wie #25 |
+| 27 | Kontext / Message / Rolle | wie #25 | Kombistory `RolleAuftrag` | wie #25; compact ergänzt `ctx-compact ctx-mobile-compact` |
+| 28 | Kontext / Message / Auftrag | wie #25 | Kombistory `RolleAuftrag` | wie #27 |
+| 29 | Kontext / Mobile Message / System | `kontext.html`, `mobile.css` | `message.stories.js` `MobileVarianten` | **strukturell geprüft**: dieselben Fixtures wie Desktop, Mobil nur über Scope `data-mobile`; kataloggeprüft |
+| 30 | Kontext / Mobile Message / User | wie #29 | `MobileVarianten`, `MobileKompakt` | wie #29 |
+| 31 | Kontext / KB Vorschlag / Default | `kontext.html` (Partial `ctxKBSuggestion`); `.ctx-kb` | `kb.stories.js` `VorschlagInitial` | **strukturell geprüft**: `data-yaml` kanonischer Übernahmeswert (Fixture bytegleich auf Produktivseite); Initial ungecheckt; jsdom-Integrationstest Attribut→Auswahl→Code |
+| 32 | Kontext / KB Vorschlag / Selected | Checkbox und JS in `kontext.html` | `kb.stories.js` `SelectedBeispiel` | **strukturell geprüft**: Selected nur als ausdrücklicher Nach-Interaktions-/Beispielstate; produktiver Initialzustand leer/disabled (Integrationstest) |
+| 33 | Kontext / KB Already | `kontext.html` (Partial `ctxKBAlready`); `.ctx-already` | `kb.stories.js` `AlreadyInContext` | abgedeckt; byte-identische Partial-Extraktion ohne Designänderung; Already-Karten ohne Eingabefeld stören die Bindung nicht (Integrationstest); strukturelle Gegenprobe |
+| 34 | Kontext / Summary | `kontext.html` (Partial `ctxSummary`); `.ctx-summary` | `states.stories.js` `Summary`/`SummaryMobile` | **strukturell geprüft**: Storybook wie Go immer `ctx-mobile` und Footer, Desktop/Mobil nur über Scope `data-mobile`; Fixture bytegleich. **Offen (Penpot-Review):** ob Penpot Desktop ohne Footer zeigt — visuelle Designfrage, nicht als gelöst behauptet |
+| 35 | Kontext / State / Loading | `kontext.html` (Partial `ctxLoading`); `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` `Loading` | **strukturell geprüft + browser-belegt**: Reload-/Navigationsindikator an GET-Formularen und Retry-Links mit `aria-busy`, `pageshow` stellt wieder her; Browser-Test mit verzögerter lokaler Antwort bestanden. **Offen:** SSR-Cold-Start bleibt ausdrücklich offen |
+| 36 | Kontext / State / Empty | KB-Leerzustand `kontext.html` | `states.stories.js` `Empty` | abgedeckt für den konkreten KB-Empty; wie vereinbart keine produktive Designänderung, nur strukturelle Gegenprobe (Texte in beiden Quellen); `empty()` bleibt dokumentierter Übergangsrenderer |
+| 37 | Kontext / State / Error | `kontext.html` (Partial `ctxErrorActions` an beiden Fehlerstellen) | `states.stories.js` `Error` | **strukturell geprüft**: produktiver Retry-**Link** kanonisch, Storybook-Fixture daraus; bestehende Retry-URL-Tests erhalten; Fehlerhülle bleibt Übergangsrenderer |
+| 38 | Kontext / Takeover / Create | `kontext.html` (Partial `ctxTakeover`), `kontext.go` | `takeover.stories.js` `CreateInitial`/`CreateBeispiel` | **strukturell geprüft**: produktiver Initialstate leer (`kb: []`), Beispielstate ausdrücklich benannt; Fixture bytegleich; Beispielpfade aus tatsächlichen Registry-Suggestions |
+| 39 | Kontext / Takeover / Append | wie #38 | `takeover.stories.js` `AppendInitial`/`AppendBeispiel` | wie #38; Modusvergleich nur als ausdrücklich benannte `TakeoverModeMatrix`; Interaktion mit genau einem Modus |
 
-**Ergebnis:** Die Basis-States #1–16 haben jetzt eigene Stories. #4 und #9
-sind weiter Design-first ohne Go-Template; #6 hat produktive CSS, aber noch
-keine festgelegten Einsatzorte. #17–24 haben weiterhin keine eigene Story.
-Die 25 bisherigen ProduktStories konzentrierten sich auf den Kontext.
-**Kataloggeprüft** ersetzt nicht die Parität mit dem Go-Template.
+**Ergebnis:** Die Basis-States #1–16 haben eigene Stories, die seit dem
+Fixture-Generator ausschließlich Markup aus den geteilten Partials in
+`internal/ui/components.html` rendern. #4 und #9 sind weiter Design-first ohne
+produktiven Anwendungsfall (ihre Fixtures entstehen aus denselben Partials);
+#6 hat produktive CSS, aber noch keine festgelegten Einsatzorte. #17–21
+(Sprintzeile) haben seit der Sprintzeilen-Parität eigene Stories und ein
+gemeinsames Partial `sprintTask` mit explizitem `Mode=planning|running`;
+#21a macht den produktiven Zusatzstatus `WartetAufMensch` sichtbar, ohne die
+Penpot-Zählung zu verändern. #22–24 (Mobil/Kopf und Navigation) haben seit den
+Drift-Korrekturen eigene Stories aus den geteilten Chrome-Partials. #25–39
+rendern überwiegend generierte Fixtures aus den Kontext-Partials in
+`kontext.html`; verbleibende Übergangsrenderer sind unten ehrlich aufgelistet.
+**Kataloggeprüft** ersetzt nicht die Parität mit dem Go-Template; die
+Fixture-Parität gilt nur für die tatsächlich gerenderten Varianten (siehe
+nächster Abschnitt).
+
+## Generierte Fixtures (Template-Parität)
+
+Produktion und Storybook rendern Button, Feld und Status aus denselben
+Go-Partials (`dsButton`, `dsField`, `dsStatus` in
+`internal/ui/components.html`). Seit den Drift-Korrekturen gelten dieselben
+Prinzipien für die Chrome- und Kontext-Partials: `mobileKopf` und
+`mobileNavigation` in `internal/ui/chrome.html` sowie `ctxMessage`,
+`ctxTakeover`, `ctxErrorActions`, `ctxSummary`, `ctxKBSuggestion`,
+`ctxKBAlready` und `ctxLoading` in `internal/ui/kontext.html`. Seit der
+Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
+`internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
+expliziter `Mode=planning|running`). Der Generator `cmd/fixtures` parst alle
+vier Template-Dateien und erzeugt deterministische Fixtures unter
+`storybook/src/generated/` (committed; der Node-Container braucht kein Go).
+`TestGenerierteFixturesSindAktuell` meldet veraltete oder verwaiste Dateien;
+`TestFixtureMarkupErscheintInProduktion`,
+`TestKontextFixturesErscheinenInProduktion` und
+`TestSprintTaskFixturesErscheinenInProduktion` prüfen Bytegleichheit von
+Fixture-Markup in produktiven Seiten (Board-Anlegen-Knopf, Readonly-Feld und
+Statuszeile der Sprint-Planung, Kostenlimit der mobilen Startkarte sowie
+Message-Karten, Summary, KB-Karten, Takeover-Initialstate, mobiler Kopf und
+Navigation auf den Kontext-/Board-/Sprint-Seiten und die Sprintzeilen auf
+Planungs-, Lauf- und Budgetseite).
+
+Grenzen: Die Parität gilt nur für die gerenderten Varianten und Daten. Knöpfe
+mit `onclick`/`data-action` und Link-Buttons bleiben außerhalb der
+Partial-Parität (die Sprintzeilen-Aktionen mit `onclick` rendert das Partial
+`sprintTask` selbst, bytegleich in Produktion und Fixture); Browser-,
+Responsive- und A11y-Prüfungen sind davon unberührt und bleiben eigenständig
+nachzuweisen. Die KB-Matrix- und Sprintzeilen-Matrix-Fixtures tragen eigene
+HTML-IDs bzw. Task-IDs (wie die Feld-Fixtures), damit Matrizen und Docs-Seite
+keine doppelten IDs zeigen; `kb-vorschlag`, `kb-already` und die
+Sprintzeilen-Katalog-Fixtures (Tasks 1–12) spiegeln dagegen die produktiven
+IDs für die Byte-Parität. Die statische ID `mobile-probleme-zahl` des
+Navigations-Partials verbietet eine Light/Dark-Matrix der Navigation (bewusst
+keine angelegt).
 
 ## Produktive Bereiche außerhalb des Penpot-Piloten
 
 | Bereich | Produktiver Ort | Status |
 |---|---|---|
 | Legacy-App-Shell, Desktop-Leiste, Probleme-Aside, Tabellen und Tags | `internal/ui/chrome.html` | nur Go |
-| Sprint-Desktop: Leer, Header/Live, Planung, Werte, Lauf, Metriken, Budget | `internal/ui/sprints.html`, `app.css:212-838` | Penpot-Screens vorhanden, Stories und Parität fehlen |
+| Sprint-Desktop: Leer, Header/Live, Planung, Werte, Lauf, Metriken, Budget | `internal/ui/sprints.html`, `app.css:212-838` | Penpot-Screens vorhanden; die Aufgabenzeilen haben seit der Sprintzeilen-Parität Stories und Partial-Parität (#17–21a), Hüllen/Metriken weiterhin ohne Stories |
 | Mobile Sprint-Startkarte und Formulare | `internal/ui/sprints.html:49-110`, `mobile.css` | Penpot vorhanden, Stories und Parität fehlen |
 | Sprint-Liste und Anlegeformular | `internal/ui/sprints.html:1-42` | nur Go |
 | Mobile Board und Legacy-Board einschließlich Recovery | `internal/ui/board.html`, `mobile.css:472-659` | teilweise Penpot, Stories und Parität fehlen |
-| Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontext.html` | nur teilweise in Storybook; Drift |
+| Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontext.html` | Komponentenmarkup aus geteilten Partialen; Controls-/Tabs-Hüllen in Storybook bleiben dokumentierte Übergangsrenderer |
 | Weitere Kontext-Zustände und KB-Fehlerfälle | `internal/ui/kontext.html:64-78,118-126,157-182` | eigene States fehlen |
 | ADR-Liste, Detail, Editor, Graph und Historie | `internal/ui/adrs.html` | nur Go |
 | Einstellungen und Workflow-Detail | `internal/ui/einstellungen.html`, `detail.html` | nur Go |
@@ -98,39 +151,140 @@ oder als Legacy mit eigenem Migrationsplan geführt.
 
 ## Festgestellte Markup- und Interaktionsdrift
 
-1. **Message:** `storybook/src/context.js` und `internal/ui/kontext.html`
-   setzen `ctx-mobile` und `ctx-mobile-compact` unterschiedlich.
-2. **KB und Takeover:** Go verwendet `data-yaml`; Storybook berechnet YAML aus
-   `data-path`. Die interaktive Story ist vorausgewählt, die produktive
-   Auswahl startet leer und disabled.
-3. **Summary, Loading, Error und Takeover:** Footer, fehlende Go-Loading-
-   Darstellung, Link versus Button sowie unterschiedliche Initialdaten sind
-   offene Paritätsfälle.
-4. **Desktop-/Mobile-Hüllen:** Controls, Tabs, aktive Navigation und Device-
-   Rahmen sind nicht deckungsgleich.
-5. **Button und Feld:** `storybook/src/components.js` enthält jetzt
-   Übergangsrenderer nach ADR 0034; gemeinsame Go-Partials oder generierte
-   Fixtures fehlen weiterhin. `components.test.js` vergleicht Secondary-Button,
-   Readonly-Feld und Status strukturell; die übrigen States bleiben offen.
+Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigation`):
 
-## Token- und Variantenschulden
+1. **Message (erledigt):** Storybook und Go setzen `ctx-mobile` und
+   `ctx-mobile-compact` jetzt gleich: Basis immer `ctx-message ctx-<ton>
+   ctx-mobile`, compact ergänzt `ctx-compact ctx-mobile-compact`; die
+   unabhängige `mobileCompact`-Klassenwahrheit ist entfernt, `mobile` steuert
+   nur den Scope `data-mobile`. Markup aus dem Partial `ctxMessage`.
+2. **KB und Takeover (erledigt):** `data-yaml` ist der kanonische
+   Übernahmeswert; der Storybook-Binder liest `dataset.yaml` statt aus
+   `data-path` zu serialisieren und berücksichtigt nur `.ctx-kb-input`
+   (Already-Karten scheitern nicht). Produktiver Leerstart (ungecheckt,
+   Button disabled, Panel hidden, Code leer) ist von Beispielstates
+   (`…Beispiel`) getrennt; Interaktion mit genau einem Modus, Vergleich nur
+   als `TakeoverModeMatrix`.
+3. **Summary, Loading, Error (erledigt, mit offenen Restpunkten):** Summary
+   rendert in Storybook wie in Go immer `ctx-mobile` und Footer (Partial
+   `ctxSummary`); Loading ist ein echter Reload-/Navigationsindikator
+   (Partial `ctxLoading`, Browser-Test mit verzögerter Antwort bestanden);
+   Error nutzt den produktiven Retry-Link (Partial `ctxErrorActions`).
+   Offen bleiben: die Penpot-Frage zum Desktop-Footer der Summary und der
+   SSR-Cold-Start beim Loading.
+4. **Desktop-/Mobile-Hüllen (teilweise):** Mobile Kopf und Navigation kommen
+   aus den geteilten Chrome-Partials mit produktiven Linktexten/-zielen und
+   `aria-current="page"` am aktiven Link. Controls, Tabs, Titelzeile und
+   Device-Rahmen der Prototyp-Stories bleiben dokumentierte
+   Übergangsrenderer.
+5. **Button, Feld und Status (größtenteils erledigt):** Die Übergangsrenderer
+   in `storybook/src/components.js` sind durch generierte Fixtures aus den
+   geteilten Go-Partials ersetzt (siehe Abschnitt „Generierte Fixtures“).
+   Offen bleiben produktive Knöpfe mit `onclick`/`data-action` und Link-Formen
+   außerhalb der Partial-Parität.
+6. **Verbleibende Übergangsrenderer (ehrlich benannt):** `empty()` in
+   `storybook/src/context.js` (KB-Leerzustand, wie vereinbart ohne
+   produktive Designänderung, strukturelle Gegenprobe in
+   `context.test.js`), die Fehlerhülle in `errorState()` (Überschrift und
+   Meldungstext; Aktionen aus dem Fixture), die Prototyp-Hüllen
+   `desktopPrototype()`/`mobilePrototype()` (Controls, Tabs, Titelzeile,
+   Device-Rahmen) sowie `bindKbInteractive` als storybook-seitige
+   Interaktionsspiegelung des produktiven Skripts (verhaltenstestet gegen
+   Fixtures in `kb-interaktion.test.js`).
+7. **Sprintzeile (erledigt, mit offener Designfrage):** Die zwei
+   produktiven Markup-Formen sind in einem gemeinsamen Partial `sprintTask`
+   (sprints.html) mit explizitem `Mode=planning|running` zusammengeführt;
+   fachlicher Kanon ist `registry.SprintTaskView`. Klassen und responsive
+   Grids beider Varianten bleiben bestehen, der Render-Diff gegen 05e9edb
+   ist byte-identisch. „Entfernen“ nur in der Planung (Registry lehnt
+   während Lauf ab), „Erneut versuchen“ in beiden Modi nur bei
+   zurückgestellt. **Offen (Penpot-Review):** das Kostenformat bleibt eine
+   bewusste Modusvariante (Planung `%.4f` und „Kosten unbekannt“,
+   Lauf/Budget `%.2f` und „—“); ohne Designreview ist keine der beiden
+   Formen neue visuelle Wahrheit. `bereit` ist nur Fallback für eine
+   unveränderte Aufgabe — es gibt keinen globalen produktiven
+   Sprint-Initialstate; die übrigen Stories sind Registry-basierte visuelle
+   States. Budget nutzt dasselbe Running-Partial (Integrationstest statt
+   eigener Budget-Zeilenstory).
+8. **Review-Fixes zur Basis PR #16 (erledigt):** (a) Die zunächst zu breite
+   Axe-Allowlist wurde zuerst node-genau beschränkt und im folgenden
+   A11y-Nachzug nach den CSS-Korrekturen **vollständig entfernt**; der
+   Browser-Test wertet jetzt jeden Verstoß ohne Ausnahme als Befund.
+   (b) `desktopPrototype()` zeigt die KB-Karten wieder im produktiven
+   Initialzustand (ungecheckte Fixtures, disabled „Vorschau vorbereiten
+   (0)“); Selected bleibt allein `SelectedBeispiel` vorbehalten. (c)
+   Takeover-`LightDark` ist in `CreateLightDark`/`AppendLightDark` je genau
+   einem Modus aufgeteilt; Doppelmodus nur in `TakeoverModeMatrix`. (d) Der
+   Retry-Ladeindikator zeigt nur bei unbelegtem Primärklick ohne Modifier
+   (`defaultPrevented`, `button`, meta/ctrl/shift/alt), damit
+   hidden/aria-busy bei neuem Tab/Fenster nicht auf der alten Seite hängen
+   bleiben; jsdom- und Browser-Test decken die Fälle ab.
 
-- Penpot-Revision 286 enthält zwei Sets mit je 49 Tokens. Die jetzt
-  versionierte `docs/design-tokens/gewerk.tokens.json` bildet beide Sets und
-  die Themes ab. `tokens.test.js` vergleicht sie mit Light/Dark-CSS und mit
-  den 49 Katalognamen; produktive Font-Fallbacks werden separat geprüft.
-  Der automatische Abgleich ersetzt nicht die nächste Penpot-Revision.
-- Penpot-Varianten sind als einzelne Komponenten angelegt; echte Variant
-  Container werden nicht verwendet. Die Umstellung erfolgt nur mit gesonderter
-  Freigabe an der externen Penpot-Datei.
-- **Offene Gegenrichtung:** Die axe-Befunde haben die Status-Textfarbe in der
-  produktiven CSS auf `color-text-default` geändert; die Punkte behalten die
-  semantischen Farben. Diese durch axe ausgelöste Abweichung ist in Penpot
-  noch nicht nachgezogen und bleibt bis zum Design-Review ausdrücklich offen.
+## Token- und Variantenstand
+
+- Penpot-Revision 307 enthält zwei Sets mit je 49 Tokens. Die versionierte
+  `docs/design-tokens/gewerk.tokens.json` wurde aus dieser Revision neu
+  exportiert und bildet beide Sets sowie die Themes ab. Die Tokenwerte waren
+  gegenüber Revision 286 unverändert; `tokens.test.js` vergleicht sie mit
+  Light/Dark-CSS und den 49 Katalognamen. Produktive Font-Fallbacks werden
+  separat geprüft.
+- Die neun Variant-Gruppen sind **Status** (`Zustand`), **Button Primary**
+  (`Zustand`), **Feld** (`Zustand`), **Sprintzeile** (`Status`), **Mobil /
+  Navigation** (`Aktiv`), **Kontext / Mobile Message** (`Rolle`), **Kontext /
+  KB Vorschlag** (`Auswahl`), **Kontext / State** (`Zustand`) und **Kontext /
+  Takeover** (`Modus`). Inhaltlich verschiedene Message-Typen sowie
+  Einzelkomponenten ohne State-Alternative bleiben bewusst separat.
+- **Statusfarben synchronisiert:** Alle sechs Status-Texte verwenden
+  `color.text.default`; Punkte und Flächen behalten ihre semantischen Tokens.
+  „Laeuft“ verwendet jetzt wie die Produktion `color.semantic.infoSurface`
+  und `color.semantic.info` statt der bisherigen Accent-Tokens. Alle sechs
+  Varianten wurden nach dem Schreiben frisch gelesen und exakt geprüft.
+- **A11y-Nachzug synchronisiert:** Alle fünf Sprintzeilen-Texte verwenden
+  `color.text.default`; ihre Punkte behalten die semantischen Tokens und
+  „Laeuft“ nutzt `color.semantic.info`. Auch `Summary Stable` verwendet
+  `color.text.default`. Die produktive CSS folgt demselben Muster bei
+  `running-status` und der Cache-Präfix-Metrik. Die bisherigen Axe-Ausnahmen
+  für diese Befunde sind entfernt.
+- **Light/Dark verifiziert:** Beide Themes der Gruppe `color-scheme` wurden
+  tatsächlich umgeschaltet und an einer Statusfläche gemessen. Light nutzt
+  `gewerk`, Dark nutzt `dark`; final ist Light aktiv und Dark als Theme
+  verfügbar. Repository-Builds verändern weiterhin keine Penpot-Datei.
+- Wiederherstellbare Versionen: **„Design System: Sicherung vor Status-,
+  Varianten- und Theme-Sync“** (286), **„Design System: Status, Varianten und
+  Light/Dark synchronisiert“** (301), **„Design System: Sicherung vor A11y-Sync
+  Sprintzeile und Summary“** (301) und **„Design System: A11y-Sync Sprintzeile
+  und Summary“** (307).
 - Fehlt ein produktiver State, wird er in Storybook als **offen** markiert und
   nicht durch eine erfundene zweite Designwahrheit versteckt.
 
-## Verifikation am 2027-01-02
+### Erster Penpot-Sync verifiziert am 2027-01-02 (historisch)
+
+- Fresh Read nach den Änderungen: Revision 301, 18 Library-Einträge davon
+  9 Variant-Gruppen; alle sechs Status-Tokentripel exakt wie oben.
+- Prototype-Erhalt: **7 Flows, 37 Interaktionen, 37 `navigate-to`-Aktionen
+  und 0 fehlende Ziele** (02 Prototype: 5/32; 03 Kontext: 2/5).
+- Theme-Umschaltung mit Messwerten: Light Fertig `#ecfdf3` / Text `#262626`;
+  Dark Fertig `#143024` / Text `#f3f4f6`; abschließend erneut Light aktiv.
+
+### A11y-Sync verifiziert am 2027-01-02 (historisch)
+
+- Fresh Read auf Revision **307**: Alle fünf Sprintzeilen besitzen exakt das
+  erwartete Punkt-/Text-Tokenpaar; `Summary Stable` ist ebenfalls auf
+  `color.text.default`. Die Sprintzeilen-Änderungen wurden auf der aktiven
+  Seite `01 Components` gespeichert und erst danach als synchronisiert gezählt.
+- Dark gemessen: Fertig-Text `#f3f4f6`, Fertig-Punkt `#4ade80`, Laeuft-Punkt
+  `#60a5fa`, Summary-Stable `#f3f4f6`. Light danach erneut gemessen: `#262626`,
+  `#16a34a`, `#2563eb` und `#262626`; final ist Light aktiv.
+- Prototype-Erhalt erneut bestätigt: **7 Flows, 37 Interaktionen, 37
+  `navigate-to`-Aktionen und 0 fehlende Ziele**.
+
+## Verifikation am 2027-01-02 (historische Einzelstände)
+
+Die folgenden Abschnitte sind datierte historische Einzelstände. Sie
+dokumentieren frühere Stände **einschließlich des später verworfenen
+automatischen In-place-Update-Mechanismus** (Staging, Verzeichnis-Tausch,
+Rollback, `--allow-env-change`); verbindlich für den aktuellen Stand ist
+allein der Abschnitt „Vereinfachung der visuellen Regression“ weiter unten.
 
 - `npm test`: 44 Tests bestanden; `npm run build`: erfolgreich.
 - `go test ./...`: vollständig bestanden, einschließlich der neuen
@@ -144,18 +298,308 @@ oder als Legacy mit eigenem Migrationsplan geführt.
   erfolgreich. Der separate Image-Bau ist am Buildah-Overlay des Hosts
   gescheitert und wird nicht als verifiziert ausgegeben.
 
+### Fixture-Generator (nachgereicht am 2027-01-02, historisch)
+
+- `go test ./...`: vollständig bestanden (28 Pakete), einschließlich
+  `TestGenerierteFixturesSindAktuell` (Veraltet-Erkennung auch negativ
+  geprüft: manipulierte Datei wird gemeldet) und
+  `TestFixtureMarkupErscheintInProduktion`.
+- `npm test`: 46 Tests bestanden; `npm run build`: erfolgreich (Host).
+- Node-22-Container über `run-dev` (ohne Go im Image): `npm ci`,
+  `npm test` (46/46) und `npm run build` erfolgreich.
+- Browser (headless Chromium gegen den `run-dev`-Container): Button
+  Primary/Default und Light/Dark, Feld Readonly, Error und Light/Dark,
+  Status Kostenlimit und Light/Dark gerendert; das DOM enthält das
+  Fixture-Markup, die Feld-Matrix-IDs sind je Theme eindeutig. Grenze:
+  Storybook rendert die Primary-Story auf der Docs-Seite doppelt; die
+  Playground-Fixture-IDs erscheinen dort zweimal (wie bereits zuvor).
+- Render-Diff gegen `839b454` über zehn Szenarien (Start leer, Sprint-Liste,
+  Board, Planung, mobil offen/laufend/Kostenlimit, Lauf, Budget, Aufgabe):
+  sieben Seiten byte-identisch (nach Normalisierung der Tempdir-Pfade),
+  drei nur in Whitespace verschieden (Feld-Block-Einrückung, eine führende
+  Leerzeile aus `components.html`); kompaktiert alle identisch.
+
+### Kontext-/Mobile-Drift-Korrekturen (2027-01-02, historisch)
+
+- `go test ./...`: vollständig bestanden, einschließlich der neuen Tests
+  `TestMobileNavigationGenauEinAktiverLink` (genau ein aktiver mobiler Link
+  mit `aria-current` auf Start, Board, Sprint-Liste und Kontext; im Kontext
+  „Aufgaben“ statt Board), `TestKontextErrorActionsSindDerProduktiveRetryLink`,
+  `TestKontextLoadingIndicatorBindetVorNavigation` (Normal- und Fehlerseite,
+  Bindung vor dem frühen Takeover-Return) und
+  `TestKontextFixturesErscheinenInProduktion` (Byte-Parität der neuen
+  Fixtures auf produktiven Seiten).
+- `npm test`: 60 Tests bestanden (Host, Node 26); `npm run build`: erfolgreich.
+  Neu dabei: jsdom-Integrationstests `kb-interaktion.test.js`
+  (Attribut→Auswahl→Code mit Leerzeichen, `#`, Doppelpunkt, Anführungszeichen
+  und Already-Karte; Create und Append) und `loading-interaktion.test.js`
+  (produktive Skripte wörtlich aus `kontext.html` extrahiert; Formular,
+  select-change, Retry-Link, pageshow; auch Fehlerseite ohne Takeover-Panel).
+- Browser (headless Chromium 159 + chromedriver, `npm run test:browser`):
+  verzögerter Loading-Test bestanden — bei 2 s verzögerter lokaler Antwort
+  wird der Indikator sichtbar (hidden aufgehoben, `aria-busy="true"`,
+  tatsächlich gerendert), die Navigation kommt an, `pageshow` stellt den
+  Ausgangszustand wieder her. Story-Pass über 33 geänderte/neue Stories in
+  Desktop (1440×1000) und Mobil (390×844): 66 Checks ohne Overflow, doppelte
+  IDs, schwere Konsolenfehler oder neue axe-Verstöße (wcag2a/wcag2aa/wcag21aa).
+- **Historischer Kontrastbefund:** Am Cache-Präfix-Wert der Summary wurde
+  im Light-Theme 3,15:1 statt 4,5:1 gemessen und zunächst mit einer engen
+  Allowlist geführt. Der folgende A11y-Nachzug hat die produktive CSS und
+  Penpot korrigiert und die Allowlist vollständig entfernt; der aktuelle
+  Nachweis steht im nächsten Abschnitt.
+- Render-Diff gegen `4b13bcf` über 15 Szenarien (Start, Board, Sprint-Liste,
+  Kontext messages/markdown/explain/desktop/fehler/append, Aufgabe
+  Verlauf/Text, Einstellungen, Probleme, ADR, Läufe): Nicht-Kontext-Seiten
+  unterscheiden sich nur um das beabsichtigte `aria-current="page"` am
+  aktiven mobilen Link; Kontext-Seiten zusätzlich um den beabsichtigten
+  Ladeindikator samt Binding-Skript. Die Partial-Extraktionen (Summary,
+  KB-Karten, Error-Actions, Chrome) sind byte-identisch. Einzige
+  Whitespace-Abweichung: die Einrückung innen am KB-Fehler-Aktionsblock
+  (zweite Aufrufstelle des Partial `ctxErrorActions`), kompaktiert identisch.
+- Grenzen dieses Standes: Summary-Footer-Frage (Penpot) und Loading-Cold-Start
+  bleiben offen; verbleibende Übergangsrenderer sind in der Drift-Liste
+  benannt; Sprintzeile (#17–21) ist weiterhin eigene Session.
+
+### Sprintzeilen-Parität und Review-Fixes (historischer Zwischenstand)
+
+Die 69-Test- und Allowlist-Angaben dieses Abschnitts dokumentieren PR #17.
+Verbindlich für den aktuellen Stand ist der folgende A11y-Nachzug, der die
+Kontrastbefunde behoben und die Allowlist entfernt hat.
+
+- `env -u LD_LIBRARY_PATH /usr/bin/go test ./...`: vollständig bestanden,
+  einschließlich der neuen Tests `TestSprintTaskKostenTextModusvarianten`,
+  `TestSprintTaskPartialModusvertrag` (Modusvertrag des Partials direkt:
+  gemeinsamer fachlicher Kern, modusabhängige Klassen/Aktionen/Kostenformat,
+  ungültiger Modus rendert leer) und
+  `TestSprintTaskFixturesErscheinenInProduktion` (Byte-Parität der
+  Sprintzeilen-Fixtures auf Planungs-, Lauf- und Budgetseite; Budget nutzt
+  nachweislich dasselbe Running-Partial; Legacy-Ansicht unverändert).
+- Render-Diff gegen 05e9edb über sieben Szenarien (Planung, Lauf, Budget,
+  Start laufend, Legacy geschlossen, Sprint-Liste, Kontext messages): die
+  sechs Sprint-Szenarien sind nach Normalisierung der Tempdir-Pfade
+  **byte-identisch** — die Partial-Extraktion ändert kein gerendertes Byte.
+  Die Kontext-Seite unterscheidet sich ausschließlich um den beabsichtigten
+  Review-Fix am Retry-Ladeindikator (Modifier-Guard).
+- `npm test`: 69 Tests bestanden (Host, Node 26); `npm run build`:
+  erfolgreich. Neu dabei: `sprintzeile.test.js` (jsdom-Strukturprobe der 24
+  Sprintzeilen-Fixtures gegen den Modusvertrag, eindeutige IDs, Retry-/
+  Entfernen-Sichtbarkeit, Kostenformate), Modifier-Fälle der Loading-Bindung
+  und die Prototyp-Initialzustands-Prüfung.
+- Browser (headless Chromium 159 + chromedriver, `npm run test:browser`):
+  Ladeindikator-Test bestanden inklusive der neuen Modifier-Fälle
+  (Ctrl-Klick/Mittelklick zeigen den Indikator nicht). Story-Pass über 43
+  Stories der geänderten/neuen Titel in Desktop (1440×1000) und Mobil
+  (390×844): 86 Checks ohne Overflow, doppelte IDs, schwere Konsolenfehler
+  oder **neue** axe-Verstöße. Die Axe-Allowlist filterte in diesem Zwischenstand node-genau und
+  exakt an Story-ID/Theme/Viewport/Target gebunden; allowlistet waren
+  ausschließlich vorbeständige Befunde in gegenüber 05e9edb unverändertem
+  produktivem CSS/Token (`git diff internal/ui/static` leer): der
+  Summary-Cache-Präfix-Kontrast in Light (drei Stories × zwei Viewports,
+  davon `kontext-prototypen--mobile-light` zuvor von der alten
+  story-übergreifenden Allowlist verdeckt) und drei
+  `running-status`-Kontraste (success/warning in Light) der neuen
+  Sprintzeilen-LightDark-Story — letzterer ein **neuer Messpunkt** an
+  unverändertem produktivem CSS, keine CSS-Änderung in diesem Branch.
+  Fail-closed-Negativprobe ausgeführt: Ein dehabilitierter Allowlist-Eintrag
+  lässt genau seinen Node wieder als neuen Befund erscheinen, die übrigen
+  Nodes bleiben allowlistet. Alle Kontrastfragen waren in diesem Zwischenstand offene
+  Designfragen fürs Penpot-Review und werden nicht als gelöst behauptet.
+- Frischer Node-22-Container (v22.24.0, ohne Go) über den
+  `run-dev`-vfs-Fallback (`--storage-driver=vfs --root
+  /tmp/gewerk-podman-storage`, Repo-Root gemountet): `npm ci`, `npm test`
+  (69/69) und `npm run build` erfolgreich. Der separate Image-Bau ist
+  hostseitig am Buildah-Overlay blockiert und wird nicht als erfolgreich
+  ausgegeben.
+
+### A11y-Nachzug und Dependency-Audit (historischer Stand PR #18)
+
+- `internal/ui/static/app.css`: `running-status` verwendet jetzt
+  `color-text-default` für den Text und semantische Tokens nur am Punkt;
+  die Cache-Präfix-Metrik erbte damals `var(--ctx-text, var(--color-text-default))`
+  über eine Spezialregel. **Nachzug:** Diese Spezialregel
+  (`.ctx-metric.ctx-success dd`) wurde im folgenden Review-Nachzug als
+  deklarativ redundant zur generischen `.ctx-metric dd`-Regel entfernt
+  (visuell neutral, per `npm run test:visual` bewiesen); siehe nächster
+  Abschnitt. Zwei strukturelle Regressionstests sicherten beide Regeln.
+- `storybook/src/browser/stories.test.mjs` enthält **keine Axe-Allowlist
+  mehr**. Nach `npm ci` und dem Update auf exakt `jsdom@31.3.0` wurden
+  `npm test` (**71/71**), `npm run build` und `npm run test:browser`
+  (**2/2**) erfolgreich ausgeführt.
+- Browser-Nachweis: **44 Stories × Desktop/Mobil = 88 Checks** ohne Overflow,
+  doppelte IDs, schwere Konsolenfehler oder axe-Verstöße; alle 88 axe-Felder
+  waren leer. Der verzögerte Loading-Test einschließlich Modifier-Fällen
+  blieb grün.
+- `env -u LD_LIBRARY_PATH /usr/bin/go test ./...`: vollständig bestanden.
+  `npm audit --audit-level=high`: **0 Vulnerabilities** nach dem jsdom-Update
+  (zuvor zwei hohe Befunde über `jsdom@26`/`parse5`).
+- Frischer Node-22-Container ohne Go über `run-dev`/vfs: `npm ci`, **71/71
+  Tests** und `npm run build` erfolgreich; der Container wurde danach gestoppt.
+  Der separate Image-Bau bleibt hostseitig blockiert.
+- Penpot Revision **307** und Token-JSON sind synchronisiert; die 49 Tokenwerte
+  je Set blieben unverändert. Dark/Light sowie 7 Flows mit 37 Navigationen
+  wurden nach dem Abgleich erneut gemessen.
+
+### Visuelle Regression und Review-Nachzug (historischer Stand PR #19)
+
+- **Visuelle Regression:** `storybook/visual/cases.json` definiert eine
+  manuell reviewte Allowlist von **22 Cases** (Foundations Farben Light/Dark;
+  Button-Matrix Light/Dark auf Desktop und Mobil; Button-/Feld-Focus und
+  Feld-Readonly Light/Dark; Feld-/Status-/Sprintzeilen-Matrix Light/Dark;
+  Kontext-States und Takeover-Create Light/Dark). Feste Bedingungen:
+  1440×1000 und 390×844, DPR 1, explizite Themes; keine Playgrounds, kein
+  Docs-/Manager-Chrome, keine animierten Zustände als Baseline.
+- **Technik:** `npm run test:visual` gegen den statischen Build über die
+  vorhandene WebDriver-Strecke (`src/browser/webdriver.mjs`, Chromium +
+  chromedriver, kein Selenium/Playwright); PNG-Vergleich mit exakt gepinntem
+  `pngjs@8.0.0`/`pixelmatch@8.0.0`; `axe-core@4.14.1` ist jetzt direkte
+  Dev-Dependency (der Browser-Test importiert es bereits). Aufnahme wartet
+  auf Render, Fonts und zwei Frames, deaktiviert Animationen/Transitions.
+  Baselines unter `storybook/visual/baselines/` mit `manifest.json`
+  (Case-ID, Story-ID, Args/Theme, Viewport, Selektor, SHA-256,
+  Chromium-/ChromeDriver-Version, OS/Referenzumgebung, DPR, Diff-Schwelle);
+  Actual/Diff/JSON-/HTML-Report unter `storybook/.visual-output/` (ignored).
+  Updates nur über ausdrückliches `npm run update:visual` — niemals implizit.
+- **Referenzumgebung** (im Manifest vollständig benannt): Manjaro Linux
+  x86_64, Chromium 159.0.8154.112, ChromeDriver 159.0.8154.112, DPR 1. Nur
+  auf dieser Umgebung ist ein Pixel-Diff ein Gate; abweichende Hosts erzeugen
+  nur Diagnose-Reports, Baseline-Updates sind der Referenzumgebung
+  vorbehalten (`--allow-env-change` für einen bewussten Wechsel). Bewusst
+  **kein CI-Pixel-Gate**.
+- **Nachweise:** `npm run test:visual` **22/22** ohne Pixel-Diff; zwei
+  unabhängige Baseline-Erzeugungen mit **22/22 identischen SHA-256**
+  (deterministische Aufnahme); Negativprobe end-to-end ausgeführt
+  (manipulierte Baseline mit angepasstem Manifest-Hash → Exit 1, 1495
+  Diff-Pixel = 0,58 % über der 0,1-%-Schwelle, Diff-PNG und Report
+  geschrieben, committete Baselines unverändert); browserfreie Unit-Tests
+  inkl. Negativproben in `src/visual.test.js` (Teil von `npm test`).
+- **Review-Nachzug zu PR #18:** (a) Story-Gate: `stories.test.mjs` erzwingt
+  per `assert.deepEqual` die feste Liste der **44 Story-IDs** und
+  `befunde.length === 88`. (b) Running-Status: optionale Deklarationsabfrage
+  plus Negativprobe je Ton, dass am Elternselektor kein `color` mehr steht.
+  (c) Node-Engine: `package.json#engines` auf `^22.22.2 || ^24.15.0 || >=26.0.0`
+  (jsdom 31.3.0); `Makefile`/`Dockerfile` auf `node:22.24.0-bookworm-slim`
+  gepinnt. (d) Summary-Redundanz: Spezialregel `.ctx-metric.ctx-success dd`
+  entfernt (deklarativ redundant), Test durch Generisch-Regel-Prüfung plus
+  Negativprobe ersetzt; `npm run test:visual` danach weiter 22/22 grün
+  (visuell neutral bewiesen). (e) Konsolendiagnose: schwere Meldungen werden
+  vollständig geloggt und in die Assertion-Meldung aufgenommen. (f)
+  Katalog/Doku: Story-Zahlen auf **75** (30 Foundations/Button/Feld/Status,
+  34 Kontext/Mobil, 10 Sprintzeilen, 1 Workflow) korrigiert und historische
+  Stände eindeutig getrennt.
+- **Mutationsproben:** Beide neuen Negativproben (Running-Status-Elternregel,
+  Summary-Spezialselektor) schlagen fehl, wenn die alten Regeln lokal wieder
+  eingefügt werden; die Probe wurde zurückgenommen.
+- **Verifikation dieses Standes:** `env -u LD_LIBRARY_PATH /usr/bin/go test
+  ./...` bestanden; `npm test` **81/81**, `npm run build`,
+  `npm run test:browser` **2/2** (44 IDs/88 Checks erzwungen),
+  `npm run test:visual` **22/22**; `npm audit --audit-level=high`
+  **0 Vulnerabilities**; frischer Node-22-Container ohne Go (gepinntes
+  `node:22.24.0-bookworm-slim`) über den `run-dev`-vfs-Fallback: `npm ci`,
+  **81/81 Tests** und `npm run build` erfolgreich, danach gestoppt. Der
+  separate Image-Bau bleibt hostseitig blockiert und wird nicht als
+  erfolgreich ausgegeben.
+- **Grenze:** Grün bei der visuellen Regression beweist nur die
+  Übereinstimmung mit der Storybook-Baseline, nicht Penpot- oder Go-Parität.
+  Penpot Revision **307** und die bisherigen Nachweise bleiben unverändert.
+
+### Vereinfachung der visuellen Regression (aktueller Stand)
+
+Follow-up auf Basis-Merge `f81fad4` (PR #20, Branch `vibe/design-system-a11y`).
+Nach zwei Review-Runden mit demselben In-place-Update-Ansatz wurde das
+Konzept **gewechselt statt weiter gepatcht**: Der automatische
+Update-Mechanismus ist vollständig entfernt. Penpot Revision **307** bleibt
+unverändert, die 22 Baselines inklusive der Mobil-Bilder aus PR #20 bleiben
+byte-identisch erhalten.
+
+- **Read-only Gate:** `npm run test:visual` (`visual/run.mjs` →
+  `visual/runner.mjs`) vergleicht ausschließlich gegen
+  `visual/baselines/` und schreibt nur Reports nach dem ignorierten
+  `storybook/.visual-output/`. Baselines und Manifest werden niemals
+  verändert (nachgewiesen: SHA-256 aller 22 PNGs und des Manifests vor und
+  nach Test- und Kandidatenläufen identisch).
+- **Kandidatenworkflow:** `npm run candidate:visual`
+  (`visual/candidate.mjs`) erzeugt Aufnahmen, Kandidat-Manifest und
+  Kontaktbogen **ausschließlich** unter
+  `storybook/.visual-output/candidates/` (ignored, je Lauf neu erzeugt).
+  Ein Mensch prüft die Kandidaten und übernimmt sie bewusst manuell per
+  Git. `update:visual`, `--allow-env-change`, Staging, Verzeichnis-Tausch
+  und Rollback sind entfernt; es gibt keine atomaren/transaktionalen
+  Versprechen mehr. Nachweis: Kandidaten liegen nur im ignorierten Output
+  (`git check-ignore`), `visual/baselines/` bleibt unverändert; ein
+  Voll-Kandidatenlauf lieferte 22/22 byte-identische PNGs zur committed
+  Baseline (deterministische Aufnahme).
+- **Strikte Argumente:** Nur `--only <id>` und `--only=<id>` (wiederholbar).
+  Jedes unbekannte Token (inklusive der entfallenen Flags), fehlende Werte
+  und ungültige IDs werden vor Browserstart mit Exit 2 abgelehnt;
+  Validierungsfehler (cases.json, Build, Manifest, Baseline-Bestand)
+  ebenfalls Exit 2, operative Fehler Exit 1. Vorhandene Manifeste werden
+  vor dem Test vollständig validiert. Runner-Ebene nachgewiesen:
+  `--update`, `--allow-env-change`, `--bogus`, `--only` ohne Wert,
+  `--only=` und unbekannte IDs → jeweils Exit 2.
+- **Ressourcen:** Statischer Server, ChromeDriver und Session werden über
+  optionale Variablen in `try/finally` aufgebaut und zuverlässig
+  geschlossen; Cleanup-Fehler werden ehrlich gemeldet und lassen den Lauf
+  fail-closed mit Exit 1 enden.
+- **Manifestprüfung verschärft:** `viewport.name === fall.viewport`,
+  `datei === \`${fall.id}.png\``, Dateinamen über alle Cases eindeutig;
+  Schwellen-/Umgebungsprüfungen unverändert. Review-Mutationen als Tests:
+  falscher Viewport-Name (bei korrekten Abmessungen) und vertauschte
+  Datei/Hashes — beide auf Runner-Ebene mit Exit 2 nachgewiesen.
+- **Baseline-Verzeichnis strikt flach und mengengleich:** Erlaubt sind nur
+  `manifest.json` plus genau die referenzierten kleingeschriebenen
+  `.png`-Dateien mit passendem SHA-256. Mutationstests (Unit und
+  Runner-Ebene, jeweils Exit 2): zusätzliches PNG, `extra.PNG`,
+  `nested/extra.png`-Unterordner, andere Dateien, fehlendes PNG,
+  Hash-Mismatch, Verzeichnis statt Datei.
+- **Fail-closed Status:** `fallStatus` erkennt technische Fehler bei
+  jedem Wert außer null/undefined (auch leere Strings/0);
+  `exitEntscheidung` behandelt jeden Status außer `ok`/`diagnose`
+  (unbekannt, leer, fehlend) als Fehler. Unit-Tests für leere
+  Fehlerwerte und unbekannte Status.
+- **Eigener CSS-Parser entfernt:** `components.test.js` nutzt jetzt
+  `postcss` als direkte exakt gepinnte DevDependency (**8.5.35**, Version
+  aus dem vorhandenen Lockfile) mit `postcss.parse`, `root.walkRules`,
+  `rule.selectors` und Deklarationen. Alle bisherigen positiven/negativen
+  CSS-Tests gelten weiter. Die exakten Review-Fälle sind als positive
+  Mutationsproben ausgeführt (zusätzlich zu den bestehenden Proben):
+  (1) `body.pilot .status-badge, /* kommentar, */ body.pilot .running-status.info { color: var(--color-semantic-info); }`
+  — Komma innerhalb eines Kommentars zwischen Selektoren; postcss
+  entfernt Kommentare aus `rule.selector` vollständig, `rule.selectors`
+  bleibt kommentarfrei, keine eigene Normalisierung nötig.
+  (2) `.a { content: "a\"}b"; }` gefolgt von
+  `body.pilot .running-status.info { color: var(--color-semantic-info); }`
+  — escaped Anführungszeichen vor `}` in einer vorangehenden eigenen
+  Regel; die folgende color-Deklaration wird gefunden. Gegenprobe: Der
+  entfernte eigene Parser lieferte für beide exakten Fälle `null`
+  (hätte die Mutationen übersehen).
+- **Verifikation dieses Standes:** `env -u LD_LIBRARY_PATH /usr/bin/go test
+  ./...` bestanden (28 Pakete); in `storybook`: `npm ci`, `npm test`
+  **90/90**, `npm run build`, `npm run test:browser` **2/2** (44 IDs/88
+  Checks erzwungen), `npm run test:visual` **22/22** (Referenzumgebung),
+  `npm run candidate:visual -- --only button-matrix-light` Exit 0
+  (Kandidat byte-identisch zur Baseline), `npm audit --audit-level=high`
+  **0 Vulnerabilities**. Frischer Container mit gepinntem
+  `node:22.24.0-bookworm-slim` (Node v22.24.0) über den
+  `run-dev`/vfs-Fallback mit frischem npm-Volume: `npm ci`,
+  `npm run build`, `npm test` **90/90**, Exit 0; Container danach
+  gestoppt und entfernt. Der separate Image-Bau bleibt hostseitig
+  blockiert und wird nicht als erfolgreich ausgegeben.
+
 ## Nächste Iteration
 
-1. **Templates:** Für die neuen Übergangsrenderer weitere strukturelle
-   Gegenproben ergänzen und danach den Generator aus produktiven Go-Templates
-   angehen. Katalogprüfungen werden nicht mit Template-Parität gleichgesetzt.
+1. **Offene Designfragen klären (Penpot-Review):** Kostenformat der
+   Sprintzeile (Planung `%.4f`/„Kosten unbekannt“ gegen Lauf/Budget
+   `%.2f`/„—“ — derzeit bewusste Modusvariante, keine neue visuelle
+   Wahrheit) und Summary-Footer in Penpot (Desktop mit oder ohne Footer).
+   Die früheren Kontrastbefunde sind mit Revision 307 behoben.
 2. **Design-first-States:** Für Button Loading/Danger sowie Feld Error/Disabled
    die tatsächlichen produktiven Anwendungsfälle bestimmen und erst dann als
    implementiert markieren.
-3. **Sprintzeile und mobile Navigation:** erst nach Klärung ihrer zwei
-   produktiven Markup-Formen beziehungsweise aktiven States parallelisieren.
-4. **Kontext-Drift:** Summary, Loading, Error, Takeover, KB-YAML und aktive
-   Navigation gegen die produktiven Initialzustände abgleichen.
-5. **Penpot-Abgleich:** Status-Textfarben und echte Varianten nur nach
-   gesonderter Freigabe an der externen Datei ändern; Repository-Builds
-   verändern keine Penpot-Themes oder Komponenten.
+3. **Loading-Cold-Start** nach SSR/htmx-Entscheidung.
+4. **Übergangsrenderer zurückbauen:** Controls-/Tabs-Hüllen der Prototypen,
+   `empty()` und die Fehlerhülle auf generierte Fixtures umstellen, sobald
+   die produktiven Gegenstellen partiable sind; `bindKbInteractive`
+   mittelfristig durch ein geteiltes Skript ersetzen.
+5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
+   Revision und die Token-JSON aktualisieren; Repository-Builds verändern
+   weiterhin keine Penpot-Themes oder Komponenten.

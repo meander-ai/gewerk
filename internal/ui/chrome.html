@@ -102,24 +102,8 @@
 <link rel="stylesheet" href="/static/mobile.css">
 
 <body{{if .Pilot}} class="pilot{{if .Kontext}} kontext{{end}}"{{end}}{{if .Mobile}} data-mobile="{{.Mobile}}"{{end}} hx-ext="sse">
-<header class="mobile-kopf">
-  <a class="mobile-marke" href="/" aria-label="Startseite">g</a>
-  <span class="mobile-titel">{{if .Kontext}}Kontext{{else if eq .Nav "board"}}Board{{else}}{{.Brand}}{{end}}</span>
-  <details class="mobile-menu">
-    <summary aria-label="Weitere Navigation">☰</summary>
-    <div class="mobile-menu-panel">
-      <a href="/adr/">ADR</a>
-      <a href="/einstellungen">Einrichten</a>
-    </div>
-  </details>
-</header>
-<nav class="mobile-navigation" aria-label="Mobile Navigation">
-  <a class="mobile-nav-link{{if eq .Nav "sprint"}} on{{end}}" href="/" title="Sprint"><span class="mobile-nav-icon" aria-hidden="true">▶</span><span>Sprint</span></a>
-  <a class="mobile-nav-link{{if eq .Nav "board"}} on{{end}}" href="/board" title="Board"><span class="mobile-nav-icon" aria-hidden="true">B</span><span>Board</span></a>
-  <a class="mobile-nav-link{{if eq .Nav "aufgaben"}} on{{end}}" href="/aufgabe/" title="Aufgaben"><span class="mobile-nav-icon" aria-hidden="true">☰</span><span>Aufgaben</span></a>
-  <a class="mobile-nav-link{{if eq .Nav "laeufe"}} on{{end}}" href="/lauf/" title="Läufe"><span class="mobile-nav-icon" aria-hidden="true">⟳</span><span>Läufe</span></a>
-  <a class="mobile-nav-link{{if eq .Nav "probleme"}} on{{end}}" href="/probleme" title="Probleme"><span class="mobile-nav-icon" aria-hidden="true">!</span><span>Probleme</span><span id="mobile-probleme-zahl" class="mobile-problem-count">{{if .ProblemCountKnown}}{{.ProblemCount}}{{end}}</span></a>
-</nav>
+{{template "mobileKopf" .}}
+{{template "mobileNavigation" .}}
 <nav class="leiste">
   <a class="projekt" href="/board" title="{{.Root}}">{{.Brand}}</a>
   <a class="punkt-nav{{if eq .Nav "sprint"}} on{{end}}" href="/" title="Sprint" aria-label="Sprint">▶</a>
@@ -244,3 +228,21 @@ function done(res) {
 }
 </script>
 {{end}}
+{{- define "mobileKopf"}}<header class="mobile-kopf">
+  <a class="mobile-marke" href="/" aria-label="Startseite">g</a>
+  <span class="mobile-titel">{{if .Kontext}}Kontext{{else if eq .Nav "board"}}Board{{else}}{{.Brand}}{{end}}</span>
+  <details class="mobile-menu">
+    <summary aria-label="Weitere Navigation">☰</summary>
+    <div class="mobile-menu-panel">
+      <a href="/adr/">ADR</a>
+      <a href="/einstellungen">Einrichten</a>
+    </div>
+  </details>
+</header>{{end}}
+{{- define "mobileNavigation"}}<nav class="mobile-navigation" aria-label="Mobile Navigation">
+  <a class="mobile-nav-link{{if eq .Nav "sprint"}} on{{end}}"{{if eq .Nav "sprint"}} aria-current="page"{{end}} href="/" title="Sprint"><span class="mobile-nav-icon" aria-hidden="true">▶</span><span>Sprint</span></a>
+  <a class="mobile-nav-link{{if eq .Nav "board"}} on{{end}}"{{if eq .Nav "board"}} aria-current="page"{{end}} href="/board" title="Board"><span class="mobile-nav-icon" aria-hidden="true">B</span><span>Board</span></a>
+  <a class="mobile-nav-link{{if eq .Nav "aufgaben"}} on{{end}}"{{if eq .Nav "aufgaben"}} aria-current="page"{{end}} href="/aufgabe/" title="Aufgaben"><span class="mobile-nav-icon" aria-hidden="true">☰</span><span>Aufgaben</span></a>
+  <a class="mobile-nav-link{{if eq .Nav "laeufe"}} on{{end}}"{{if eq .Nav "laeufe"}} aria-current="page"{{end}} href="/lauf/" title="Läufe"><span class="mobile-nav-icon" aria-hidden="true">⟳</span><span>Läufe</span></a>
+  <a class="mobile-nav-link{{if eq .Nav "probleme"}} on{{end}}"{{if eq .Nav "probleme"}} aria-current="page"{{end}} href="/probleme" title="Probleme"><span class="mobile-nav-icon" aria-hidden="true">!</span><span>Probleme</span><span id="mobile-probleme-zahl" class="mobile-problem-count">{{if .ProblemCountKnown}}{{.ProblemCount}}{{end}}</span></a>
+</nav>{{end}}

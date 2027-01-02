@@ -38,3 +38,12 @@
   gap: var(--spacing-3);
   align-items: center;
 }
+
+/* Sprintzeilen sind Grid-Zeilen und brauchen die volle Scope-Breite statt
+   der Inhaltsbreite der übrigen Katalog-States. */
+.ds-catalog-sprintzeile { justify-items: stretch; }
+
+/* Sprintzeilen-Matrix: eine Zeile pro Zelle in voller Breite. Das
+   mehrspaltige Katalog-Grid ließe die produktiven Grid-Mindestbreiten der
+   Zeilen überlaufen. */
+.ds-catalog-zeilenmatrix { display: grid; gap: var(--spacing-5); }
