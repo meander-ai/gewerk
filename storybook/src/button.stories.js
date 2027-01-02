@@ -1,7 +1,7 @@
-import { button } from "./components.js";
+import { fixtureHtml, fixtureNames } from "./fixtures.js";
 import { scope, themeMatrix } from "./context.js";
 
-const state = (title, content, note = "") => `<section class="ds-catalog-state">
+const section = (title, content, note = "") => `<section class="ds-catalog-state">
   <h3>${title}</h3>${content}${note ? `<p>${note}</p>` : ""}
 </section>`;
 
@@ -11,67 +11,63 @@ export default {
   parameters: {
     docs: {
       description: {
-        component: "Button-Varianten nach Penpot `01 Components`. Primary, Secondary und Danger verwenden die produktiven CSS-Tokens. Hover wird im Browser gegengeprüft; Focus wird in der eigenen Story tatsächlich fokussiert. Loading ist design-first und hat noch keinen produktiven Anwendungsfall (Coverage #4).",
+        component: "Button-Varianten nach Penpot `01 Components`. Alle Stories rendern ausschließlich Fixtures, die der Go-Generator (cmd/fixtures) aus dem geteilten Partial `dsButton` in internal/ui/components.html erzeugt; in JavaScript steht kein Komponentenkmarkup mehr. Primary, Secondary und Danger verwenden die produktiven CSS-Tokens. Hover wird im Browser gegengeprüft; Focus wird in der eigenen Story tatsächlich fokussiert. Loading ist design-first und hat noch keinen produktiven Anwendungsfall (Coverage #4).",
       },
     },
   },
   args: {
-    label: "Sprint starten",
-    variant: "primary",
-    disabled: false,
-    loading: false,
+    fixture: "button-primary",
     theme: "dark",
   },
   argTypes: {
-    variant: { control: "radio", options: ["primary", "secondary", "danger"] },
+    fixture: { control: "select", options: fixtureNames("button") },
     theme: { control: "radio", options: ["light", "dark"] },
-    disabled: { control: "boolean" },
-    loading: { control: "boolean" },
-    label: { control: "text" },
   },
-  render: args => scope(`<div class="ds-catalog-state">${button(args)}</div>`, { theme: args.theme }),
+  render: args => scope(`<div class="ds-catalog-state">${fixtureHtml(args.fixture)}</div>`, { theme: args.theme }),
 };
 
 export const Playground = {};
 
 export const PrimaryDefault = {
-  parameters: { docs: { description: { story: "Coverage #1. Entspricht `.button.primary` in der produktiven CSS." } } },
+  args: { fixture: "button-primary" },
+  parameters: { docs: { description: { story: "Coverage #1. Entspricht `.button.primary` in der produktiven CSS; das Markup kommt aus dem geteilten Partial `dsButton`. Produktive Primary-Knöpfe mit `onclick` bleiben außerhalb der Fixture-Parität (Coverage-Matrix)." } } },
 };
 
 export const SecondaryDefault = {
-  args: { label: "Sprint planen", variant: "secondary" },
-  parameters: { docs: { description: { story: "Coverage #5. Entspricht `.button.secondary` in der produktiven CSS." } } },
+  args: { fixture: "button-secondary" },
+  parameters: { docs: { description: { story: "Coverage #5. Entspricht `.button.secondary` in der produktiven CSS. Die produktiven Submit-Knöpfe (Board, Sprint-Seiten) rendern dasselbe Partial; der Go-Test prüft die Bytegleichheit am Anlegen-Knopf des Boards." } } },
 };
 
 export const DangerDefault = {
-  args: { label: "Sprint schließen", variant: "danger" },
-  parameters: { docs: { description: { story: "Coverage #6. Die semantische Danger-Fläche ist jetzt als produktive Komponente vorhanden; ihre fachlichen Einsatzorte werden weiterhin in der Matrix geführt." } } },
+  args: { fixture: "button-danger" },
+  parameters: { docs: { description: { story: "Coverage #6. Die semantische Danger-Fläche ist als produktive CSS-Klasse und als Fixture vorhanden; ihre fachlichen Einsatzorte werden weiterhin in der Matrix geführt." } } },
 };
 
 export const Focus = {
+  args: { fixture: "button-primary" },
   play: async ({ canvasElement }) => {
     canvasElement.querySelector("button").focus();
   },
-  parameters: { docs: { description: { story: "Coverage #2. Die Play-Funktion setzt den echten Tastaturfokus. Penpot-Fläche und -Rahmen werden mit dem produktiven Outline kombiniert." } } },
+  parameters: { docs: { description: { story: "Coverage #2. Die Play-Funktion setzt den echten Tastaturfokus. Focus ist ein Browser-Zustand, keine Template-Variante. Penpot-Fläche und -Rahmen werden mit dem produktiven Outline kombiniert." } } },
 };
 
 export const Disabled = {
-  args: { disabled: true },
-  parameters: { docs: { description: { story: "Coverage #3. Verwendet das native `disabled`-Attribut und die generische produktive Disabled-Darstellung." } } },
+  args: { fixture: "button-primary-disabled" },
+  parameters: { docs: { description: { story: "Coverage #3. Das Fixture nutzt das native `disabled`-Attribut aus dem Partial `dsButton` und die generische produktive Disabled-Darstellung." } } },
 };
 
 export const Loading = {
-  args: { label: "Wird gestartet …", loading: true },
-  parameters: { docs: { description: { story: "Coverage #4. `aria-busy` kennzeichnet den ladenden Zustand. Es gibt noch keine produktive Aktion, die diesen State verwendet; die Story ist daher keine Paritätsbehauptung." } } },
+  args: { fixture: "button-primary-loading" },
+  parameters: { docs: { description: { story: "Coverage #4. `aria-busy` kennzeichnet den ladenden Zustand im Partial. Es gibt noch keine produktive Aktion, die diesen State verwendet; die Story ist daher keine Paritätsbehauptung." } } },
 };
 
 export const LightDark = {
-  render: () => themeMatrix(theme => `<div class="ds-catalog-grid">
-    ${state("Primary", button({ label: "Sprint starten", variant: "primary" }))}
-    ${state("Secondary", button({ label: "Sprint planen", variant: "secondary" }))}
-    ${state("Danger", button({ label: "Sprint schließen", variant: "danger" }))}
-    ${state("Disabled", button({ label: "Sprint starten", disabled: true }))}
-    ${state("Loading", button({ label: "Wird gestartet …", loading: true }), "Nur Design-State, noch ohne produktive Aktion.")}
+  render: () => themeMatrix(() => `<div class="ds-catalog-grid">
+    ${section("Primary", fixtureHtml("button-primary"))}
+    ${section("Secondary", fixtureHtml("button-secondary"))}
+    ${section("Danger", fixtureHtml("button-danger"))}
+    ${section("Disabled", fixtureHtml("button-primary-disabled"))}
+    ${section("Loading", fixtureHtml("button-primary-loading"), "Nur Design-State, noch ohne produktive Aktion.")}
   </div>`),
-  parameters: { docs: { description: { story: "Dieselbe Komponentenmatrix in beiden produktiven Themes." } } },
+  parameters: { docs: { description: { story: "Dieselbe Komponentenmatrix in beiden produktiven Themes; alle Zellen rendern generierte Fixtures." } } },
 };

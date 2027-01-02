@@ -71,17 +71,28 @@ type sprintDetailData struct {
 	RunningSince    string
 	Kostenlimit     bool
 
-	// MobileStatus, MobileTone und MobileMeta beschreiben denselben SprintView
-	// für die Startkarte, ohne eine zweite Projektion einzuführen.
-	MobileStatus string
-	MobileTone   string
-	MobileMeta   string
+	// MobileBadge speist das Status-Partial der mobilen Startkarte und
+	// beschreibt denselben SprintView wie MobileMeta, ohne eine zweite
+	// Projektion einzuführen.
+	MobileBadge statusBadge
+	MobileMeta  string
+
+	// RunningBadge und BudgetBadge speisen die Status-Partials der Lauf-
+	// und Budgetansicht inklusive ihrer produktiven Zusatzklassen.
+	RunningBadge statusBadge
+	BudgetBadge  statusBadge
+
+	// SprintNameFeld speist das Feld-Partial der Planungsansicht.
+	SprintNameFeld feldDaten
 }
 
 type sprintTaskRow struct {
 	registry.SprintTaskView
 	Symbol string
 	Tone   string
+	// Badge speist das Status-Partial der Planungszeile; Tone bleibt für
+	// die Laufansicht mit ihrer eigenen running-status-Klasse.
+	Badge statusBadge
 }
 
 // statusTone ordnet den fachlichen Status einem semantischen Farbton zu.
@@ -279,6 +290,8 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 		return
 	}
 	d.View = view
+	d.SprintNameFeld = feldDaten{ID: "sprint-name", Label: "Name", Value: view.Name,
+		Help: "Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.", Readonly: true}
 	// Die Penpot-Screens gelten nur für direkt geöffnete Detailseiten. Ein
 	// Budget-Abschluss bleibt auch dann sichtbar, wenn alle Aufgaben inzwischen
 	// im Endzustand stehen. ?planen=1 öffnet trotz gespeichertem Abschlussgrund
@@ -288,8 +301,10 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 	d.Pilot = direct && (view.Open || view.Running || budgetState)
 	d.Kostenlimit = d.Pilot && budgetState && r.URL.Query().Get("planen") != "1"
 	for _, t := range view.Tasks {
+		tone := statusTone(t.Status)
 		d.Rows = append(d.Rows, sprintTaskRow{SprintTaskView: t,
-			Symbol: statusSymbole[t.Status], Tone: statusTone(t.Status)})
+			Symbol: statusSymbole[t.Status], Tone: tone,
+			Badge: statusBadge{Tone: tone, Label: t.Status}})
 		d.Runs += t.Runs
 		switch t.Status {
 		case "fertig":
@@ -300,7 +315,9 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 			d.Deferred++
 		}
 	}
-	d.MobileStatus, d.MobileTone, d.MobileMeta = mobileSprintStatus(view, d.Runs)
+	status, tone, meta := mobileSprintStatus(view, d.Runs)
+	d.MobileBadge = statusBadge{Tone: tone, Label: status}
+	d.MobileMeta = meta
 	if len(d.Rows) > 0 {
 		d.Progress = d.Done * 100 / len(d.Rows)
 	}
@@ -312,6 +329,14 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 		d.StartedRelative = relativZeit(view.Started, now())
 		d.RunningSince = strings.TrimPrefix(d.StartedRelative, "vor ")
 	}
+	// Die Lauf- und Budgetansicht tragen ihre Zusatzklassen am selben
+	// Status-Partial; der Lauf-Text entsteht hier in Go statt zuvor im
+	// Template, damit das Partial eine reine Datenannahme bleibt.
+	d.RunningBadge = statusBadge{Tone: "info", Class: "running-state", Label: "läuft"}
+	if view.Started != "" {
+		d.RunningBadge.Label = "läuft seit " + d.RunningSince
+	}
+	d.BudgetBadge = statusBadge{Tone: "danger", Class: "budget-status", Label: "Kostenlimit"}
 	// Freie Aufgaben werden nur für die tatsächliche Planung gelesen, nicht
 	// für die Budget-Anzeige. Ein geschlossener Sprint nimmt keine Hinzufügungen an.
 	if view.Open && !view.Running && !d.Kostenlimit {

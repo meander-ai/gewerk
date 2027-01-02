@@ -22,9 +22,11 @@ var chromeHTML string
 //
 // Kopf, Navigation und Stil stehen einmal in chrome.html. Drei Seiten mit drei
 // Kopien davon liefen binnen einer Änderung auseinander, und die Abweichung
-// fiele erst dem Nutzer auf.
+// fiele erst dem Nutzer auf. Dieselbe Überlegung gilt für components.html:
+// Button, Feld und Status stehen einmal als Partials, die Produktion und der
+// Fixture-Generator gemeinsam rendern.
 func page(name, body string) *template.Template {
-	return template.Must(template.New(name).Funcs(funcs).Parse(chromeHTML + body))
+	return template.Must(template.New(name).Funcs(funcs).Parse(chromeHTML + componentsHTML + body))
 }
 
 // funcs sind die Helfer, die jede Vorlage kennt.
@@ -32,7 +34,7 @@ var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit,
 	"problemLink": problemLink, "problemSymbol": problemSymbol,
 	"offen": offen, "ohneEnde": ohneEnde, "mobileGeld": mobileGeld,
 	"upper": strings.ToUpper, "yaml": kontextYAMLScalar,
-	"kontextURL": kontextURL}
+	"kontextURL": kontextURL, "dsKnopf": dsKnopf}
 
 // mobileGeld formatiert die Beträge der mobilen Startkarte wie im Penpot-
 // Entwurf. Die übrigen Ansichten behalten ihre bisherige, technische

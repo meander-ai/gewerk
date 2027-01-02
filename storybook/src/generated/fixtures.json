@@ -1,0 +1,383 @@
+{
+  "hinweis": "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
+  "fixtures": {
+    "button-danger": {
+      "component": "button",
+      "partial": "dsButton",
+      "html": "<button type=\"button\" class=\"button danger\">Sprint schließen</button>",
+      "data": {
+        "type": "button",
+        "variant": "danger",
+        "label": "Sprint schließen",
+        "disabled": false,
+        "loading": false
+      }
+    },
+    "button-danger-disabled": {
+      "component": "button",
+      "partial": "dsButton",
+      "html": "<button type=\"button\" class=\"button danger\" disabled>Sprint schließen</button>",
+      "data": {
+        "type": "button",
+        "variant": "danger",
+        "label": "Sprint schließen",
+        "disabled": true,
+        "loading": false
+      }
+    },
+    "button-danger-loading": {
+      "component": "button",
+      "partial": "dsButton",
+      "html": "<button type=\"button\" class=\"button danger\" aria-busy=\"true\">Sprint schließen</button>",
+      "data": {
+        "type": "button",
+        "variant": "danger",
+        "label": "Sprint schließen",
+        "disabled": false,
+        "loading": true
+      }
+    },
+    "button-primary": {
+      "component": "button",
+      "partial": "dsButton",
+      "html": "<button type=\"button\" class=\"button primary\">Sprint starten</button>",
+      "data": {
+        "type": "button",
+        "variant": "primary",
+        "label": "Sprint starten",
+        "disabled": false,
+        "loading": false
+      }
+    },
+    "button-primary-disabled": {
+      "component": "button",
+      "partial": "dsButton",
+      "html": "<button type=\"button\" class=\"button primary\" disabled>Sprint starten</button>",
+      "data": {
+        "type": "button",
+        "variant": "primary",
+        "label": "Sprint starten",
+        "disabled": true,
+        "loading": false
+      }
+    },
+    "button-primary-loading": {
+      "component": "button",
+      "partial": "dsButton",
+      "html": "<button type=\"button\" class=\"button primary\" aria-busy=\"true\">Sprint starten</button>",
+      "data": {
+        "type": "button",
+        "variant": "primary",
+        "label": "Sprint starten",
+        "disabled": false,
+        "loading": true
+      }
+    },
+    "button-secondary": {
+      "component": "button",
+      "partial": "dsButton",
+      "html": "<button type=\"button\" class=\"button secondary\">Sprint planen</button>",
+      "data": {
+        "type": "button",
+        "variant": "secondary",
+        "label": "Sprint planen",
+        "disabled": false,
+        "loading": false
+      }
+    },
+    "button-secondary-disabled": {
+      "component": "button",
+      "partial": "dsButton",
+      "html": "<button type=\"button\" class=\"button secondary\" disabled>Sprint planen</button>",
+      "data": {
+        "type": "button",
+        "variant": "secondary",
+        "label": "Sprint planen",
+        "disabled": true,
+        "loading": false
+      }
+    },
+    "button-secondary-loading": {
+      "component": "button",
+      "partial": "dsButton",
+      "html": "<button type=\"button\" class=\"button secondary\" aria-busy=\"true\">Sprint planen</button>",
+      "data": {
+        "type": "button",
+        "variant": "secondary",
+        "label": "Sprint planen",
+        "disabled": false,
+        "loading": true
+      }
+    },
+    "button-secondary-submit": {
+      "component": "button",
+      "partial": "dsButton",
+      "html": "<button type=\"submit\" class=\"button secondary\">Anlegen</button>",
+      "data": {
+        "type": "submit",
+        "variant": "secondary",
+        "label": "Anlegen",
+        "disabled": false,
+        "loading": false
+      }
+    },
+    "field-dark-default": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field\">\n  <label for=\"ds-field-dark-default\">Sprint-Kennung</label>\n  <input id=\"ds-field-dark-default\" name=\"ds-field-dark-default\" type=\"text\" value=\"oauth-refresh\" aria-describedby=\"ds-field-dark-default-help\">\n  <p class=\"field-help\" id=\"ds-field-dark-default-help\">Eindeutige Kennung der Sprint-Datei.</p>\n</div>",
+      "data": {
+        "id": "ds-field-dark-default",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Eindeutige Kennung der Sprint-Datei.",
+        "state": "",
+        "readonly": false
+      }
+    },
+    "field-dark-disabled": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field disabled\">\n  <label for=\"ds-field-dark-disabled\">Sprint-Kennung</label>\n  <input id=\"ds-field-dark-disabled\" name=\"ds-field-dark-disabled\" type=\"text\" value=\"oauth-refresh\" disabled aria-describedby=\"ds-field-dark-disabled-help\">\n  <p class=\"field-help\" id=\"ds-field-dark-disabled-help\">Dieses Feld ist derzeit nicht verfügbar.</p>\n</div>",
+      "data": {
+        "id": "ds-field-dark-disabled",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Dieses Feld ist derzeit nicht verfügbar.",
+        "state": "disabled",
+        "readonly": false
+      }
+    },
+    "field-dark-error": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field error\">\n  <label for=\"ds-field-dark-error\">Sprint-Kennung</label>\n  <input id=\"ds-field-dark-error\" name=\"ds-field-dark-error\" type=\"text\" value=\"oauth-refresh\" aria-invalid=\"true\" aria-describedby=\"ds-field-dark-error-help\">\n  <p class=\"field-help\" id=\"ds-field-dark-error-help\">Diese Kennung wird bereits verwendet.</p>\n</div>",
+      "data": {
+        "id": "ds-field-dark-error",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Diese Kennung wird bereits verwendet.",
+        "state": "error",
+        "readonly": false
+      }
+    },
+    "field-default": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field\">\n  <label for=\"ds-field-default\">Sprint-Kennung</label>\n  <input id=\"ds-field-default\" name=\"ds-field-default\" type=\"text\" value=\"oauth-refresh\" aria-describedby=\"ds-field-default-help\">\n  <p class=\"field-help\" id=\"ds-field-default-help\">Eindeutige Kennung der Sprint-Datei.</p>\n</div>",
+      "data": {
+        "id": "ds-field-default",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Eindeutige Kennung der Sprint-Datei.",
+        "state": "",
+        "readonly": false
+      }
+    },
+    "field-disabled": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field disabled\">\n  <label for=\"ds-field-disabled\">Sprint-Kennung</label>\n  <input id=\"ds-field-disabled\" name=\"ds-field-disabled\" type=\"text\" value=\"oauth-refresh\" disabled aria-describedby=\"ds-field-disabled-help\">\n  <p class=\"field-help\" id=\"ds-field-disabled-help\">Dieses Feld ist derzeit nicht verfügbar.</p>\n</div>",
+      "data": {
+        "id": "ds-field-disabled",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Dieses Feld ist derzeit nicht verfügbar.",
+        "state": "disabled",
+        "readonly": false
+      }
+    },
+    "field-error": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field error\">\n  <label for=\"ds-field-error\">Sprint-Kennung</label>\n  <input id=\"ds-field-error\" name=\"ds-field-error\" type=\"text\" value=\"oauth-refresh\" aria-invalid=\"true\" aria-describedby=\"ds-field-error-help\">\n  <p class=\"field-help\" id=\"ds-field-error-help\">Diese Kennung wird bereits verwendet.</p>\n</div>",
+      "data": {
+        "id": "ds-field-error",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Diese Kennung wird bereits verwendet.",
+        "state": "error",
+        "readonly": false
+      }
+    },
+    "field-focus": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field\">\n  <label for=\"ds-field-focus\">Sprint-Kennung</label>\n  <input id=\"ds-field-focus\" name=\"ds-field-focus\" type=\"text\" value=\"oauth-refresh\" aria-describedby=\"ds-field-focus-help\">\n  <p class=\"field-help\" id=\"ds-field-focus-help\">Eindeutige Kennung der Sprint-Datei.</p>\n</div>",
+      "data": {
+        "id": "ds-field-focus",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Eindeutige Kennung der Sprint-Datei.",
+        "state": "",
+        "readonly": false
+      }
+    },
+    "field-light-default": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field\">\n  <label for=\"ds-field-light-default\">Sprint-Kennung</label>\n  <input id=\"ds-field-light-default\" name=\"ds-field-light-default\" type=\"text\" value=\"oauth-refresh\" aria-describedby=\"ds-field-light-default-help\">\n  <p class=\"field-help\" id=\"ds-field-light-default-help\">Eindeutige Kennung der Sprint-Datei.</p>\n</div>",
+      "data": {
+        "id": "ds-field-light-default",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Eindeutige Kennung der Sprint-Datei.",
+        "state": "",
+        "readonly": false
+      }
+    },
+    "field-light-disabled": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field disabled\">\n  <label for=\"ds-field-light-disabled\">Sprint-Kennung</label>\n  <input id=\"ds-field-light-disabled\" name=\"ds-field-light-disabled\" type=\"text\" value=\"oauth-refresh\" disabled aria-describedby=\"ds-field-light-disabled-help\">\n  <p class=\"field-help\" id=\"ds-field-light-disabled-help\">Dieses Feld ist derzeit nicht verfügbar.</p>\n</div>",
+      "data": {
+        "id": "ds-field-light-disabled",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Dieses Feld ist derzeit nicht verfügbar.",
+        "state": "disabled",
+        "readonly": false
+      }
+    },
+    "field-light-error": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field error\">\n  <label for=\"ds-field-light-error\">Sprint-Kennung</label>\n  <input id=\"ds-field-light-error\" name=\"ds-field-light-error\" type=\"text\" value=\"oauth-refresh\" aria-invalid=\"true\" aria-describedby=\"ds-field-light-error-help\">\n  <p class=\"field-help\" id=\"ds-field-light-error-help\">Diese Kennung wird bereits verwendet.</p>\n</div>",
+      "data": {
+        "id": "ds-field-light-error",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Diese Kennung wird bereits verwendet.",
+        "state": "error",
+        "readonly": false
+      }
+    },
+    "field-playground-default": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field\">\n  <label for=\"ds-field-playground-default\">Sprint-Kennung</label>\n  <input id=\"ds-field-playground-default\" name=\"ds-field-playground-default\" type=\"text\" value=\"oauth-refresh\" aria-describedby=\"ds-field-playground-default-help\">\n  <p class=\"field-help\" id=\"ds-field-playground-default-help\">Eindeutige Kennung der Sprint-Datei.</p>\n</div>",
+      "data": {
+        "id": "ds-field-playground-default",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Eindeutige Kennung der Sprint-Datei.",
+        "state": "",
+        "readonly": false
+      }
+    },
+    "field-playground-disabled": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field disabled\">\n  <label for=\"ds-field-playground-disabled\">Sprint-Kennung</label>\n  <input id=\"ds-field-playground-disabled\" name=\"ds-field-playground-disabled\" type=\"text\" value=\"oauth-refresh\" disabled aria-describedby=\"ds-field-playground-disabled-help\">\n  <p class=\"field-help\" id=\"ds-field-playground-disabled-help\">Dieses Feld ist derzeit nicht verfügbar.</p>\n</div>",
+      "data": {
+        "id": "ds-field-playground-disabled",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Dieses Feld ist derzeit nicht verfügbar.",
+        "state": "disabled",
+        "readonly": false
+      }
+    },
+    "field-playground-error": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field error\">\n  <label for=\"ds-field-playground-error\">Sprint-Kennung</label>\n  <input id=\"ds-field-playground-error\" name=\"ds-field-playground-error\" type=\"text\" value=\"oauth-refresh\" aria-invalid=\"true\" aria-describedby=\"ds-field-playground-error-help\">\n  <p class=\"field-help\" id=\"ds-field-playground-error-help\">Diese Kennung wird bereits verwendet.</p>\n</div>",
+      "data": {
+        "id": "ds-field-playground-error",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Diese Kennung wird bereits verwendet.",
+        "state": "error",
+        "readonly": false
+      }
+    },
+    "field-playground-readonly": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field\">\n  <label for=\"ds-field-playground-readonly\">Sprint-Kennung</label>\n  <input id=\"ds-field-playground-readonly\" name=\"ds-field-playground-readonly\" type=\"text\" value=\"oauth-refresh\" readonly aria-readonly=\"true\" aria-describedby=\"ds-field-playground-readonly-help\">\n  <p class=\"field-help\" id=\"ds-field-playground-readonly-help\">Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.</p>\n</div>",
+      "data": {
+        "id": "ds-field-playground-readonly",
+        "label": "Sprint-Kennung",
+        "value": "oauth-refresh",
+        "help": "Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.",
+        "state": "",
+        "readonly": true
+      }
+    },
+    "field-readonly": {
+      "component": "field",
+      "partial": "dsField",
+      "html": "<div class=\"field\">\n  <label for=\"sprint-name\">Name</label>\n  <input id=\"sprint-name\" name=\"sprint-name\" type=\"text\" value=\"oauth-refresh\" readonly aria-readonly=\"true\" aria-describedby=\"sprint-name-help\">\n  <p class=\"field-help\" id=\"sprint-name-help\">Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.</p>\n</div>",
+      "data": {
+        "id": "sprint-name",
+        "label": "Name",
+        "value": "oauth-refresh",
+        "help": "Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.",
+        "state": "",
+        "readonly": true
+      }
+    },
+    "status-bereit": {
+      "component": "status",
+      "partial": "dsStatus",
+      "html": "<span class=\"status-badge neutral\"><span class=\"status-dot\" aria-hidden=\"true\"></span>bereit</span>",
+      "data": {
+        "tone": "neutral",
+        "label": "bereit"
+      }
+    },
+    "status-fertig": {
+      "component": "status",
+      "partial": "dsStatus",
+      "html": "<span class=\"status-badge success\"><span class=\"status-dot\" aria-hidden=\"true\"></span>fertig</span>",
+      "data": {
+        "tone": "success",
+        "label": "fertig"
+      }
+    },
+    "status-kostenlimit": {
+      "component": "status",
+      "partial": "dsStatus",
+      "html": "<span class=\"status-badge danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>Kostenlimit</span>",
+      "data": {
+        "tone": "danger",
+        "label": "Kostenlimit"
+      }
+    },
+    "status-laeuft": {
+      "component": "status",
+      "partial": "dsStatus",
+      "html": "<span class=\"status-badge info\"><span class=\"status-dot\" aria-hidden=\"true\"></span>läuft</span>",
+      "data": {
+        "tone": "info",
+        "label": "läuft"
+      }
+    },
+    "status-wartet": {
+      "component": "status",
+      "partial": "dsStatus",
+      "html": "<span class=\"status-badge warning\"><span class=\"status-dot\" aria-hidden=\"true\"></span>wartet</span>",
+      "data": {
+        "tone": "warning",
+        "label": "wartet"
+      }
+    },
+    "status-wartet-auf-mensch": {
+      "component": "status",
+      "partial": "dsStatus",
+      "html": "<span class=\"status-badge warning\"><span class=\"status-dot\" aria-hidden=\"true\"></span>wartet auf Mensch</span>",
+      "data": {
+        "tone": "warning",
+        "label": "wartet auf Mensch"
+      }
+    },
+    "status-zurueckgestellt": {
+      "component": "status",
+      "partial": "dsStatus",
+      "html": "<span class=\"status-badge danger\"><span class=\"status-dot\" aria-hidden=\"true\"></span>zurückgestellt</span>",
+      "data": {
+        "tone": "danger",
+        "label": "zurückgestellt"
+      }
+    }
+  }
+}
