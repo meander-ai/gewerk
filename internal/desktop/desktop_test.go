@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/ui"
 	"github.com/meander-ai/gewerk/internal/workspace"
 )
 
@@ -155,6 +156,41 @@ func TestDelegationTrenntDieProjekte(t *testing.T) {
 		if strings.Contains(body, fremd) {
 			t.Errorf("board in %s zeigt fremde aufgabe %q", projekt, fremd)
 		}
+	}
+}
+
+// TestBoardVerlinktZurUebersicht prüft den Projektwechsel aus der
+// Navigation (ADR 0036): Über die Hülle getragene Boards zeigen den Link
+// auf /projekte, ein direkt betriebener ui.Server ohne UebersichtURL
+// zeigt ihn nicht — `gewerk ui` im Repo bleibt damit unverändert.
+func TestBoardVerlinktZurUebersicht(t *testing.T) {
+	app := umgebung(t)
+	anlegen(t, "demo")
+
+	req := httptest.NewRequest(http.MethodGet, "/board", nil)
+	req.AddCookie(&http.Cookie{Name: cookieProjekt, Value: "demo"})
+	rec := httptest.NewRecorder()
+	app.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("board über hülle: %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), `href="/projekte"`) {
+		t.Errorf("board über hülle ohne übersichts-link")
+	}
+
+	// Gegenprobe Repo-Modus: derselbe Board-Handler ohne das Feld.
+	names, reg, err := workspace.List(app.Home)
+	if err != nil || len(names) == 0 {
+		t.Fatal("projekt fehlt für gegenprobe")
+	}
+	direkt := (&ui.Server{Root: reg.Projects[names[0]].Root, Now: app.Now}).Handler()
+	rec = httptest.NewRecorder()
+	direkt.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/board", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("board direkt: %d", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "Projektübersicht") {
+		t.Errorf("repo-modus zeigt übersichts-link, obwohl kein feld gesetzt ist")
 	}
 }
 

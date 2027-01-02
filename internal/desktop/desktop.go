@@ -32,6 +32,12 @@ const cookieProjekt = "gewerk_projekt"
 type App struct {
 	Home string
 	Now  func() time.Time
+	// NativeDialoge sagt der Übersicht, dass die App native Dialoge
+	// anbietet (POST /nativ/...). Gesetzt wird es nur von der Wails-App;
+	// die Chromium-Variante hat keine nativen Dialoge und zeigt den
+	// Knopf deshalb nicht. Die Route selbst liegt nicht in diesem Paket,
+	// damit das Hauptmodul frei von cgo-Abhängigkeiten bleibt.
+	NativeDialoge bool
 
 	mu       sync.Mutex
 	handlers map[string]http.Handler // Projektwurzel → ui.Handler
@@ -52,7 +58,10 @@ func (a *App) handler(root string) http.Handler {
 	if h, ok := a.handlers[root]; ok {
 		return h
 	}
-	h := (&ui.Server{Root: root, Now: a.Now}).Handler()
+	// Die Übersicht-URL setzt der Hülle den Projektwechsel in die
+	// Navigationsleiste jedes Boards (ADR 0036). Unter `gewerk ui` bleibt
+	// das Feld leer, weil es dort genau ein Projekt gibt.
+	h := (&ui.Server{Root: root, Now: a.Now, UebersichtURL: "/projekte"}).Handler()
 	a.handlers[root] = h
 	return h
 }
