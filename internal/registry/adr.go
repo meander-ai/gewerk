@@ -3,10 +3,12 @@ package registry
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/meander-ai/gewerk/internal/adr"
 	"github.com/meander-ai/gewerk/internal/engine"
+	"github.com/meander-ai/gewerk/internal/workspace"
 )
 
 // ADRListView ist die Antwort von adr.list.
@@ -58,7 +60,7 @@ func init() {
 }
 
 func adrList(c *Ctx, a Args) (*ADRListView, error) {
-	docs, err := loadADR(c.Root)
+	docs, err := loadADR(adrRoot(c))
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +76,7 @@ func adrList(c *Ctx, a Args) (*ADRListView, error) {
 }
 
 func adrShow(c *Ctx, ref string) (*ADRView, error) {
-	docs, err := loadADR(c.Root)
+	docs, err := loadADR(adrRoot(c))
 	if err != nil {
 		return nil, err
 	}
@@ -101,6 +103,25 @@ func loadADR(root string) ([]*adr.Document, error) {
 			Hint: "ADR-Dateien stehen unter docs/adr und folgen dem Markdown-Kopf der vorhandenen Einträge"}
 	}
 	return docs, nil
+}
+
+// adrRoot löst den Ort der ADR-Dateien auf. Repo-gebundene Projekte finden
+// docs/adr über findDir ab dem Projekt-Root; zentrale Projekte (ADR 0036)
+// haben ihre ADRs im verknüpften Workspace — derselbe Befund, den der
+// Permit-Käfig mit der Registry-Auflösung gelöst hat: Ohne sie zeigte die
+// ADR-Seite in `gewerk ui` und im Desktop für zentrale Projekte leer.
+// GEWERK_WORKSPACE (Runner, Worktree) hat Vorrang, dann die
+// Registry-Verknüpfung, sonst der übergebene Root. Die ADR-Kommandos brauchen
+// kein Projekt (NeedsProject false); ihr Root ist dann das Arbeitsverzeichnis,
+// und findDir wandert wie bisher aufwärts.
+func adrRoot(c *Ctx) string {
+	if ws := os.Getenv("GEWERK_WORKSPACE"); ws != "" {
+		return ws
+	}
+	if ws := workspace.WorkspaceFor(c.Root); ws != "" {
+		return ws
+	}
+	return c.Root
 }
 
 func adrListHuman(value any) string {

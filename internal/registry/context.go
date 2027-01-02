@@ -157,12 +157,20 @@ func showContext(c *Ctx, a Args) (*ContextView, error) {
 			Hint:    "--explain ersetzt den Kontext durch den Bericht; das Format wählt nur die Serialisierung des Kontexts",
 		}
 	}
-	b, err := buildBundle(c, a.Str("task"), a.Str("role"))
+	// Ohne explizite Rollenangabe gilt der assignee der Aufgabe.
+	roleName, err := defaultRole(c, a.Str("task"), a.Str("role"))
+	if err != nil {
+		return nil, err
+	}
+	if roleName == "" {
+		return nil, missingRole(a.Str("task"))
+	}
+	b, err := buildBundle(c, a.Str("task"), roleName)
 	if err != nil {
 		return nil, err
 	}
 	v := &ContextView{
-		Task: a.Str("task"), Role: a.Str("role"), State: b.State,
+		Task: a.Str("task"), Role: roleName, State: b.State,
 		Markdown: b.Markdown, Blocks: b.Blocks,
 		Tokens: b.Tokens, StableTokens: b.Explain.StableTokens,
 		explain: a.Flag("explain"),

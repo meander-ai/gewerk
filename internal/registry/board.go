@@ -133,13 +133,22 @@ func taskEditHuman(v any) string {
 	return b.String()
 }
 
-// currentTitles liest die Titel aller Task-Dateien in einem Durchgang.
+// fileFields ist, was eine Task-Datei über das Log hinaus weiß: der Titel
+// von heute und die Default-Rolle von heute (assignee, ADR 0038). Beides
+// steht nicht aktuell im Log — der Titel nur bei der Anlage, die Übergabe
+// nur als assigned_to-Beziehung der Kante (ADR 0039).
+type fileFields struct {
+	title    string
+	assignee string
+}
+
+// currentFileFields liest Titel und assignee aller Task-Dateien in einem Durchgang.
 //
 // Ein `task.Find` je Aufgabe läse das Verzeichnis so oft, wie es Aufgaben
 // gibt. Für ein Board mit fünfzig Karten sind das fünfzig Durchläufe für eine
 // Auskunft, die in einem zu haben ist.
-func currentTitles(dir string) map[string]string {
-	out := map[string]string{}
+func currentFileFields(dir string) map[string]fileFields {
+	out := map[string]fileFields{}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return out
@@ -151,10 +160,10 @@ func currentTitles(dir string) map[string]string {
 		t, err := task.Load(filepath.Join(dir, e.Name()))
 		if err != nil || t.ID == "" {
 			// Eine unlesbare Datei ist kein Grund, das Board nicht zu zeigen;
-			// dann gilt eben der Titel aus dem Log.
+			// dann gelten eben die Werte aus dem Log bzw. gar keine.
 			continue
 		}
-		out[t.ID] = t.Title
+		out[t.ID] = fileFields{title: t.Title, assignee: t.Assignee}
 	}
 	return out
 }

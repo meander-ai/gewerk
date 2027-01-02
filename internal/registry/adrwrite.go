@@ -72,7 +72,7 @@ func init() {
 }
 
 func adrCreate(c *Ctx, a Args) (any, error) {
-	doc, err := adr.Create(c.Root, adr.CreateInput{
+	doc, err := adr.Create(adrRoot(c), adr.CreateInput{
 		ID: a.Str("id"), Title: a.Str("title"), Status: a.Str("status"),
 		Date: a.Str("date"), Body: a.Str("body"), Follows: adrFollows(a),
 	}, adrNow(c))
@@ -83,7 +83,7 @@ func adrCreate(c *Ctx, a Args) (any, error) {
 }
 
 func adrEdit(c *Ctx, a Args) (any, error) {
-	doc, err := adr.Edit(c.Root, a.Str("adr"), adr.EditInput{
+	doc, err := adr.Edit(adrRoot(c), a.Str("adr"), adr.EditInput{
 		Title: optionalADRString(a, "title"), Status: optionalADRString(a, "status"),
 		Date: optionalADRString(a, "date"), Body: optionalADRString(a, "body"),
 		Append: a.Str("append"),
@@ -95,7 +95,7 @@ func adrEdit(c *Ctx, a Args) (any, error) {
 }
 
 func adrReplace(c *Ctx, a Args) (any, error) {
-	replacement, previous, err := adr.Replace(c.Root, a.Str("adr"), adr.CreateInput{
+	replacement, previous, err := adr.Replace(adrRoot(c), a.Str("adr"), adr.CreateInput{
 		ID: a.Str("id"), Title: a.Str("title"), Status: a.Str("status"),
 		Date: a.Str("date"), Body: a.Str("body"), Follows: adrFollows(a),
 	}, adrNow(c))

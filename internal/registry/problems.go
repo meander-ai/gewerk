@@ -9,6 +9,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/pricing"
 	"github.com/meander-ai/gewerk/internal/projection"
 	"github.com/meander-ai/gewerk/internal/sprint"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // Arten von Problemen. Die Zahl dahinter ist die Schwere: je kleiner, desto
@@ -21,19 +22,24 @@ const (
 	ProblemToolDenied    = "tool_denied"    // Schwere 5
 	ProblemModelMismatch = "model_mismatch" // Schwere 6
 	ProblemModelConflict = "model_conflict" // Schwere 6 — Konfiguration, keine Aufgabe
-	ProblemDrift         = "drift"          // Schwere 7
+	// Assignee ohne definierte Rolle: Konfiguration an der Aufgabe. `run`
+	// ohne Rollenangabe scheitert daran laut, `next` und die Schleife fallen
+	// still zurück — deshalb gehört es in die Liste.
+	ProblemAssigneeUnknown = "assignee_unknown" // Schwere 6
+	ProblemDrift           = "drift"            // Schwere 7
 )
 
 // Severity-Werte der Arten, an einer Stelle.
 const (
-	severityDeferred      = 1
-	severityRunFailed     = 2
-	severityBudgetLimit   = 3
-	severityGateRejected  = 4
-	severityToolDenied    = 5
-	severityModelMismatch = 6
-	severityModelConflict = 6
-	severityDrift         = 7
+	severityDeferred        = 1
+	severityRunFailed       = 2
+	severityBudgetLimit     = 3
+	severityGateRejected    = 4
+	severityToolDenied      = 5
+	severityModelMismatch   = 6
+	severityModelConflict   = 6
+	severityAssigneeUnknown = 6
+	severityDrift           = 7
 )
 
 // Problem ist etwas, das ein Mensch ansehen sollte.
@@ -314,6 +320,26 @@ func problems(c *Ctx) (*ProblemsView, error) {
 					Role: role, State: state, Count: 1, Summary: err.Error()})
 			}
 		}
+	}
+
+	// Assignee ohne definierte Rolle: Die Aufgabe benennt einen Agenten, den
+	// es nicht gibt. Aufgaben im Endzustand sind damit durch, die bleiben
+	// außen vor; eine fehlende Task-Datei meldet der Drift bereits.
+	for _, t := range board.Tasks() {
+		if t.State == end {
+			continue
+		}
+		tk, err := task.Find(c.Project.TasksDir(), t.ID)
+		if err != nil || tk.Assignee == "" {
+			continue
+		}
+		if _, ok := cfg.Roles[tk.Assignee]; ok {
+			continue
+		}
+		out = append(out, Problem{Kind: ProblemAssigneeUnknown, Severity: severityAssigneeUnknown,
+			Task: t.ID, State: t.State, Count: 1,
+			Summary: fmt.Sprintf("assignee %q ist keine definierte Rolle (bekannt: %s)",
+				tk.Assignee, strings.Join(cfg.RoleNames(), ", "))})
 	}
 
 	// Drift: gegen das Board von oben; ReconcileWith schreibt nichts.

@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // Delivered sagt, ob eine Perspektive für diese Aufgabe schon geliefert hat.
@@ -29,11 +31,20 @@ func Delivered(p *Project, id, state, role string) bool {
 	return err == nil && strings.TrimSpace(string(raw)) != ""
 }
 
-// WorkingRole nennt die erste Rolle (in RoleNames-Reihenfolge), die in der
-// Spalte handelt und dort für diese Aufgabe noch Arbeit hat. Eine Perspektive
-// im Fanout, die geliefert hat, hat keine mehr.
+// WorkingRole nennt die Rolle, die in der Spalte für diese Aufgabe arbeitet.
+// Der `assignee` aus dem Frontmatter ist der Default — die Schleife nennt
+// keine Rolle explizit, also gilt er, solange die Rolle definiert ist, in der
+// Spalte wirkt und dort noch nicht geliefert hat. Ohne brauchbaren assignee
+// bleibt es bei der ersten wirkenden Rolle (RoleNames-Reihenfolge); eine
+// Perspektive im Fanout, die geliefert hat, hat keine Arbeit mehr.
 func WorkingRole(p *Project, id, state string) (string, bool) {
 	cfg := p.Config
+	if tk, err := task.Find(p.TasksDir(), id); err == nil && tk.Assignee != "" {
+		if _, ok := cfg.Roles[tk.Assignee]; ok &&
+			cfg.RoleActsIn(state, tk.Assignee) && !Delivered(p, id, state, tk.Assignee) {
+			return tk.Assignee, true
+		}
+	}
 	for _, r := range cfg.RoleNames() {
 		if cfg.RoleActsIn(state, r) && !Delivered(p, id, state, r) {
 			return r, true

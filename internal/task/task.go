@@ -28,10 +28,18 @@ const delim = "---"
 
 // Task ist eine Aufgabe: Systemfelder, Nutzerblock und Prosa.
 type Task struct {
-	ID    string   `yaml:"id"`
-	Title string   `yaml:"title"`
-	State string   `yaml:"state"`
-	KB    []string `yaml:"kb,omitempty"`
+	ID    string `yaml:"id"`
+	Title string `yaml:"title"`
+	State string `yaml:"state"`
+	// Assignee nennt die Rolle, die diese Aufgabe standardmäßig bearbeitet.
+	// Er wirkt als Default: Eine explizit über die CLI genannte Rolle
+	// (`gewerk run 104 dev-senior`) geht immer vor. Im Frontmatter steht so
+	// der Agent, nicht ein Modellname — das Modell hängt an der Rolle
+	// (ADR 0026) und wird über sie aufgelöst. Geprüft wird der Wert erst
+	// bei der Verwendung (die Task-Datei kennt die Config nicht); eine
+	// undefinierte Rolle meldet der Aufruf mit NO_SUCH_ROLE.
+	Assignee string   `yaml:"assignee,omitempty"`
+	KB       []string `yaml:"kb,omitempty"`
 	// Grant verengt, was für diese eine Aufgabe sichtbar ist — die unterste
 	// Ebene der Kaskade (ADR 0017). Sie kann nie zu weit verengen: eine
 	// Schnittmenge wird durch einen weiteren Term nur kleiner.

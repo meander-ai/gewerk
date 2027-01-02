@@ -17,6 +17,10 @@
       "type": "string",
       "description": "CACHE, nicht Wahrheit. Der verbindliche Zustand ergibt sich aus der Projektion über dem Event-Log (§2, Invariante 2). Eine Abweichung meldet `gewerk task move` als drift."
     },
+    "assignee": {
+      "type": "string",
+      "description": "Rolle, die diese Aufgabe standardmäßig bearbeitet (Default). Eine explizit über die CLI genannte Rolle geht vor (`gewerk run 104 dev-senior`). Im Frontmatter steht so der Agent, nicht ein Modellname — das Modell hängt an der Rolle (ADR 0026). Geprüft wird der Wert bei der Verwendung; eine undefinierte Rolle meldet der Aufruf."
+    },
     "grant": {
       "type": "array",
       "description": "Scopes oder Bundles, die für diese eine Aufgabe gelten. Verengt nur — die unterste Ebene der Kaskade Board → Gewerk → Spalte → Rolle → Aufgabe (ADR 0017). Ein `deny` gibt es hier bewusst nicht: §4.6 nennt deny die echte Sicherheitsgrenze und nur zentral änderbar.",
