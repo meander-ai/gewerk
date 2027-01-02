@@ -1,7 +1,7 @@
 # Design-System-Coverage
 
 - Stand: 2027-01-02
-- Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 307
+- Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Revision 317 (Token-Sets unverändert seit 307; dazwischen lag ein nicht attribuierbarer externer Zwischenstand 308, siehe „Review-Entscheidungen 2027-01-02“)
 - Codequelle: `main` (Merge `238ea72`, PR #23); konsolidierter Design-Stack bis einschließlich PR #23, zuvor Branch `vibe/design-system-empty-error-fixtures`
 - Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
@@ -25,12 +25,16 @@ vorhandener Baustein kann also weiterhin Drift enthalten.
 - **nur Penpot:** kein eindeutiger produktiver oder Storybook-Gegenpart.
 - **nur Go:** produktiver Bestand außerhalb des bisherigen Penpot-Piloten.
 
-## Penpot: 39 logische States in 18 Library-Einträgen
+## Penpot: 40 logische States in 18 Library-Einträgen
 
-Die 39 Matrixzeilen bezeichnen weiterhin die fachlichen Design-States. Seit
-Revision 307 sind sie in Penpot in **18 Library-Einträgen** organisiert:
-**9 Standardkomponenten und 9 echte Variant-Gruppen**. Die Zeilenbezeichnungen
-benennen also logische States, nicht mehr ausschließlich separate Komponenten.
+Die 40 Matrixzeilen bezeichnen die fachlichen Design-States; seit Revision 317
+sind alle 40 auch in Penpot abgebildet. Organisiert sind sie in **18
+Library-Einträgen**: **9 Standardkomponenten und 9 echte Variant-Gruppen**
+(31 Varianten in den Gruppen plus 9 Standardkomponenten). Die
+Zeilenbezeichnungen benennen also logische States, nicht mehr ausschließlich
+separate Komponenten. Gegenüber Revision 307 (39 States) kam mit den
+Review-Entscheidungen vom 2027-01-02 genau ein State hinzu: `WartetAufMensch`
+als siebte Variante der Status-Variant-Gruppe.
 
 | # | Penpot-Komponente | Go / CSS | Storybook | Status und offene Prüfung |
 |---:|---|---|---|---|
@@ -47,15 +51,15 @@ benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 | 11 | Status / Bereit | `statusTone`, `.status-badge.neutral` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus`; Fixture-Bytegleichheit in Planungszeilen go-getestet; **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
 | 12 | Status / Laeuft | `statusTone`, `.status-badge.info` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture mit produktivem Text `läuft`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
 | 13 | Status / Fertig | `statusTone`, `.status-badge.success` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `fertig`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
-| 14 | Status / Wartet | `statusTone`, `.status-badge.warning` | `status.stories.js` | Go-Mapping inklusive „wartet auf Mensch“ aus `dsStatus`-Fixtures; **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
+| 14 | Status / Wartet | `statusTone`, `.status-badge.warning` | `status.stories.js` | Go-Mapping aus `dsStatus`-Fixtures (Fixture `status-wartet`, Text `wartet`); **kataloggeprüft**; eigene Penpot-Variante `Wartet` mit Text exakt `wartet` seit Revision 317 (Designreview 2027-01-02); Penpot-Statusfarben synchronisiert |
 | 15 | Status / Zurueckgestellt | `statusTone`, `.status-badge.danger` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `zurückgestellt`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
 | 16 | Status / Kostenlimit | `sprints.html`, `.budget-status` | `status.stories.js` | Fixture ableitet über `mobileSprintStatus` (wie mobile Startkarte), Bytegleichheit go-getestet; Budgetansicht nutzt `dsStatus` mit Klasse `budget-status`; **kataloggeprüft**; weiter außerhalb von `statusTone`; Penpot-Statusfarben mit Revision 307 synchronisiert |
 | 17 | Sprintzeile / Bereit | `sprints.html` (Partial `sprintTask`, Mode `planning`); `.planning-task` | `sprintzeile.stories.js` `Bereit` | **strukturell geprüft + kataloggeprüft**: gemeinsames Partial mit Lauf/Budget, Fixture bytegleich auf der produktiven Planungsseite (Go-Test); `bereit` ist nur Fallback für eine unveränderte Aufgabe, kein globaler Initialstate |
 | 18 | Sprintzeile / Laeuft | wie #17, Mode `running`; `.running-task` | `Laeuft` (Laufvariante) | **strukturell geprüft + kataloggeprüft**: Registry-basierter visueller State; Fixture bytegleich auf Lauf- und Budgetseite |
 | 19 | Sprintzeile / Fertig | wie #17 | `Fertig` | **strukturell geprüft + kataloggeprüft**: wie #17/#18 |
 | 20 | Sprintzeile / Zurueckgestellt | wie #17 plus Retry je Modus | `ZurueckgestelltPlanung`, `ZurueckgestelltLauf` | **strukturell geprüft + kataloggeprüft**: „Erneut versuchen“ in beiden Modi nur bei zurückgestellt; „Entfernen“ nur in der Planung (Registry lehnt während Lauf ab, `sprintRemove`/CodeSprintRunning, registry-seitig getestet); Byte-Parität beider Varianten go-getestet |
-| 21 | Sprintzeile / Wartet | wie #17 | `Wartet` | **strukturell geprüft + kataloggeprüft**: Fixture mit unbekannten Kosten zeigt die Planungsform „Kosten unbekannt“ der Kosten-Modusvariante |
-| 21a | Sprintzeile / WartetAufMensch (produktiv) | wie #17; Status aus `taskStatus`/`onlyHumanAhead` (`sprintstart.go`) | `WartetAufMensch` | **nur Go/Storybook**: separater produktiver Status neben `wartet` ohne eigene Penpot-Variante — die Penpot-Zählung (39 States) bleibt unverändert; als produktiver Zusatzstate sichtbar gemacht, nicht als Penpot-Logik umgedeutet |
+| 21 | Sprintzeile / Wartet | wie #17 | `Wartet` | **strukturell geprüft + kataloggeprüft**: Fixture mit unbekannten Kosten zeigt die Planungsform „Kosten unbekannt“ der vom Designreview 2027-01-02 bestätigten Kosten-Modusvariante |
+| 21a | Sprintzeile / WartetAufMensch (produktiv) | wie #17; Status aus `taskStatus`/`onlyHumanAhead` (`sprintstart.go`) | `WartetAufMensch` | **in Penpot seit Revision 317 abgebildet** (Designreview 2027-01-02): eigene Variante `WartetAufMensch` in der Status-Variant-Gruppe (Property `Zustand`), Text exakt `wartet auf Mensch`, Warning-Semantik wie `Wartet` (`color.semantic.warning` am Punkt, `color.text.default` am Text, `color.semantic.warningSurface` auf der Fläche); die beiden Penpot-Prototyp-Instanzen `Status #107` (02 Prototype, Screens „05 · Mobil“ und „06 · Mobil Kostenlimit“) sind fachlich bestätigt auf diese Variante umgestellt; die Sprintzeilen-Variant-Gruppe selbst hat weiterhin keinen separaten WartetAufMensch-Zeilenstate; Penpot-Zählung jetzt 40 States |
 | 22 | Mobil / Kopf | `chrome.html` (Partial `mobileKopf`); `mobile.css` | `mobil-kopf.stories.js` | **strukturell geprüft**: Fixture bytegleich auf produktiven Seiten (Go-Test); Marke als Startlink, Menü ADR/Einrichten wie produktiv; kataloggeprüft (Browser/axe) |
 | 23 | Mobil / Navigation / Sprint | `chrome.html` (Partial `mobileNavigation`); `mobile.css` | `mobil-navigation.stories.js` `NavigationSprintAktiv` | **strukturell geprüft**: genau ein aktiver Link mit `aria-current="page"` (Go- und Storybook-Test); Fixture bytegleich auf `/sprint`; kataloggeprüft |
 | 24 | Mobil / Navigation / Board | wie #23 | `NavigationBoardAktiv`, `NavigationAufgabenAktivKontext` | **strukturell geprüft**: Im Kontext ist produktiv „Aufgaben“ aktiv, nie Board; aktiver Link mit `aria-current`; Fixture bytegleich auf der Kontextseite; kataloggeprüft |
@@ -68,7 +72,7 @@ benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 | 31 | Kontext / KB Vorschlag / Default | `kontext.html` (Partial `ctxKBSuggestion`); `.ctx-kb` | `kb.stories.js` `VorschlagInitial` | **strukturell geprüft**: `data-yaml` kanonischer Übernahmeswert (Fixture bytegleich auf Produktivseite); Initial ungecheckt; jsdom-Integrationstest Attribut→Auswahl→Code gegen das gemeinsame Modul `static/kb-interactive.mjs` |
 | 32 | Kontext / KB Vorschlag / Selected | Checkbox und JS in `internal/ui/static/kb-interactive.mjs` (Bootstrap in `kontext.html`) | `kb.stories.js` `SelectedBeispiel` | **strukturell geprüft**: Selected nur als ausdrücklicher Nach-Interaktions-/Beispielstate; produktiver Initialzustand leer/disabled (Integrationstest); Interaktion steht seit der Skript-Migration genau einmal im gemeinsamen Modul, Produktion und Storybook nutzen dieselbe Datei |
 | 33 | Kontext / KB Already | `kontext.html` (Partial `ctxKBAlready`); `.ctx-already` | `kb.stories.js` `AlreadyInContext` | abgedeckt; byte-identische Partial-Extraktion ohne Designänderung; Already-Karten ohne Eingabefeld stören die Bindung nicht (Integrationstest); strukturelle Gegenprobe |
-| 34 | Kontext / Summary | `kontext.html` (Partial `ctxSummary`); `.ctx-summary` | `states.stories.js` `Summary`/`SummaryMobile` | **strukturell geprüft**: Storybook wie Go immer `ctx-mobile` und Footer, Desktop/Mobil nur über Scope `data-mobile`; Fixture bytegleich. **Offen (Penpot-Review):** ob Penpot Desktop ohne Footer zeigt — visuelle Designfrage, nicht als gelöst behauptet |
+| 34 | Kontext / Summary | `kontext.html` (Partial `ctxSummary`); `.ctx-summary` | `states.stories.js` `Summary`/`SummaryMobile` | **strukturell geprüft**: Storybook wie Go immer `ctx-mobile` und Footer, Desktop/Mobil nur über Scope `data-mobile`; Fixture bytegleich. **Entschieden (Designreview 2027-01-02):** `Cache-Präfix zusammenhängend` bleibt auf Desktop und Mobil überall; Penpot Desktop ist angeglichen — Main `Kontext / Summary` und seine Desktop-Instanz tragen seit Revision 317 den Footer `Summary Fuss` (1:1 aus der mobilen Footer-Variante übernommen, `color.text.muted`, `font.size.xs`) |
 | 35 | Kontext / State / Loading | `kontext.html` (Partial `ctxLoading`); `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` `Loading` | **strukturell geprüft + browser-belegt**: Reload-/Navigationsindikator an GET-Formularen und Retry-Links mit `aria-busy`, `pageshow` stellt wieder her; Browser-Test mit verzögerter lokaler Antwort bestanden. **Offen:** SSR-Cold-Start bleibt ausdrücklich offen |
 | 36 | Kontext / State / Empty | `kontext.html` (Partial `ctxEmpty`), Texte typisiert in `kontext.go` | `states.stories.js` `Empty` (Fixture `kb-leer`) | **strukturell geprüft**: Markup aus geteiltem Partial, Fixture bytegleich auf der produktiven Leerzustands-Seite (Go-Test); `empty()` als JS-Renderer entfernt; wie vereinbart keine produktive Designänderung |
 | 37 | Kontext / State / Error | `kontext.html` (Partial `ctxError` an beiden Fehlerstellen, nutzt `ctxErrorActions`), Daten typisiert in `kontext.go` | `states.stories.js` `Error` (Fixture `error-kontext`) | **strukturell geprüft**: vollständige Hülle aus geteiltem Partial an beiden Fehlerstellen; `error-kontext` (Beispiel-Meldung der Story) und `error-kb` (produktiver Stand-Mismatch) bytegleich go-getestet; `errorState()` als JS-Renderer entfernt; Render-Diff: Kontextfehlerseite byte-identisch, KB-Fehlerseite nur Einrückungs-Whitespace (kompaktiert identisch, siehe Verifikation) |
@@ -82,8 +86,9 @@ produktiven Anwendungsfall (ihre Fixtures entstehen aus denselben Partials);
 #6 hat produktive CSS, aber noch keine festgelegten Einsatzorte. #17–21
 (Sprintzeile) haben seit der Sprintzeilen-Parität eigene Stories und ein
 gemeinsames Partial `sprintTask` mit explizitem `Mode=planning|running`;
-#21a macht den produktiven Zusatzstatus `WartetAufMensch` sichtbar, ohne die
-Penpot-Zählung zu verändern. #22–24 (Mobil/Kopf und Navigation) haben seit den
+#21a hat seit den Review-Entscheidungen vom 2027-01-02 eine eigene
+Penpot-Variante `WartetAufMensch` in der Status-Variant-Gruppe (Penpot-Zählung
+jetzt 40 States). #22–24 (Mobil/Kopf und Navigation) haben seit den
 Drift-Korrekturen eigene Stories aus den geteilten Chrome-Partials. #25–39
 rendern überwiegend generierte Fixtures aus den Kontext-Partials in
 `kontext.html`; verbleibende Übergangsrenderer sind unten ehrlich aufgelistet.
@@ -196,15 +201,18 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    geteilten Partial `ctxTakeoverControls` (kontext.html) mit typisierten
    Daten aus `kontext.go`; Produktion, Fixture-Generator, `kbInteractive()`
    und die Interaktions-Testhüllen verwenden dieselbe Quelle.
-3. **Summary, Loading, Error (erledigt, mit offenen Restpunkten):** Summary
+3. **Summary, Loading, Error (erledigt, mit offenem Restpunkt):** Summary
    rendert in Storybook wie in Go immer `ctx-mobile` und Footer (Partial
    `ctxSummary`); Loading ist ein echter Reload-/Navigationsindikator
    (Partial `ctxLoading`, Browser-Test mit verzögerter Antwort bestanden);
    Error nutzt seit der Empty-/Error-Migration die vollständige Hülle aus
    dem Partial `ctxError` an beiden Fehlerstellen (Retry-Link weiterhin aus
    `ctxErrorActions`, Titel/Meldung/Retry-URL typisiert aus `kontext.go`).
-   Offen bleiben: die Penpot-Frage zum Desktop-Footer der Summary und der
-   SSR-Cold-Start beim Loading.
+   Offen bleibt der SSR-Cold-Start beim Loading. Die frühere Penpot-Frage
+   zum Desktop-Footer der Summary ist mit den Review-Entscheidungen vom
+   2027-01-02 entschieden und in Penpot umgesetzt: `Cache-Präfix
+   zusammenhängend` bleibt auf Desktop und Mobil überall, Penpot Desktop
+   trägt den Footer seit Revision 317 (siehe Matrix #34).
 4. **Desktop-/Mobile-Hüllen (teilweise):** Mobile Kopf und Navigation kommen
    aus den geteilten Chrome-Partials mit produktiven Linktexten/-zielen und
    `aria-current="page"` am aktiven Link. Controls, Tabs, Titelzeile und
@@ -238,17 +246,18 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    Takeover-Bedienblock: Sie kombinieren nur noch die Storybook-seitige
    Root-/Karten-Komposition mit dem generierten Controls-Fixture des
    Partials `ctxTakeoverControls`.
-7. **Sprintzeile (erledigt, mit offener Designfrage):** Die zwei
+7. **Sprintzeile (erledigt, Designfrage entschieden):** Die zwei
    produktiven Markup-Formen sind in einem gemeinsamen Partial `sprintTask`
    (sprints.html) mit explizitem `Mode=planning|running` zusammengeführt;
    fachlicher Kanon ist `registry.SprintTaskView`. Klassen und responsive
    Grids beider Varianten bleiben bestehen, der Render-Diff gegen 05e9edb
    ist byte-identisch. „Entfernen“ nur in der Planung (Registry lehnt
    während Lauf ab), „Erneut versuchen“ in beiden Modi nur bei
-   zurückgestellt. **Offen (Penpot-Review):** das Kostenformat bleibt eine
-   bewusste Modusvariante (Planung `%.4f` und „Kosten unbekannt“,
-   Lauf/Budget `%.2f` und „—“); ohne Designreview ist keine der beiden
-   Formen neue visuelle Wahrheit. `bereit` ist nur Fallback für eine
+   zurückgestellt. **Entschieden (Designreview 2027-01-02):** das
+   Kostenformat bleibt die bestätigte Modusvariante (Planung `%.4f` und
+   „Kosten unbekannt“, Lauf/Budget `%.2f` und „—“); beide Formen bleiben je
+   Modus visuelle Wahrheit und werden nicht still vereinheitlicht.
+   `bereit` ist nur Fallback für eine
    unveränderte Aufgabe — es gibt keinen globalen produktiven
    Sprint-Initialstate; die übrigen Stories sind Registry-basierte visuelle
    States. Budget nutzt dasselbe Running-Partial (Integrationstest statt
@@ -269,22 +278,26 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
 
 ## Token- und Variantenstand
 
-- Penpot-Revision 307 enthält zwei Sets mit je 49 Tokens. Die versionierte
-  `docs/design-tokens/gewerk.tokens.json` wurde aus dieser Revision neu
+- Penpot-Revision 317 enthält unverändert zwei Sets mit je 49 Tokens
+  (gegenüber 307 keine Tokenänderung, frisch verifiziert am 2027-01-02; die
+  Token-JSON bleibt daher unverändert). Die versionierte
+  `docs/design-tokens/gewerk.tokens.json` wurde aus Revision 307 neu
   exportiert und bildet beide Sets sowie die Themes ab. Die Tokenwerte waren
   gegenüber Revision 286 unverändert; `tokens.test.js` vergleicht sie mit
   Light/Dark-CSS und den 49 Katalognamen. Produktive Font-Fallbacks werden
   separat geprüft.
-- Die neun Variant-Gruppen sind **Status** (`Zustand`), **Button Primary**
+- Die neun Variant-Gruppen sind **Status** (`Zustand`, seit Revision 317 mit
+  sieben States inklusive `WartetAufMensch`), **Button Primary**
   (`Zustand`), **Feld** (`Zustand`), **Sprintzeile** (`Status`), **Mobil /
   Navigation** (`Aktiv`), **Kontext / Mobile Message** (`Rolle`), **Kontext /
   KB Vorschlag** (`Auswahl`), **Kontext / State** (`Zustand`) und **Kontext /
   Takeover** (`Modus`). Inhaltlich verschiedene Message-Typen sowie
   Einzelkomponenten ohne State-Alternative bleiben bewusst separat.
-- **Statusfarben synchronisiert:** Alle sechs Status-Texte verwenden
-  `color.text.default`; Punkte und Flächen behalten ihre semantischen Tokens.
+- **Statusfarben synchronisiert:** Alle sieben Status-Texte verwenden
+  `color.text.default` (sechs seit Revision 307, `WartetAufMensch` seit
+  Revision 317); Punkte und Flächen behalten ihre semantischen Tokens.
   „Laeuft“ verwendet jetzt wie die Produktion `color.semantic.infoSurface`
-  und `color.semantic.info` statt der bisherigen Accent-Tokens. Alle sechs
+  und `color.semantic.info` statt der bisherigen Accent-Tokens. Alle
   Varianten wurden nach dem Schreiben frisch gelesen und exakt geprüft.
 - **A11y-Nachzug synchronisiert:** Alle fünf Sprintzeilen-Texte verwenden
   `color.text.default`; ihre Punkte behalten die semantischen Tokens und
@@ -299,8 +312,12 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
 - Wiederherstellbare Versionen: **„Design System: Sicherung vor Status-,
   Varianten- und Theme-Sync“** (286), **„Design System: Status, Varianten und
   Light/Dark synchronisiert“** (301), **„Design System: Sicherung vor A11y-Sync
-  Sprintzeile und Summary“** (301) und **„Design System: A11y-Sync Sprintzeile
-  und Summary“** (307).
+  Sprintzeile und Summary“** (301), **„Design System: A11y-Sync Sprintzeile
+  und Summary“** (307), **„Design System: Sicherung vor Review-Entscheidungen
+  2027-01-02 (Footer Desktop, WartetAufMensch)“** (Sicherung des externen
+  Zwischenstands 308 vor den Review-Änderungen) und **„Design System:
+  Review-Entscheidungen 2027-01-02 (Summary-Footer Desktop,
+  WartetAufMensch-Variante)“** (317).
 - Fehlt ein produktiver State, wird er in Storybook als **offen** markiert und
   nicht durch eine erfundene zweite Designwahrheit versteckt.
 
@@ -878,13 +895,114 @@ erfasst diese Story; es gab keinen Pixel-Diff.
   Iteration“). jsdom führt Modul-Skripte nicht aus — der echte Modul-
   Ladepfad bleibt durch die Browser-Tests abgedeckt.
 
+### Review-Entscheidungen 2027-01-02 (aktueller Stand)
+
+Follow-up auf Basis `origin/main` = `957c267f1f525289386907250086c8ed489fa3e3`
+(Merge PR #25, Takeover-Bedienelemente), Branch
+`vibe/design-system-review-entscheidungen`. Drei am 2027-01-02 im Designreview
+bestätigte User-Entscheidungen werden in Code-Doku und Penpot umgesetzt; der
+Produktivcode (Go-/Storybook-Darstellung) bleibt unverändert.
+
+**Entscheidung 1 — Sprintkosten (bestätigte Modusvariante):** Planung bekannte
+Kosten `%.4f` + Währung, unbekannt „Kosten unbekannt“; Lauf/Budget bekannte
+Kosten `%.2f` + Währung, unbekannt „—“. Keine Änderung an `KostenText()`-Logik,
+Zahlenformat oder visueller Ausgabe; nur Kommentare/Doku, die das Format noch
+als offenen Drift bzw. offene Designfrage bezeichneten, sind auf „vom
+Designreview am 2027-01-02 bestätigte Modusvariante“ umgestellt
+(`internal/ui/sprints.go`, `internal/ui/sprints_test.go`,
+`storybook/src/sprintzeile.stories.js`).
+
+**Entscheidung 2 — Summary-Footer:** `Cache-Präfix zusammenhängend` bleibt auf
+Desktop und Mobil überall. Go/Storybook rendern ihn bereits immer (Partial
+`ctxSummary`); in Penpot fehlte er auf Desktop. Auf der mit `openPage`
+aktivierten Seite `03 Kontext` wurde der vorhandene mobile Footer
+`Mobil Summary Fuss` 1:1 geklont (Text, `color.text.muted`, `font.family.sans`,
+`font.size.xs`, `font.weight.regular`) als `Summary Fuss` in die Hauptkomponente
+`Kontext / Summary` eingefügt (parentX 20, parentY 112, 680×18) und die
+Komponente von 720×128 auf 720×144 vergrößert (Go-CSS: Padding 14/20,
+Footer margin-top 8, line-height 18). Die Desktop-Instanz `Summary Instanz`
+erbte Kind und Höhe automatisch; Fresh Read und Vorher/Nachher-Exporte
+bestätigten Inhalt, Token-Bindungen, Sichtbarkeit und Containment
+(Instanz-Unterkante 1914 < Messages-Titel 1926; KB-Spalte ab x 840 hinter
+Instanz-Rechtskante 800).
+
+**Entscheidung 3 — WartetAufMensch:** Der produktive Status `wartet auf Mensch`
+erhielt eine eigene Penpot-Variante. Frisch gelesen stand die Datei auf
+**Revision 308** (Doku kannte 307) — ein **nicht attribuierbarer externer
+Zwischenstand**: Die bestehende `Wartet`-Variante trug bereits den Text
+„wartet auf Mensch“, obwohl Go zwei getrennte Status führt (`status-wartet`
+„wartet“, `status-wartet-auf-mensch` „wartet auf Mensch“; `statusTone` mappt
+beide auf warning). Vor allen Änderungen wurde die Sicherungsversion
+„Design System: Sicherung vor Review-Entscheidungen 2027-01-02 (Footer
+Desktop, WartetAufMensch)“ gespeichert. Auf der aktivierten Seite
+`01 Components` wurde die `Wartet`-Variante geklont; der Klon landete als
+neuer Main in der bestehenden Status-Variant-Gruppe und wurde per
+`setVariantProperty` auf `Zustand = WartetAufMensch` gesetzt (Position
+640/1016, freier Slot der zweiten Reihe). Text exakt „wartet auf Mensch“,
+Warning-Tokens 1:1 vom Template: Punkt `color.semantic.warning` (+ `radius.pill`),
+Text `color.text.default` (+ Font-Tokens), Fläche `color.semantic.warningSurface`.
+Danach wurde der Text der ursprünglichen `Wartet`-Variante auf exakt „wartet“
+zurückgestellt (zuvor geprüft: keine weiteren Wartet-Instanzen im File). Die
+zwei Prototype-Instanzen `Status #107` (02 Prototype, Screens „05 · Mobil“ und
+„06 · Mobil Kostenlimit“) wurden **vor** dem Wartet-Reset per `switchVariant`
+auf die neue Variante umgestellt — ihr fachlicher Kontext bestätigt den Text
+(#107 „Mail-Templates“ in Spalte review, „review · 1 Lauf · 0,80 €“; Go:
+`waiting` + `onlyHumanAhead` → „wartet auf Mensch“, `sprintstart.go` /
+`sprintloop.go`); sichtbarer Text, Tokens, Position und Größe blieben per
+Fresh Read und Export unverändert. Abschlussversion: „Design System:
+Review-Entscheidungen 2027-01-02 (Summary-Footer Desktop,
+WartetAufMensch-Variante)“, finale **Revision 317**.
+
+**Penpot-Zählungen vorher (308) → nachher (317), alles per Fresh Read:**
+18 → 18 Library-Einträge (9 Standardkomponenten + 9 Variant-Gruppen),
+9 → 9 Variant-Gruppen, 30 → 31 Varianten (39 → 40 logische States; Statusgruppe
+6 → 7 States), Token-Sets `gewerk`/`dark` je 49 → 49 (unverändert, Token-JSON
+daher nicht angefasst), 7 → 7 Flows, 37 → 37 Interaktionen, 37 → 37
+`navigate-to`-Aktionen, 0 → 0 fehlende Ziele.
+
+**Nachweise dieses Standes (real ausgeführt):**
+
+- `env -u LD_LIBRARY_PATH /usr/bin/go test ./...`: vollständig bestanden.
+- In `storybook/`: `npm ci`, `npm test` **96/96** (vor `npm run build` war ein
+  build-abhängiger Test übersprungen „kein Build vorhanden“, danach 96/96),
+  `npm run build`, `npm run test:browser` **3/3** (Story-Pass mit erzwungener
+  Liste von 44 Story-IDs/88 Checks, Loading-Test, Chromium-KB-Interaktionstest),
+  `npm run test:visual` **22/22** ohne Pixel-Diff,
+  `npm run candidate:visual -- --only button-matrix-light` Exit 0 (Kandidat
+  byte-identisch zur Baseline, nur im ignorierten `.visual-output/`),
+  `npm audit --audit-level=high` **0 Vulnerabilities**. SHA-256-Nachweis: alle
+  **23 Baseline-Dateien** (22 PNGs + `manifest.json`) vor und nach den Läufen
+  identisch.
+- Frischer Container `node:22.24.0-bookworm-slim` (Node v22.24.0) über den
+  `run-dev`/vfs-Fallback (`PODMAN_FLAGS="--storage-driver=vfs --root
+  /tmp/gewerk-podman-storage"`, Worktree gemountet, frisch angelegtes
+  npm-Volume): `npm ci`, `npm run build` und `npm test` **96/96**, Exit 0.
+  Der Dev-Server lief auf **Port 6007** statt 6006, weil 6006 zu dem Zeitpunkt
+  von einem fremden Container des Haupt-Checkouts belegt war (dieser wurde
+  nicht angefasst); alle Podman-Aufrufe mit `env -u LD_LIBRARY_PATH`. Container
+  danach gestoppt (nach 10 s SIGTERM SIGKILL — Dev-Server-Shutdown, kein
+  Testbefund) und entfernt, Volume entfernt; `podman ps -a` im vfs-Storage
+  leer. Ein separater `podman build` wurde nicht als Erfolg ausgegeben.
+- `git diff --check origin/main...HEAD`: ohne Befund.
+- **Grenzen:** Die Penpot-Änderungen betreffen nur die benannten Stellen
+  (Summary-Footer Desktop, Status-Variant-Gruppe, zwei Prototype-Instanzen).
+  Der externe Zwischenstand 308 (u. a. Wartet-Text „wartet auf Mensch“) wird
+  offen als nicht attribuierbar benannt; die Sicherungsversion ermöglicht die
+  Wiederherstellung. Design-first-States, SSR-Cold-Start, Controls-/Tabs-/
+  Prototyp-Hüllen, reine Storybook-Device-Hüllen und andere
+  `onclick`-/`data-action`-Formen bleiben offen (Drift-Liste und „Nächste
+  Iteration“). Repository-Builds verändern weiterhin keine Penpot-Datei.
+
 ## Nächste Iteration
 
-1. **Offene Designfragen klären (Penpot-Review):** Kostenformat der
-   Sprintzeile (Planung `%.4f`/„Kosten unbekannt“ gegen Lauf/Budget
-   `%.2f`/„—“ — derzeit bewusste Modusvariante, keine neue visuelle
-   Wahrheit) und Summary-Footer in Penpot (Desktop mit oder ohne Footer).
-   Die früheren Kontrastbefunde sind mit Revision 307 behoben.
+1. **Entschiedene Designfragen (Designreview 2027-01-02, erledigt):** Das
+   Kostenformat der Sprintzeile (Planung `%.4f`/„Kosten unbekannt“ gegen
+   Lauf/Budget `%.2f`/„—“) ist als Modusvariante bestätigt und bleibt
+   unverändert; der Summary-Footer `Cache-Präfix zusammenhängend` bleibt auf
+   Desktop und Mobil überall und ist in Penpot Desktop seit Revision 317
+   nachgezogen; `wartet auf Mensch` hat seit Revision 317 eine eigene
+   Penpot-Variante `WartetAufMensch` in der Status-Variant-Gruppe. Details
+   und Fresh-Read-Nachweise: Abschnitt „Review-Entscheidungen 2027-01-02“.
 2. **Design-first-States:** Für Button Loading/Danger sowie Feld Error/Disabled
    die tatsächlichen produktiven Anwendungsfälle bestimmen und erst dann als
    implementiert markieren.

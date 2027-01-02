@@ -111,9 +111,9 @@ type sprintTaskRow struct {
 // KostenText ist die sichtbare Kostenanzeige der Zeile als explizite
 // Modusvariante: Die Planung zeigt vier Nachkommastellen und „Kosten
 // unbekannt“, Lauf und Budget zwei Nachkommastellen und „—“. Die Differenz
-// ist sichtbarer Drift und wird nicht still vereinheitlicht; sie ist als
-// offene Penpot-/Designfrage in docs/design-system/coverage.md (#17–21)
-// geführt. Ohne Designreview gilt keine der beiden Formen als neue
+// ist eine vom Designreview am 2027-01-02 bestätigte Modusvariante und
+// wird nicht still vereinheitlicht; sie ist in docs/design-system/coverage.md
+// (#17–21) als entschieden geführt. Beide Formen bleiben je Modus
 // visuelle Wahrheit.
 func (r sprintTaskRow) KostenText() string {
 	if !r.CostKnown {

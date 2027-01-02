@@ -647,9 +647,13 @@ keine produktiven Go-Breakpoint-Tests.
   ansonsten wie in der Produktion außerhalb der Partial-Parität — etwa der
   statische Prototyp-Button in `desktopPrototype()` (ohne Panel) und die
   übrigen `onclick`-Formen.
-- **Offene Designfragen (nicht als gelöst behauptet):** Summary-Footer in
-  Penpot (Desktop mit oder ohne Footer) und der SSR-Cold-Start beim Loading
-  (der implementierte Indikator deckt nur Reload/Navigation ab). Die früheren
+- **Offene Designfragen (nicht als gelöst behauptet):** der SSR-Cold-Start
+  beim Loading (der implementierte Indikator deckt nur Reload/Navigation ab).
+  Entschieden im Designreview am 2027-01-02 und in Penpot umgesetzt
+  (Revision 317): der Summary-Footer `Cache-Präfix zusammenhängend` bleibt
+  auf Desktop und Mobil überall (Penpot Desktop nachgezogen) und das
+  Sprintzeilen-Kostenformat bleibt die bestätigte Modusvariante; `wartet auf
+  Mensch` hat eine eigene Penpot-Variante. Die früheren
   Kontrastbefunde an Summary und `running-status` sind mit Revision 307
   behoben und ohne Allowlist browser-geprüft.
 - Doppel-IDs auf der Docs-Seite sind weiterhin möglich, wenn mehrere Stories
