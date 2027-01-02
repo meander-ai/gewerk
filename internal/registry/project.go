@@ -157,6 +157,30 @@ func init() {
 			},
 		},
 		Command{
+			Name:    "project.import",
+			Summary: "überführt ein Repo-Projekt in die zentrale Ablage (verschieben mit Archiv, ADR 0036)",
+			Args: []Arg{
+				{Name: "pfad", Type: TypeStr, Required: true, Desc: "Pfad zum Repo mit .gewerk/"},
+				{Name: "name", Type: TypeStr, Desc: "Projektname; Standard ist der Verzeichnisname des Repos"},
+			},
+			NeedsProject: false,
+			AgentVisible: false,
+			Effect: func(c *Ctx, a Args) (any, error) {
+				return workspace.Import(a.Str("pfad"), a.Str("name"), c.Now)
+			},
+			Human: func(v any) string {
+				r := v.(*workspace.ImportResult)
+				var b strings.Builder
+				fmt.Fprintf(&b, "projekt %q importiert und aktiv gesetzt\n", r.Name)
+				fmt.Fprintf(&b, "  zustand   %s/.gewerk (bestand inkl. event-log übernommen)\n", r.Root)
+				fmt.Fprintf(&b, "  workspace %s\n", r.Workspace)
+				fmt.Fprintf(&b, "  archiv    %s\n", r.Archiv)
+				fmt.Fprintf(&b, "  hinweis   repo-.gewerk ist archiviert; im git des repos sichtbars als änderung.\n")
+				fmt.Fprintf(&b, "            aufrufe im repo wirken jetzt über das zentrale projekt.\n")
+				return b.String()
+			},
+		},
+		Command{
 			Name:    "project.remove",
 			Summary: "entfernt ein zentrales Projekt aus der Registry; Dateien bleiben liegen",
 			Args: []Arg{
