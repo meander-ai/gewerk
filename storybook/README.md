@@ -7,18 +7,47 @@ Templates und Statics.
 
 ## Verbindlicher UI-Ablauf
 
+Verbindlich sind [ADR 0034](../docs/adr/0034-design-system-workflow.md) und die
+[Design-System-Coverage](../docs/design-system/coverage.md):
+
 1. **Penpot:** Board, Komponenten, Varianten, Interaktionen und Tokens gestalten.
-2. **Storybook:** dieselbe Komponente mit Stories für ihre fachlichen und
-   visuellen States abbilden (Default, Hover, Focus, Disabled, Loading, Empty,
-   Error sowie Light/Dark und mobil/Desktop, soweit zutreffend).
-3. **Go-UI:** erst nach diesem Abgleich Templates, CSS und Registry-Anbindung
-   implementieren und mit Go-Tests sowie Browser-Checks verifizieren.
+2. **Coverage:** Baustein, States, produktive Gegenstellen und offene Drift in
+   der Matrix festhalten.
+3. **Storybook:** fachliche und visuelle States sowie Light/Dark und
+   mobil/Desktop abbilden, soweit zutreffend; Verwendung und Grenzen
+   dokumentieren.
+4. **Go-UI:** Templates, CSS und Registry-Anbindung mit Tests umsetzen.
+5. **Gegenprobe:** Markup-, Token-, Interaktions-, Responsive- und
+   Browser-Checks ausführen und erst danach den Paritätsstatus in der Matrix
+   ändern.
 
-Die Stories verwenden Vanilla HTML/JavaScript statt React, damit sie nah an den
-späteren Go-Templates bleiben. `preview.js` lädt die vorhandenen Styles aus
-`internal/ui/static`; es gibt keine zweite produktive CSS-Wahrheit.
+Die Stories verwenden Vanilla HTML/JavaScript statt React. `preview.js` lädt
+die vorhandenen Styles aus `internal/ui/static`; es gibt keine zweite
+produktive CSS-Wahrheit. Gemeinsame CSS beweist jedoch keine Markup-Parität:
+Übergangsweise Storybook-Renderer benötigen strukturelle Tests gegen die
+Go-Templates. Zielbild sind aus den produktiven Templates erzeugte Fixtures.
 
-## Aktueller Fachstand: Message-/KB-Kontext
+## Katalogstand: Foundations und Basiskomponenten
+
+Der Katalog umfasst aktuell 56 Stories:
+
+- **7 Foundations:** Farben in Light/Dark, Font-Familien, -Größen und -Gewichte,
+  Spacing sowie Radien und Rahmenbreiten. Alle Werte werden zur Laufzeit mit
+  `getComputedStyle` aus den produktiven CSS-Variablen gelesen.
+- **8 Button-Stories:** Spielwiese mit Controls, Primary, Secondary, Danger,
+  Focus, Disabled, Loading und Light/Dark. Loading ist ausdrücklich Design-first.
+- **7 Feld-Stories:** Spielwiese, Default, Focus, Error, Disabled, Readonly und
+  Light/Dark. Readonly und Disabled werden nicht vermischt.
+- **8 Status-Stories:** Spielwiese, sechs fachliche States und Light/Dark.
+- **26 Bestandsstories:** 25 Kontext-/Prototyp-Stories und ein Smoke-Test.
+
+`@storybook/addon-docs` liefert die Doku-Seiten, `@storybook/addon-a11y` prüft
+die Stories mit axe-core; Controls ist in Storybook 11 Core. Telemetrie ist in
+der Storybook-Konfiguration deaktiviert. Die versionierte
+`docs/design-tokens/gewerk.tokens.json` enthält beide Penpot-Sets mit je 49
+Tokens; `tokens.test.js` vergleicht sie mit CSS und Katalog.
+
+## Bestand: Message-/KB-Kontext
 
 Die Penpot-Datei **Startseite Pilot**, Seite **03 Kontext**, enthält 15 neue
 Hauptkomponenten sowie Desktop-, Mobile- und Takeover-Prototypen mit fünf
@@ -68,7 +97,10 @@ So lassen sich Light/Dark und mobile Container unabhängig vom Betriebssystem
 prüfen, ohne Tokens oder Komponentenregeln zu kopieren. `main.test.js` prüft
 Selektoren, Token-Erhalt und Klammerbilanz gegen die echten produktiven Dateien.
 `context.test.js` prüft zusätzlich die Kontrastregeln und dass die dev-seitige
-Datei keine zweiten Komponentenregeln mehr enthält.
+Datei keine zweiten Komponentenregeln mehr enthält. `components.test.js`
+enthält die strukturellen Gegenproben für Button, Feld und Status.
+`foundations.test.js` und `tokens.test.js` sichern Katalognamen, Live-Quellen
+sowie die Übereinstimmung der versionierten Token-Sets mit Light/Dark-CSS.
 
 **Wichtig:** Nach Änderungen an `.storybook/main.js` den Dev-Container neu
 starten. HMR allein lädt die `viteFinal`-Konfiguration nicht zuverlässig neu:
@@ -90,10 +122,11 @@ make run
 ```
 
 Das Repo-Root ist dabei Buildkontext und Mount, damit Storybook direkt dieselben
-Dateien aus `internal/ui/static` wie die Go-UI lädt. Die Dockerfile kopiert für
-den eigenständigen Image-Betrieb gezielt nur die Storybook-Konfiguration, Stories,
-npm-Manifeste und diese Statics. `node_modules` liegt in einem eigenen Volume und
-wird beim Start mit `npm ci` reproduzierbar befüllt.
+Dateien aus `internal/ui/static` wie die Go-UI lädt. Das Dockerfile kopiert für
+den eigenständigen Image-Betrieb gezielt die Storybook-Konfiguration, Stories,
+npm-Manifeste, produktiven Statics, Go-Templates und die Token-JSON; letztere
+beiden werden für die Paritätstests benötigt. `node_modules` liegt in einem
+eigenen Volume und wird beim Start mit `npm ci` reproduzierbar befüllt.
 
 `PODMAN_FLAGS` erlaubt host-spezifische Speicheroptionen, ohne sie ins Repo zu
 schreiben. Auf dem aktuellen Btrfs-Host ist der Standard-`overlay`-Treiber nicht
@@ -129,26 +162,40 @@ podman --storage-driver=vfs --root /tmp/gewerk-podman-storage \
   sh -c 'npm test && npm run build'
 ```
 
-Zusätzlich wurden alle 26 Stories sowie 36 Responsive-Checks über
-320/390/640/701/900/1440 px im Browser geprüft: keine Dokument-Overflows,
+### Browser-Nachweis
+
+Für den früheren Kontextstand wurden alle 26 Stories sowie 36 Responsive-Checks
+über 320/390/640/701/900/1440 px im Browser geprüft: keine Dokument-Overflows,
 doppelten IDs, Error-Überlappungen oder Browser-Exceptions. Light/Dark, die
 mobile Titelzeile, die KB-Interaktion einschließlich Disabled, Takeover und
-Zurück sowie 72 gemessene Text-/Hintergrund-Kontraste sind grün. Die npm-Suite
-umfasst 13 Tests einschließlich Negativproben für die CSS-Duplikatprüfung;
-18 zusätzliche Padding-Checks sichern Einzelstories und Prototyp-Rahmen ab.
-Die produktive Go-UI wurde separat in Chromium über
+Zurück sowie 72 gemessene Text-/Hintergrund-Kontraste waren grün. Die
+produktive Go-UI wurde separat in Chromium über
 320/390/640/701/900/1280/1440/1600 px, Markdown, Explain sowie Create- und
-Append-Interaktion ohne Schreibrequests geprüft. Weitere 17 Review-Checks
-messen die korrigierten Kaskaden, View-State-Links, formatabhängigen Kennzahlen
-und YAML-Sonderzeichen in beiden Modi.
+Append-Interaktion ohne Schreibrequests geprüft.
+
+Für die 30 neuen Foundations-/Basis-Stories wurden am 2027-01-02 jeweils
+1440×1000 und 390×844 px mit Chromium/ChromeDriver geprüft: keine Overflows,
+doppelten IDs, fehlenden Label-/ARIA-Referenzen oder Renderfehler. axe-core
+meldet für alle 30 Stories keine Verstöße gegen `wcag2a`, `wcag2aa` und
+`wcag21aa`. Docs, Controls und Accessibility wurden im Manager einschließlich
+Preview-Iframe geprüft; die Konsole blieb ohne schwere Fehler. Screenshots
+wurden zusätzlich visuell gegengeprüft.
+
+Die npm-Suite umfasst 44 Tests. Ein frischer Node-22-Container nach
+dem `run-dev`-Fallback hat `npm ci`, `npm test` und `npm run build` erfolgreich
+ausgeführt. Der separate `podman build` scheitert auf diesem Host weiterhin am
+dokumentierten Buildah-Overlay-Problem; ein erfolgreicher Image-Bau wird
+daher nicht behauptet.
 
 ## Grenzen
 
 - Keine Storybook-, npm- oder Vite-Dateien werden von `go:embed` aufgenommen.
 - Keine produktive Route und kein produktives Asset wird aus diesem Verzeichnis
   erzeugt.
-- ProduktStories werden erst nach dem jeweiligen Penpot-Entwurf angelegt. Der
-  vorhandene `Design Workflow`-Eintrag ist nur ein Container-Smoke-Test.
+- ProduktStories referenzieren einen Penpot-Entwurf oder einen ausdrücklich
+  markierten produktiven Sonderfall. Design-first-States ohne Go-Gegenpart
+  bleiben in der Coverage-Matrix sichtbar. Der `Design Workflow`-Eintrag ist
+  nur ein Container-Smoke-Test.
 - Die Go-Implementierung verwendet dieselben produktiven Styles und
   Registry-Kommandos; Storybook bleibt davon getrennt und ist kein Apply- oder
   Produktionspfad.

@@ -313,11 +313,17 @@
     background: currentColor;
   }
 
-  body[data-mobile] .status-badge.neutral { background: var(--color-surface-sunken); color: var(--color-text-muted); }
-  body[data-mobile] .status-badge.info { background: var(--color-semantic-info-surface); color: var(--color-semantic-info); }
-  body[data-mobile] .status-badge.success { background: var(--color-semantic-success-surface); color: var(--color-semantic-success); }
-  body[data-mobile] .status-badge.warning { background: var(--color-semantic-warning-surface); color: var(--color-semantic-warning); }
-  body[data-mobile] .status-badge.danger { background: var(--color-semantic-danger-surface); color: var(--color-semantic-danger); }
+  body[data-mobile] .status-badge.neutral { background: var(--color-surface-sunken); color: var(--color-text-default); }
+  body[data-mobile] .status-badge.info { background: var(--color-semantic-info-surface); color: var(--color-text-default); }
+  body[data-mobile] .status-badge.success { background: var(--color-semantic-success-surface); color: var(--color-text-default); }
+  body[data-mobile] .status-badge.warning { background: var(--color-semantic-warning-surface); color: var(--color-text-default); }
+  body[data-mobile] .status-badge.danger { background: var(--color-semantic-danger-surface); color: var(--color-text-default); }
+
+  body[data-mobile] .status-badge.neutral .status-dot { color: var(--color-text-muted); }
+  body[data-mobile] .status-badge.info .status-dot { color: var(--color-semantic-info); }
+  body[data-mobile] .status-badge.success .status-dot { color: var(--color-semantic-success); }
+  body[data-mobile] .status-badge.warning .status-dot { color: var(--color-semantic-warning); }
+  body[data-mobile] .status-badge.danger .status-dot { color: var(--color-semantic-danger); }
 
   body[data-mobile] .mobile-sprint-card .status-badge {
     min-width: 0;

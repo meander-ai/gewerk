@@ -350,6 +350,11 @@ body.pilot .button.secondary {
 
 body.pilot .button.secondary:hover { background: var(--color-surface-sunken); }
 
+body.pilot .button.danger {
+  background: var(--color-semantic-danger);
+  color: var(--color-text-inverse);
+}
+
 body.pilot .button:focus-visible,
 body.pilot a:focus-visible,
 body.pilot button:focus-visible,
@@ -358,6 +363,23 @@ body.pilot select:focus-visible,
 body.pilot textarea:focus-visible {
   outline: var(--border-width-focus) solid var(--color-focus-default);
   outline-offset: var(--spacing-1);
+}
+
+/* Penpot "Button / Primary / Focus": zusätzlich zum vorhandenen Outline
+   gelten die akzentuierte Fläche und der zweipixelige Komponentenrahmen. */
+body.pilot .button.primary:focus-visible {
+  border-color: var(--color-accent-default);
+  border-width: var(--border-width-focus);
+  background: var(--color-accent-surface);
+  color: var(--color-accent-default);
+}
+
+body.pilot .button:disabled,
+body.pilot .button:disabled:hover {
+  border-color: var(--color-border-default);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-faint);
+  cursor: not-allowed;
 }
 
 body.pilot .text-link {
@@ -391,7 +413,15 @@ body.pilot .planning-setup {
   align-items: start;
 }
 
-body.pilot .planning-card .field label,
+body.pilot .field label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--color-text-default);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 20px;
+}
+
 body.pilot .value-card > span {
   display: block;
   margin-bottom: var(--spacing-2);
@@ -400,21 +430,56 @@ body.pilot .value-card > span {
   font-weight: var(--font-weight-medium);
 }
 
-body.pilot .planning-card .field input {
+body.pilot .field input {
   width: 100%;
   min-height: 40px;
   padding: var(--spacing-2) var(--spacing-3);
   border: var(--border-width-thin) solid var(--color-border-default);
   border-radius: var(--radius-sm);
-  background: var(--color-surface-sunken);
-  color: var(--color-text-muted);
-  font: inherit;
+  background: var(--color-surface-base);
+  color: var(--color-text-default);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: 20px;
 }
 
-body.pilot .planning-card .field-help {
+body.pilot .field input:focus-visible {
+  border-color: var(--color-focus-default);
+  border-width: var(--border-width-focus);
+  outline: none;
+}
+
+body.pilot .field-help {
   margin: var(--spacing-2) 0 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
+  line-height: 18px;
+}
+
+body.pilot .field.error input,
+body.pilot .field input[aria-invalid="true"] {
+  border-color: var(--color-semantic-danger);
+  border-width: var(--border-width-focus);
+}
+
+body.pilot .field.error input:focus-visible,
+body.pilot .field input[aria-invalid="true"]:focus-visible {
+  border-color: var(--color-semantic-danger);
+}
+
+body.pilot .field.error .field-help { color: var(--color-semantic-danger); }
+
+body.pilot .field.disabled label,
+body.pilot .field.disabled .field-help { color: var(--color-text-muted); }
+
+body.pilot .field.disabled input,
+body.pilot .field input:disabled {
+  border-color: var(--color-border-default);
+  border-width: var(--border-width-thin);
+  background: var(--color-surface-sunken);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
 }
 
 body.pilot .value-cards {
@@ -535,11 +600,19 @@ body.pilot .status-dot {
   background: currentColor;
 }
 
-body.pilot .status-badge.neutral { background: var(--color-surface-sunken); color: var(--color-text-muted); }
-body.pilot .status-badge.info { background: var(--color-semantic-info-surface); color: var(--color-semantic-info); }
-body.pilot .status-badge.success { background: var(--color-semantic-success-surface); color: var(--color-semantic-success); }
-body.pilot .status-badge.warning { background: var(--color-semantic-warning-surface); color: var(--color-semantic-warning); }
-body.pilot .status-badge.danger { background: var(--color-semantic-danger-surface); color: var(--color-semantic-danger); }
+body.pilot .status-badge.neutral { background: var(--color-surface-sunken); color: var(--color-text-default); }
+body.pilot .status-badge.info { background: var(--color-semantic-info-surface); color: var(--color-text-default); }
+body.pilot .status-badge.success { background: var(--color-semantic-success-surface); color: var(--color-text-default); }
+body.pilot .status-badge.warning { background: var(--color-semantic-warning-surface); color: var(--color-text-default); }
+body.pilot .status-badge.danger { background: var(--color-semantic-danger-surface); color: var(--color-text-default); }
+
+/* Der Text bleibt auf getönten Flächen kontraststark; der Punkt trägt die
+   semantische Farbe und ist nie die einzige Statusinformation. */
+body.pilot .status-badge.neutral .status-dot { color: var(--color-text-muted); }
+body.pilot .status-badge.info .status-dot { color: var(--color-semantic-info); }
+body.pilot .status-badge.success .status-dot { color: var(--color-semantic-success); }
+body.pilot .status-badge.warning .status-dot { color: var(--color-semantic-warning); }
+body.pilot .status-badge.danger .status-dot { color: var(--color-semantic-danger); }
 
 body.pilot .task-id {
   color: var(--color-text-muted);
@@ -1201,7 +1274,6 @@ body.pilot .ctx-section-heading p { margin: 4px 0 0; color: var(--color-text-mut
 body.pilot .ctx-section-heading > span { color: var(--color-text-muted); font-size: var(--font-size-xs); white-space: nowrap; }
 body.pilot .ctx-footnote { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-xs); line-height: 18px; }
 body.pilot .ctx-takeover-button { align-self: center; min-width: 180px; }
-body.pilot .ctx-takeover-button:disabled { opacity: .5; cursor: not-allowed; }
 
 /* Kontext-Shell und produktive Ergänzungen. */
 body.pilot.kontext { grid-template-columns: 80px minmax(0, 1fr); }

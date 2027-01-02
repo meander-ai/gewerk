@@ -1,8 +1,13 @@
 # Evaluierung: Penpot als Design-Werkzeug für gewerk
 
 - Datum: 2026-12-23
-- Status: zur Diskussion
+- Status: historisch; der Workflow ist seit [ADR 0034](adr/0034-design-system-workflow.md) entschieden
 - Anlass: Soll Penpot den Design-Workflow des Projekts unterstützen?
+
+> Dieses Dokument hält die ursprüngliche Evaluierung fest. Verbindlich sind
+> heute [ADR 0034](adr/0034-design-system-workflow.md) und die
+> [Design-System-Coverage](design-system/coverage.md); die folgende
+> Code-first-Empfehlung beschreibt nur den damaligen Entscheidungsstand.
 
 ## Zusammenfassung
 
@@ -59,7 +64,7 @@ Grenzen:
 | Gehostet (penpot.app) | niedrig; kostenlos mit Limits | Zum Evaluieren und für erste Prototypen |
 | Self-hosted (Docker) | mittel; laufender Betrieb | Wenn Designs intern bleiben müssen oder teamintern genutzt wird |
 
-## Empfehlung und nächste Schritte
+## Historische Empfehlung und nächste Schritte
 
 1. **Pilot:** Eine Seite (Vorschlag: `/` Sprint-Startseite oder `/board`) in
    Penpot entwerfen und mit dem bestehenden Template vergleichen — Nutzen und
@@ -67,6 +72,10 @@ Grenzen:
 2. **Entscheidung:** Erst nach dem Pilot über einen festen Workflow oder
    Self-Hosting entscheiden. Bis dahin bleibt der Code-first-Workflow der
    Standard.
+
+Der Pilot ist inzwischen fortgeschritten. ADR 0034 legt den design-first
+Workflow mit Storybook-Abgleich und produktiver Gegenprobe fest; Self-Hosting
+ist weiterhin nicht Teil der Entscheidung.
 
 ## Praxistest (2026-12-23)
 

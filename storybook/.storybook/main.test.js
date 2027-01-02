@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { transformStorybookCss } from "./main.js";
+import config, { transformStorybookCss } from "./main.js";
 
 const app = readFileSync(new URL("../../internal/ui/static/app.css", import.meta.url), "utf8");
 const mobile = readFileSync(new URL("../../internal/ui/static/mobile.css", import.meta.url), "utf8");
@@ -47,4 +47,17 @@ test("Mobile-CSS wird ein Container-Scope und behält die 360px-Regel", () => {
 test("Fremde CSS-Dateien bleiben unverändert", () => {
   const code = "body.pilot { color: red; }";
   assert.equal(transformStorybookCss(code, "/workspace/storybook/src/other.css"), code);
+});
+
+test("Docs und A11y sind mit ihrem konkreten Prüfzweck aktiviert", () => {
+  assert.deepEqual(config.addons, ["@storybook/addon-docs", "@storybook/addon-a11y"]);
+  assert.deepEqual(config.stories, ["../src/**/*.stories.js"]);
+  assert.equal(config.core.disableTelemetry, true);
+});
+
+test("Manager und Preview fragen kein fehlendes Favicon an", () => {
+  for (const file of ["manager-head.html", "preview-head.html"]) {
+    const head = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.match(head, /<link rel="icon" href="data:,">/);
+  }
 });
