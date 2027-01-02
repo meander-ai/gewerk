@@ -67,7 +67,7 @@
     "board-task-backlog": {
       "component": "board",
       "partial": "boardTask",
-      "html": "<article class=\"task board-task\" data-task=\"1\">\n      <div class=\"board-task-head\">\n        <span class=\"task-id\">#1</span>\n        <a class=\"board-task-title\" href=\"/aufgabe/1\">Erste</a>\n      </div>\n      \n      <div class=\"board-task-moves\">\n        <button type=\"button\" class=\"board-move\" onclick=\"move('gewerk', 'backlog', 'ready')\">ready</button>\n        <button type=\"button\" class=\"board-advance\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n        <a class=\"board-kontext\" href=\"/aufgabe/1?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n      </div>\n    </article>",
+      "html": "<article class=\"task board-task\" data-task=\"1\">\n      <div class=\"board-task-head\">\n        <span class=\"task-id\">#1</span>\n        <a class=\"board-task-title\" href=\"/aufgabe/1\">Erste</a>\n      </div>\n      \n      \n      <div class=\"board-task-moves\">\n        <button type=\"button\" class=\"board-move\" onclick=\"move('gewerk', 'backlog', 'ready')\">ready</button>\n        <button type=\"button\" class=\"board-advance\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n        <a class=\"board-kontext\" href=\"/aufgabe/1?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n      </div>\n    </article>",
       "data": {
         "Task": {
           "id": "1",
@@ -88,7 +88,7 @@
     "board-task-end": {
       "component": "board",
       "partial": "boardTask",
-      "html": "<article class=\"task board-task\" data-task=\"1\">\n      <div class=\"board-task-head\">\n        <span class=\"task-id\">#1</span>\n        <a class=\"board-task-title\" href=\"/aufgabe/1\">Erste</a>\n      </div>\n      \n      <div class=\"board-task-moves\">\n        \n        \n        <a class=\"board-kontext\" href=\"/aufgabe/1?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n      </div>\n    </article>",
+      "html": "<article class=\"task board-task\" data-task=\"1\">\n      <div class=\"board-task-head\">\n        <span class=\"task-id\">#1</span>\n        <a class=\"board-task-title\" href=\"/aufgabe/1\">Erste</a>\n      </div>\n      \n      \n      <div class=\"board-task-moves\">\n        \n        \n        <a class=\"board-kontext\" href=\"/aufgabe/1?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n      </div>\n    </article>",
       "data": {
         "Task": {
           "id": "1",
@@ -107,7 +107,7 @@
     "board-task-fanout": {
       "component": "board",
       "partial": "boardTask",
-      "html": "<article class=\"task board-task\" data-task=\"3\">\n      <div class=\"board-task-head\">\n        <span class=\"task-id\">#3</span>\n        <a class=\"board-task-title\" href=\"/aufgabe/3\">Dritte</a>\n      </div>\n      <p class=\"board-task-fanout\">Perspektiven 1 von 2 — offen: security</p>\n      <div class=\"board-task-moves\">\n        <button type=\"button\" class=\"board-move\" onclick=\"move('gewerk', 'review', 'doing')\">doing</button><button type=\"button\" class=\"board-move\" onclick=\"move('gewerk', 'review', 'done')\">done</button>\n        <button type=\"button\" class=\"board-advance\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n        <a class=\"board-kontext\" href=\"/aufgabe/3?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n      </div>\n    </article>",
+      "html": "<article class=\"task board-task\" data-task=\"3\">\n      <div class=\"board-task-head\">\n        <span class=\"task-id\">#3</span>\n        <a class=\"board-task-title\" href=\"/aufgabe/3\">Dritte</a>\n      </div>\n      \n      <p class=\"board-task-fanout\">Perspektiven 1 von 2 — offen: security</p>\n      <div class=\"board-task-moves\">\n        <button type=\"button\" class=\"board-move\" onclick=\"move('gewerk', 'review', 'doing')\">doing</button><button type=\"button\" class=\"board-move\" onclick=\"move('gewerk', 'review', 'done')\">done</button>\n        <button type=\"button\" class=\"board-advance\" title=\"fertig — Router und Gates suchen das Ziel\" onclick=\"advance()\">▸ weiter</button>\n        <a class=\"board-kontext\" href=\"/aufgabe/3?tab=kontext\" title=\"was ein Agent hier sieht\">Kontext</a>\n      </div>\n    </article>",
       "data": {
         "Task": {
           "id": "3",
@@ -652,6 +652,8 @@
         "Drift": "",
         "Moves": null,
         "CanAdvance": false,
+        "Assignee": "",
+        "AssigneeUnknown": false,
         "Tab": "",
         "Sections": null,
         "History": null,
@@ -713,6 +715,8 @@
         "Drift": "",
         "Moves": null,
         "CanAdvance": false,
+        "Assignee": "",
+        "AssigneeUnknown": false,
         "Tab": "",
         "Sections": null,
         "History": null,
@@ -774,6 +778,8 @@
         "Drift": "",
         "Moves": null,
         "CanAdvance": false,
+        "Assignee": "",
+        "AssigneeUnknown": false,
         "Tab": "",
         "Sections": null,
         "History": null,

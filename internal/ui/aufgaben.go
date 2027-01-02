@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/meander-ai/gewerk/internal/config"
@@ -45,6 +46,11 @@ type aufgabenData struct {
 	Drift      string
 	Moves      []string
 	CanAdvance bool
+	// Assignee ist die Default-Rolle aus dem Frontmatter; AssigneeUnknown
+	// meint einen von Hand geschriebenen Namen, den die Config nicht kennt —
+	// das Feld zeigt ihn als eigene Option, statt ihn still zu verlieren.
+	Assignee        string
+	AssigneeUnknown bool
 
 	Tab      string
 	Sections []abschnitt
@@ -132,6 +138,8 @@ func (s *Server) aufgaben(w http.ResponseWriter, r *http.Request) {
 	d.Task = true
 	d.Title, d.State, d.Path, d.Moves = tv.Title, tv.State, tv.Path, tv.AllowedNext
 	d.CanAdvance = tv.State != cfg.Board.End && !tv.Stranded
+	d.Assignee = tv.Assignee
+	d.AssigneeUnknown = tv.Assignee != "" && !slices.Contains(d.Roles, tv.Assignee)
 	if tv.CachedState != tv.State {
 		d.Drift = "Das Frontmatter steht auf " + tv.CachedState + ", das Log auf " + tv.State + " — das Log gilt."
 	}

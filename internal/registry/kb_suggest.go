@@ -34,7 +34,7 @@ func init() {
 		Summary: "schlägt offline und lesend KB-Verweise für eine Aufgabe vor",
 		Args: []Arg{
 			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
-			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, deren Leserecht in dieser Spalte gilt"},
+			{Name: "role", Type: TypeStr, Positional: true, Desc: "Rolle, deren Leserecht in dieser Spalte gilt; ohne Angabe gilt der assignee der Aufgabe"},
 		},
 		NeedsProject: true,
 		// §4.7: die Entscheidung landet im Dokument, nicht im Lauf. Ein Agent,
@@ -153,6 +153,13 @@ func kbSuggest(c *Ctx, a Args) (*KBSuggestView, error) {
 			Code:    engine.CodeNoSuchTask,
 			Message: err.Error(),
 			Hint:    "die Vorschläge rechnen mit Titel und Text der Task-Datei",
+		}
+	}
+	// Ohne explizite Rollenangabe gilt der assignee der Aufgabe.
+	if roleName == "" {
+		roleName = tk.Assignee
+		if roleName == "" {
+			return nil, missingRole(id)
 		}
 	}
 	if _, ok := c.Project.Config.Roles[roleName]; !ok {

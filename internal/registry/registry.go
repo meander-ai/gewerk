@@ -46,7 +46,13 @@ type Arg struct {
 	Name     string
 	Type     ArgType
 	Required bool
-	Desc     string
+	// Positional erlaubt ein optionales Argument zusätzlich zur Flag-Form
+	// positionell zu füllen (in Deklarationsreihenfolge, siehe Slots).
+	// Pflichtargumente sind immer positionell. So bleibt etwa
+	// `gewerk run 104 dev-senior` gelten, während `gewerk run 104` den
+	// Default wirken lässt (etwa den assignee der Aufgabe).
+	Positional bool
+	Desc       string
 }
 
 // Args sind die aufgelösten Argumente eines Aufrufs.
@@ -108,12 +114,28 @@ func (c Command) Positional() []Arg {
 	return out
 }
 
+// Slots liefert die Argumente, die positionell gefüllt werden können:
+// Pflichtargumente und optionale mit Positional, in Deklarationsreihenfolge.
+// Im Unterschied zu Positional() sind das auch optionale — bind füllt sie,
+// verlangt sie aber nicht (nur Required wird auf fehlende Angaben geprüft).
+func (c Command) Slots() []Arg {
+	var out []Arg
+	for _, a := range c.Args {
+		if a.Required || a.Positional {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 // Flags liefert die optionalen Argumente, nach Namen sortiert — Go
 // randomisiert Map-Iteration, und die Hilfeausgabe soll stabil sein.
 func (c Command) Flags() []Arg {
 	var out []Arg
 	for _, a := range c.Args {
-		if !a.Required {
+		// Positionsfähige optionale Argumente erscheinen in der Usage als
+		// [<name>], nicht noch einmal als Flag.
+		if !a.Required && !a.Positional {
 			out = append(out, a)
 		}
 	}
@@ -125,8 +147,12 @@ func (c Command) Flags() []Arg {
 func (c Command) Usage() string {
 	var b strings.Builder
 	b.WriteString(brand.Name + " " + strings.ReplaceAll(c.Name, ".", " "))
-	for _, a := range c.Positional() {
-		b.WriteString(" <" + a.Name + ">")
+	for _, a := range c.Slots() {
+		if a.Required {
+			b.WriteString(" <" + a.Name + ">")
+		} else {
+			b.WriteString(" [<" + a.Name + ">]")
+		}
 	}
 	for _, a := range c.Flags() {
 		if a.Type == TypeFlag {
@@ -221,12 +247,13 @@ var commands = []Command{
 	},
 	{
 		Name:    "task.edit",
-		Summary: "ändert Titel oder einen Abschnitt der Prosa",
+		Summary: "ändert Titel, assignee oder einen Abschnitt der Prosa",
 		Args: []Arg{
 			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
 			{Name: "section", Type: TypeStr, Desc: "Abschnitt, etwa Beschreibung"},
 			{Name: "text", Type: TypeStr, Desc: "neuer Inhalt des Abschnitts"},
 			{Name: "title", Type: TypeStr, Desc: "neuer Titel"},
+			{Name: "assignee", Type: TypeStr, Desc: "Default-Rolle der Aufgabe; leer entfernt den assignee"},
 		},
 		NeedsProject: true,
 		// §4.8: die Beschreibung schreibt ein Mensch. Ein Agent, der sich
@@ -236,8 +263,9 @@ var commands = []Command{
 		Effect: func(c *Ctx, a Args) (any, error) {
 			_, setTitle := a["title"]
 			_, setSection := a["section"]
+			_, setAssignee := a["assignee"]
 			return c.Project.EditTask(a.Str("task"), a.Str("title"),
-				a.Str("section"), a.Str("text"), setTitle, setSection)
+				a.Str("section"), a.Str("text"), a.Str("assignee"), setTitle, setSection, setAssignee)
 		},
 		Human: taskEditHuman,
 	},
@@ -304,6 +332,9 @@ var commands = []Command{
 				fmt.Fprintf(&b, "  frontmatter  %s   ABWEICHUNG — das Log gilt\n", s.CachedState)
 			}
 			fmt.Fprintf(&b, "  übergänge    %d\n", s.Moves)
+			if s.Assignee != "" {
+				fmt.Fprintf(&b, "  assignee     %s   (Default — explizite Rolle geht vor)\n", s.Assignee)
+			}
 			fmt.Fprintf(&b, "  weiter nach  %s\n", strings.Join(s.AllowedNext, ", "))
 			if s.Stranded {
 				fmt.Fprintf(&b, "  gestrandet   %q steht nicht mehr in board.states\n", s.State)
@@ -379,7 +410,7 @@ var commands = []Command{
 		Summary: "rendert den Kontext einer Aufgabe für eine Rolle",
 		Args: []Arg{
 			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
-			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, für die gerendert wird"},
+			{Name: "role", Type: TypeStr, Positional: true, Desc: "Rolle, für die gerendert wird; ohne Angabe gilt der assignee der Aufgabe"},
 			{Name: "explain", Type: TypeFlag, Desc: "statt des Kontexts zeigen, welche Regel was entschieden hat"},
 			{Name: "format", Type: TypeStr, Desc: "Serialisierung des Kontexts: markdown (Standard) oder messages (ADR 0032)"},
 		},
@@ -398,7 +429,7 @@ var commands = []Command{
 		Name:    "next",
 		Summary: "gibt genau eine Aufgabe samt Kontext für eine Rolle",
 		Args: []Arg{
-			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, für die gesucht wird"},
+			{Name: "role", Type: TypeStr, Positional: true, Desc: "Rolle, für die gesucht wird; ohne Angabe die nächste Aufgabe mit assignee (nur für Menschen)"},
 		},
 		NeedsProject: true,
 		// §5.2: das Einstiegskommando für Agenten.
@@ -413,7 +444,7 @@ var commands = []Command{
 		Summary: "führt einen Lauf für eine Aufgabe und Rolle aus",
 		Args: []Arg{
 			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
-			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, unter der gelaufen wird"},
+			{Name: "role", Type: TypeStr, Positional: true, Desc: "Rolle, unter der gelaufen wird; ohne Angabe gilt der assignee der Aufgabe"},
 		},
 		NeedsProject: true,
 		// Läufe löst ein Mensch aus (§4.8: kein Orchestrator). Ein Agent, der
@@ -808,7 +839,10 @@ type TaskView struct {
 	State string `json:"state"`
 	// CachedState ist der Wert im Frontmatter. Beide getrennt auszuweisen ist
 	// der Sinn von Invariante 2 — eine Abweichung muss sichtbar sein.
-	CachedState string   `json:"cached_state"`
+	CachedState string `json:"cached_state"`
+	// Assignee ist die Default-Rolle aus dem Frontmatter: der Agent, der die
+	// Aufgabe standardmäßig bearbeitet (ADR 0038).
+	Assignee    string   `json:"assignee,omitempty"`
 	Moves       int      `json:"moves"`
 	AllowedNext []string `json:"allowed_next"`
 	Path        string   `json:"path,omitempty"`
@@ -842,6 +876,7 @@ func showTask(c *Ctx, id string) (*TaskView, error) {
 	if t, err := task.Find(c.Project.TasksDir(), id); err == nil {
 		v.CachedState = t.State
 		v.Path = t.Path
+		v.Assignee = t.Assignee
 		if t.Title != "" {
 			v.Title = t.Title
 		}
@@ -876,17 +911,23 @@ func showBoard(c *Ctx) (*BoardView, error) {
 	states := c.Project.Config.Board.States
 	grouped := board.ByState(states)
 	v := &BoardView{}
-	// Titel kommen aus den Task-Dateien, nicht aus dem Log.
+	// Titel und assignee kommen aus den Task-Dateien, nicht aus dem Log.
 	//
 	// Im Log steht der Titel, den die Aufgabe beim Anlegen trug; die Datei
 	// trägt den, der heute gilt. `task show` liest ihn schon immer von dort —
 	// täte das Board es nicht, sähe ein Umbenennen aus wie ein Fehlschlag.
-	// Invariante 2 steht dem nicht entgegen: sie handelt vom `state`, und der
-	// bleibt eine Projektion über dem Log.
-	titles := currentTitles(c.Project.TasksDir())
+	// Der assignee ist ebenso Datei-Wissen: Das Log kennt nur die assigned_to-
+	// Beziehung einer Kante mit assign (ADR 0039), eine von Hand gesetzte
+	// Default-Rolle steht nur in der Datei. Invariante 2 steht dem nicht
+	// entgegen: sie handelt vom `state`, und der bleibt eine Projektion über
+	// dem Log.
+	files := currentFileFields(c.Project.TasksDir())
 	for _, t := range board.Tasks() {
-		if title, ok := titles[t.ID]; ok && title != "" {
-			t.Title = title
+		if f, ok := files[t.ID]; ok {
+			if f.title != "" {
+				t.Title = f.title
+			}
+			t.Assignee = f.assignee
 		}
 	}
 	v.Stranded = engine.Stranded(board, c.Project.Config)

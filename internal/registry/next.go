@@ -14,6 +14,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/prompt"
 	"github.com/meander-ai/gewerk/internal/render"
 	"github.com/meander-ai/gewerk/internal/runner"
+	"github.com/meander-ai/gewerk/internal/task"
 )
 
 // NextView ist die Antwort von `next`.
@@ -96,9 +97,85 @@ func pickNext(board *projection.Board, cfg *config.Config, role string) *project
 	return cands[0]
 }
 
+// pickAssigned sucht im Default-Modus (ohne Rollenangabe) die älteste Aufgabe
+// mit assignee, deren Rolle definiert ist, in der Spalte der Aufgabe wirkt und
+// dort noch nicht geliefert hat. Aufgaben ohne assignee oder mit undefinierter
+// Rolle sind keine Kandidaten — laut wird erst `run`, das eine Aufgabe
+// ausdrücklich übernehmen will. Liefert die Aufgabe und ihre assignee-Rolle.
+func pickAssigned(c *Ctx, cfg *config.Config, board *projection.Board) (*projection.Task, string, error) {
+	var best *projection.Task
+	bestRole := ""
+	for _, t := range board.Tasks() {
+		tk, err := task.Find(c.Project.TasksDir(), t.ID)
+		if err != nil {
+			return nil, "", &engine.Error{Code: engine.CodeNoSuchTask, Message: err.Error(),
+				Hint: "die Aufgabe steht im Log, ihre Datei fehlt — `reconcile` prüft das"}
+		}
+		if tk.Assignee == "" {
+			continue
+		}
+		if _, ok := cfg.Roles[tk.Assignee]; !ok {
+			continue
+		}
+		if !cfg.RoleActsIn(t.State, tk.Assignee) {
+			continue
+		}
+		if engine.Delivered(c.Project, t.ID, t.State, tk.Assignee) {
+			continue
+		}
+		// board.Tasks() ist nach Kennung sortiert; die älteste Updated-Zeit
+		// gewinnt, bei Gleichstand bleibt die Kennungsordnung stehen (wie
+		// pickNext).
+		if best == nil || t.Updated < best.Updated {
+			best, bestRole = t, tk.Assignee
+		}
+	}
+	return best, bestRole, nil
+}
+
 func showNext(c *Ctx, a Args) (*NextView, error) {
 	roleName := a.Str("role")
 	cfg := c.Project.Config
+
+	board, err := c.Project.Board()
+	if err != nil {
+		return nil, err
+	}
+
+	// Ohne Rollenangabe gilt der assignee als Default: die älteste Aufgabe,
+	// deren assignee in ihrer Spalte wirkt. Das ist ein Mensch-Werkzeug —
+	// ein Agent nennt seine Rolle explizit (sie steht in GEWERK_ROLE), und
+	// nur so bleibt die Auswahl seine eigene.
+	var pick *projection.Task
+	if roleName == "" {
+		if !c.Actor.IsHuman() {
+			return nil, &engine.Error{
+				Code:    engine.CodeCommandDenied,
+				Message: "`next` ohne Rollenangabe ist für Menschen; Agenten rufen `next <rolle>` mit ihrer eigenen Rolle auf",
+				Hint:    "die Rolle des Laufs steht in GEWERK_ROLE",
+			}
+		}
+		pick, roleName, err = pickAssigned(c, cfg, board)
+		if err != nil {
+			return nil, err
+		}
+		if pick == nil {
+			return nil, &engine.Error{
+				Code:    engine.CodeNothingToDo,
+				Message: "keine Aufgabe mit assignee, deren Rolle in ihrer Spalte wirkt",
+				Hint:    "`assignee: <rolle>` ins Frontmatter einer Aufgabe schreiben oder explizit `next <rolle>` aufrufen",
+			}
+		}
+	} else {
+		pick = pickNext(board, cfg, roleName)
+		// Eine Perspektive, die schon geliefert hat, ist mit dieser Aufgabe
+		// fertig — auch wenn die Spalte noch auf die anderen wartet.
+		for pick != nil && engine.Delivered(c.Project, pick.ID, pick.State, roleName) {
+			board.Drop(pick.ID)
+			pick = pickNext(board, cfg, roleName)
+		}
+	}
+
 	role, ok := cfg.Roles[roleName]
 	if !ok {
 		return nil, &engine.Error{
@@ -106,17 +183,6 @@ func showNext(c *Ctx, a Args) (*NextView, error) {
 			Message: fmt.Sprintf("rolle %q ist nicht definiert", roleName),
 			Hint:    "bekannt: " + strings.Join(cfg.RoleNames(), ", "),
 		}
-	}
-	board, err := c.Project.Board()
-	if err != nil {
-		return nil, err
-	}
-	pick := pickNext(board, cfg, roleName)
-	// Eine Perspektive, die schon geliefert hat, ist mit dieser Aufgabe
-	// fertig — auch wenn die Spalte noch auf die anderen wartet.
-	for pick != nil && engine.Delivered(c.Project, pick.ID, pick.State, roleName) {
-		board.Drop(pick.ID)
-		pick = pickNext(board, cfg, roleName)
 	}
 	if pick == nil {
 		return nil, &engine.Error{

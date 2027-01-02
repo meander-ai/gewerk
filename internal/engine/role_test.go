@@ -235,7 +235,7 @@ func TestProsaAendernRuehrtDenZustandNichtAn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := p.EditTask("1", "", "Beschreibung", "Text.", false, true)
+	res, err := p.EditTask("1", "", "Beschreibung", "Text.", "", false, true, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestOhneAngabeGibtEsNichtsZuTun(t *testing.T) {
 	if _, err := p.Create("1", "Erste", Human()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.EditTask("1", "", "", "", false, false); err == nil {
+	if _, err := p.EditTask("1", "", "", "", "", false, false, false); err == nil {
 		t.Fatal("ein Aufruf ohne Angabe lief durch")
 	} else if got := code(t, err); got != CodeNothingToDo {
 		t.Fatalf("code = %s", got)

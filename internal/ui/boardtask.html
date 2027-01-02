@@ -12,6 +12,7 @@
         <span class="task-id">#{{.Task.ID}}</span>
         <a class="board-task-title" href="/aufgabe/{{.Task.ID}}">{{.Task.Title}}</a>
       </div>
+      {{with .Task.Assignee}}<span class="board-task-assignee" title="Default-Rolle (assignee)">{{.}}</span>{{end}}
       {{with .Fanout}}<p class="board-task-fanout">Perspektiven {{.Have}} von {{.Total}}{{if .Open}} — offen: {{range $i, $r := .Open}}{{if $i}}, {{end}}{{$r}}{{end}}{{end}}</p>{{end}}
       <div class="board-task-moves">
         {{range .Moves}}<button type="button" class="board-move" onclick="move('{{$d.Brand}}', '{{$d.State}}', '{{.}}')">{{.}}</button>{{end}}

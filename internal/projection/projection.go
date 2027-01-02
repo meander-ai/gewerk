@@ -32,6 +32,9 @@ type Task struct {
 	// Moves zählt die Übergänge; erste brauchbare Prozesskennzahl und
 	// nützlich, um Zyklen im Board sichtbar zu machen.
 	Moves int `json:"moves"`
+	// Assignee ist die Default-Rolle aus dem Frontmatter (ADR 0038) — wie
+	// der Titel Datei-Wissen, kein Log-Zustand; showBoard reicht ihn nach.
+	Assignee string `json:"assignee,omitempty"`
 }
 
 // Board ist der projizierte Gesamtzustand.
