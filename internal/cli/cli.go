@@ -16,6 +16,7 @@ import (
 
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/desktop"
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/registry"
 	"github.com/meander-ai/gewerk/internal/ui"
@@ -56,6 +57,11 @@ func init() {
 	// werden die beiden verbunden — an der einzigen Stelle, die ohnehin
 	// beides kennt.
 	registry.SetUIServer(serveBoard)
+	// Dieselbe Verbindung für die Standalone-App (ADR 0036): Die Hülle
+	// kennt die zentrale Ablage, die Registry kennt sie nicht.
+	registry.SetDesktopServer(func(home string, now func() time.Time) (string, error) {
+		return desktop.New(home, now).Run()
+	})
 }
 
 // serveBoard startet das lokale Board.

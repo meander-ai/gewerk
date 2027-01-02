@@ -104,6 +104,53 @@ existiert. Für repo-gebundene Projekte ändert sich nichts.
   verdrahtet; `GEWERK_WORKSPACE` bleibt der bisherige Mechanismus.
 - **Synchronisation/Backup** der zentralen Ablage ist nicht Gegenstand.
 
+### Nachtrag 2026-01-02: Workspace-Verdrahtung und Desktop-App
+
+Drei Ergänzungen, die aus dem PoC eine benutzbare App machen:
+
+**Workspace-Verdrahtung.** `workspace.WorkspaceFor(root)` löst den
+verknüpften Code zu einer Projektwurzel auf. `engine.codeWorkspace` fragt
+sie nach `GEWERK_WORKSPACE` ab: Die Umgebung behält ihren restriktiven
+Vorrang (ADR 0013), die Registry-Verknüpfung darf dagegen außerhalb der
+Projektwurzel liegen — sie wurde vom Nutzer selbst angelegt und ist eine
+andere Vertrauensstufe als eine Prozessumgebung. Runner erben den Default
+über `req.Workspace = p.codeWorkspace()`, und Worktree-Isolation entsteht
+am Code-Ort statt zwingend an `p.Root`, weil nur dort ein Git-Repo liegt.
+Verifiziert mit einem `cmd`-Gate, dessen Markerdatei nur im verknüpften
+Repo liegt: Mit Marker passiert der Übergang, ohne scheitert er.
+
+**projectlock ohne Repo.** Die Sperren schreiben ihre `.gitignore`-Einträge
+nur noch, wenn `<root>/.git` existiert — dasselbe Muster wie `scaffold.Init`.
+Das Sperren selbst (flock) funktioniert ohne Git unverändert.
+
+**Desktop-App (`gewerk desktop`).** Das Paket `internal/desktop` ist eine
+Hülle um die bestehende UI, kein Umbau: Eigene Routen sind nur `/` (Einstieg),
+`/projekte` (Übersicht) und `/open` (Projektwahl per Cookie); alles andere
+delegiert an den `ui.Server` des gewählten Projekts, pro Wurzel einmal gebaut
+und zwischengespeichert. Das Fenster ist der App-Mode des installierten
+Chromium (`--app=URL` mit eigenem `user-data-dir`, damit kein Tab im
+laufenden Browser entsteht). Eine Webview-Bibliothek (Wails) bleibt eine
+Option und würde dieselbe Server-Schicht nutzen.
+
+**Umgebungs-Neutralisierung.** `ui.Server.context` ruft `engine.FindRoot`,
+und das wertet `GEWERK_ROOT` mit härtestem Vorrang aus. Geerbt aus der
+startenden Shell würde es jeden Projekt-Handler auf dasselbe Verzeichnis
+lenken; `GEWERK_WORKSPACE` täte dasselbe für den Code-Ort. Die App räumt
+beide beim Start ab (`neutralisiereUmgebung`) und löst Projekt und Code
+selbst auf — pro Projekt, nicht global. Unter `gewerk ui` bleiben beide
+Variablen unverändert gültig.
+
+**Installiert als `gewerk-standalone`** (Binary unter `~/.local/bin`,
+Desktop-Eintrag `gewerk-standalone.desktop`), damit eine bestehende
+`gewerk`-Installation unangetastet bleibt.
+
+**Weiter offen:** Der Werkzeug-Käfig (`registry/permit.go`) bestimmt seine
+Pfadbasis weiterhin aus `GEWERK_WORKSPACE` beziehungsweise der Wurzel und
+ist nicht auf die Registry-Verknüpfung umgestellt — bei zentralen Projekten
+mit Agentenläufen ist das nachzuziehen, bevor Rollen dort produktiv arbeiten.
+Ebenso steht ein Projekt-Wechsel direkt aus der Board-Navigationsleiste aus;
+der Weg zurück zur Übersicht führt derzeit über `/projekte`.
+
 ## Konsequenzen
 
 - Positiv: Tasks sind unabhängig vom Git-Status änderbar; mehrere Boards

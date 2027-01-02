@@ -33,8 +33,15 @@ func TryLoop(root string) (func(), error) {
 }
 
 func lock(root, path string, nonblocking bool) (func(), error) {
-	if err := ensureGitignore(root); err != nil {
-		return nil, err
+	// Wie scaffold.Init (ADR 0036): Die Ignore-Einträge beschreiben das
+	// Versionieren. Ein zentrales Projekt ohne Repo bekommt keine
+	// .gitignore — sie läge wirkungslos herum und suggerierte eine
+	// Repo-Bindung, die nicht besteht. Die Sperre selbst funktioniert
+	// ohne Git unverändert über flock.
+	if _, err := os.Stat(filepath.Join(root, ".git")); err == nil {
+		if err := ensureGitignore(root); err != nil {
+			return nil, err
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("sperrverzeichnis anlegen: %w", err)

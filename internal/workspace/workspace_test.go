@@ -176,6 +176,32 @@ func homeDir(t *testing.T) string {
 	return h
 }
 
+// TestWorkspaceForLoestVerknuepftenCodeAuf prüft die Naht, über die die
+// engine den Code-Ort zentraler Projekte bestimmt (ADR 0036).
+func TestWorkspaceForLoestVerknuepftenCodeAuf(t *testing.T) {
+	home(t)
+	code := t.TempDir()
+	entry, err := Create("mit-code", code, fest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := WorkspaceFor(entry.Root); got != code {
+		t.Fatalf("WorkspaceFor = %q, erwartet %q", got, code)
+	}
+	// Ohne Verknüpfung, ohne Eintrag, ohne Ablage: allesamt "" — die
+	// engine fällt darauf auf ihr bisheriges Verhalten zurück.
+	ohne, err := Create("ohne-code", "", fest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := WorkspaceFor(ohne.Root); got != "" {
+		t.Fatalf("WorkspaceFor ohne verknüpfung = %q", got)
+	}
+	if got := WorkspaceFor(t.TempDir()); got != "" {
+		t.Fatalf("WorkspaceFor fuer fremdes verzeichnis = %q", got)
+	}
+}
+
 func TestListSortiertNachNamen(t *testing.T) {
 	h := home(t)
 	for _, name := range []string{"zeta", "alpha", "mitte"} {

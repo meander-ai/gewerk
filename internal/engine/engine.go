@@ -667,15 +667,27 @@ func brokenError(err error) *Error {
 // gearbeitet wurde.
 func (p *Project) codeWorkspace() string {
 	ws := os.Getenv("GEWERK_WORKSPACE")
-	if ws == "" {
+	if ws != "" {
+		ws = filepath.Clean(ws)
+		if st, err := os.Stat(ws); err != nil || !st.IsDir() {
+			return p.Root
+		}
+		if ws == p.Root || strings.HasPrefix(ws, p.Root+string(filepath.Separator)) {
+			return ws
+		}
 		return p.Root
 	}
-	ws = filepath.Clean(ws)
-	if st, err := os.Stat(ws); err != nil || !st.IsDir() {
-		return p.Root
-	}
-	if ws == p.Root || strings.HasPrefix(ws, p.Root+string(filepath.Separator)) {
-		return ws
+	// Neu (ADR 0036): die Registry-Verknüpfung eines zentralen Projekts.
+	// Sie wurde vom Nutzer selbst über `project create --workspace`
+	// angelegt und ist damit eine andere Vertrauensstufe als eine
+	// Prozessumgebung — der Code darf hier außerhalb der Projektwurzel
+	// liegen, sonst wäre die Verknüpfung wertlos. Fehlt sie oder ist das
+	// Verzeichnis zwischenzeitlich weg, bleibt es beim bisherigen
+	// Verhalten: die Projektwurzel.
+	if linked := workspace.WorkspaceFor(p.Root); linked != "" {
+		if st, err := os.Stat(linked); err == nil && st.IsDir() {
+			return linked
+		}
 	}
 	return p.Root
 }
