@@ -21,6 +21,7 @@ import (
 	"github.com/meander-ai/gewerk/internal/gate"
 	"github.com/meander-ai/gewerk/internal/projection"
 	"github.com/meander-ai/gewerk/internal/projectlock"
+	"github.com/meander-ai/gewerk/internal/workspace"
 	// Der Alias ist erforderlich: Der gc verbietet einen Importnamen, der
 	// mit einer paketweiten Deklaration kollidiert — hier die Test-Hilfsfunktion
 	// snapshot() in reconcile_test.go. Ohne Alias schlagen go vet und go test
@@ -162,6 +163,13 @@ func (p *Project) Dir(parts ...string) string {
 func (p *Project) TasksDir() string { return p.Dir("tasks") }
 
 // FindRoot sucht von start aufwärts nach einem Projekt.
+//
+// Die Reihenfolge ist bedeutungstragend (ADR 0036): GEWERK_ROOT überschreibt
+// alles, die Aufwärts-Suche gewinnt gegen die zentrale Ablage. Wer in einem
+// Repo-Projekt steht, soll dort bleiben, auch wenn anderswo ein aktives
+// zentrales Projekt existiert. Erst wenn die Suche am Dateisystemwurzel
+// endet, darf das aktive zentrale Projekt antworten — und erst danach wird
+// NOT_INITIALIZED gemeldet wie zuvor.
 func FindRoot(start string) (string, error) {
 	if env := os.Getenv(brand.EnvRoot); env != "" {
 		return env, nil
@@ -176,6 +184,16 @@ func FindRoot(start string) (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
+			// Letzter Fallback: das aktive zentrale Projekt. Jeder Fehler
+			// hier — keine Ablage, kein aktives Projekt, kaputte Registry —
+			// fällt auf den bisherigen NOT_INITIALIZED zurück. Ein
+			// Standalone-Projekt darf die bisherige Fehlerform nicht
+			// verändern, solange es keines gibt.
+			if home, err := workspace.Home(); err == nil {
+				if root, err := workspace.ResolveActive(home); err == nil {
+					return root, nil
+				}
+			}
 			return "", errf(CodeNotInitialized,
 				fmt.Sprintf("`%s init` im Projektwurzelverzeichnis ausführen", brand.Name),
 				"kein %s-Projekt gefunden (von %s aufwärts gesucht)", brand.Name, start)
@@ -649,15 +667,27 @@ func brokenError(err error) *Error {
 // gearbeitet wurde.
 func (p *Project) codeWorkspace() string {
 	ws := os.Getenv("GEWERK_WORKSPACE")
-	if ws == "" {
+	if ws != "" {
+		ws = filepath.Clean(ws)
+		if st, err := os.Stat(ws); err != nil || !st.IsDir() {
+			return p.Root
+		}
+		if ws == p.Root || strings.HasPrefix(ws, p.Root+string(filepath.Separator)) {
+			return ws
+		}
 		return p.Root
 	}
-	ws = filepath.Clean(ws)
-	if st, err := os.Stat(ws); err != nil || !st.IsDir() {
-		return p.Root
-	}
-	if ws == p.Root || strings.HasPrefix(ws, p.Root+string(filepath.Separator)) {
-		return ws
+	// Neu (ADR 0036): die Registry-Verknüpfung eines zentralen Projekts.
+	// Sie wurde vom Nutzer selbst über `project create --workspace`
+	// angelegt und ist damit eine andere Vertrauensstufe als eine
+	// Prozessumgebung — der Code darf hier außerhalb der Projektwurzel
+	// liegen, sonst wäre die Verknüpfung wertlos. Fehlt sie oder ist das
+	// Verzeichnis zwischenzeitlich weg, bleibt es beim bisherigen
+	// Verhalten: die Projektwurzel.
+	if linked := workspace.WorkspaceFor(p.Root); linked != "" {
+		if st, err := os.Stat(linked); err == nil && st.IsDir() {
+			return linked
+		}
 	}
 	return p.Root
 }

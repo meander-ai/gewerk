@@ -104,18 +104,25 @@ func (p *Project) ExecuteRun(spec runner.Spec, req runner.Request, actor Actor) 
 	}
 	// Ebenso den Arbeitsbereich: ein Richter beurteilt den Stand, in dem
 	// gearbeitet wurde — unter Isolation der Worktree, nicht die Wurzel.
+	// Der Default kommt aus codeWorkspace: bei Repo-Projekten die Wurzel
+	// wie bisher, bei zentralen Projekten der verknüpfte Code (ADR 0036).
 	if req.Workspace == "" {
-		req.Workspace = p.Root
+		req.Workspace = p.codeWorkspace()
 	}
 
 	// Isolation (§4.9). Der Code wandert in einen Worktree, der Zustand
-	// nicht: Log, Config und Artefakte bleiben unter p.Root.
+	// nicht: Log, Config und Artefakte bleiben unter p.Root. Der Worktree
+	// selbst braucht ein Git-Repo und entsteht deshalb am Code-Ort —
+	// req.Workspace, nicht zwingend p.Root. Bei Repo-Projekten ist beides
+	// dasselbe; bei zentralen Projekten liegt das Repo im verknüpften
+	// Workspace (ADR 0036). Ohne Workspace scheitert requireGit ehrlich,
+	// statt einen Worktree im Zustandsverzeichnis zu versuchen.
 	var wt *worktree.Result
 	if iso := p.Config.Roles[req.Role].Isolation; iso != nil && iso.Type == config.IsolationWorktree {
 		r := iso.Resolved()
 		var err error
 		wt, err = worktree.Ensure(worktree.Spec{
-			Root:   p.Root,
+			Root:   req.Workspace,
 			Path:   worktree.Expand(r.Path, req.Task),
 			Branch: worktree.Expand(r.Branch, req.Task),
 			Base:   r.Base,

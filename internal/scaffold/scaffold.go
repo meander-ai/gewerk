@@ -59,13 +59,23 @@ func Init(root string) (*Result, error) {
 			return nil, fmt.Errorf("verzeichnis anlegen: %w", err)
 		}
 	}
-	// Leere Verzeichnisse überleben Git nicht; ohne sie wäre ein frisch
-	// geklontes Projekt unvollständig eingerichtet.
-	for _, d := range []string{"tasks", "events", "gates", "views"} {
-		keep := filepath.Join(base, d, ".gitkeep")
-		if _, err := os.Stat(keep); os.IsNotExist(err) {
-			if err := os.WriteFile(keep, nil, 0o644); err != nil {
-				return nil, err
+	// .gitkeep und .gitignore setzen ein Git-Repo voraus: jene beschreiben
+	// das Versionieren, nicht das Projekt. Zentrale Projekte ohne Repo
+	// (ADR 0036) bekommen beides nicht — dort läge eine .gitignore sonst
+	// wirkungslos herum und suggerierte eine Bindung, die nicht besteht.
+	git := false
+	if st, err := os.Stat(filepath.Join(root, ".git")); err == nil {
+		git = st.IsDir()
+	}
+	if git {
+		// Leere Verzeichnisse überleben Git nicht; ohne sie wäre ein frisch
+		// geklontes Projekt unvollständig eingerichtet.
+		for _, d := range []string{"tasks", "events", "gates", "views"} {
+			keep := filepath.Join(base, d, ".gitkeep")
+			if _, err := os.Stat(keep); os.IsNotExist(err) {
+				if err := os.WriteFile(keep, nil, 0o644); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}
@@ -88,17 +98,20 @@ func Init(root string) (*Result, error) {
 
 	// Worktrees und flüchtige Sprint-Laufdateien gehören nicht ins Repo:
 	// sie sind Arbeitsverzeichnisse beziehungsweise Protokolle, keine Quelle.
-	// Die Sprint-JSON selbst bleibt dagegen versioniert.
-	for _, entry := range []string{
-		".worktrees/",
-		".gewerk/events/.state.lock",
-		".gewerk/sprints/.loop.lock",
-		".gewerk/sprints/*.lock",
-		".gewerk/sprints/*.stop",
-		".gewerk/sprints/*.log",
-	} {
-		if err := appendGitignore(root, entry); err != nil {
-			return nil, err
+	// Die Sprint-JSON selbst bleibt dagegen versioniert. Ohne Git-Repo
+	// (ADR 0036) entfällt der Block mit den .gitkeep-Dateien oben zusammen.
+	if git {
+		for _, entry := range []string{
+			".worktrees/",
+			".gewerk/events/.state.lock",
+			".gewerk/sprints/.loop.lock",
+			".gewerk/sprints/*.lock",
+			".gewerk/sprints/*.stop",
+			".gewerk/sprints/*.log",
+		} {
+			if err := appendGitignore(root, entry); err != nil {
+				return nil, err
+			}
 		}
 	}
 

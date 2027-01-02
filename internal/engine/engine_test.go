@@ -306,6 +306,11 @@ func TestCreateZweimal(t *testing.T) {
 
 func TestFindRootFindetNichts(t *testing.T) {
 	t.Setenv(brand.EnvRoot, "")
+	// Seit ADR 0036 fragt FindRoot als letzten Fallback die zentrale Ablage.
+	// Der Test muss sie deshalb auf ein leeres Verzeichnis zeigen lassen —
+	// sonst hing sein Ausgang davon ab, ob auf der Maschine zufällig ein
+	// aktives zentrales Projekt existiert.
+	t.Setenv(brand.EnvHome, t.TempDir())
 	if _, err := FindRoot(t.TempDir()); code(t, err) != CodeNotInitialized {
 		t.Fatalf("Fehler = %v, erwartet %s", err, CodeNotInitialized)
 	}

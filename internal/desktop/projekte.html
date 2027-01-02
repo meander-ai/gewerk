@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Brand}} — Projekte</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 2rem;
+         max-width: 46rem; }
+  h1 { font-size: 1.2rem; margin: 0 0 .2rem; }
+  .ablage { font-size: .8rem; color: #777; margin-bottom: 1.5rem;
+            font-family: ui-monospace, monospace; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li.projekt { border: 1px solid #8884; border-radius: 8px; padding: .9rem 1rem;
+               margin-bottom: .7rem; display: flex; align-items: baseline; gap: .8rem; }
+  li.projekt .name { font-weight: 600; font-size: 1rem; }
+  li.projekt .aktiv { font-size: .7rem; color: #777; border: 1px solid #8886;
+                      border-radius: 4px; padding: 0 .3rem; }
+  li.projekt .meta { font-size: .78rem; color: #777; flex: 1; min-width: 0;
+                     overflow: hidden; text-overflow: ellipsis; }
+  li.projekt a.oeffnen { color: inherit; text-decoration: none; border: 1px solid #8886;
+                         border-radius: 6px; padding: .25rem .7rem; font-size: .85rem; }
+  li.projekt a.oeffnen:hover { background: #8883; }
+  .leer { color: #777; border: 1px dashed #8886; border-radius: 8px; padding: 1.2rem; }
+  .leer code, .hinweis code { font-family: ui-monospace, monospace; font-size: .85em; }
+  .hinweis { margin-top: 1.5rem; font-size: .8rem; color: #777; }
+</style>
+<h1>{{.Brand}} — Projekte</h1>
+<div class="ablage">{{.Home}}</div>
+
+{{if .Projekte}}
+<ul>
+  {{range .Projekte}}
+  <li class="projekt">
+    <span class="name">{{.Name}}</span>
+    {{if .Active}}<span class="aktiv">aktiv</span>{{end}}
+    <span class="meta">{{if .Workspace}}Code: {{.Workspace}}{{else}}ohne Code-Verknüpfung{{end}}</span>
+    {{if $.NativeDialoge}}<button class="oeffnen verknuepfen" data-projekt="{{.Name}}">{{if .Workspace}}Code ändern{{else}}Code verknüpfen{{end}}</button>{{end}}
+    <a class="oeffnen" href="/open?name={{.Name}}">Board öffnen</a>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<p class="leer">Noch keine zentralen Projekte.
+  Ein erstes legt <code>{{.Brand}} project create &lt;name&gt;</code> an —
+  optional mit <code>--workspace &lt;pfad&gt;</code> für das zugehörige Code-Repo.</p>
+{{end}}
+
+<p class="hinweis">
+  Die Projekte liegen zentral unter <code>{{.Home}}</code>, nicht in einem Git-Repo.
+  Task-Änderungen sind damit unabhängig vom Git-Status des Codes.
+  Repo-gebundene Projekte öffnet weiterhin <code>{{.Brand}} ui</code> im Repo.
+</p>
+{{if .NativeDialoge}}
+<script>
+// „Code verknüpfen“ öffnet den nativen Verzeichnis-Dialog der App. Die
+// Route existiert nur dort, wo die App ihn anbietet (Wails); der Knopf
+// wird deshalb nur mit NativeDialoge gerendert. Der Request bleibt
+// während des modalen Dialogs offen und meldet die Auswahl zurück.
+document.querySelectorAll('button.verknuepfen').forEach(function (b) {
+  b.addEventListener('click', async function () {
+    b.disabled = true;
+    try {
+      const r = await fetch('/nativ/workspace-dialog?projekt=' + encodeURIComponent(b.dataset.projekt), {method: 'POST'});
+      const d = await r.json();
+      if (d.ok) { location.reload(); return; }
+      if (!d.abgebrochen) { alert(d.fehler || 'Verknüpfen fehlgeschlagen'); }
+    } catch (e) {
+      alert('Dialog nicht erreichbar: ' + e);
+    } finally {
+      b.disabled = false;
+    }
+  });
+});
+</script>
+{{end}}
+</html>
