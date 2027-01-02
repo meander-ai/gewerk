@@ -40,6 +40,13 @@ func fixtures() []fixture {
 			data: buttonDaten{Type: "button", Variant: variante, Label: label,
 				Disabled: disabled, Loading: loading}}
 	}
+	// Katalogbeispiele, keine belegten Produktivfälle (Designreserve,
+	// User-Entscheidung 2027-01-02; docs/design-system/coverage.md): Zum
+	// Auditdatum 2027-01-02 existiert kein produktiver Button mit aria-busy
+	// und kein produktiver .button.danger in den top-level UI-Templates.
+	// Das Danger-Label „Sprint schließen“ ist nur ein Katalogbeispiel — die
+	// produktiven Close-Aktionen in sprints.html nutzen .running-close oder
+	// .button.secondary, nicht diese Variante.
 	for _, v := range []struct{ variante, label string }{
 		{"primary", "Sprint starten"},
 		{"secondary", "Sprint planen"},

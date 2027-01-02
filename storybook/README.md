@@ -95,11 +95,17 @@ Der Katalog umfasst aktuell **75 Stories**: 30 Foundations/Button/Feld/Status,
   Spacing sowie Radien und Rahmenbreiten. Alle Werte werden zur Laufzeit mit
   `getComputedStyle` aus den produktiven CSS-Variablen gelesen.
 - **8 Button-Stories:** Spielwiese mit Controls, Primary, Secondary, Danger,
-  Focus, Disabled, Loading und Light/Dark. Loading ist ausdrücklich Design-first.
+  Focus, Disabled, Loading und Light/Dark. Loading und Danger sind seit der
+  User-Entscheidung 2027-01-02 ausdrücklich **Designreserve** (design-first/
+  kataloggeprüft ohne Produktivfall zum Auditdatum; das Danger-Fixture-Label
+  „Sprint schließen“ ist ein Katalogbeispiel, kein belegter Produktivfall —
+  produktive Close-Aktionen nutzen `.running-close`/`.button.secondary`).
   Alle rendern generierte Fixtures aus dem Partial `dsButton`.
 - **7 Feld-Stories:** Spielwiese, Default, Focus, Error, Disabled, Readonly und
-  Light/Dark. Readonly und Disabled werden nicht vermischt. Alle rendern
-  generierte Fixtures aus dem Partial `dsField`; Playground- und
+  Light/Dark. Error und Disabled sind seit 2027-01-02 **Designreserve** (kein
+  produktiver Anwendungsfall zum Auditdatum); Readonly ist der reale
+  produktive Sonderfall. Readonly und Disabled werden nicht vermischt. Alle
+  rendern generierte Fixtures aus dem Partial `dsField`; Playground- und
   Matrix-Fixtures tragen eigene HTML-IDs für die Docs-Seite.
 - **8 Status-Stories:** Spielwiese, sechs fachliche States und Light/Dark
   (die Matrix zeigt sieben inklusive `wartet auf Mensch`). Alle rendern

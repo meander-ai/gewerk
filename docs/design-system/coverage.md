@@ -41,13 +41,13 @@ als siebte Variante der Status-Variant-Gruppe.
 | 1 | Button / Primary / Default | `sprints.html`, `board.html`, `kontext.html`; `.button.primary` | `button.stories.js` | **kataloggeprüft**; Markup aus geteiltem Partial `dsButton` (Fixtures); produktive Primary-Knöpfe mit `onclick` bleiben außerhalb der Fixture-Parität |
 | 2 | Button / Primary / Focus | allgemeines `:focus-visible` plus Primary-Regel | `button.stories.js` mit echtem Fokus | **kataloggeprüft**; Penpot-Tokens plus bewusstem Outline, Go-Focus-Parität offen |
 | 3 | Button / Primary / Disabled | native Disabled-Nutzung in `kontext.html`; generische CSS | `button.stories.js` | **kataloggeprüft**; Disabled-Fixture aus `dsButton`; der produktive Takeover-Button (data-action, disabled) steht seit der Controls-Migration im geteilten Partial `ctxTakeoverControls` (Fixture bytegleich go-getestet), bleibt aber wie andere `data-action`-Formen außerhalb der `dsButton`-Parität; weitere Einsatzorte offen |
-| 4 | Button / Primary / Loading | kein produktiver Anwendungsfall | `button.stories.js` mit `aria-busy` | **kataloggeprüft**, aber weiter **Design-first** ohne produktiven Anwendungsfall; Fixture aus `dsButton` (`aria-busy`), keine Go-Paritätsbehauptung |
+| 4 | Button / Primary / Loading | kein produktiver Button mit `aria-busy`; produktiv existiert der separate Seitenindikator `data-ctx-loading` (`ctxLoading`) in `kontext.html` | `button.stories.js` mit `aria-busy` | **kataloggeprüft**, **Designreserve 2027-01-02** (Audit 2027-01-02 auf Basis `02bf993`): kein produktiver Button mit `aria-busy`; Fixture aus `dsButton` (`aria-busy`), keine Go-Paritätsbehauptung, nicht als produktiv implementiert markiert |
 | 5 | Button / Secondary / Default | `.button.secondary`; produktive Submit-Knöpfe in `board.html`, `sprints.html` über Partial `dsButton` | `button.stories.js` | Katalog **browser-/axe-geprüft**; Bytegleichheit Fixture ↔ Board-Anlegen-Knopf go-getestet; Knöpfe mit `onclick` außerhalb |
-| 6 | Button / Danger / Default | neue produktive Klasse `.button.danger` | `button.stories.js` | **kataloggeprüft**; Fixture aus `dsButton`; fachliche Go-Einsatzorte weiter offen |
+| 6 | Button / Danger / Default | CSS-Klasse `.button.danger` vorhanden, aber kein produktiver `.button.danger` in den top-level UI-Templates; produktive Close-Aktionen in `sprints.html` nutzen `.running-close` oder `.button.secondary` | `button.stories.js` | **kataloggeprüft**, **Designreserve 2027-01-02** (Audit 2027-01-02 auf Basis `02bf993`): das Fixture-Label „Sprint schließen“ in `internal/ui/fixtures.go` ist nur ein Katalogbeispiel, kein belegter Produktivfall; Fixture aus `dsButton`, nicht als produktiv implementiert markiert |
 | 7 | Feld / Default | generische `.field`-CSS statt Planungsscope | `field.stories.js` | Tokens strukturell geprüft; **kataloggeprüft**; Markup aus `dsField`-Fixtures; produktive Default-Anwendung weiter offen |
 | 8 | Feld / Focus | `.field input:focus-visible` | `field.stories.js` mit echtem Fokus | **kataloggeprüft**; Go-Focus-Parität offen |
-| 9 | Feld / Error | `.field.error`, `aria-invalid`, beschriebene Hilfe | `field.stories.js` | **kataloggeprüft**, aber weiter **Design-first** ohne produktiven Anwendungsfall; Error-Fixture aus `dsField` (`aria-invalid`) vorhanden |
-| 10 | Feld / Disabled | native Disabled-CSS; Readonly separat in `sprints.html` | `field.stories.js` für beide States | **kataloggeprüft**; Disabled design-first; Readonly-Feld rendert produktiv über `dsField`, Bytegleichheit go-getestet |
+| 9 | Feld / Error | `.field.error`, `aria-invalid`, beschriebene Hilfe; kein produktives `.field.error` oder `aria-invalid` außerhalb `components.html`/Fixtures | `field.stories.js` | **kataloggeprüft**, **Designreserve 2027-01-02** (Audit 2027-01-02 auf Basis `02bf993`): kein produktiver Anwendungsfall; Error-Fixture aus `dsField` (`aria-invalid`) vorhanden, nicht als produktiv implementiert markiert |
+| 10 | Feld / Disabled | native Disabled-CSS; kein produktiv disabled Textfeld; Readonly separat in `sprints.html` | `field.stories.js` für beide States | **kataloggeprüft**; Disabled **Designreserve 2027-01-02** (Audit 2027-01-02 auf Basis `02bf993`: kein produktiv disabled Textfeld); das readonly Sprintnamen-Feld ist dagegen real, rendert produktiv über `dsField`, Bytegleichheit go-getestet |
 | 11 | Status / Bereit | `statusTone`, `.status-badge.neutral` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus`; Fixture-Bytegleichheit in Planungszeilen go-getestet; **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
 | 12 | Status / Laeuft | `statusTone`, `.status-badge.info` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture mit produktivem Text `läuft`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
 | 13 | Status / Fertig | `statusTone`, `.status-badge.success` | `status.stories.js` | Go-Mapping und Markup aus `dsStatus` (Fixture `fertig`); **kataloggeprüft**; Penpot-Statusfarben mit Revision 307 synchronisiert |
@@ -81,9 +81,11 @@ als siebte Variante der Status-Variant-Gruppe.
 
 **Ergebnis:** Die Basis-States #1–16 haben eigene Stories, die seit dem
 Fixture-Generator ausschließlich Markup aus den geteilten Partials in
-`internal/ui/components.html` rendern. #4 und #9 sind weiter Design-first ohne
-produktiven Anwendungsfall (ihre Fixtures entstehen aus denselben Partials);
-#6 hat produktive CSS, aber noch keine festgelegten Einsatzorte. #17–21
+`internal/ui/components.html` rendern. #4, #6, #9 und #10 sind seit der
+User-Entscheidung vom 2027-01-02 **Designreserve** (design-first/kataloggeprüft
+ohne Produktivfall zum Auditdatum; Details und Audit-Nachweis im Abschnitt
+„Designreserve 2027-01-02“; ihre Fixtures entstehen aus denselben
+Partials). #17–21
 (Sprintzeile) haben seit der Sprintzeilen-Parität eigene Stories und ein
 gemeinsames Partial `sprintTask` mit explizitem `Mode=planning|running`;
 #21a hat seit den Review-Entscheidungen vom 2027-01-02 eine eigene
@@ -222,7 +224,10 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    in `storybook/src/components.js` sind durch generierte Fixtures aus den
    geteilten Go-Partials ersetzt (siehe Abschnitt „Generierte Fixtures“).
    Offen bleiben produktive Knöpfe mit `onclick`/`data-action` und Link-Formen
-   außerhalb der Partial-Parität.
+   außerhalb der Partial-Parität. Die States #4/#6/#9/#10 sind dabei kein
+   Drift und keine unentschiedene offene Frage mehr, sondern seit der
+   User-Entscheidung vom 2027-01-02 entschiedene **Designreserve** (siehe
+   Abschnitt „Designreserve 2027-01-02“).
 6. **Verbleibende Übergangsrenderer (ehrlich benannt, differenziert):** `empty()` und
    `errorState()` in `storybook/src/context.js` sind seit der
    Empty-/Error-Migration entfernt — KB-Leerzustand und beide Fehlerhüllen
@@ -993,6 +998,35 @@ daher nicht angefasst), 7 → 7 Flows, 37 → 37 Interaktionen, 37 → 37
   `onclick`-/`data-action`-Formen bleiben offen (Drift-Liste und „Nächste
   Iteration“). Repository-Builds verändern weiterhin keine Penpot-Datei.
 
+## Designreserve 2027-01-02
+
+**User-Entscheidung 2027-01-02:** Button Loading (#4), Button Danger (#6),
+Feld Error (#9) und Feld Disabled (#10) bleiben als **Designreserve** in
+Penpot und Storybook sichtbar — ausdrücklich design-first/kataloggeprüft ohne
+Produktivfall zum Auditdatum. Sie dürfen nicht als produktiv implementiert
+markiert werden; es werden keine neuen Produktivfunktionen erfunden. Bei
+konkretem künftigem Produktbedarf kann eine Reserve wieder
+Implementierungsaufgabe werden. Die States bleiben in Penpot unverändert
+(Revision 317); dieser Abschnitt ersetzt für diese vier States die frühere
+Führung als offene Design-first-Frage (Matrix, Drift-Liste und „Nächste
+Iteration“ sind entsprechend umgestellt; datierte historische Abschnitte
+bleiben unverändert).
+
+**Audit-Nachweis (2027-01-02, Basis `origin/main` = `02bf993`, Merge PR #26):**
+
+- **Button Loading (#4):** kein produktiver Button mit `aria-busy`;
+  produktiv existiert der separate Seitenindikator `data-ctx-loading`
+  (Partial `ctxLoading`) in `internal/ui/kontext.html`.
+- **Button Danger (#6):** kein produktiver `.button.danger` in den
+  top-level UI-Templates (die CSS-Klasse existiert in `app.css`). Das
+  Fixture-Label „Sprint schließen“ in `internal/ui/fixtures.go` ist nur ein
+  Katalogbeispiel. Produktive Close-Aktionen in `internal/ui/sprints.html`
+  nutzen `.running-close` oder `.button.secondary`.
+- **Feld Error (#9):** kein produktives `.field.error` oder `aria-invalid`
+  außerhalb `components.html`/Fixtures.
+- **Feld Disabled (#10):** kein produktiv disabled Textfeld. Das readonly
+  Sprintnamen-Feld ist dagegen real und bereits byte-paritätstestet.
+
 ## Nächste Iteration
 
 1. **Entschiedene Designfragen (Designreview 2027-01-02, erledigt):** Das
@@ -1003,9 +1037,13 @@ daher nicht angefasst), 7 → 7 Flows, 37 → 37 Interaktionen, 37 → 37
    nachgezogen; `wartet auf Mensch` hat seit Revision 317 eine eigene
    Penpot-Variante `WartetAufMensch` in der Status-Variant-Gruppe. Details
    und Fresh-Read-Nachweise: Abschnitt „Review-Entscheidungen 2027-01-02“.
-2. **Design-first-States:** Für Button Loading/Danger sowie Feld Error/Disabled
-   die tatsächlichen produktiven Anwendungsfälle bestimmen und erst dann als
-   implementiert markieren.
+2. **Designreserve (entschieden 2027-01-02, kein offener Punkt mehr):** Button
+   Loading/Danger sowie Feld Error/Disabled bleiben als Designreserve in
+   Penpot und Storybook sichtbar (design-first/kataloggeprüft ohne
+   Produktivfall zum Auditdatum 2027-01-02) und werden nicht als produktiv
+   implementiert markiert. Bei konkretem künftigem Produktbedarf kann eine
+   Reserve wieder Implementierungsaufgabe werden. Details und Audit-Nachweis:
+   Abschnitt „Designreserve 2027-01-02“.
 3. **Loading-Cold-Start** nach SSR/htmx-Entscheidung.
 4. **Übergangsrenderer zurückbauen (teilweise erledigt):** `empty()` und die
    Fehlerhülle sind seit der Empty-/Error-Migration auf generierte Fixtures
