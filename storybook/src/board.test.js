@@ -11,6 +11,10 @@ import { fixtureData, fixtureHtml, fixtureNames } from "./fixtures.js";
 // TestBoardTaskFixturesErscheinenInProduktion.
 
 const namen = fixtureNames("board");
+// Die Karten-Tests gelten den Aufgabenkarten (board-task-*); die
+// Recovery-Warnkarte (board-stranded) ist eine section, keine article-Karte,
+// und hat ihre eigene Gegenprobe unten.
+const karten = namen.filter(name => name !== "board-stranded");
 
 function karte(name) {
   const doc = new JSDOM(`<body>${fixtureHtml(name)}</body>`).window.document;
@@ -19,12 +23,12 @@ function karte(name) {
   return articles[0];
 }
 
-test("Board-Fixtures: drei eindeutige Karten-Zustände", () => {
-  assert.deepEqual([...namen].sort(), ["board-task-backlog", "board-task-end", "board-task-fanout"]);
+test("Board-Fixtures: drei Karten-Zustände und die Recovery-Warnkarte", () => {
+  assert.deepEqual([...namen].sort(), ["board-stranded", "board-task-backlog", "board-task-end", "board-task-fanout"]);
 });
 
 test("Board-Karten tragen die Verhaltens-Haken der Seite", () => {
-  for (const name of namen) {
+  for (const name of karten) {
     const el = karte(name);
     assert.ok(el.classList.contains("task"), `${name}: Klasse task fehlt (taskOf)`);
     assert.ok(el.classList.contains("board-task"), `${name}: Klasse board-task fehlt`);
@@ -69,6 +73,27 @@ test("Fanout-Karte: Perspektiven-Zeile und Zug-Reihenfolge", () => {
   const data = fixtureData("board-task-fanout");
   assert.equal(data.Fanout.have, 1);
   assert.equal(data.Fanout.total, 2);
+});
+
+test("Recovery-Warnkarte: gestrandete Spalte mit recoverState/removeState-Haken", () => {
+  const doc = new JSDOM(`<body>${fixtureHtml("board-stranded")}</body>`).window.document;
+  const warnung = doc.querySelector("section.stranded-card");
+  assert.ok(warnung, "Recovery-Warnkarte fehlt");
+  assert.ok(warnung.classList.contains("stranded"), "Klasse stranded fehlt (mobile.css-Haken)");
+  assert.equal(warnung.getAttribute("aria-label"), "Gestrandete Spalten");
+  assert.ok(warnung.querySelector(".stranded-title").textContent.includes("gestrandet"));
+  const spalte = warnung.querySelector(".stranded-col");
+  assert.ok(spalte, "gestrandete Spalte fehlt");
+  assert.ok(spalte.querySelector(".board-col-head h2").textContent.includes("doing (1)"));
+  const zurueck = spalte.querySelector("button[onclick^='recoverState']");
+  assert.ok(zurueck, "zurückholen-Knopf fehlt");
+  assert.equal(zurueck.getAttribute("onclick"), "recoverState('doing')");
+  const abraum = spalte.querySelector("button.stranded-remove");
+  assert.ok(abraum, "abräumen-Knopf fehlt");
+  assert.ok(abraum.getAttribute("onclick").startsWith("removeState('doing',"), "removeState-Haken fehlt");
+  const task = spalte.querySelector(".stranded-task");
+  assert.ok(task, "gestrandete Aufgabe fehlt");
+  assert.ok(task.textContent.includes("#1") && task.textContent.includes("Test"));
 });
 
 test("Stories referenzieren vorhandene Fixtures", async () => {

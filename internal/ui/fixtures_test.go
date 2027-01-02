@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/event"
 	"github.com/meander-ai/gewerk/internal/pricing"
@@ -80,7 +81,7 @@ func TestFixtureNamenSindEindeutig(t *testing.T) {
 			"ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary",
 			"ctxKBSuggestion", "ctxKBAlready", "ctxLoading",
 			"ctxShellHeader", "ctxControls", "ctxTabs",
-			"sprintTask", "sprintListeZeile", "boardTask",
+			"sprintTask", "sprintListeZeile", "boardTask", "boardStranded",
 			"sprintRunningCard", "sprintBudgetCard", "sprintPlanningCard", "sprintMetrics",
 			"mobileSprintCard", "mobileAddCard", "mobileValuesCard", "mobileProblemsLink",
 			"mobileBoardNewTask", "mobileBoardTask", "mobileBoardColumn", "mobileBoard":
@@ -382,7 +383,8 @@ func TestSprintListeFixturesErscheinenInProduktion(t *testing.T) {
 // Board-Aufgabenkarten gegen die echte Seite /board: Die Backlog-Karte des
 // Fixtures spiegelt das Setup Aufgabe 1 „Erste“ in backlog mit Zug ready,
 // Weiter-Knopf und Kontext-Link; die End-Karte erscheint nach dem Verschieben
-// in den Endzustand ohne Weiter-Knopf.
+// in den Endzustand ohne Weiter-Knopf; die Fanout-Karte erscheint in einem
+// echten Registry-Szenario mit Perspektiven (Coverage B5).
 func TestBoardTaskFixturesErscheinenInProduktion(t *testing.T) {
 	// Kein t.Parallel: server(t) setzt Umgebungsvariablen.
 	s, _ := server(t)
@@ -407,6 +409,111 @@ func TestBoardTaskFixturesErscheinenInProduktion(t *testing.T) {
 	}
 	if strings.Contains(html, "board-task-backlog") {
 		t.Errorf("Backlog-Karte steht noch im Endzustand")
+	}
+
+	// Fanout (Coverage B5): eigener Server mit einer Fanout-Konfiguration,
+	// sofort befragt, weil FindRoot die Umgebungsvariable GEWERK_ROOT
+	// vorzieht und server(t) sie je Server neu setzt. Die Registry füllt
+	// BoardView.Fanout über fanoutView (registry/next.go), sobald die Spalte
+	// einen Übergang mit `fanout` und Quorum-Gate trägt; die Perspektiven
+	// zählen die Artefaktdateien je Rolle im Aufgabenverzeichnis
+	// (gate.Tally: Datei vorhanden und nicht leer heißt geliefert). Das
+	// Szenario erzeugt genau den FanoutView des Fixtures board-task-fanout:
+	// Aufgabe 3 „Dritte“ in review, Züge doing/done (Config.AllowedNext in
+	// Spaltenfolge), eine gelieferte Perspektive (sec) und eine offene
+	// (security) — Have 1, Total 2, Open ["security"].
+	s2, root2 := server(t)
+	cfg := `{"version":1,
+	  "board":{"states":["backlog","doing","review","done"],"start":"backlog","end":"done"},
+	  "transitions":[
+	    {"from":"backlog","to":"doing"},
+	    {"from":"doing","to":"review"},
+	    {"from":"review","to":"doing"},
+	    {"from":"review","to":"done","fanout":["sec","security"],
+	     "gates":[{"name":"quorum","type":"quorum","artifact":"review.${role}.md",
+	               "require":"all","blockOn":"any_reject","reject":"ABGELEHNT"}]}],
+	  "roles":{"sec":{},"security":{}}}`
+	if err := os.WriteFile(filepath.Join(root2, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, env := post(t, s2, Route("task.create"), map[string]any{"task": "3", "title": "Dritte"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	for _, to := range []string{"doing", "review"} {
+		if code, env := post(t, s2, Route("task.move"), map[string]any{"task": "3", "to": to}); code != http.StatusOK {
+			t.Fatalf("move %s: %+v", to, env.Error)
+		}
+	}
+	// Die Perspektive sec hat geliefert (review.sec.md liegt im
+	// Artefaktverzeichnis der Aufgabe), security nicht — der Teilzustand
+	// „1 von 2“ aus §4.9, den die Karte als Perspektiven-Zeile zeigt.
+	dir := filepath.Join(root2, brand.Dir, "tasks", "3")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "review.sec.md"), []byte("OK\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	html = seite(t, s2, "/board")
+	if !strings.Contains(html, fixtureHTML(t, "board-task-fanout")) {
+		t.Errorf("Fixture board-task-fanout erscheint nicht bytegleich auf /board")
+	}
+}
+
+// TestBoardRecoveryFixtureErscheintInProduktion prüft die Byte-Parität der
+// Recovery-Warnkarte (Coverage B6): Die Seite /board rendert den
+// Stranded-Abschnitt über dasselbe Partial boardStranded (boardrecovery.html),
+// das das Fixture speist. Der Test rendert die Seite zum einen über das
+// Produktiv-Template mit den geteilten Beispieldaten
+// (boardRecoveryBeispielDaten, Muster
+// TestMobileBoardFixturesErscheinenInProduktion) und zum anderen über den
+// echten Handler mit dem Szenario aus TestGestrandeteStehenAufDerSeite; bei
+// gleichen Daten muss das Fixture-Markup bytegleich erscheinen. Die
+// Bestands-Pins bleiben davon unberührt: TestGestrandeteStehenAufDerSeite
+// (recoverState(/removeState() und die mobile.css-Haken .stranded .col/.task.
+func TestBoardRecoveryFixtureErscheintInProduktion(t *testing.T) {
+	// Kein t.Parallel: server(t) setzt Umgebungsvariablen.
+	// Template-Ebene: dieselben Beispieldaten speisen Fixture und
+	// Produktiv-Template.
+	d := boardRecoveryBeispielDaten()
+	var buf bytes.Buffer
+	if err := boardTmpl.Execute(&buf, d); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), fixtureHTML(t, "board-stranded")) {
+		t.Errorf("Board-Template enthält Fixture board-stranded nicht bytegleich")
+	}
+	// Guard-Negativfall: ohne gestrandete Spalten rendert die Karte nicht.
+	ohne := d
+	ohne.Stranded = nil
+	var bufOhne bytes.Buffer
+	if err := boardTmpl.Execute(&bufOhne, ohne); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(bufOhne.String(), "stranded-card") {
+		t.Errorf("Board-Template rendert die Recovery-Karte ohne gestrandete Spalten")
+	}
+
+	// Handler-Ebene: das echte Szenario aus TestGestrandeteStehenAufDerSeite
+	// (Aufgabe 1 „Test“ in doing, die Config kennt doing nicht mehr).
+	s, root := server(t)
+	if code, env := post(t, s, Route("task.create"), map[string]any{"task": "1", "title": "Test"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	for _, to := range []string{"ready", "doing"} {
+		if code, env := post(t, s, Route("task.move"), map[string]any{"task": "1", "to": to}); code != http.StatusOK {
+			t.Fatalf("move %s: %+v", to, env.Error)
+		}
+	}
+	// Von Hand aus der Config entfernt — der Weg, auf dem der Schaden entsteht.
+	cfg := `{"board":{"states":["backlog","ready","review","done"]},"transitions":[
+	  {"from":"backlog","to":"ready"},{"from":"ready","to":"review"},{"from":"review","to":"done"}]}`
+	if err := os.WriteFile(filepath.Join(root, brand.Dir, "config.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	html := seite(t, s, "/board")
+	if !strings.Contains(html, fixtureHTML(t, "board-stranded")) {
+		t.Errorf("Fixture board-stranded erscheint nicht bytegleich auf /board")
 	}
 }
 

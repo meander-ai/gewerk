@@ -28,16 +28,19 @@ Board Desktop + Recovery (voller Umbau), mobile Sprint-Startkarte
 (Partial-Extraktion), Aufgaben-Detail und Läufe/Verlauf (Pilot-Scope +
 CSS-Overrides), Probleme, Einstellungen/Workflow-Detail und ADRs (Muster B),
 Kontext-Shell/Controls/Tabs, Sprint-Detail-Hüllen und mobiles Board
-(Partial-Extraktion). Katalogstand: **124 Stories / 113 Fixtures** (nachzählen:
+(Partial-Extraktion), B5-Fanout-Real-Seiten-Parität und B6-Recovery-Story
+(Partial-Extraktion `boardStranded` + Registry-Szenario). Katalogstand:
+**125 Stories / 114 Fixtures** (nachzählen:
 `grep -c "^export const" storybook/src/*.stories.js`,
 `ls storybook/src/generated/*.html | wc -l`).
 
 Offen: nichts mehr aus den Seiten-Blöcken — alle acht Vollseiten und die
 App-Shell sind migriert (Stand 2027-01-02). Dauerhaft offen benannte Punkte
 (in der Coverage geführt): Browser-/Responsive-Prüfung der Overrides und neuer
-Stories, B5-Fanout-Real-Seiten-Parität, B6-Recovery-Story, Übergangsrenderer
-Markdown/Explain/empty/Fehlerhülle/Takeover, Sprint-Detail-Leerzustand und
-Header/Live-Leiste ohne Stories, #out-Feinjusterung 901–1200px.
+Stories, Fanout-Zeile der mobilen Board-Karte ohne eigenes Fixture,
+Übergangsrenderer Markdown/Explain/empty/Fehlerhülle/Takeover,
+Sprint-Detail-Leerzustand und Header/Live-Leiste ohne Stories,
+#out-Feinjusterung 901–1200px.
 
 Bewährte Muster aus den fertigen Blöcken:
 

@@ -84,26 +84,7 @@
 </div>
 
 {{if .Stranded}}
-<section class="card stranded-card stranded" aria-label="Gestrandete Spalten">
-  <h2 class="stranded-title">gestrandet — nicht mehr in board.states</h2>
-  <p class="stranded-why">Diese Spalten wurden aus der Config entfernt, ihre Aufgaben nicht.
-    Sie stehen auf keinem Board und lassen sich nicht bewegen, weil aus einer
-    unbekannten Spalte keine Kante führt.</p>
-  {{range .Stranded}}
-    <div class="col stranded-col">
-      <header class="board-col-head">
-        <h2>{{.State}} ({{len .Tasks}})</h2>
-        <span class="stranded-actions">
-          <button type="button" class="board-move" title="Spalte zurückholen" onclick="recoverState('{{.State}}')">zurückholen</button>
-          <button type="button" class="board-move stranded-remove" title="Aufgaben abräumen" onclick="removeState('{{.State}}', {{len .Tasks}})">abräumen</button>
-        </span>
-      </header>
-      {{range .Tasks}}
-        <p class="task stranded-task"><span class="task-id">#{{.ID}}</span> {{.Title}}</p>
-      {{end}}
-    </div>
-  {{end}}
-</section>
+{{template "boardStranded" .}}
 {{end}}
 
 {{template "fuss" .}}

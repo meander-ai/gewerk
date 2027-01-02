@@ -4,7 +4,7 @@
 - Designquelle: Penpot-Datei **Startseite Pilot** in `https://design.penpot.app`, Token-Revision 307; die Migration zur lokalen Instanz ist vorbereitet, aber noch nicht als erfolgt verbucht
 - Lokale Zielinstanz: http://127.0.0.1:9001 (Penpot 2.19.6); nach Import und Sichtprüfung wird sie zusammen mit der neuen Revision hier und in der Token-JSON führend
 - Codequelle: Branch `vibe/fix-visual-regression-bugs` auf `vibe/design-system-a11y` (Basis-Merge `6d650b3`, PR #19); Review-Nachzug zur visuellen Regression als Follow-up-PR auf diese Basis
-- Katalogstand: 124 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 44 Kontext/Mobil/Workflow, 8 Sprint-Liste, 6 Board, 7 Mobile Startkarte, 7 Sprint-Detail, 12 Mobil Board); 113 generierte Fixtures
+- Katalogstand: 125 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 44 Kontext/Mobil/Workflow, 8 Sprint-Liste, 7 Board, 7 Mobile Startkarte, 7 Sprint-Detail, 12 Mobil Board); 114 generierte Fixtures
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md) und [ADR 0037](../adr/0037-lokale-design-werkbank.md); lokale Startanleitung: [`penpot/README.md`](../../penpot/README.md)
 
 Diese Matrix ist ein Arbeitsstand, kein Qualitätsversprechen. **Vorhanden**
@@ -110,7 +110,9 @@ Sprint-Detail-Hüllen aus den Partialen `sprintRunningCard`, `sprintBudgetCard`,
 `sprintPlanningCard` und `sprintMetrics` in `internal/ui/sprintcards.html` und
 seit dem Mobil-Board-Slice (2027-01-02) das mobile Board aus den Partialen
 `mobileBoardNewTask`, `mobileBoardTask`, `mobileBoardColumn` und `mobileBoard`
-in `internal/ui/mobileboard.html`. Der Generator `cmd/fixtures` parst alle
+in `internal/ui/mobileboard.html` und seit dem B6-Slice (2027-01-02) die
+Recovery-Warnkarte aus dem Partial `boardStranded` in
+`internal/ui/boardrecovery.html`. Der Generator `cmd/fixtures` parst alle
 Template-Dateien und erzeugt deterministische Fixtures unter
 `storybook/src/generated/` (committed; der Node-Container braucht kein Go).
 `TestGenerierteFixturesSindAktuell` meldet veraltete oder verwaiste Dateien;
@@ -127,8 +129,11 @@ Navigation auf den Kontext-/Board-/Sprint-Seiten, die Kontext-Shell auf
 Messages-/Explain-/Desktop-Seiten, die Sprintzeilen auf
 Planungs-, Lauf- und Budgetseite, die Sprint-Detail-Hüllen auf
 Planungs-, Lauf- und Budgetseite inklusive des Beispielstates ohne
-Preistabelle und das mobile Board auf /board auf Template- und
-Handler-Ebene). Randnotiz zum naiven Hex-Farben-Scan in
+Preistabelle, das mobile Board auf /board auf Template- und
+Handler-Ebene, seit dem B5-Slice (2027-01-02) die Fanout-Karte auf /board in
+einem echten Registry-Szenario mit Quorum-Gate und seit dem B6-Slice
+(2027-01-02) die Recovery-Warnkarte auf /board auf Template- und
+Handler-Ebene über `TestBoardRecoveryFixtureErscheinenInProduktion`). Randnotiz zum naiven Hex-Farben-Scan in
 `components.test.js`: Gerendertes Fixture-HTML enthält Aufgaben-Referenzen
 wie `#104` (produktives Markup `#{{.ID}}`), die zufällig nur aus Hex-Ziffern
 bestehen; der Scan von `generated/fixtures.json` nimmt dezimale
@@ -157,7 +162,7 @@ keine angelegt).
 | Sprint-Desktop: Leer, Header/Live, Planung, Werte, Lauf, Metriken, Budget | `internal/ui/sprints.html`, `internal/ui/sprintcards.html` (Partiale `sprintRunningCard`, `sprintBudgetCard`, `sprintPlanningCard`, `sprintMetrics`), `app.css:212-838` | **Hüllen/Metriken nachgeholt** (2027-01-02): Lauf-Karte, Budget-Karte mit `budget-alert`, Planungs-Karte (inkl. `value-cards`) und der gemeinsame Metrik-Block sind bytegleich aus der Inline-Form in `sprints.html` in eigene Partiale nach `sprintcards.html` extrahiert (eigene Datei wie `mobilecards.html`/`boardtask.html`/`kontextshell.html`; in `page()` in sprints.go und `fixtureTemplates()` registriert) — alle Sprint-Bestands-Tests unverändert grün, die Aufgabenzeilen-Partiale `sprintTask`/`runningTasks` bleiben in `sprints.html` und werden nur eingebunden. 5 Fixtures aus Beispieldaten, die echte Handler-Szenarien spiegeln (Planung/Lauf/Budget wie die Bestands-Tests; „Kosten unbekannt“ als ausdrücklich benannter Beispielstate fehlende Preistabelle), mit Byte-Parität auf Template- und Handler-Ebene (TestSprintKartenFixturesErscheinenInProduktion); Stories `sprint-detail.stories.js` (7 Stories) mit jsdom-Gegenprobe `sprint-detail.test.js`. Penpot „02 Prototype“ → **„02 · Geplant“** (Planungskarte mit Name-Feld, Wert-Karten Versuche/Budget/Parallel, Start-Knopf, Aufgabenliste), **„03 · Laeuft“** (Laufkarte mit Status-Badge, drei Metrik-Karten Kosten/Fortschritt/Läufe, Anhalten-Knopf, Aufgabenliste) und **„04 · Kostenlimit“** (Fehlerbanner „Kostenlimit erreicht“ = budget-alert, Metrik-Karten, Budget-anpassen-Knopf) — running-card/budget-card/planning-card/metric-card sind dort designt, kein Ergänzungs-Board nötig. **Weiterhin ohne Stories (ehrlich benannt):** Leer-Zustand, Header/Live-Leiste inkl. SSE-Skript und die Legacy-Detailansicht (blieben in `sprints.html`); keine kombinierende Matrix- oder LightDark-Story der ID-tragenden Hüllen (doppelte IDs `aufgabe-*`/`sprint-budget`/`hinzu-*`, Vorfall wie bei der mobilen Navigation — nur die ID-freien Metriken haben eine LightDark-Story); Browser-/Responsive-/A11y-Prüfung der neuen Stories offen (Story-Gate und visuelle Baselines kennen sie noch nicht). **Beobachteter Drift:** Die Penpot-Boards zeigen deutsche €-Beträge (z. B. „2,84 €“), die Desktop-Metriken das technische Format („1.25 USD“) — wie die dokumentierte Kostenformat-Frage #17–21, kein still vereinheitlichter Stand |
 | Mobile Sprint-Startkarte und Formulare | `internal/ui/mobilecards.html` (Partiale `mobileSprintCard`, `mobileAddCard`, `mobileValuesCard`, `mobileProblemsLink`), `sprints.html`, `mobile.css` | **nachgeholt** (2027-01-02): Markup unverändert aus der Inline-Form in eigene Partiale extrahiert (mobile_test.go bleibt grün); 4 Fixtures aus geteilten Beispieldaten (mobileBeispielDaten, abgeleitet über mobileSprintStatus wie Produktion) mit Byte-Parität gegen die gerenderte Detailseite (TestMobileKartenFixturesErscheinenInProduktion); Stories `mobil-startkarte.stories.js` im Scope data-mobile="start" mit jsdom-Gegenprobe; Penpot „07 · Mobil Startseite“ vorhanden. Real-Seiten-Byte-Parität der Handler-Daten bleibt über die mobilen Bestands-Tests gepinnt |
 | Sprint-Liste und Anlegeformular | `internal/ui/sprints.html` (`liste`, `sprintListeZeile`), `app.css` (`.card`, `.ds-table`, `.form-grid`) | **migriert** (2027-01-02): Penpot „04 Seiten“ → „Sprint-Liste · Desktop/Mobil“; Pilot-Scope auf `/sprint/`; Zeilen-Partial `sprintListeZeile` mit 5 Fixtures und Byte-Parität (TestSprintListeFixturesErscheinenInProduktion), Badge-Abbildung gepinnt (TestSprintListeBadgeDesignSystem), Stories `sprint-liste.stories.js` mit jsdom-Gegenprobe; mobiler Scope bewusst weiter aus (TestMobileScopeNurStartUndBoard), schmale Ansicht über responsive Pilot-Regeln mit gestapelter Tabelle (data-label) |
-| Mobile Board und Legacy-Board einschließlich Recovery | `internal/ui/board.html`, `boardtask.html`, `mobileboard.html`, `mobile.css` | **Desktop migriert** (2027-01-02): Penpot „04 Seiten“ → „Board · Desktop“/„Board · Recovery“; Pilot-Scope auf `/board`; Karten-Partial `boardTask` mit 3 Fixtures und Real-Seiten-Byte-Parität (TestBoardTaskFixturesErscheinenInProduktion), Stories `board.stories.js` mit jsdom-Gegenprobe; **mobiles Board nachgeholt** (2027-01-02): Markup bytegleich aus der Inline-Form in `mobileboard.html` extrahiert (Partiale `mobileBoardNewTask`/`mobileBoardTask`/`mobileBoardColumn`/`mobileBoard`; in `page()` in board.go und `fixtureTemplates()` registriert; Wrapper und `{{if .Mobile}}`-Guard in board.html bleiben, mobileTeil greift weiter), Render-Diff über fünf Szenarien byte-identisch, alle mobilen Bestands-Tests unverändert grün; 9 Fixtures aus geteilten Beispieldaten (mobileBoardBeispielDaten spiegelt TestMobileBoardSpaltenUndAktionen) mit Byte-Parität auf Template- und Handler-Ebene (TestMobileBoardFixturesErscheinenInProduktion), Stories `mobil-board.stories.js` (12) mit jsdom-Gegenprobe `mobil-board.test.js` im Scope data-mobile="board"; Penpot „08 · Mobil Board“ verifiziert, fehlendes geöffnetes Anlege-Formular als „Mobil Board · Anlegeformular“ (x=18000, „04 Seiten“) ergänzt; Recovery als Warnkarte umgebaut, mobile.css-Haken (.stranded .col/.task) erhalten. **Offen:** B5-Fanout-Real-Seiten-Parität (auch mobil ohne eigenes Fixture), B6 eigene Story, Browser-/Responsive-/A11y-Prüfung der neuen Board-Stories |
+| Mobile Board und Legacy-Board einschließlich Recovery | `internal/ui/board.html`, `boardtask.html`, `mobileboard.html`, `mobile.css` | **Desktop migriert** (2027-01-02): Penpot „04 Seiten“ → „Board · Desktop“/„Board · Recovery“; Pilot-Scope auf `/board`; Karten-Partial `boardTask` mit 3 Fixtures und Real-Seiten-Byte-Parität (TestBoardTaskFixturesErscheinenInProduktion), Stories `board.stories.js` mit jsdom-Gegenprobe; **mobiles Board nachgeholt** (2027-01-02): Markup bytegleich aus der Inline-Form in `mobileboard.html` extrahiert (Partiale `mobileBoardNewTask`/`mobileBoardTask`/`mobileBoardColumn`/`mobileBoard`; in `page()` in board.go und `fixtureTemplates()` registriert; Wrapper und `{{if .Mobile}}`-Guard in board.html bleiben, mobileTeil greift weiter), Render-Diff über fünf Szenarien byte-identisch, alle mobilen Bestands-Tests unverändert grün; 9 Fixtures aus geteilten Beispieldaten (mobileBoardBeispielDaten spiegelt TestMobileBoardSpaltenUndAktionen) mit Byte-Parität auf Template- und Handler-Ebene (TestMobileBoardFixturesErscheinenInProduktion), Stories `mobil-board.stories.js` (12) mit jsdom-Gegenprobe `mobil-board.test.js` im Scope data-mobile="board"; Penpot „08 · Mobil Board“ verifiziert, fehlendes geöffnetes Anlege-Formular als „Mobil Board · Anlegeformular“ (x=18000, „04 Seiten“) ergänzt; Recovery als Warnkarte umgebaut, mobile.css-Haken (.stranded .col/.task) erhalten; seit dem B6-Slice (2027-01-02) liegt das Recovery-Markup bytegleich im Partial `boardStranded` (`boardrecovery.html`) mit Fixture `board-stranded` und Story `Recovery`. **Erledigt (2027-01-02):** B5-Fanout-Real-Seiten-Parität (echtes Registry-Szenario in TestBoardTaskFixturesErscheinenInProduktion) und B6-eigene Recovery-Story; die Board-Stories sind seit dem Gate-Ausbau im Browser-Gate (Story-Gate, jetzt 94 IDs/188 Checks) grün. **Offen:** Fanout-Zeile der mobilen Karte ohne eigenes Fixture (wie B5, Desktop-Parität jetzt belegt), Responsive-Prüfung über die zwei Gate-Viewports hinaus |
 | Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontextshell.html` (Partiale `ctxShellHeader`, `ctxControls`, `ctxTabs`), `internal/ui/kontext.html` | **Shell nachgeholt** (2027-01-02): Header mit Eyebrow/Titel/Subtitle, das Controls-GET-Formular (Rollen-/Format-/Sicht-Selects mit onchange-Submit, Desktop-Link über `kontextURL`, noscript-Knopf, Roles-Guard) und die Tabs-Navigation sind aus der Inline-Form in `kontext.html` in eigene Partiale nach `kontextshell.html` extrahiert (eigene Datei wie `mobilecards.html`/`boardtask.html`; in `page()` in aufgaben.go und `fixtureTemplates()` registriert). Markup bytegleich: alle Kontext-Bestands-Tests unverändert grün, zusätzlich Byte-Vergleich alt gegen neu über sieben Shell-Zustände (messages mit KB, ohne Rollen, Fehler, Explain, Desktop/Markdown, ohne View, KB-Fehler). 6 Fixtures aus geteilten Beispieldaten (`kontextShellBeispielDaten`, spiegelt das Kontext-Testprojekt 104/dev/backlog, URLs über `kontextURL` wie die Produktion) mit Byte-Parität auf Template- und Handler-Ebene (TestKontextShellFixturesErscheinenInProduktion); Stories `kontext-shell.stories.js` (9 Stories) mit jsdom-Gegenprobe `kontext-shell.test.js`. Die Storybook-Hüllen spiegeln Controls/Tabs nicht mehr von Hand: `desktopPrototype()` und der Loading-Interaktionstest kombinieren die Shell-Fixtures. Penpot „04 Seiten“ → **„Kontext · Shell“** (x=16500, 1440×900: App-Shell mit aktivem Nav-Punkt „Aufgaben“ — produktiv ist im Kontext Aufgaben aktiv —, ctx-Header mit Eyebrow „AUFGABE / KONTEXT“, Controls-Zeile Rolle/Format/Sicht mit Desktop-Link, Tabs mit aktivem „Kontext“); der Prototyp „Proto / Kontext / Desktop“ auf „03 Kontext“ zeigt Header/Controls/Tabs bereits als Komponentenprototyp (ohne Sicht-Select und ohne App-Shell), das neue Board ist deshalb kein Duplikat. **Weiterhin dokumentierte Übergangsrenderer (unverändert, #34–#39):** Markdown-/Explain-Darstellung (Block-Liste, Explain-Bericht), die Zustands-Hüllen `empty()`/Fehlerhülle und die Takeover-Interaktions-Hülle |
 | Weitere Kontext-Zustände und KB-Fehlerfälle | `internal/ui/kontext.html:29-41,68-99,108-114` | eigene States fehlen |
 | ADR-Liste, Detail, Editor, Graph und Historie | `internal/ui/adrs.html`, `adrs.go`, `adrgraph.go`, `markdown.go`, `chrome.html` (body-Klasse), `app.css` (Overrides ab „ADR-Liste, Detail, Editor, Graph und Historie“) | **Gestaltung migriert** (2027-01-02) nach **Muster B** (Pilot-Scope + CSS-Overrides), weil die Pin-Dichte hoch ist: Tests pinnen `class="adr-eintrag on"` (TestADRSeiteListetZeitverlaufUndVerlinktDetail), die SVG-Graph-Klassen `<svg class="adr-graph"`, `adr-graph-edge outgoing/incoming`, `adr-graph-node central/missing` (TestADRBeziehungsgraphZeigtRichtungenUndFehlendeZiele), das Maskierungsverhalten (TestADRSeiteMaskiertRohesHTML), die Filterfelder `name="q"/"status"/"topic"/"from"/"to"` mit `method="get"` (TestADRFilterNachStatusThemaVolltextUndDatum) und alle JS-Haken `createADR`/`editADR`/`replaceADR` mit den Routen `/api/adr/*` (TestADRSchreibvorgängeÜberHTTP). `adrs()` setzt `d.Pilot = true` für Liste und Detail (Muster wie problemeVoll/einstellungen); Markup, Stil-Block (define „stil“ inklusive @media) und Graph-Layout von adrs.html/adrgraph.go bleiben unverändert, die Gestaltung kommt über `body.pilot.adr`-Overrides in app.css. Einzige Markup-Ergänzung als Muster-A-Element: Pilot-Header mit Eyebrow „PROJEKT / ADR“ ({{if .Pilot}}-Guard in adrs.html), in den die bisherige h1 gewandert ist (Text bytegleich, nur der Ort neu; der Listen-Hinweis als pilot-subtitle). `markdown.go` bleibt unverändert — es rendert ausschließlich die ADR-Seite (einziger Aufrufer ist adrs.go), das Escaping-Verhalten ist gepinnt. Penpot „04 Seiten“ → **„ADR-Liste · Desktop“** (x=13500, 1440×900: Shell mit aktivem Nav-Punkt „ADR“ (§, Name aus chrome.html), Seitenkopf via `storage.mkPageHeader`, ADR-Liste mit aktivem Eintrag, Filter-Karte, Anlege-Karte, Zeitverlauf, Übersichtskarten) und **„ADR-Detail · Desktop“** (x=15000, 1440×900: Metadaten, Verknüpfungen, Beziehungsgraph mit eingehender/ausgehender Kante und zentralem Knoten, Änderungsverlauf) — Live-Pille bewusst entfernt, die ADR-Seite ist nicht live. **Scope-Entscheidung:** chrome.html vergibt der Seite die seitenspezifische body-Klasse `adr` (`<body class="pilot adr">`); alle neuen Overrides in app.css stehen unter `body.pilot.adr`, damit die übrigen Pilot-Seiten nicht unbeabsichtigt voreinander übernehmen. **Vertragsanpassung:** Die Negativprobe auf /adr/ in TestProblemeVollseiteTraegtDenPilotScope ist entfallen — /adr/ trägt jetzt gewollt den Pilot-Scope, und es gibt keine Legacy-Vollseite mehr (alle Vollseiten: /, /sprint, /board, /aufgabe, /lauf/, /probleme, /einstellungen, /adr); die Fragment-Negativprobe auf /teil/probleme bleibt als Wächter erhalten, der neue Test TestADRSeiteTraegtDenPilotScope pinnt den Scope auf /adr/ und /adr/0001. **Markup-Klassen Bestand, keine Partial-Parität, keine neuen Stories** (Katalogstand 96/93 unverändert); alle Bestands-Tests grün; Browser-/Responsive-Prüfung der Overrides offen; der Editor (Bearbeiten-/Ersetzen-Dialoge des Details) ist in Penpot nur über die Anlege-Karte der Listen-Seite als Beispiel enthalten, eine eigene Editor-Darstellung im Detail-Board bleibt offen |
@@ -214,19 +219,23 @@ extrahiert (siehe Abschnitt „Mobil Board“ unten).
 | B2 | Spaltenraster mit Staatsfarben | `.board-grid`, `.board-col` (border-top-color inline via `farbe`) | keine eigene Story | **abgedeckt** (CSS); die abgeleiteten HSL-Farben liegen außerhalb der Token-Sets — bewusste Ausnahme, in der Matrix sichtbar |
 | B3 | Aufgabenkarte backlog (Zug + Weiter + Kontext) | Partial `boardTask` (`boardtask.html`), `boardTaskDaten` | Story `Backlog`, Fixture `board-task-backlog` | **strukturell geprüft**; Real-Seiten-Byte-Parität (TestBoardTaskFixturesErscheinenInProduktion) |
 | B4 | Aufgabenkarte Endzustand (ohne Weiter) | `boardTask` mit `.End` | Story `Endzustand`, Fixture `board-task-end` | **strukturell geprüft**; Real-Seiten-Byte-Parität; TestKeinWeiterImEndzustand gepinnt |
-| B5 | Aufgabenkarte mit Fanout | `boardTask` mit `.Fanout` | Story `Fanout`, Fixture `board-task-fanout` | **strukturell geprüft** (jsdom); Real-Seiten-Parität für Fanout offen (Registry-Szenario nötig) |
-| B6 | Gestrandete Spalten (Recovery) | `.stranded-card` Warnkarte, `recoverState`/`removeState` unverändert | keine | **abgedeckt** (Markup + CSS); TestGestrandeteStehenAufDerSeite gepinnt; mobile.css-Haken (.stranded .col/.task) erhalten; eigene Story offen |
-| B7 | Mobiles Board | `mobileboard.html` (Partiale `mobileBoardNewTask`, `mobileBoardTask`, `mobileBoardColumn`, `mobileBoard`), `board.html` (`{{if .Mobile}}`-Guard + Wrapper), `mobile.css` | `mobil-board.stories.js` (12 Stories), Fixtures `mobile-board-*` (9) | **strukturell geprüft**: Markup bytegleich aus der Inline-Form in eigene Partiale extrahiert (Render-Diff über fünf Szenarien identisch, mobile_test.go unverändert grün); Byte-Parität auf Template- und Handler-Ebene (TestMobileBoardFixturesErscheinenInProduktion); jsdom-Gegenprobe im Scope data-mobile="board". Penpot „02 Prototype“ → „08 · Mobil Board“ verifiziert (Spalten, Karten in backlog/review/done, Leerzustände); das geöffnete Anlege-Formular fehlte dort und ist als „Mobil Board · Anlegeformular“ (390×844, x=18000) auf „04 Seiten“ ergänzt. Offen: Fanout-Zeile ohne eigenes Fixture (wie B5), Browser-/Responsive-/A11y-Prüfung der neuen Stories, keine LightDark-Matrix über dem ID-tragenden Formular |
+| B5 | Aufgabenkarte mit Fanout | `boardTask` mit `.Fanout` | Story `Fanout`, Fixture `board-task-fanout` | **strukturell geprüft mit Real-Seiten-Parität** (2027-01-02): TestBoardTaskFixturesErscheinenInProduktion baut ein echtes Registry-Szenario auf /board — Übergang review→done mit `fanout` (["sec","security"]) und Quorum-Gate (`review.${role}.md`); showBoard füllt BoardView.Fanout über fanoutView, das die Artefaktdateien je Rolle im Aufgabenverzeichnis über gate.Tally zählt (sec geliefert, security offen → Have 1, Total 2, Open ["security"], Züge doing/done über Config.AllowedNext in Spaltenfolge); die gerenderte Karte ist bytegleich zum Fixture (Negativprobe: ohne Artefaktdatei schlägt der Test fehl) |
+| B6 | Gestrandete Spalten (Recovery) | Partial `boardStranded` (`boardrecovery.html`), `.stranded-card` Warnkarte, `recoverState`/`removeState` unverändert | Story `Recovery`, Fixture `board-stranded` | **strukturell geprüft** (2027-01-02): Markup bytegleich aus der Inline-Form in board.html in das eigene Partial `boardStranded` nach `boardrecovery.html` extrahiert (Render-Diff über fünf Szenarien byte-identisch; in `page()` in board.go und `fixtureTemplates()` registriert, Allowlist erweitert; Stranded-Guard und Leerzeilen bleiben an der Aufrufstelle); Byte-Parität auf Template- und Handler-Ebene (TestBoardRecoveryFixtureErscheinenInProduktion, Handler-Szenario wie TestGestrandeteStehenAufDerSeite); TestGestrandeteStehenAufDerSeite (recoverState(/removeState() und mobile.css-Haken (.stranded .col/.task) unverändert grün; Story `Recovery` ausschließlich aus dem Fixture mit jsdom-Gegenprobe, im Browser-Gate (188 Checks) ohne Befund |
+| B7 | Mobiles Board | `mobileboard.html` (Partiale `mobileBoardNewTask`, `mobileBoardTask`, `mobileBoardColumn`, `mobileBoard`), `board.html` (`{{if .Mobile}}`-Guard + Wrapper), `mobile.css` | `mobil-board.stories.js` (12 Stories), Fixtures `mobile-board-*` (9) | **strukturell geprüft**: Markup bytegleich aus der Inline-Form in eigene Partiale extrahiert (Render-Diff über fünf Szenarien identisch, mobile_test.go unverändert grün); Byte-Parität auf Template- und Handler-Ebene (TestMobileBoardFixturesErscheinenInProduktion); jsdom-Gegenprobe im Scope data-mobile="board". Penpot „02 Prototype“ → „08 · Mobil Board“ verifiziert (Spalten, Karten in backlog/review/done, Leerzustände); das geöffnete Anlege-Formular fehlte dort und ist als „Mobil Board · Anlegeformular“ (390×844, x=18000) auf „04 Seiten“ ergänzt. Offen: Fanout-Zeile ohne eigenes Fixture (Desktop-Real-Seiten-Parität seit dem B5-Slice (2027-01-02) belegt), Responsive-Prüfung über die zwei Gate-Viewports hinaus, keine LightDark-Matrix über dem ID-tragenden Formular |
 
 Nachweise: `TestBoardTaskFixturesErscheinenInProduktion` (Real-Seiten-Byte-
-Parität backlog und Endzustand), `storybook/src/board.test.js` (jsdom:
+Parität backlog, Endzustand und — seit dem B5-Slice (2027-01-02) — Fanout in
+einem echten Registry-Szenario mit Quorum-Gate), `TestBoardRecoveryFixtureErscheinenInProduktion`
+(seit dem B6-Slice (2027-01-02): Byte-Parität der Recovery-Warnkarte auf
+Template- und Handler-Ebene), `storybook/src/board.test.js` (jsdom:
 Verhaltens-Haken, move-Signatur, Endzustand ohne Weiter, Fanout-Zeile,
-Zug-Reihenfolge), Bestands-Tests unverändert grün (TestBoardZeigtDasBoard,
-TestWeiterKnopfNenntKeinZiel, TestMobileBoardSpaltenUndAktionen u.a.);
+Zug-Reihenfolge, Recovery-Haken recoverState/removeState), Bestands-Tests
+unverändert grün (TestBoardZeigtDasBoard, TestWeiterKnopfNenntKeinZiel,
+TestGestrandeteStehenAufDerSeite, TestMobileBoardSpaltenUndAktionen u.a.);
 `TestPilotLeerzustandUndScope` erwartet den Pilot-Scope jetzt auf /board.
-Die Partial-Datei `boardtask.html` ist bewusst separat, damit der Generator
-sie ohne das kollidierende `define "stil"` der board.html parsen kann
-(html/template duldet keine mehrfachen Definitionen).
+Die Partial-Dateien `boardtask.html` und `boardrecovery.html` sind bewusst
+separat, damit der Generator sie ohne das kollidierende `define "stil"` der
+board.html parsen kann (html/template duldet keine mehrfachen Definitionen).
 
 ### Mobil Board (2027-01-02)
 
@@ -272,10 +281,11 @@ geöffnete Anlege-Formular (Kennung mit NextID-Wert 110, Titel mit Platzhalter,
 secondary Submit „Anlegen“) fehlte dort und ist als **„Mobil Board ·
 Anlegeformular“** (390×844, x=18000 auf „04 Seiten“, idempotent über
 `storage.mkMobilBoardAnlegeformular` mit findShapes→remove) ergänzt.
-**Offen:** die Fanout-Zeile der mobilen Karte hat kein eigenes Fixture (wie
-B5, Real-Seiten-Parität für Fanout offen); die Browser-/Responsive-/A11y-
-Prüfung der neuen Stories steht aus (Story-Gate `stories.test.mjs` und
-visuelle Baselines kennen sie noch nicht).
+**Offen:** die Fanout-Zeile der mobilen Karte hat kein eigenes Fixture
+(Desktop-Real-Seiten-Parität für Fanout seit dem B5-Slice (2027-01-02) über
+TestBoardTaskFixturesErscheinenInProduktion belegt); Responsive-Prüfung über
+die zwei Gate-Viewports hinaus. Die Stories sind seit dem Gate-Ausbau im
+Browser-Gate (Story-Gate `stories.test.mjs`, jetzt 94 IDs/188 Checks) grün.
 
 ### Sprint-Detail-Hüllen (2027-01-02)
 
@@ -1003,6 +1013,77 @@ Betriebsnotiz: Ein zwischenzeitlich roter Browser-Lauf war umgebungsbedingt
 (verklemmter chromedriver/chrom-Baum auf Port 9516 nach einem
 abgebrochenen Lauf); nach Prozess-Cleanup wieder 2/2 grün — Browser-Gates
 sequenziell ausführen.
+
+### B5-Fanout-Parität und B6-Recovery-Story (2027-01-02)
+
+Beide offenen Board-Punkte sind geschlossen.
+
+**B5 — Fanout-Real-Seiten-Parität:** Der Fanout entsteht in der Registry so:
+Ein Übergang mit `fanout` (Rollenliste) und Quorum-Gate macht seine
+Ausgangsspalte zur Perspektiven-Spalte (§4.9). `showBoard`
+(registry/registry.go) füllt `BoardView.Fanout` je Aufgabe über `fanoutView`
+(registry/next.go), das die Artefaktdateien je Rolle im Aufgabenverzeichnis
+(`.gewerk/tasks/<id>/review.<rolle>.md`) über `gate.Tally` zählt: Datei
+vorhanden und nicht leer heißt geliefert (`Have`), fehlende Rollen landen in
+`Open` (`Total` = Rollenzahl). `TestBoardTaskFixturesErscheinenInProduktion`
+(fixtures_test.go) baut genau dieses Szenario auf der echten Handler-Seite
+/board auf: eigene Config (states backlog/doing/review/done, Übergang
+review→done mit `fanout: ["sec","security"]` und Quorum-Gate
+`review.${role}.md`), Aufgabe 3 „Dritte“ nach review bewegt, eine
+Artefaktdatei `review.sec.md` geschrieben — die Registry meldet Have 1,
+Total 2, Open ["security"], die Züge doing/done kommen über
+`Config.AllowedNext` in Spaltenfolge. Die gerenderte Karte ist bytegleich
+zum Fixture `board-task-fanout`; die Negativprobe (Artefaktdatei umbenannt)
+lässt den Test fehlschlagen. Damit ist B5 von „offen“ auf „strukturell
+geprüft mit Real-Seiten-Parität“ gesetzt — ohne abgeleiteten Beispielstate,
+das Fixture bleibt unverändert.
+
+**B6 — Recovery-Story:** Das Stranded-Markup lag inline in board.html
+(außerhalb .legacy-board). Es ist bytegleich in das eigene Partial
+`boardStranded` nach `internal/ui/boardrecovery.html` extrahiert (eigene
+Datei wie boardtask.html/mobileboard.html; in `page()` in board.go und
+`fixtureTemplates()` in fixtures.go registriert, Allowlist in
+TestFixtureNamenSindEindeutig erweitert). Der `{{if .Stranded}}`-Guard und
+die umgebenden Leerzeilen bleiben an der Aufrufstelle in board.html;
+Whitespace-Vertrag wie mobileboard.html (Trim-Marker, kein Zeilenende nach
+dem letzten Define) verhindert Root-Text-Lecks. Byte-Identität bewiesen per
+Render-Diff des Templates vor der Extraktion (board.html aus HEAD) gegen
+das neue boardTmpl über fünf Szenarien (Recovery mit/ohne Stranded, mobiles
+Board, Desktop mit Fanout, leeres Board): alle Ausgaben byte-identisch
+(temporärer Go-Test, nach der Prüfung entfernt). Neues Fixture
+`board-stranded` aus geteilten Beispieldaten (`boardRecoveryBeispielDaten`,
+spiegelt TestGestrandeteStehenAufDerSeite: Aufgabe 1 „Test“ in der
+entfernten Spalte doing) mit Byte-Parität auf Template- und Handler-Ebene
+(`TestBoardRecoveryFixtureErscheinenInProduktion`, inkl. Guard-Negativfall).
+Neue Story `Recovery` in `board.stories.js` ausschließlich aus dem Fixture,
+plus jsdom-Gegenprobe in `board.test.js` (Warnkarte, Spalte doing (1),
+recoverState('doing')/removeState-Haken, Aufgabe #1). Die Karten-Matrix
+(AlleZustaende/LightDark) filtert die Warnkarte bewusst heraus — sie ist
+keine Aufgabenkarte und hat die eigene Story; so bleiben die bestehende
+LightDark-Story und ihre visuelle Baseline `board-light` unverändert.
+Gepinnte Haken unangetastet: TestGestrandeteStehenAufDerSeite
+(recoverState(/removeState() und die mobile.css-Klassen .stranded .col/.task
+bleiben grün.
+
+**Gate-Nachpflege:** `storybook/src/browser/stories.test.mjs` um
+`components-board--recovery` erweitert (sortiert eingefügt), Check-Zahl von
+186 auf 188 (94 Stories × Desktop/Mobil) angehoben, Kommentar nachgezogen;
+Titel „Components / Board“ war schon in der Titelauswahl.
+
+**Verifikation (alle grün, sequenziell):** `go build ./...`;
+`go test -count=1 ./internal/ui/ ./internal/registry/`; in `storybook`:
+`env -u LD_LIBRARY_PATH npm test` (140/140), `npm run build`,
+`npm run test:browser` (2/2, 188 Checks, 0 Befunde — die neue Recovery-Story
+inklusive axe ohne Verstoß), `npm run test:visual` (28/28, keine Baseline
+gekippt). Katalogstand nachgezählt und gesetzt: **125 Stories / 114
+Fixtures** (`grep -c "^export const" storybook/src/*.stories.js` = 125,
+`ls storybook/src/generated/*.html | wc -l` = 114; Board 6 → 7 Stories).
+
+**Offen (ehrlich benannt):** die Fanout-Zeile der mobilen Karte hat weiter
+kein eigenes Fixture (Desktop-Parität ist jetzt belegt); Responsive-Prüfung
+über die zwei Gate-Viewports (1440×1000/390×844) hinaus; für die neue
+Recovery-Story gibt es wie für alle neuen Stories keine visuelle Baseline
+(`npm run test:visual` ist kein CI-Gate und kennt nur die 28 Cases).
 
 ## Nächste Iteration
 

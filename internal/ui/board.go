@@ -19,7 +19,10 @@ var boardTaskHTML string
 //go:embed mobileboard.html
 var mobileBoardHTML string
 
-var boardTmpl = page("board", boardHTML+boardTaskHTML+mobileBoardHTML)
+//go:embed boardrecovery.html
+var boardRecoveryHTML string
+
+var boardTmpl = page("board", boardHTML+boardTaskHTML+mobileBoardHTML+boardRecoveryHTML)
 
 // boardData ist, was die Seite anzeigt.
 type boardData struct {

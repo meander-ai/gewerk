@@ -1,6 +1,69 @@
 {
-  "hinweis": "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, sprints.html, sprintcards.html, boardtask.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
+  "hinweis": "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, sprints.html, sprintcards.html, boardtask.html, boardrecovery.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
   "fixtures": {
+    "board-stranded": {
+      "component": "board",
+      "partial": "boardStranded",
+      "html": "<section class=\"card stranded-card stranded\" aria-label=\"Gestrandete Spalten\">\n  <h2 class=\"stranded-title\">gestrandet — nicht mehr in board.states</h2>\n  <p class=\"stranded-why\">Diese Spalten wurden aus der Config entfernt, ihre Aufgaben nicht.\n    Sie stehen auf keinem Board und lassen sich nicht bewegen, weil aus einer\n    unbekannten Spalte keine Kante führt.</p>\n  \n    <div class=\"col stranded-col\">\n      <header class=\"board-col-head\">\n        <h2>doing (1)</h2>\n        <span class=\"stranded-actions\">\n          <button type=\"button\" class=\"board-move\" title=\"Spalte zurückholen\" onclick=\"recoverState('doing')\">zurückholen</button>\n          <button type=\"button\" class=\"board-move stranded-remove\" title=\"Aufgaben abräumen\" onclick=\"removeState('doing',  1 )\">abräumen</button>\n        </span>\n      </header>\n      \n        <p class=\"task stranded-task\"><span class=\"task-id\">#1</span> Test</p>\n      \n    </div>\n  \n</section>",
+      "data": {
+        "Brand": "gewerk",
+        "Root": "",
+        "Nav": "board",
+        "Err": "",
+        "Uebersicht": "",
+        "Pfad": "",
+        "Live": false,
+        "Stamp": 0,
+        "Pilot": true,
+        "Kontext": false,
+        "Mobile": "",
+        "ProblemCount": 0,
+        "ProblemCountKnown": false,
+        "Columns": [
+          {
+            "state": "backlog",
+            "tasks": null
+          },
+          {
+            "state": "ready",
+            "tasks": null
+          },
+          {
+            "state": "review",
+            "tasks": null
+          },
+          {
+            "state": "done",
+            "tasks": null
+          }
+        ],
+        "Fanout": null,
+        "Moves": {},
+        "Start": "backlog",
+        "End": "done",
+        "States": [
+          "backlog",
+          "ready",
+          "review",
+          "done"
+        ],
+        "Stranded": [
+          {
+            "state": "doing",
+            "tasks": [
+              {
+                "id": "1",
+                "title": "Test",
+                "state": "",
+                "updated": "",
+                "moves": 0
+              }
+            ]
+          }
+        ],
+        "NextID": "2"
+      }
+    },
     "board-task-backlog": {
       "component": "board",
       "partial": "boardTask",

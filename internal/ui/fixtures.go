@@ -13,6 +13,7 @@ import (
 
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/projection"
 	"github.com/meander-ai/gewerk/internal/registry"
 	renderpkg "github.com/meander-ai/gewerk/internal/render"
@@ -20,10 +21,11 @@ import (
 
 // Fixtures für Storybook: benannte Anwendungen der geteilten Partials aus
 // components.html, chrome.html, kontext.html, kontextshell.html,
-// sprints.html, sprintcards.html, boardtask.html, mobilecards.html und
-// mobileboard.html mit deterministischen Daten. Produktion und Generator
-// rendern dasselbe Template; ein Go-Test (fixtures_test.go) meldet, wenn die
-// committed Dateien unter storybook/src/generated veraltet sind.
+// sprints.html, sprintcards.html, boardtask.html, boardrecovery.html,
+// mobilecards.html und mobileboard.html mit deterministischen Daten.
+// Produktion und Generator rendern dasselbe Template; ein Go-Test
+// (fixtures_test.go) meldet, wenn die committed Dateien unter
+// storybook/src/generated veraltet sind.
 
 // fixture ist eine benannte Partial-Anwendung mit festen Daten.
 type fixture struct {
@@ -122,6 +124,30 @@ func mobileBoardBeispielDaten() boardData {
 		}
 	}
 	d.NextID = nextID(cols, nil)
+	return d
+}
+
+// boardRecoveryBeispielDaten baut die Daten der Recovery-Warnkarte
+// (boardStranded in boardrecovery.html) für Fixtures und Paritätstest. Das
+// Szenario spiegelt TestGestrandeteStehenAufDerSeite (ui_test.go): Aufgabe 1
+// „Test“ steht in der Spalte doing, die die Config nach dem von-Hand-
+// Entfernen nicht mehr kennt — die Warnkarte mit zurückholen/abräumen-
+// Knöpfen erscheint auf /board. Fixtures und Test speisen dieselben Daten,
+// damit das Markup bytegleich in der gerenderten Seite erscheint.
+func boardRecoveryBeispielDaten() boardData {
+	task := func(id, title string) *projection.Task { return &projection.Task{ID: id, Title: title} }
+	cols := []registry.Column{
+		{State: "backlog"}, {State: "ready"}, {State: "review"}, {State: "done"},
+	}
+	d := boardData{Columns: cols, Moves: map[string][]string{},
+		Start: "backlog", End: "done",
+		States:   []string{"backlog", "ready", "review", "done"},
+		Stranded: []engine.StrandedColumn{{State: "doing", Tasks: []*projection.Task{task("1", "Test")}}},
+	}
+	d.Brand = brand.Name
+	d.Nav = "board"
+	d.Pilot = true
+	d.NextID = nextID(cols, d.Stranded)
 	return d
 }
 
@@ -464,11 +490,14 @@ func fixtures() []fixture {
 			component: "sprint-liste", partial: "sprintListeZeile", data: e})
 	}
 
-	// Board-Aufgabenkarten aus dem Partial boardTask (board.html). Die
+	// Board-Aufgabenkarten aus dem Partial boardTask (boardtask.html). Die
 	// Backlog-Karte spiegelt das Setup des Paritätstests
 	// TestBoardTaskFixturesErscheinenInProduktion (Aufgabe 1 „Erste“ in backlog
 	// mit Zug ready und Weiter-Knopf); die End-Karte zeigt den Endzustand ohne
-	// Weiter-Knopf, die Fanout-Karte die Perspektiven-Zeile.
+	// Weiter-Knopf, die Fanout-Karte die Perspektiven-Zeile. Alle drei
+	// erscheinen bei gleichen Daten bytegleich auf der echten Seite /board —
+	// die Fanout-Karte in einem echten Registry-Szenario mit Quorum-Gate
+	// (Coverage B5, derselbe Test).
 	out = append(out,
 		fixture{name: "board-task-backlog", component: "board", partial: "boardTask",
 			data: boardTaskDaten{Task: &projection.Task{ID: "1", Title: "Erste"},
@@ -482,6 +511,19 @@ func fixtures() []fixture {
 				Fanout: &registry.FanoutView{Have: 1, Total: 2, Open: []string{"security"}}, End: "done"}},
 	)
 
+	// Recovery-Warnkarte aus dem Partial boardStranded (boardrecovery.html,
+	// Coverage B6). Die Beispieldaten (boardRecoveryBeispielDaten) spiegeln
+	// das Szenario aus TestGestrandeteStehenAufDerSeite: Aufgabe 1 „Test“ in
+	// der Spalte doing, die die Config nicht mehr kennt. Der Paritätstest
+	// TestBoardRecoveryFixtureErscheintInProduktion prüft die Bytegleichheit
+	// auf Template- und Handler-Ebene; die gepinnten Haken (recoverState/
+	// removeState, mobile.css-Klassen .stranded .col/.task) bleiben
+	// unangetastet.
+	out = append(out,
+		fixture{name: "board-stranded", component: "board", partial: "boardStranded",
+			data: boardRecoveryBeispielDaten()},
+	)
+
 	// Mobiles Board aus den Partialen in mobileboard.html. Alle Fixtures
 	// speisen die geteilten Beispieldaten (mobileBoardBeispielDaten), die
 	// das Szenario aus TestMobileBoardSpaltenUndAktionen spiegeln; Karten
@@ -489,8 +531,10 @@ func fixtures() []fixture {
 	// (boardTaskData, mobileBoardColumnData), der NextID-Vorschlag über
 	// nextID. Der Paritätstest TestMobileBoardFixturesErscheinenInProduktion
 	// prüft die Bytegleichheit auf Template- und Handler-Ebene. Die
-	// Fanout-Zeile der mobilen Karte trägt kein eigenes Fixture (wie B5:
-	// Real-Seiten-Parität für Fanout offen); sie bleibt im Partial erhalten.
+	// Fanout-Zeile der mobilen Karte trägt weiter kein eigenes Fixture
+	// (Desktop-Real-Seiten-Parität seit dem B5-Slice über
+	// TestBoardTaskFixturesErscheinenInProduktion belegt); sie bleibt im
+	// Partial erhalten.
 	beispielBoard := mobileBoardBeispielDaten()
 	mobilKarte := func(name, id, state string) fixture {
 		return fixture{name: name, component: "mobile-board", partial: "mobileBoardTask",
@@ -713,16 +757,17 @@ func renderFixture(t *template.Template, f fixture) (string, error) {
 // Basiskomponenten (components.html), Chrome (chrome.html), Kontext
 // (kontext.html) und Kontext-Shell (kontextshell.html), Sprint-Seiten
 // (sprints.html) und Sprint-Detail-Hüllen (sprintcards.html) sowie die
-// Board-Aufgabenkarte (boardtask.html), die mobilen Startkarten
-// (mobilecards.html) und das mobile Board (mobileboard.html). Produktion und
-// Generator verwenden dieselben Definitionen. Die board.html selbst bleibt
-// draußen: ihr define "stil" kollidierte mit dem von sprints.html
-// (html/template duldet keine mehrfachen Definitionen), und kein Fixture
-// rendert die Seitenwurzel. mobileboard.html trägt kein define "stil" und
-// dank der Trim-Marker keinen Root-Text, darum ist es hier sicher dabei.
+// Board-Aufgabenkarte (boardtask.html), die Recovery-Warnkarte
+// (boardrecovery.html), die mobilen Startkarten (mobilecards.html) und das
+// mobile Board (mobileboard.html). Produktion und Generator verwenden
+// dieselben Definitionen. Die board.html selbst bleibt draußen: ihr
+// define "stil" kollidierte mit dem von sprints.html (html/template duldet
+// keine mehrfachen Definitionen), und kein Fixture rendert die Seitenwurzel.
+// mobileboard.html und boardrecovery.html tragen kein define "stil" und dank
+// der Trim-Marker keinen Root-Text, darum sind sie hier sicher dabei.
 func fixtureTemplates() *template.Template {
 	return template.Must(template.New("fixtures").Funcs(funcs).
-		Parse(chromeHTML + componentsHTML + kontextHTML + kontextshellHTML + sprintsHTML + boardTaskHTML + mobilecardsHTML + sprintcardsHTML + mobileBoardHTML))
+		Parse(chromeHTML + componentsHTML + kontextHTML + kontextshellHTML + sprintsHTML + boardTaskHTML + mobilecardsHTML + sprintcardsHTML + mobileBoardHTML + boardRecoveryHTML))
 }
 
 // renderFixtures rendert alle Fixtures mit den geteilten Partials.
@@ -761,7 +806,7 @@ func fixturesDokument(gerendert []gerendertesFixture) ([]byte, error) {
 		Hinweis  string                        `json:"hinweis"`
 		Fixtures map[string]fixtureJSONEintrag `json:"fixtures"`
 	}{
-		Hinweis:  "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, sprints.html, sprintcards.html, boardtask.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
+		Hinweis:  "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, sprints.html, sprintcards.html, boardtask.html, boardrecovery.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
 		Fixtures: eintraege,
 	}
 	var buf bytes.Buffer
