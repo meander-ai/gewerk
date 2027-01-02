@@ -5,7 +5,7 @@
 // (internal/ui/components.html, chrome.html, kontext.html); diese Datei baut
 // kein Komponentenmarkup mehr in JavaScript nach. Was hier bleibt, sind
 // Scope-Helfer, Interaktions-Bindung und ausdrücklich dokumentierte
-// Übergangsrenderer (Prototyp-Hüllen, Empty-Zustand).
+// Übergangsrenderer (Prototyp-Hüllen).
 import { fixtureHtml } from "./fixtures.js";
 
 let serial = 0;
@@ -15,6 +15,8 @@ function nextId(prefix) {
   return `${prefix}-${serial}`;
 }
 
+// escapeHtml dient allein dem Foundations-Katalog (Token-Namen/-Werte aus
+// gelesenen Quellen); Komponentenkmarkup wird damit nicht gebaut.
 export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, character => ({
     "&": "&amp;",
@@ -71,29 +73,6 @@ export function loadingSichtbar() {
   const html = fixtureHtml("loading");
   if (!html.includes(" hidden>")) throw new Error("Loading-Fixture ohne hidden-Attribut");
   return html.replace(" hidden>", ">");
-}
-
-// empty ist ein verbleibender Übergangsrenderer: Der KB-Leerzustand hat wie
-// vereinbart keine produktive Designänderung bekommen; eine strukturelle
-// Gegenprobe gegen kontext.html steht in context.test.js.
-export function empty() {
-  return `<section class="ctx-state ctx-info" role="status">
-    <h3>Keine KB-Vorschläge</h3>
-    <p>Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.</p>
-    <footer>Normaler Leerzustand · der Kontext bleibt sichtbar.</footer>
-  </section>`;
-}
-
-// errorState kombiniert die Storybook-Hülle des Kontext-Fehlers mit dem
-// generierten ctxErrorActions-Fixture: der produktive Retry-Link statt eines
-// funktionslosen Buttons. Die Hülle (Überschrift, Meldungstext) bleibt ein
-// dokumentierter Übergangsrenderer.
-export function errorState(message) {
-  return `<section class="ctx-state ctx-error" role="alert">
-    <h3>Kontext konnte nicht geladen werden</h3>
-    <p>${escapeHtml(message)}</p>
-    ${fixtureHtml("error-actions")}
-  </section>`;
 }
 
 // bindKbInteractive spiegelt das produktive Takeover-Skript aus kontext.html:

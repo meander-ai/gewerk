@@ -2,7 +2,7 @@
 
 - Stand: 2027-01-02
 - Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 307
-- Codequelle: Branch `vibe/design-system-main` nach `main` (Basis `5c4f253`); konsolidierter Design-Stack bis einschließlich PR #21 (Merge `8ef2a40`), zuvor auf `vibe/design-system-a11y`
+- Codequelle: `main` (Merge `d305a5b`, PR #22); konsolidierter Design-Stack bis einschließlich PR #22, zuvor Branch `vibe/design-system-main`
 - Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
@@ -70,8 +70,8 @@ benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 | 33 | Kontext / KB Already | `kontext.html` (Partial `ctxKBAlready`); `.ctx-already` | `kb.stories.js` `AlreadyInContext` | abgedeckt; byte-identische Partial-Extraktion ohne Designänderung; Already-Karten ohne Eingabefeld stören die Bindung nicht (Integrationstest); strukturelle Gegenprobe |
 | 34 | Kontext / Summary | `kontext.html` (Partial `ctxSummary`); `.ctx-summary` | `states.stories.js` `Summary`/`SummaryMobile` | **strukturell geprüft**: Storybook wie Go immer `ctx-mobile` und Footer, Desktop/Mobil nur über Scope `data-mobile`; Fixture bytegleich. **Offen (Penpot-Review):** ob Penpot Desktop ohne Footer zeigt — visuelle Designfrage, nicht als gelöst behauptet |
 | 35 | Kontext / State / Loading | `kontext.html` (Partial `ctxLoading`); `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` `Loading` | **strukturell geprüft + browser-belegt**: Reload-/Navigationsindikator an GET-Formularen und Retry-Links mit `aria-busy`, `pageshow` stellt wieder her; Browser-Test mit verzögerter lokaler Antwort bestanden. **Offen:** SSR-Cold-Start bleibt ausdrücklich offen |
-| 36 | Kontext / State / Empty | KB-Leerzustand `kontext.html` | `states.stories.js` `Empty` | abgedeckt für den konkreten KB-Empty; wie vereinbart keine produktive Designänderung, nur strukturelle Gegenprobe (Texte in beiden Quellen); `empty()` bleibt dokumentierter Übergangsrenderer |
-| 37 | Kontext / State / Error | `kontext.html` (Partial `ctxErrorActions` an beiden Fehlerstellen) | `states.stories.js` `Error` | **strukturell geprüft**: produktiver Retry-**Link** kanonisch, Storybook-Fixture daraus; bestehende Retry-URL-Tests erhalten; Fehlerhülle bleibt Übergangsrenderer |
+| 36 | Kontext / State / Empty | `kontext.html` (Partial `ctxEmpty`), Texte typisiert in `kontext.go` | `states.stories.js` `Empty` (Fixture `kb-leer`) | **strukturell geprüft**: Markup aus geteiltem Partial, Fixture bytegleich auf der produktiven Leerzustands-Seite (Go-Test); `empty()` als JS-Renderer entfernt; wie vereinbart keine produktive Designänderung |
+| 37 | Kontext / State / Error | `kontext.html` (Partial `ctxError` an beiden Fehlerstellen, nutzt `ctxErrorActions`), Daten typisiert in `kontext.go` | `states.stories.js` `Error` (Fixture `error-kontext`) | **strukturell geprüft**: vollständige Hülle aus geteiltem Partial an beiden Fehlerstellen; `error-kontext` (Beispiel-Meldung der Story) und `error-kb` (produktiver Stand-Mismatch) bytegleich go-getestet; `errorState()` als JS-Renderer entfernt; Render-Diff: Kontextfehlerseite byte-identisch, KB-Fehlerseite nur Einrückungs-Whitespace (kompaktiert identisch, siehe Verifikation) |
 | 38 | Kontext / Takeover / Create | `kontext.html` (Partial `ctxTakeover`), `kontext.go` | `takeover.stories.js` `CreateInitial`/`CreateBeispiel` | **strukturell geprüft**: produktiver Initialstate leer (`kb: []`), Beispielstate ausdrücklich benannt; Fixture bytegleich; Beispielpfade aus tatsächlichen Registry-Suggestions |
 | 39 | Kontext / Takeover / Append | wie #38 | `takeover.stories.js` `AppendInitial`/`AppendBeispiel` | wie #38; Modusvergleich nur als ausdrücklich benannte `TakeoverModeMatrix`; Interaktion mit genau einem Modus |
 
@@ -99,7 +99,9 @@ Go-Partials (`dsButton`, `dsField`, `dsStatus` in
 Prinzipien für die Chrome- und Kontext-Partials: `mobileKopf` und
 `mobileNavigation` in `internal/ui/chrome.html` sowie `ctxMessage`,
 `ctxTakeover`, `ctxErrorActions`, `ctxSummary`, `ctxKBSuggestion`,
-`ctxKBAlready` und `ctxLoading` in `internal/ui/kontext.html`. Seit der
+`ctxKBAlready`, `ctxLoading`, `ctxEmpty` und `ctxError` in
+`internal/ui/kontext.html` (die beiden letzteren mit typisierten Daten aus
+`kontext.go`: `ctxEmptyDaten`, `ctxErrorDaten`). Seit der
 Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
 `internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
 expliziter `Mode=planning|running`). Der Generator `cmd/fixtures` parst alle
@@ -107,13 +109,17 @@ vier Template-Dateien und erzeugt deterministische Fixtures unter
 `storybook/src/generated/` (committed; der Node-Container braucht kein Go).
 `TestGenerierteFixturesSindAktuell` meldet veraltete oder verwaiste Dateien;
 `TestFixtureMarkupErscheintInProduktion`,
-`TestKontextFixturesErscheinenInProduktion` und
-`TestSprintTaskFixturesErscheinenInProduktion` prüfen Bytegleichheit von
+`TestKontextFixturesErscheinenInProduktion`,
+`TestSprintTaskFixturesErscheinenInProduktion` und
+`TestStateFixturesErscheinenInProduktion` prüfen Bytegleichheit von
 Fixture-Markup in produktiven Seiten (Board-Anlegen-Knopf, Readonly-Feld und
 Statuszeile der Sprint-Planung, Kostenlimit der mobilen Startkarte sowie
 Message-Karten, Summary, KB-Karten, Takeover-Initialstate, mobiler Kopf und
 Navigation auf den Kontext-/Board-/Sprint-Seiten und die Sprintzeilen auf
-Planungs-, Lauf- und Budgetseite).
+Planungs-, Lauf- und Budgetseite sowie KB-Leerzustand `kb-leer` und
+Kontext-Fehlerhülle `error-kontext`; die KB-Fehlerhülle `error-kb`
+zusätzlich bytegleich auf der produktiven Stand-Mismatch-Seite in
+`TestKontextStandMismatchSperrtKBUndTakeover`).
 
 Grenzen: Die Parität gilt nur für die gerenderten Varianten und Daten. Knöpfe
 mit `onclick`/`data-action` und Link-Buttons bleiben außerhalb der
@@ -138,7 +144,7 @@ keine angelegt).
 | Sprint-Liste und Anlegeformular | `internal/ui/sprints.html:1-42` | nur Go |
 | Mobile Board und Legacy-Board einschließlich Recovery | `internal/ui/board.html`, `mobile.css:472-659` | teilweise Penpot, Stories und Parität fehlen |
 | Kontext-Shell, Controls, Tabs, Markdown und Explain | `internal/ui/kontext.html` | Komponentenmarkup aus geteilten Partialen; Controls-/Tabs-Hüllen in Storybook bleiben dokumentierte Übergangsrenderer |
-| Weitere Kontext-Zustände und KB-Fehlerfälle | `internal/ui/kontext.html:64-78,118-126,157-182` | eigene States fehlen |
+| Weitere Kontext-Zustände (Keine Rolle definiert, Kontext nicht verfügbar) | `internal/ui/kontext.html` | eigene States fehlen; KB-Leerzustand und beide Fehlerhüllen haben seit der Empty-/Error-Migration Partials und Fixtures (Matrix #36/#37) |
 | ADR-Liste, Detail, Editor, Graph und Historie | `internal/ui/adrs.html` | nur Go |
 | Einstellungen und Workflow-Detail | `internal/ui/einstellungen.html`, `detail.html` | nur Go |
 | Probleme: Sidebar, Tabelle, Empty und Error | `internal/ui/probleme.html`, `chrome.html` | nur Go |
@@ -169,7 +175,9 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    rendert in Storybook wie in Go immer `ctx-mobile` und Footer (Partial
    `ctxSummary`); Loading ist ein echter Reload-/Navigationsindikator
    (Partial `ctxLoading`, Browser-Test mit verzögerter Antwort bestanden);
-   Error nutzt den produktiven Retry-Link (Partial `ctxErrorActions`).
+   Error nutzt seit der Empty-/Error-Migration die vollständige Hülle aus
+   dem Partial `ctxError` an beiden Fehlerstellen (Retry-Link weiterhin aus
+   `ctxErrorActions`, Titel/Meldung/Retry-URL typisiert aus `kontext.go`).
    Offen bleiben: die Penpot-Frage zum Desktop-Footer der Summary und der
    SSR-Cold-Start beim Loading.
 4. **Desktop-/Mobile-Hüllen (teilweise):** Mobile Kopf und Navigation kommen
@@ -182,11 +190,11 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    geteilten Go-Partials ersetzt (siehe Abschnitt „Generierte Fixtures“).
    Offen bleiben produktive Knöpfe mit `onclick`/`data-action` und Link-Formen
    außerhalb der Partial-Parität.
-6. **Verbleibende Übergangsrenderer (ehrlich benannt):** `empty()` in
-   `storybook/src/context.js` (KB-Leerzustand, wie vereinbart ohne
-   produktive Designänderung, strukturelle Gegenprobe in
-   `context.test.js`), die Fehlerhülle in `errorState()` (Überschrift und
-   Meldungstext; Aktionen aus dem Fixture), die Prototyp-Hüllen
+6. **Verbleibende Übergangsrenderer (ehrlich benannt):** `empty()` und
+   `errorState()` in `storybook/src/context.js` sind seit der
+   Empty-/Error-Migration entfernt — KB-Leerzustand und beide Fehlerhüllen
+   rendern aus den Partialen `ctxEmpty`/`ctxError` beziehungsweise ihren
+   generierten Fixtures. Verbleiben die Prototyp-Hüllen
    `desktopPrototype()`/`mobilePrototype()` (Controls, Tabs, Titelzeile,
    Device-Rahmen) sowie `bindKbInteractive` als storybook-seitige
    Interaktionsspiegelung des produktiven Skripts (verhaltenstestet gegen
@@ -585,6 +593,68 @@ byte-identisch erhalten.
   gestoppt und entfernt. Der separate Image-Bau bleibt hostseitig
   blockiert und wird nicht als erfolgreich ausgegeben.
 
+### Empty-/Error-Fixtures (aktueller Stand)
+
+Follow-up auf Basis-Merge `d305a5b` (PR #22), Branch
+`vibe/design-system-empty-error-fixtures`. KB-Leerzustand und beide
+Fehlerhüllen (Kontextfehler, KB-Fehler) sind aus den Inline-Blöcken in die
+gemeinsamen Partials `ctxEmpty` und `ctxError` (`kontext.html`) extrahiert;
+Titel/Meldung/Retry-URL kommen typisiert aus `kontext.go` (`ctxEmptyDaten`,
+`ctxErrorDaten`, Builder `kbLeerDaten`, `KontextErrorDaten`,
+`KBErrorDaten`), `ctxError` verwendet `ctxErrorActions` weiter.
+`empty()` und `errorState()` in `storybook/src/context.js` sind entfernt;
+`Empty`, `Error` und `LightDark` rendern nur noch generierte Fixtures
+(`kb-leer`, `error-kontext`), die Fehlerhülle in
+`loading-interaktion.test.js` ebenfalls. Neue Fixtures: `kb-leer`
+(produktive Texte), `error-kontext` (produktiver Titel und Retry-URL,
+deterministische Beispiel-Meldung der Story — damit keine sichtbare
+Änderung), `error-kb` (produktiver Stand-Mismatch). `escapeHtml` bleibt,
+weil der Foundations-Katalog es weiter nutzt.
+
+- **Render-Diff gegen `d305a5b`** über neun Szenarien (Kontext
+  messages/markdown/desktop/append, Kontextfehler real und synthetisch,
+  KB-Leerzustand, KB-Fehler real über Stand-Mismatch und synthetisch):
+  sieben Szenarien **byte-identisch**. Die beiden KB-Fehlerseiten
+  unterscheiden sich ausschließlich in der Einrückung innen am Fehlerblock
+  (h3/p/Aktions-div 12→6 Leerzeichen, `</section>` 10→4) — Whitespace-only,
+  kompaktiert identisch, Texte/URLs/Escaping/Rollen/Klassen unverändert.
+  Grund: Die beiden bisherigen Inline-Blöcke hatten unterschiedliche
+  Einrückung; ein gemeinsames Partial hat eine feste Form (die der
+  Kontextfehler-Stelle). Wie im `ctxErrorActions`-Präzedenzfall (PR #16)
+  ehrlich als Whitespace-Abweichung dokumentiert, nicht als Byte-Parität
+  bezeichnet. Temporäre Dump-Tests wurden danach entfernt.
+- `env -u LD_LIBRARY_PATH /usr/bin/go test ./...`: vollständig bestanden,
+  einschließlich der neuen Tests `TestStateFixturesErscheinenInProduktion`
+  (`kb-leer` bytegleich auf der produktiven Leerzustands-Seite,
+  `error-kontext` auf synthetischer Fehlerseite, reale Fehlerseite auf
+  Hüllenstruktur mit maskierter Registry-Meldung),
+  `TestKontextStateDatenSindTypisiert` und der `error-kb`-Byte-Parität in
+  `TestKontextStandMismatchSperrtKBUndTakeover` (produktive
+  Mismatch-Seite).
+- In `storybook/`: `npm ci`, `npm test` **92/92** (zuvor 90/90; +2 durch
+  die ersetzten Empty-/Error-Gegenproben), `npm run build`,
+  `npm run test:browser` **2/2** (44 IDs/88 Checks erzwungen),
+  `npm run test:visual` **22/22** ohne Pixel-Diff auf der Referenzumgebung
+  (`kontext-states-light/dark` unverändert — die Migration ist visuell
+  neutral), `npm run candidate:visual -- --only button-matrix-light`
+  Exit 0 (Kandidat byte-identisch zur Baseline, nur im ignorierten
+  `.visual-output/`), `npm audit --audit-level=high` **0 Vulnerabilities**.
+  SHA-256-Nachweis: alle 23 Baseline-Dateien (22 PNGs + `manifest.json`)
+  vor und nach den Läufen identisch.
+- Frischer Container mit gepinntem `node:22.24.0-bookworm-slim` (Node
+  v22.24.0) über den `run-dev`/vfs-Fallback mit frischem npm-Volume:
+  `npm ci`, `npm run build`, `npm test` **92/92**, Exit 0; Container danach
+  über `make stop` beendet und entfernt (`podman ps -a` leer). Der
+  separate Image-Bau bleibt hostseitig blockiert und wird nicht als
+  erfolgreich ausgegeben.
+- **Grenzen:** Die Story-Meldung in `error-kontext` ist weiterhin ein
+  deterministisches Beispiel (wie zuvor als JS-String in `context.js`),
+  keine produktive Registry-Meldung; die Hüllen-Parität gilt für die
+  gerenderten Varianten. Controls-/Tabs-/Prototyp-Hüllen,
+  `bindKbInteractive`, `onclick`-/`data-action`-Knöpfe außerhalb der
+  Partial-Parität und der SSR-Cold-Start bleiben offen (Drift-Liste und
+  „Nächste Iteration“).
+
 ## Nächste Iteration
 
 1. **Offene Designfragen klären (Penpot-Review):** Kostenformat der
@@ -596,10 +666,11 @@ byte-identisch erhalten.
    die tatsächlichen produktiven Anwendungsfälle bestimmen und erst dann als
    implementiert markieren.
 3. **Loading-Cold-Start** nach SSR/htmx-Entscheidung.
-4. **Übergangsrenderer zurückbauen:** Controls-/Tabs-Hüllen der Prototypen,
-   `empty()` und die Fehlerhülle auf generierte Fixtures umstellen, sobald
-   die produktiven Gegenstellen partiable sind; `bindKbInteractive`
-   mittelfristig durch ein geteiltes Skript ersetzen.
+4. **Übergangsrenderer zurückbauen (teilweise erledigt):** `empty()` und die
+   Fehlerhülle sind seit der Empty-/Error-Migration auf generierte Fixtures
+   aus den Partialen `ctxEmpty`/`ctxError` umgestellt. Offen bleiben die
+   Controls-/Tabs-Hüllen der Prototypen sowie `bindKbInteractive`,
+   mittelfristig durch ein geteiltes Skript zu ersetzen.
 5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
    Revision und die Token-JSON aktualisieren; Repository-Builds verändern
    weiterhin keine Penpot-Themes oder Komponenten.

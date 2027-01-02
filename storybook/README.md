@@ -34,7 +34,9 @@ Partials `dsButton`, `dsField` und `dsStatus` in
 gilt dasselbe für die Chrome- und Kontext-Partials: `mobileKopf` und
 `mobileNavigation` in `internal/ui/chrome.html` sowie `ctxMessage`,
 `ctxTakeover`, `ctxErrorActions`, `ctxSummary`, `ctxKBSuggestion`,
-`ctxKBAlready` und `ctxLoading` in `internal/ui/kontext.html`. Seit der
+`ctxKBAlready`, `ctxLoading`, `ctxEmpty` und `ctxError` in
+`internal/ui/kontext.html` (die beiden letzteren mit typisierten Daten aus
+`kontext.go`). Seit der
 Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
 `internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
 expliziter `Mode=planning|running`). Dieselben Partials rendern
@@ -52,16 +54,20 @@ aus, statt Markup in JavaScript zusammenzubauen. `components.js` (die
 Übergangsrenderer) ist entfernt; die Kontext-Stories rendern ebenfalls
 Fixtures statt eigener Komponenten-Templates.
 
-Vier Go-Tests sichern die Verbindung: `TestGenerierteFixturesSindAktuell`
+Die Go-Tests sichern die Verbindung: `TestGenerierteFixturesSindAktuell`
 meldet veraltete oder verwaiste Dateien unter `storybook/src/generated`,
 `TestFixtureMarkupErscheintInProduktion`,
-`TestKontextFixturesErscheinenInProduktion` und
-`TestSprintTaskFixturesErscheinenInProduktion` prüfen, dass Fixture-Markup
+`TestKontextFixturesErscheinenInProduktion`,
+`TestSprintTaskFixturesErscheinenInProduktion` und
+`TestStateFixturesErscheinenInProduktion` prüfen, dass Fixture-Markup
 bei gleichen Daten bytegleich in produktiven Seiten erscheint (Anlegen-Knopf
 des Boards, Readonly-Feld und Statuszeile der Sprint-Planung, Kostenlimit der
 mobilen Startkarte sowie Message-Karten, Summary, KB-Karten, Takeover-
 Initialstate, mobiler Kopf und Navigation auf den Kontext-/Board-/Sprint-
-Seiten und die Sprintzeilen auf Planungs-, Lauf- und Budgetseite). Die
+Seiten, die Sprintzeilen auf Planungs-, Lauf- und Budgetseite sowie
+KB-Leerzustand `kb-leer` und Kontext-Fehlerhülle `error-kontext`; die
+KB-Fehlerhülle `error-kb` zusätzlich bytegleich auf der produktiven
+Stand-Mismatch-Seite in `TestKontextStandMismatchSperrtKBUndTakeover`). Die
 Parität gilt dabei nur für die tatsächlich renderierten Varianten; Browser-,
 Responsive- und A11y-Grenzen bleiben in der Coverage-Matrix sichtbar.
 
@@ -127,10 +133,12 @@ Sprintzeilen-Parität und dem A11y-Nachzug):
   Modus, produktiver Leerstart), Light/Dark — Fixtures aus `ctxKBSuggestion`/
   `ctxKBAlready`; `data-yaml` ist der kanonische Übernahmeswert.
 - **States** (6): Loading (Reload-/Navigationsindikator aus `ctxLoading`,
-  produktiv versteckt), Empty (Übergangsrenderer, siehe Grenzen), Error
-  (Hülle mit `ctxErrorActions`-Fixture: produktiver Retry-Link), Summary und
-  SummaryMobile (gleiches Fixture, nur Scope `data-mobile` verschieden),
-  Light/Dark.
+  produktiv versteckt), Empty (Fixture `kb-leer` aus dem Partial `ctxEmpty`
+  mit den produktiven Texten aus `kontext.go`), Error (Fixture
+  `error-kontext` aus dem Partial `ctxError`: produktiver Titel und
+  Retry-Link aus `ctxErrorActions`, deterministische Beispiel-Meldung),
+  Summary und SummaryMobile (gleiches Fixture, nur Scope `data-mobile`
+  verschieden), Light/Dark.
 - **Takeover** (7): CreateInitial/AppendInitial (produktiv leer),
   CreateBeispiel/AppendBeispiel (ausdrückliche Beispielstates mit den
   Registry-Suggestions), TakeoverModeMatrix (einziger Modusvergleich),
@@ -247,7 +255,7 @@ wie von `jsdom@31.3.0` verlangt und in `package.json#engines` hinterlegt; das
 Container-Image ist auf `node:22.24.0-bookworm-slim` gepinnt):
 
 ```sh
-npm test          # 90 Tests, inklusive jsdom-Integrationstests und visueller Unit-Tests
+npm test          # 92 Tests, inklusive jsdom-Integrationstests und visueller Unit-Tests
 npm run build
 ```
 
@@ -356,9 +364,10 @@ ignorierten Output zur manuellen Übernahme per Git. `npm run test:visual`
 danach **22/22 grün**, `npm run test:browser` weiterhin **88 Checks**
 ohne Befund.
 
-Die npm-Suite umfasst **90 Tests** (davon jsdom-Integrationstests für die
+Die npm-Suite umfasst **92 Tests** (davon jsdom-Integrationstests für die
 KB-Interaktion, die produktive Loading-Bindung inklusive Modifier-Fällen,
-die strukturelle Sprintzeilen-Gegenprobe und die browserfreien Unit-Tests
+die strukturelle Sprintzeilen-Gegenprobe, die Partial-/Fixture-Prüfungen der
+Empty-/Error-Hüllen und die browserfreien Unit-Tests
 der visuellen Regression inklusive Mutationsproben für Schwellen,
 Manifeste, Umgebungen, strikte Argumente, den flachen PNG-Bestand und die
 Fail-closed-Gate-Entscheidung). `jsdom` ist exakt auf **31.3.0** gepinnt,
@@ -369,7 +378,7 @@ importiert es), `pngjs` auf **8.0.0**, `pixelmatch` auf **8.0.0** und
 `npm audit --audit-level=high` meldet **0 Vulnerabilities**. Ein frischer
 Node-22-Container ohne Go nach dem `run-dev`-Fallback (gepinntes Image
 `node:22.24.0-bookworm-slim`, Node v22.24.0, frisches npm-Volume) hat
-`npm ci`, `npm run build` und **90/90 Tests** erfolgreich ausgeführt und
+`npm ci`, `npm run build` und **92/92 Tests** erfolgreich ausgeführt und
 wurde danach gestoppt. Der separate `podman build`
 scheitert auf diesem Host weiterhin am dokumentierten Buildah-Overlay-
 Problem; ein erfolgreicher Image-Bau wird daher nicht behauptet. Penpot
@@ -534,16 +543,15 @@ keine produktiven Go-Breakpoint-Tests.
 - Die Go-Implementierung verwendet dieselben produktiven Styles und
   Registry-Kommandos; Storybook bleibt davon getrennt und ist kein Apply- oder
   Produktionspfad.
-- **Verbleibende Übergangsrenderer (ehrlich benannt):** `empty()` in
-  `src/context.js` (KB-Leerzustand; wie vereinbart ohne produktive
-  Designänderung, strukturelle Gegenprobe in `context.test.js`), die
-  Fehlerhülle in `errorState()` (Überschrift/Meldungstext; die Aktionen kommen
-  aus dem `ctxErrorActions`-Fixture), die Prototyp-Hüllen `desktopPrototype()`
-  und `mobilePrototype()` (Controls, Tabs, Titelzeile, Device-Rahmen) sowie
-  `bindKbInteractive` als storybook-seitige Spiegelung des produktiven
-  Takeover-Skripts (verhaltenstestet in `kb-interaktion.test.js`).
-  Knöpfe mit `data-action` bleiben wie in der Produktion außerhalb der
-  Partial-Parität.
+- **Verbleibende Übergangsrenderer (ehrlich benannt):** `empty()` und
+  `errorState()` in `src/context.js` sind entfernt — KB-Leerzustand und
+  Fehlerhüllen rendern aus den Partialen `ctxEmpty`/`ctxError` beziehungsweise
+  ihren generierten Fixtures. Verbleiben die Prototyp-Hüllen
+  `desktopPrototype()` und `mobilePrototype()` (Controls, Tabs, Titelzeile,
+  Device-Rahmen) sowie `bindKbInteractive` als storybook-seitige Spiegelung
+  des produktiven Takeover-Skripts (verhaltenstestet in
+  `kb-interaktion.test.js`). Knöpfe mit `data-action` bleiben wie in der
+  Produktion außerhalb der Partial-Parität.
 - **Offene Designfragen (nicht als gelöst behauptet):** Summary-Footer in
   Penpot (Desktop mit oder ohne Footer) und der SSR-Cold-Start beim Loading
   (der implementierte Indikator deckt nur Reload/Navigation ab). Die früheren

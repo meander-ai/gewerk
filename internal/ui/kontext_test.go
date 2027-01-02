@@ -293,6 +293,26 @@ func TestKontextURLErhaeltViewState(t *testing.T) {
 	}
 }
 
+func TestKontextStateDatenSindTypisiert(t *testing.T) {
+	leer := kbLeerDaten()
+	if leer.Title != "Keine KB-Vorschläge" ||
+		leer.Body != "Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe." ||
+		leer.Footer != "Normaler Leerzustand · der Kontext bleibt sichtbar." {
+		t.Errorf("kbLeerDaten verändert: %+v", leer)
+	}
+	d := aufgabenData{ID: "104", Role: "dev", Format: "messages", Desktop: true, Err: "kaputt", KBError: "kb kaputt"}
+	kontextFehler := d.KontextErrorDaten()
+	if kontextFehler.Title != "Kontext konnte nicht geladen werden" || kontextFehler.Message != "kaputt" ||
+		kontextFehler.RetryURL != "/aufgabe/104?desktop=1&format=messages&role=dev&tab=kontext" {
+		t.Errorf("KontextErrorDaten: %+v", kontextFehler)
+	}
+	kbFehler := d.KBErrorDaten()
+	if kbFehler.Title != "KB-Vorschläge konnten nicht geladen werden" || kbFehler.Message != "kb kaputt" ||
+		kbFehler.RetryURL != kontextFehler.RetryURL {
+		t.Errorf("KBErrorDaten: %+v", kbFehler)
+	}
+}
+
 func TestKontextDesktopUndRetriesBehaltenViewState(t *testing.T) {
 	s, _ := kontextFixtureServer(t, false)
 	page := seite(t, s, "/aufgabe/104?tab=kontext&role=dev&format=messages&desktop=1")
@@ -383,6 +403,12 @@ func TestKontextStandMismatchSperrtKBUndTakeover(t *testing.T) {
 	}
 	if page := out.String(); !strings.Contains(page, "bitte neu laden") || strings.Contains(page, "data-takeover-code data-mode=") {
 		t.Errorf("Mismatch-Ansicht enthält eine Übernahme oder keinen Reload-Hinweis")
+	}
+	// Die KB-Fehlerhülle rendert auf der produktiven Mismatch-Seite
+	// bytegleich zum error-kb-Fixture (gleiche typisierte Daten aus
+	// kontext.go: Titel, Mismatch-Meldung, Retry-URL mit View-State).
+	if want := fixtureHTML(t, "error-kb"); !strings.Contains(out.String(), want) {
+		t.Errorf("Mismatch-Seite enthält das error-kb-Fixture nicht bytegleich")
 	}
 	if _, err := os.Stat(filepath.Join(root, brand.Dir, "events", ".state.lock")); !os.IsNotExist(err) {
 		t.Errorf("lesender LoadKontext hat eine State-Lockdatei erzeugt: %v", err)

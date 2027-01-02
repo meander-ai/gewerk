@@ -76,6 +76,7 @@ func TestFixtureNamenSindEindeutig(t *testing.T) {
 			"mobileKopf", "mobileNavigation",
 			"ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary",
 			"ctxKBSuggestion", "ctxKBAlready", "ctxLoading",
+			"ctxEmpty", "ctxError",
 			"sprintTask":
 		default:
 			t.Errorf("Fixture %s nutzt unbekanntes Partial %q", f.name, f.partial)
@@ -181,6 +182,61 @@ func TestKontextFixturesErscheinenInProduktion(t *testing.T) {
 	board := seite(t, s, "/board")
 	if want := fixtureHTML(t, "mobile-kopf-board"); !strings.Contains(board, want) {
 		t.Error("Board enthält mobile-kopf-board nicht bytegleich")
+	}
+}
+
+// TestStateFixturesErscheinenInProduktion prüft die Byte-Parität der
+// Empty-/Fehlerhüllen-Fixtures aus den Partialen ctxEmpty und ctxError:
+// kb-leer auf der produktiven Seite einer Aufgabe ohne KB-Treffer,
+// error-kontext auf einer synthetischen Kontext-Fehlerseite mit denselben
+// Daten wie das Fixture (gleiches Muster wie error-actions) und die echte
+// Kontext-Fehlerseite auf die Hüllenstruktur mit produktiver Meldung.
+func TestStateFixturesErscheinenInProduktion(t *testing.T) {
+	// Kein t.Parallel: server(t) setzt Umgebungsvariablen.
+	s, _ := kontextFixtureServer(t, false)
+
+	// KB-Leerzustand: Aufgabe 105 ohne KB-Treffer rendert das Fixture
+	// bytegleich (die Texte sind produktive Konstanten aus kontext.go).
+	if code, env := post(t, s, Route("task.create"), map[string]any{"task": "105", "title": "Quantencomputing"}); code != http.StatusOK {
+		t.Fatalf("task.create: %+v", env.Error)
+	}
+	if code, env := post(t, s, Route("task.edit"), map[string]any{
+		"task": "105", "section": "Beschreibung", "text": "Verschränkung und Superposition.",
+	}); code != http.StatusOK {
+		t.Fatalf("task.edit: %+v", env.Error)
+	}
+	leer := seite(t, s, "/aufgabe/105?tab=kontext&role=dev&format=messages")
+	if want := fixtureHTML(t, "kb-leer"); !strings.Contains(leer, want) {
+		t.Errorf("Leerzustands-Seite enthält das kb-leer-Fixture nicht bytegleich")
+	}
+
+	// Echte Kontext-Fehlerseite (unbekannte Rolle): die Hülle steht mit
+	// produktivem Titel, maskierter Registry-Meldung und Retry-Link auf
+	// der Seite — die Partial-Daten kommen unverändert aus kontext.go.
+	fehler := seite(t, s, "/aufgabe/104?tab=kontext&role=gibtsnicht&format=messages")
+	for _, want := range []string{
+		"<section class=\"ctx-state ctx-error\" role=\"alert\">\n      <h3>Kontext konnte nicht geladen werden</h3>\n      <p>rolle &#34;gibtsnicht&#34; ist nicht definiert</p>",
+		`<a class="button primary ctx-retry" href="/aufgabe/104?format=messages&amp;role=gibtsnicht&amp;tab=kontext">Erneut versuchen</a>`,
+	} {
+		if !strings.Contains(fehler, want) {
+			t.Errorf("Kontext-Fehlerseite fehlt %q", want)
+		}
+	}
+
+	// error-kontext auf einer synthetischen Fehlerseite mit denselben
+	// Daten wie das Fixture (Muster wie TestKontextErrorActionsSindDerProduktiveRetryLink).
+	d := aufgabenData{ID: "104", Task: true, Tab: "kontext", Roles: []string{"dev"}, Role: "dev",
+		Format: "messages", Desktop: true, Err: "Die Registry meldet: Projektkonfiguration ungültig."}
+	d.Pilot, d.Kontext = true, true
+	var out strings.Builder
+	if err := aufgabenTmpl.Execute(&out, d); err != nil {
+		t.Fatal(err)
+	}
+	if want := fixtureHTML(t, "error-kontext"); !strings.Contains(out.String(), want) {
+		t.Errorf("Synthetische Fehlerseite enthält das error-kontext-Fixture nicht bytegleich")
+	}
+	if want := fixtureHTML(t, "error-actions"); !strings.Contains(out.String(), want) {
+		t.Errorf("Synthetische Fehlerseite enthält das error-actions-Fixture nicht bytegleich")
 	}
 }
 

@@ -1,5 +1,6 @@
 // Command fixtures erzeugt die Storybook-Fixtures aus den geteilten
-// Go-Templates neu (internal/ui/components.html, internal/ui/fixtures.go).
+// Go-Templates neu (internal/ui/components.html, chrome.html, kontext.html,
+// sprints.html; Fixture-Daten in internal/ui/fixtures.go).
 //
 // Aufruf im Repo-Root: go run ./cmd/fixtures [zielverzeichnis]
 // Standard ist storybook/src/generated. Die erzeugten Dateien werden

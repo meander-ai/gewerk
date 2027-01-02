@@ -68,11 +68,7 @@
       <footer>Die Rolle kann unter <a href="/einstellungen/agent">Agenten</a> eingerichtet werden.</footer>
     </section>
   {{else if .Err}}
-    <section class="ctx-state ctx-error" role="alert">
-      <h3>Kontext konnte nicht geladen werden</h3>
-      <p>{{.Err}}</p>
-      {{template "ctxErrorActions" (kontextURL . false)}}
-    </section>
+    {{template "ctxError" .KontextErrorDaten}}
   {{else if .View}}
     <div class="ctx-desktop-grid{{if .Explain}} ctx-single{{end}}">
       <div class="ctx-stack">
@@ -101,11 +97,7 @@
       <aside class="ctx-stack">
         <div class="ctx-section-heading"><div><h2>KB-Vorschläge</h2>{{if .KB}}<p>{{len .KB.Suggestions}} neu · {{len .KB.AlreadyInContext}} bereits im Kontext</p>{{end}}</div></div>
         {{if .KBError}}
-          <section class="ctx-state ctx-error" role="alert">
-            <h3>KB-Vorschläge konnten nicht geladen werden</h3>
-            <p>{{.KBError}}</p>
-            {{template "ctxErrorActions" (kontextURL . false)}}
-          </section>
+          {{template "ctxError" .KBErrorDaten}}
         {{else if .KB}}
           {{range $index, $suggestion := .KB.Suggestions}}
           {{template "ctxKBSuggestion" (kbSuggestionCard $index $suggestion)}}
@@ -114,11 +106,7 @@
           {{template "ctxKBAlready" (kbAlreadyCard .)}}
           {{end}}
           {{if and (not .KB.Suggestions) (not .KB.AlreadyInContext)}}
-          <section class="ctx-state ctx-info" role="status">
-            <h3>Keine KB-Vorschläge</h3>
-            <p>Kein lesbares Dokument teilt Begriffe mit Titel oder Text der Aufgabe.</p>
-            <footer>Normaler Leerzustand · der Kontext bleibt sichtbar.</footer>
-          </section>
+          {{template "ctxEmpty" (kbLeerDaten)}}
           {{end}}
           {{if .KB.AlreadyReferenced}}
           <p class="ctx-footnote">Bereits in <code>kb:</code> referenziert: {{range $i, $path := .KB.AlreadyReferenced}}{{if $i}}, {{end}}<code>{{$path}}</code>{{end}}</p>
@@ -226,6 +214,16 @@
 })();
 </script>
 {{end}}
+{{- define "ctxEmpty"}}<section class="ctx-state ctx-info" role="status">
+            <h3>{{.Title}}</h3>
+            <p>{{.Body}}</p>
+            <footer>{{.Footer}}</footer>
+          </section>{{end}}
+{{- define "ctxError"}}<section class="ctx-state ctx-error" role="alert">
+      <h3>{{.Title}}</h3>
+      <p>{{.Message}}</p>
+      {{template "ctxErrorActions" .RetryURL}}
+    </section>{{end}}
 {{- define "ctxErrorActions"}}<div class="ctx-error-actions">
         <footer>Lesender Zugriff · keine Änderung am Projekt</footer>
         <a class="button primary ctx-retry" href="{{.}}">Erneut versuchen</a>

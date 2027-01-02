@@ -35,7 +35,8 @@ var funcs = template.FuncMap{"farbe": farbe, "roh": roh, "zeit": zeit,
 	"offen": offen, "ohneEnde": ohneEnde, "mobileGeld": mobileGeld,
 	"upper": strings.ToUpper, "yaml": kontextYAMLScalar,
 	"kontextURL": kontextURL, "dsKnopf": dsKnopf,
-	"kbSuggestionCard": kbSuggestionCard, "kbAlreadyCard": kbAlreadyCard}
+	"kbSuggestionCard": kbSuggestionCard, "kbAlreadyCard": kbAlreadyCard,
+	"kbLeerDaten": kbLeerDaten}
 
 // mobileGeld formatiert die Beträge der mobilen Startkarte wie im Penpot-
 // Entwurf. Die übrigen Ansichten behalten ihre bisherige, technische

@@ -6,9 +6,10 @@ import { fixtureHtml } from "./fixtures.js";
 
 // Die produktiven Inline-Skripte aus kontext.html werden wörtlich aus der
 // Template-Quelle extracted (keine JavaScript-Kopie) und gegen aus Fixtures
-// gebaute Seiten laufen gelassen. So ist getestet, was die Produktion
-// ausliefert — einschließlich der Reihenfolge vor dem frühen Return des
-// Takeover-Skripts.
+// gebaute Seiten laufen gelassen — inklusive der Fehlerhülle aus dem
+// error-kontext-Fixture (Partial ctxError). So ist getestet, was die
+// Produktion ausliefert — einschließlich der Reihenfolge vor dem frühen
+// Return des Takeover-Skripts.
 const kontext = readFileSync(new URL("../../internal/ui/kontext.html", import.meta.url), "utf8");
 const skripte = [...kontext.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
 
@@ -25,11 +26,7 @@ function seite(mitTakeover) {
         <select id="ctx-role" name="role"><option>dev</option></select>
       </form>
       ${fixtureHtml("loading")}
-      <section class="ctx-state ctx-error" role="alert">
-        <h3>Kontext konnte nicht geladen werden</h3>
-        <p>Die Registry meldet: Projektkonfiguration ungültig.</p>
-        ${fixtureHtml("error-actions")}
-      </section>
+      ${fixtureHtml("error-kontext")}
       ${takeover}
     </div>
   </body>`;

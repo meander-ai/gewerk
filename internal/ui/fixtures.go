@@ -252,8 +252,36 @@ func fixtures() []fixture {
 
 	// Der produktive Retry-Link des Kontext- und KB-Fehlers als Partial
 	// ctxErrorActions; die URL erhält den View-State wie in der Produktion.
+	// Dieselbe URL speist die Retry-URL der vollständigen Fehlerhüllen.
+	retryURL := kontextURL(aufgabenData{ID: "104", Role: "dev", Format: registry.FormatMessages, Desktop: true}, false)
 	out = append(out, fixture{name: "error-actions", component: "error", partial: "ctxErrorActions",
-		data: kontextURL(aufgabenData{ID: "104", Role: "dev", Format: registry.FormatMessages, Desktop: true}, false)})
+		data: retryURL})
+
+	// Die vollständigen Hüllen aus den Partialen ctxEmpty und ctxError.
+	// kb-leer trägt die produktiven Leerzustands-Texte aus kontext.go und
+	// erscheint bei einer Aufgabe ohne KB-Treffer bytegleich auf der
+	// produktiven Seite (Go-Test TestStateFixturesErscheinenInProduktion).
+	out = append(out, fixture{name: "kb-leer", component: "kb", partial: "ctxEmpty",
+		data: kbLeerDaten()})
+
+	// error-kontext ist die Kontext-Fehlerhülle mit produktivem Titel und
+	// produktiver Retry-URL. Die Meldung ist der deterministische
+	// Beispieltext der Error-Story (bisher als JS-String in context.js),
+	// damit sich die Story durch die Migration nicht sichtbar ändert; die
+	// Byte-Parität der Hülle ist go-seitig auf einer synthetischen
+	// Fehlerseite getestet (gleiches Muster wie error-actions).
+	out = append(out, fixture{name: "error-kontext", component: "error", partial: "ctxError",
+		data: ctxErrorDaten{Title: kontextFehlerTitel,
+			Message:  "Die Registry meldet: Projektkonfiguration ungültig.",
+			RetryURL: retryURL}})
+
+	// error-kb ist die KB-Fehlerhülle desselben Partials ctxError mit
+	// produktiven Daten des Stand-Mismatch aus kontext.go; sie erscheint
+	// bytegleich auf der produktiven Mismatch-Seite (Go-Test
+	// TestKontextStandMismatchSperrtKBUndTakeover).
+	out = append(out, fixture{name: "error-kb", component: "error", partial: "ctxError",
+		data: ctxErrorDaten{Title: kbFehlerTitel, Message: kbStandMismatchMeldung,
+			RetryURL: retryURL}})
 
 	// Der Reload-/Navigationsindikator aus dem Partial ctxLoading; er startet
 	// produktiv versteckt und wird vor normaler Browsernavigation eingeblendet.
