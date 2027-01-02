@@ -2,7 +2,7 @@
 
 - Stand: 2027-01-02
 - Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 307
-- Codequelle: `main` (Merge `d305a5b`, PR #22); konsolidierter Design-Stack bis einschließlich PR #22, zuvor Branch `vibe/design-system-main`
+- Codequelle: `main` (Merge `238ea72`, PR #23); konsolidierter Design-Stack bis einschließlich PR #23, zuvor Branch `vibe/design-system-empty-error-fixtures`
 - Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
@@ -65,8 +65,8 @@ benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 | 28 | Kontext / Message / Auftrag | wie #25 | Kombistory `RolleAuftrag` | wie #27 |
 | 29 | Kontext / Mobile Message / System | `kontext.html`, `mobile.css` | `message.stories.js` `MobileVarianten` | **strukturell geprüft**: dieselben Fixtures wie Desktop, Mobil nur über Scope `data-mobile`; kataloggeprüft |
 | 30 | Kontext / Mobile Message / User | wie #29 | `MobileVarianten`, `MobileKompakt` | wie #29 |
-| 31 | Kontext / KB Vorschlag / Default | `kontext.html` (Partial `ctxKBSuggestion`); `.ctx-kb` | `kb.stories.js` `VorschlagInitial` | **strukturell geprüft**: `data-yaml` kanonischer Übernahmeswert (Fixture bytegleich auf Produktivseite); Initial ungecheckt; jsdom-Integrationstest Attribut→Auswahl→Code |
-| 32 | Kontext / KB Vorschlag / Selected | Checkbox und JS in `kontext.html` | `kb.stories.js` `SelectedBeispiel` | **strukturell geprüft**: Selected nur als ausdrücklicher Nach-Interaktions-/Beispielstate; produktiver Initialzustand leer/disabled (Integrationstest) |
+| 31 | Kontext / KB Vorschlag / Default | `kontext.html` (Partial `ctxKBSuggestion`); `.ctx-kb` | `kb.stories.js` `VorschlagInitial` | **strukturell geprüft**: `data-yaml` kanonischer Übernahmeswert (Fixture bytegleich auf Produktivseite); Initial ungecheckt; jsdom-Integrationstest Attribut→Auswahl→Code gegen das gemeinsame Modul `static/kb-interactive.mjs` |
+| 32 | Kontext / KB Vorschlag / Selected | Checkbox und JS in `internal/ui/static/kb-interactive.mjs` (Bootstrap in `kontext.html`) | `kb.stories.js` `SelectedBeispiel` | **strukturell geprüft**: Selected nur als ausdrücklicher Nach-Interaktions-/Beispielstate; produktiver Initialzustand leer/disabled (Integrationstest); Interaktion steht seit der Skript-Migration genau einmal im gemeinsamen Modul, Produktion und Storybook nutzen dieselbe Datei |
 | 33 | Kontext / KB Already | `kontext.html` (Partial `ctxKBAlready`); `.ctx-already` | `kb.stories.js` `AlreadyInContext` | abgedeckt; byte-identische Partial-Extraktion ohne Designänderung; Already-Karten ohne Eingabefeld stören die Bindung nicht (Integrationstest); strukturelle Gegenprobe |
 | 34 | Kontext / Summary | `kontext.html` (Partial `ctxSummary`); `.ctx-summary` | `states.stories.js` `Summary`/`SummaryMobile` | **strukturell geprüft**: Storybook wie Go immer `ctx-mobile` und Footer, Desktop/Mobil nur über Scope `data-mobile`; Fixture bytegleich. **Offen (Penpot-Review):** ob Penpot Desktop ohne Footer zeigt — visuelle Designfrage, nicht als gelöst behauptet |
 | 35 | Kontext / State / Loading | `kontext.html` (Partial `ctxLoading`); `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` `Loading` | **strukturell geprüft + browser-belegt**: Reload-/Navigationsindikator an GET-Formularen und Retry-Links mit `aria-busy`, `pageshow` stellt wieder her; Browser-Test mit verzögerter lokaler Antwort bestanden. **Offen:** SSR-Cold-Start bleibt ausdrücklich offen |
@@ -165,12 +165,17 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    unabhängige `mobileCompact`-Klassenwahrheit ist entfernt, `mobile` steuert
    nur den Scope `data-mobile`. Markup aus dem Partial `ctxMessage`.
 2. **KB und Takeover (erledigt):** `data-yaml` ist der kanonische
-   Übernahmeswert; der Storybook-Binder liest `dataset.yaml` statt aus
+   Übernahmeswert; der Binder liest `dataset.yaml` statt aus
    `data-path` zu serialisieren und berücksichtigt nur `.ctx-kb-input`
    (Already-Karten scheitern nicht). Produktiver Leerstart (ungecheckt,
    Button disabled, Panel hidden, Code leer) ist von Beispielstates
    (`…Beispiel`) getrennt; Interaktion mit genau einem Modus, Vergleich nur
-   als `TakeoverModeMatrix`.
+   als `TakeoverModeMatrix`. Seit der Skript-Migration (PR nach #23) steht
+   die Interaktion genau einmal im gemeinsamen ES-Modul
+   `internal/ui/static/kb-interactive.mjs`: Die Produktion lädt es unter
+   `/static/` und ruft `bindKbInteractive` über den Modul-Bootstrap in
+   `kontext.html` auf, Storybook importiert dieselbe Datei — die frühere
+   storybook-seitige Spiegelung in `context.js` ist entfernt.
 3. **Summary, Loading, Error (erledigt, mit offenen Restpunkten):** Summary
    rendert in Storybook wie in Go immer `ctx-mobile` und Footer (Partial
    `ctxSummary`); Loading ist ein echter Reload-/Navigationsindikator
@@ -190,15 +195,24 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    geteilten Go-Partials ersetzt (siehe Abschnitt „Generierte Fixtures“).
    Offen bleiben produktive Knöpfe mit `onclick`/`data-action` und Link-Formen
    außerhalb der Partial-Parität.
-6. **Verbleibende Übergangsrenderer (ehrlich benannt):** `empty()` und
+6. **Verbleibende Übergangsrenderer (ehrlich benannt, differenziert):** `empty()` und
    `errorState()` in `storybook/src/context.js` sind seit der
    Empty-/Error-Migration entfernt — KB-Leerzustand und beide Fehlerhüllen
    rendern aus den Partialen `ctxEmpty`/`ctxError` beziehungsweise ihren
-   generierten Fixtures. Verbleiben die Prototyp-Hüllen
-   `desktopPrototype()`/`mobilePrototype()` (Controls, Tabs, Titelzeile,
-   Device-Rahmen) sowie `bindKbInteractive` als storybook-seitige
-   Interaktionsspiegelung des produktiven Skripts (verhaltenstestet gegen
-   Fixtures in `kb-interaktion.test.js`).
+   generierten Fixtures. `bindKbInteractive` ist seit der Skript-Migration
+   keine doppelte Storybook-Logik mehr, sondern steht genau einmal im
+   gemeinsamen Modul `internal/ui/static/kb-interactive.mjs` (verhaltenstestet
+   gegen Fixtures in `kb-interaktion.test.js` und im echten Browser gegen den
+   Storybook-Build). Verbleiben die Prototyp-Hüllen
+   `desktopPrototype()`/`mobilePrototype()`: Deren **Controls und Tabs**
+   haben produktive Gegenstellen (GET-Formulare und Tab-Navigation in
+   `kontext.html`), bilden sie aber nicht nach — dokumentiert außerhalb der
+   Partial-Parität, ebenso die `onclick`-/`data-action`-Markup-Formen.
+   **Reine Storybook-Device-Hüllen ohne produktive Gegenstelle** sind
+   `ctx-device`, `ctx-mobile-content` und `ctx-mobile-title-row` (nur in
+   Storybook vorhanden; es gibt bewusst keine produktiv ungenutzten
+   Go-Partials dafür). `kbInteractive()`-Markup bleibt wie in der Produktion
+   außerhalb der Partial-Parität (Button mit `data-action`).
 7. **Sprintzeile (erledigt, mit offener Designfrage):** Die zwei
    produktiven Markup-Formen sind in einem gemeinsamen Partial `sprintTask`
    (sprints.html) mit explizitem `Mode=planning|running` zusammengeführt;
@@ -653,7 +667,105 @@ weil der Foundations-Katalog es weiter nutzt.
   gerenderten Varianten. Controls-/Tabs-/Prototyp-Hüllen,
   `bindKbInteractive`, `onclick`-/`data-action`-Knöpfe außerhalb der
   Partial-Parität und der SSR-Cold-Start bleiben offen (Drift-Liste und
-  „Nächste Iteration“).
+  „Nächste Iteration“). *Historischer Stand PR #23: `bindKbInteractive` ist
+  seit dem folgenden Abschnitt nicht mehr offen.*
+
+### Gemeinsames KB-Takeover-Skript (aktueller Stand)
+
+Follow-up auf Basis-Merge `238ea72` (PR #23), Branch
+`vibe/design-system-shared-kb-script`. Die KB-Takeover-Interaktion stand
+bisher doppelt: als Inline-IIFE in `kontext.html` und als gespiegeltes
+`bindKbInteractive` in `storybook/src/context.js`. Jetzt genau einmal als
+browserfähiges ES-Modul `internal/ui/static/kb-interactive.mjs` mit
+`export function bindKbInteractive(root)`:
+
+- **Produktion:** `static.go` bettet das Modul ein (`static/*.mjs`) und
+  liefert es unter `/static/kb-interactive.mjs` mit
+  `text/javascript; charset=utf-8` aus; `kontext.html` ersetzt die IIFE durch
+  einen kleinen Modul-Bootstrap (`import { bindKbInteractive } from
+  "/static/kb-interactive.mjs"` + Root-Lookup + Aufruf). Das separate
+  Loading-Skript bleibt ein eigenständiges klassisches Inline-Skript **vor**
+  dem Bootstrap — es bindet auch dann, wenn die Takeover-Bindung im Modul
+  wegen fehlendem Button/Panel früh zurückkehrt (Fehlerseiten).
+- **Storybook:** `kb.stories.js` und `kb-interaktion.test.js` importieren
+  exakt diese Datei (`../../internal/ui/static/kb-interactive.mjs`); der
+  Spiegel in `context.js` ist entfernt. Es gibt keine zweite Kopie.
+- **Paketgrenze:** `.mjs` statt `.js`, weil die Datei außerhalb des
+  `storybook`-Package-Scopes liegt (kein Root-`package.json`) und Node eine
+  `.js`-Datei dort als CommonJS behandeln würde; `.mjs` ist für Node, Vite
+  und Browser eindeutiges ESM. `viteFinal` setzt bereits
+  `server.fs.allow = [".."]` — keine Konfigurationsänderung nötig.
+- **Verhalten exakt bewahrt:** Initial leer/disabled/hidden, Create-/Append-
+  Texte, `data-yaml` als kanonischer Wert (YAML-Sonderzeichen), Already-
+  Karten ohne Input, Öffnen mit `scrollIntoView`, Zurück mit Fokus,
+  fehlende Roots/Button/Panel ohne Fehler. Modul-Skripte sind deferred und
+  laufen nach dem Parsen; da alle Bindungsziele vor dem Bootstrap stehen,
+  ist das Verhalten gleich.
+
+**Nachweise dieses Standes:**
+
+- **Render-Diff gegen `238ea72`** über sieben Szenarien (Kontext
+  messages/markdown/explain/desktop, Fehler-, Leer- und Append-Seite;
+  Tempdir-Pfade normalisiert): In allen sieben ist **ausschließlich der
+  Takeover-Skriptblock ersetzt** (Inline-IIFE → Modul-Bootstrap samt
+  Kommentar), der Rest ist **byte-identisch**. Produktives Markup und
+  Sichtbarkeit ändern sich nicht; der Skript-Diff ist beabsichtigt und wird
+  ehrlich als solcher dokumentiert, nicht als Byte-Identität ausgegeben.
+- `env -u LD_LIBRARY_PATH /usr/bin/go test ./...`: vollständig bestanden,
+  einschließlich der umgestellten
+  `TestKontextLoadingIndicatorBindetVorNavigation` (Loading vor dem
+  Modul-Bootstrap, Bootstrap-Marker, alte IIFE entfernt, eingebettetes Modul
+  trägt die Bindungs-Marker) und der um `/static/kb-interactive.mjs`
+  erweiterten `TestStatischeDateienSindEingebettet` (MIME-Type,
+  Cache-Control). `go run ./cmd/fixtures` erzeugt keine Fixture-Änderungen
+  (die Skripte liegen nicht in den gerenderten Partialen).
+- In `storybook/`: `npm ci`, `npm test` **94/94** (zuvor 92/92; +2:
+  gezielter Test für fehlende Bindungsziele — kein Button/Panel, Button
+  ohne Panel, Panel ohne Button, keine Karten, fail-closed ohne Wurf —
+  und ein Regressionstest, der die `fs.allow`-Freigabe des Repo-Roots für
+  den Outside-Root-Import des gemeinsamen Moduls absichert), `npm run build`
+  (Modul-Code nachweislich im kb.stories-Chunk), `npm run test:browser`
+  **3/3** (zuvor 2/2): Story-Pass unverändert **44 IDs/88 Checks** ohne
+  Befund, Loading-Test jetzt **mit aus /static/ geladenem Modul-Bootstrap**
+  auf der Fehlerseite (Modul-Probe per dynamischem Import, keine SEVERE-
+  Konsolenfehler) und **neu** ein echter Chromium-Interaktionstest gegen den
+  gebauten Storybook (`kontext-kb--interaktion-create`: Initialzustand,
+  Auswahl → Button/Code/selected-Klasse, Panel öffnen, Zurück mit Fokus,
+  Abwahl → Leerzustand) — das gebaute Storybook führt das gemeinsame Modul
+  nachweislich aus, nicht nur jsdom.
+- **Dev-Server-Abruf des gemeinsamen Moduls** (Host und Container):
+  `/src/kb.stories.js` wird mit Import auf
+  `/@fs/…/internal/ui/static/kb-interactive.mjs` umgeschrieben; der Abruf
+  liefert **HTTP 200, `text/javascript`** mit dem Modul-Inhalt —
+  `fs.allow` scheitert nicht. Browser-Gegenprobe am Host-Dev-Server:
+  Karten-Auswahl ändert den Button zu „Vorschau vorbereiten (1)“ und den
+  Code zu `kb:\n  - docs/glossary/refresh-token.md`, keine SEVERE-Logs.
+- `npm run test:visual` **22/22** ohne Pixel-Diff (Referenzumgebung),
+  `npm run candidate:visual -- --only button-matrix-light` Exit 0 (Kandidat
+  nur im ignorierten `.visual-output/`), `npm audit --audit-level=high`
+  **0 Vulnerabilities**. SHA-256-Nachweis: alle **23 Baseline-Dateien**
+  (22 PNGs + `manifest.json`) vor und nach den Läufen identisch.
+- Frischer Container mit gepinntem `node:22.24.0-bookworm-slim` (Node
+  v22.24.0, frisches npm-Volume) über den `run-dev`/vfs-Fallback
+  (`--storage-driver=vfs --root /tmp/gewerk-podman-storage`, Repo-Root
+  gemountet): `npm ci`, `npm run build`, `npm test` **94/94**, Exit 0.
+  Die **Import-Richtung außerhalb des Storybook-Roots ist im Container real
+  abgedeckt**: Der Container-Dev-Server schreibt den Import auf
+  `/@fs/workspace/internal/ui/static/kb-interactive.mjs` um und liefert das
+  Modul mit HTTP 200/`text/javascript` aus. Container danach gestoppt und
+  entfernt (`podman ps -a` leer; der Stopp erforderte nach 10 s SIGTERM
+  SIGKILL — Dev-Server-Shutdown, kein Testbefund). Der separate
+  `podman build` bleibt hostseitig am Buildah-Overlay blockiert und wird
+  nicht als erfolgreich ausgegeben.
+- **Grenzen:** jsdom führt Modul-Skripte nicht aus — die jsdom-Tests bilden
+  den Bootstrap mit der direkt importierten Funktion nach; der echte
+  Modul-Ladepfad ist durch die Browser-Tests (Build + Dev-Server) abgedeckt.
+  Die visuelle Regression beweist weiterhin nur die Storybook-Baseline, nicht
+  Penpot- oder Go-Parität. `ctx-device`, `ctx-mobile-content` und
+  `ctx-mobile-title-row` bleiben reine Storybook-Device-Hüllen ohne
+  produktive Gegenstelle; Controls-/Tabs- und `onclick`-/`data-action`-
+  Markup außerhalb der Partial-Parität sowie der SSR-Cold-Start bleiben
+  offen (Drift-Liste und „Nächste Iteration“).
 
 ## Nächste Iteration
 
@@ -668,9 +780,14 @@ weil der Foundations-Katalog es weiter nutzt.
 3. **Loading-Cold-Start** nach SSR/htmx-Entscheidung.
 4. **Übergangsrenderer zurückbauen (teilweise erledigt):** `empty()` und die
    Fehlerhülle sind seit der Empty-/Error-Migration auf generierte Fixtures
-   aus den Partialen `ctxEmpty`/`ctxError` umgestellt. Offen bleiben die
-   Controls-/Tabs-Hüllen der Prototypen sowie `bindKbInteractive`,
-   mittelfristig durch ein geteiltes Skript zu ersetzen.
+   aus den Partialen `ctxEmpty`/`ctxError` umgestellt;
+   `bindKbInteractive` ist seit der Skript-Migration **erledigt** — die
+   Interaktion steht genau einmal im gemeinsamen Modul
+   `internal/ui/static/kb-interactive.mjs` (Produktion liefert aus,
+   Storybook importiert dieselbe Datei). Offen bleiben die Controls-/Tabs-
+   Hüllen der Prototypen (produktive Gegenstellen vorhanden, nicht
+   nachgebildet) und die reinen Storybook-Device-Hüllen `ctx-device`,
+   `ctx-mobile-content`, `ctx-mobile-title-row` ohne produktive Gegenstelle.
 5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
    Revision und die Token-JSON aktualisieren; Repository-Builds verändern
    weiterhin keine Penpot-Themes oder Komponenten.
