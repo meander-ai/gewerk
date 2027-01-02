@@ -651,9 +651,11 @@ keine produktiven Go-Breakpoint-Tests.
   und Tabs der Desktop-Hülle bilden seit der Partial-Migration die
   produktiven Gegenstellen in `kontext.html` über die Partials
   `ctxControls`/`ctxTabs` und deren Fixtures nach, der Takeover-Bedienblock
-  kommt aus dem Controls-Fixture; `ctx-device`, `ctx-mobile-content` und
-  `ctx-mobile-title-row` sind reine Storybook-Device-Hüllen ohne produktive
-  Gegenstelle (bewusst keine ungenutzten Go-Partials dafür). Der
+  kommt aus dem Controls-Fixture; `story-device`, `story-mobile-content`
+  und `story-mobile-title-row` sind reine Storybook-Device-Hüllen und
+  damit ausdrücklich storybook-seitige Kataloginfrastruktur ohne
+  produktive Gegenstelle (Präfix `story-*`, bewusst keine ungenutzten
+  Go-Partials dafür). Der
   Takeover-Bedienblock ist seit der Controls-Migration **in der
   Partial-Parität** (`ctxTakeoverControls` mit generierten Fixtures;
   `kbInteractive()` und die Interaktions-Testhüllen kombinieren nur noch

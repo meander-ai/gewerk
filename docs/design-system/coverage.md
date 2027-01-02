@@ -258,10 +258,13 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    dem Controls-Fixture des Partials `ctxTakeoverControls`. Dokumentiert
    außerhalb der Partial-Parität bleiben die übrigen
    `onclick`-/`data-action`-Markup-Formen.
-   **Reine Storybook-Device-Hüllen ohne produktive Gegenstelle** sind
-   `ctx-device`, `ctx-mobile-content` und `ctx-mobile-title-row` (nur in
-   Storybook vorhanden; es gibt bewusst keine produktiv ungenutzten
-   Go-Partials dafür). `kbInteractive()` und die Testhüllen in
+   **Reine Storybook-Device-Hüllen ohne produktive Gegenstelle** heißen seit
+   dem Device-Hüllen-Cleanup `story-device`, `story-mobile-content` und
+   `story-mobile-title-row` (Präfix `story-*`, nur in Storybook vorhanden;
+   es gibt bewusst keine produktiv ungenutzten Go-Partials dafür). Sie sind
+   damit keine offene Drift mehr, sondern ausdrücklich storybook-seitige
+   Kataloginfrastruktur ohne produktive Gegenstelle.
+   `kbInteractive()` und die Testhüllen in
    `kb-interaktion.test.js`/`loading-interaktion.test.js` pflegen seit der
    Controls-Migration **keine zweite Markup-Wahrheit mehr** für den
    Takeover-Bedienblock: Sie kombinieren nur noch die Storybook-seitige
@@ -1155,10 +1158,13 @@ typisierten Daten, generierte Fixtures, Byte-Parität go-getestet.
    und die Interaktions-Testhüllen ohne zweite Markup-Wahrheit. Seit der
    Partial-Migration der Prototyp-Hüllen sind auch die Controls-/Tabs-Hüllen
    und der statische Prototyp-Button **erledigt** (Abschnitt „Prototyp-Hüllen
-   2027-01-02“). Offen bleiben die reinen Storybook-Device-Hüllen
-   `ctx-device`, `ctx-mobile-content`, `ctx-mobile-title-row` ohne
-   produktive Gegenstelle und die übrigen `onclick`-/`data-action`-Formen
-   als bewusste dokumentierte Grenzen.
+   2027-01-02“). Die reinen Storybook-Device-Hüllen sind seit dem
+   Device-Hüllen-Cleanup **ebenfalls erledigt**: Sie heißen jetzt
+   `story-device`, `story-mobile-content`, `story-mobile-title-row` und
+   sind als storybook-seitige Kataloginfrastruktur ohne produktive
+   Gegenstelle eindeutig gekennzeichnet — keine offene Drift mehr. Offen
+   bleiben nur die übrigen `onclick`-/`data-action`-Formen als bewusste
+   dokumentierte Grenze.
 5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
    Revision und die Token-JSON aktualisieren; Repository-Builds verändern
    weiterhin keine Penpot-Themes oder Komponenten.

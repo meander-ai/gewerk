@@ -55,21 +55,26 @@
 }
 .story-scope[data-mobile] .story-mobile-frame .mobile-kopf,
 .story-scope[data-mobile] .story-mobile-frame .mobile-navigation { position: absolute; }
-.ctx-device {
+/* Device-Hüllen der Mobil-Prototyp-Story: ausdrückliche storybook-seitige
+   Kataloginfrastruktur ohne produktive Gegenstelle. Das Präfix story-*
+   hält sie von den produktiven ctx-*-Komponentenklassen getrennt; die
+   Nachfahren-Regeln unten positionieren nur produktive Komponenten
+   innerhalb der Hülle, sie definieren sie nicht neu. */
+.story-device {
   position: relative; width: 390px; max-width: 100%; height: 844px;
   margin: 0 auto; overflow: hidden; background: var(--color-surface-base);
 }
-.ctx-mobile-content { height: 100%; overflow-y: auto; padding: 88px 15px 96px; scrollbar-width: none; }
-.ctx-mobile-content::-webkit-scrollbar { display: none; width: 0; }
-.ctx-mobile-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 24px; }
-.ctx-mobile-title-row h1 {
+.story-mobile-content { height: 100%; overflow-y: auto; padding: 88px 15px 96px; scrollbar-width: none; }
+.story-mobile-content::-webkit-scrollbar { display: none; width: 0; }
+.story-mobile-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 24px; }
+.story-mobile-title-row h1 {
   margin: 0; font-size: var(--font-size-xl); font-weight: var(--font-weight-bold);
   line-height: 34px; overflow-wrap: anywhere;
 }
-.ctx-mobile-title-row p { margin: 4px 0 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
-.ctx-mobile-content > .ctx-summary { margin-bottom: 24px; }
-.ctx-mobile-content > .ctx-section-heading { margin: 24px 0 20px; }
-.ctx-mobile-content .ctx-stack { margin-bottom: 24px; }
+.story-mobile-title-row p { margin: 4px 0 0; color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.story-mobile-content > .ctx-summary { margin-bottom: 24px; }
+.story-mobile-content > .ctx-section-heading { margin: 24px 0 20px; }
+.story-mobile-content .ctx-stack { margin-bottom: 24px; }
 
 .ctx-takeover-prototype {
   width: 1520px; max-width: 100%; min-height: 560px;
