@@ -22,6 +22,18 @@ func doRun(c *Ctx, a Args) (*engine.RunResult, error) {
 func runOne(c *Ctx, id, roleName, sprintName string) (*engine.RunResult, error) {
 	cfg := c.Project.Config
 
+	// Ohne explizite Rollenangabe gilt der assignee der Aufgabe als Default;
+	// die explizite CLI-Angabe geht vor. Die Sprint-Schleife übergibt ihre
+	// Rolle immer explizit und bleibt davon unberührt.
+	var err error
+	roleName, err = defaultRole(c, id, roleName)
+	if err != nil {
+		return nil, err
+	}
+	if roleName == "" {
+		return nil, missingRole(id)
+	}
+
 	role, ok := cfg.Roles[roleName]
 	if !ok {
 		return nil, &engine.Error{

@@ -79,8 +79,8 @@ func kbCliProject(t *testing.T) string {
 }
 
 // TestKBSuggestRegistryEintrag prüft die Bindung des Kommandos in der
-// Registry: zwei positionspflichtige Argumente wie `context`, Projekt nötig,
-// nicht auf der Agentenfläche.
+// Registry: task ist Pflicht, die Rolle ist ein optionsfähiger Slot (Default:
+// der assignee der Aufgabe), Projekt nötig, nicht auf der Agentenfläche.
 func TestKBSuggestRegistryEintrag(t *testing.T) {
 	cmd, ok := registry.Lookup("kb.suggest")
 	if !ok {
@@ -92,32 +92,42 @@ func TestKBSuggestRegistryEintrag(t *testing.T) {
 	if cmd.AgentVisible {
 		t.Fatal("kb.suggest steht auf der Agentenfläche — §4.7 lässt nur Menschen entscheiden")
 	}
-	var names []string
+	var pflicht, slots []string
 	for _, a := range cmd.Positional() {
-		names = append(names, a.Name)
+		pflicht = append(pflicht, a.Name)
 	}
-	if strings.Join(names, ",") != "task,role" {
-		t.Fatalf("positionsargumente = %v, erwartet [task role]", names)
+	for _, a := range cmd.Slots() {
+		slots = append(slots, a.Name)
 	}
-	if u := cmd.Usage(); u != "gewerk kb suggest <task> <role>" {
+	if strings.Join(pflicht, ",") != "task" {
+		t.Fatalf("pflichtargumente = %v, erwartet [task]", pflicht)
+	}
+	if strings.Join(slots, ",") != "task,role" {
+		t.Fatalf("slots = %v, erwartet [task role]", slots)
+	}
+	if u := cmd.Usage(); u != "gewerk kb suggest <task> [<role>]" {
 		t.Fatalf("usage = %q", u)
 	}
 }
 
-// TestKBSuggestCLIBindung prüft die Aufrufform über die echte CLI: beide
-// Argumente positionspflichtig, benannte Form erlaubt, fehlendes Argument ist
-// ein Aufruffehler (Exitcode 2).
+// TestKBSuggestCLIBindung prüft die Aufrufform über die echte CLI: task bleibt
+// pflichtig, die Rolle ist optional (positionsfähig wie auch als Flag); ohne
+// Rolle gilt der assignee der Aufgabe, fehlt auch der, ist es ein
+// Rollenfehler (Exitcode 1), kein Aufruffehler mehr.
 func TestKBSuggestCLIBindung(t *testing.T) {
 	root := kbCliProject(t)
 
 	for _, argv := range [][]string{
 		{"kb", "suggest"},
-		{"kb", "suggest", "104"},
 		{"kb", "suggest", "104", "dev", "zusatz"},
 	} {
 		if c, _, _ := run(t, root, argv...); c != 2 {
 			t.Fatalf("%v: exit = %d, erwartet 2 (Aufruffehler)", argv, c)
 		}
+	}
+	// Ohne Rolle und ohne assignee: Rollenfehler, kein Aufruffehler.
+	if c, _, e := run(t, root, "kb", "suggest", "104"); c != 1 || !strings.Contains(e, "assignee") {
+		t.Fatalf("kb suggest 104 ohne assignee: exit = %d, stderr: %s", c, e)
 	}
 	for _, argv := range [][]string{
 		{"kb", "suggest", "104", "dev"},
@@ -127,6 +137,19 @@ func TestKBSuggestCLIBindung(t *testing.T) {
 		if c, _, e := run(t, root, argv...); c != 0 {
 			t.Fatalf("%v: exit = %d, stderr: %s", argv, c, e)
 		}
+	}
+	// Mit assignee in der Aufgabe wirkt er als Default — die explizite
+	// Angabe geht weiterhin vor.
+	setAssignee(t, root, "104", "adrleser")
+	if c, out, e := run(t, root, "kb", "suggest", "104", "--json"); c != 0 {
+		t.Fatalf("kb suggest 104 mit assignee: exit = %d, stderr: %s", c, e)
+	} else if !strings.Contains(out, `"role": "adrleser"`) {
+		t.Fatalf("kb suggest 104 mit assignee: rolle nicht aus assignee aufgelöst: %s", out)
+	}
+	if c, out, e := run(t, root, "kb", "suggest", "104", "dev", "--json"); c != 0 {
+		t.Fatalf("kb suggest 104 dev mit assignee: exit = %d, stderr: %s", c, e)
+	} else if !strings.Contains(out, `"role": "dev"`) {
+		t.Fatalf("explizite Rolle muss den assignee übersteuern: %s", out)
 	}
 }
 

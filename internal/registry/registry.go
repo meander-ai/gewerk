@@ -46,7 +46,13 @@ type Arg struct {
 	Name     string
 	Type     ArgType
 	Required bool
-	Desc     string
+	// Positional erlaubt ein optionales Argument zusätzlich zur Flag-Form
+	// positionell zu füllen (in Deklarationsreihenfolge, siehe Slots).
+	// Pflichtargumente sind immer positionell. So bleibt etwa
+	// `gewerk run 104 dev-senior` gelten, während `gewerk run 104` den
+	// Default wirken lässt (etwa den assignee der Aufgabe).
+	Positional bool
+	Desc       string
 }
 
 // Args sind die aufgelösten Argumente eines Aufrufs.
@@ -108,12 +114,28 @@ func (c Command) Positional() []Arg {
 	return out
 }
 
+// Slots liefert die Argumente, die positionell gefüllt werden können:
+// Pflichtargumente und optionale mit Positional, in Deklarationsreihenfolge.
+// Im Unterschied zu Positional() sind das auch optionale — bind füllt sie,
+// verlangt sie aber nicht (nur Required wird auf fehlende Angaben geprüft).
+func (c Command) Slots() []Arg {
+	var out []Arg
+	for _, a := range c.Args {
+		if a.Required || a.Positional {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 // Flags liefert die optionalen Argumente, nach Namen sortiert — Go
 // randomisiert Map-Iteration, und die Hilfeausgabe soll stabil sein.
 func (c Command) Flags() []Arg {
 	var out []Arg
 	for _, a := range c.Args {
-		if !a.Required {
+		// Positionsfähige optionale Argumente erscheinen in der Usage als
+		// [<name>], nicht noch einmal als Flag.
+		if !a.Required && !a.Positional {
 			out = append(out, a)
 		}
 	}
@@ -125,8 +147,12 @@ func (c Command) Flags() []Arg {
 func (c Command) Usage() string {
 	var b strings.Builder
 	b.WriteString(brand.Name + " " + strings.ReplaceAll(c.Name, ".", " "))
-	for _, a := range c.Positional() {
-		b.WriteString(" <" + a.Name + ">")
+	for _, a := range c.Slots() {
+		if a.Required {
+			b.WriteString(" <" + a.Name + ">")
+		} else {
+			b.WriteString(" [<" + a.Name + ">]")
+		}
 	}
 	for _, a := range c.Flags() {
 		if a.Type == TypeFlag {
@@ -379,7 +405,7 @@ var commands = []Command{
 		Summary: "rendert den Kontext einer Aufgabe für eine Rolle",
 		Args: []Arg{
 			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
-			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, für die gerendert wird"},
+			{Name: "role", Type: TypeStr, Positional: true, Desc: "Rolle, für die gerendert wird; ohne Angabe gilt der assignee der Aufgabe"},
 			{Name: "explain", Type: TypeFlag, Desc: "statt des Kontexts zeigen, welche Regel was entschieden hat"},
 			{Name: "format", Type: TypeStr, Desc: "Serialisierung des Kontexts: markdown (Standard) oder messages (ADR 0032)"},
 		},
@@ -398,7 +424,7 @@ var commands = []Command{
 		Name:    "next",
 		Summary: "gibt genau eine Aufgabe samt Kontext für eine Rolle",
 		Args: []Arg{
-			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, für die gesucht wird"},
+			{Name: "role", Type: TypeStr, Positional: true, Desc: "Rolle, für die gesucht wird; ohne Angabe die nächste Aufgabe mit assignee (nur für Menschen)"},
 		},
 		NeedsProject: true,
 		// §5.2: das Einstiegskommando für Agenten.
@@ -413,7 +439,7 @@ var commands = []Command{
 		Summary: "führt einen Lauf für eine Aufgabe und Rolle aus",
 		Args: []Arg{
 			{Name: "task", Type: TypeTaskRef, Required: true, Desc: "Kennung der Aufgabe"},
-			{Name: "role", Type: TypeStr, Required: true, Desc: "Rolle, unter der gelaufen wird"},
+			{Name: "role", Type: TypeStr, Positional: true, Desc: "Rolle, unter der gelaufen wird; ohne Angabe gilt der assignee der Aufgabe"},
 		},
 		NeedsProject: true,
 		// Läufe löst ein Mensch aus (§4.8: kein Orchestrator). Ein Agent, der

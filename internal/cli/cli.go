@@ -340,7 +340,7 @@ func bind(cmd registry.Command, tokens []string) (registry.Args, error) {
 	for _, a := range cmd.Args {
 		byName[a.Name] = a
 	}
-	positional := cmd.Positional()
+	slots := cmd.Slots()
 
 	// Erforderliche Argumente dürfen positionell *oder* benannt kommen.
 	// §5.3 schreibt `context --task 104 --role frontend-dev`, während
@@ -349,7 +349,7 @@ func bind(cmd registry.Command, tokens []string) (registry.Args, error) {
 	// offenen Platz.
 	filled := map[string]bool{}
 	nextSlot := func() (registry.Arg, bool) {
-		for _, a := range positional {
+		for _, a := range slots {
 			if !filled[a.Name] {
 				return a, true
 			}
@@ -392,9 +392,12 @@ func bind(cmd registry.Command, tokens []string) (registry.Args, error) {
 		filled[name] = true
 	}
 
+	// Verlangt werden nur Pflichtargumente; optionsfähige Slots (etwa die
+	// Rolle bei `run`) dürfen leer bleiben — der Effekt löst dann den
+	// Default auf (etwa den assignee der Aufgabe).
 	var missing []string
-	for _, a := range positional {
-		if !filled[a.Name] {
+	for _, a := range cmd.Args {
+		if a.Required && !filled[a.Name] {
 			missing = append(missing, "<"+a.Name+">")
 		}
 	}
@@ -427,8 +430,12 @@ func printCommandHelp(w io.Writer, c registry.Command) {
 		return
 	}
 	fmt.Fprintf(w, "\nArgumente:\n")
-	for _, a := range c.Positional() {
-		fmt.Fprintf(w, "  <%s>%s (%s) %s\n", a.Name, strings.Repeat(" ", max(1, 12-len(a.Name))), a.Type, a.Desc)
+	for _, a := range c.Slots() {
+		mark, close := "<", ">"
+		if !a.Required {
+			mark, close = "[<", ">]"
+		}
+		fmt.Fprintf(w, "  %s%s%s%s (%s) %s\n", mark, a.Name, close, strings.Repeat(" ", max(1, 12-len(a.Name))), a.Type, a.Desc)
 	}
 	for _, a := range c.Flags() {
 		fmt.Fprintf(w, "  --%s%s (%s) %s\n", a.Name, strings.Repeat(" ", max(1, 12-len(a.Name))), a.Type, a.Desc)
