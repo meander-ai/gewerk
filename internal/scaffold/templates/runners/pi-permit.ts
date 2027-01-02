@@ -210,10 +210,6 @@ export function bwrapArgs(workspace: string, task: string, home: string): string
 			args.push("--ro-bind", rustup, rustup);
 			args.push("--setenv", "RUSTUP_HOME", rustup);
 		}
-		const registry = join(home, ".cargo", "registry");
-		if (existsSync(registry)) {
-			args.push("--ro-bind", registry, join(workspace, ".cargo-home", "registry"));
-		}
 	}
 	args.push("--setenv", "CARGO_HOME", join(workspace, ".cargo-home"));
 	args.push("--setenv", "CARGO_TARGET_DIR", join(workspace, ".cargo-target"));
@@ -221,6 +217,18 @@ export function bwrapArgs(workspace: string, task: string, home: string): string
 
 	// (c) Hybrid — Workspace rw, dann der Overmount-Stapel.
 	args.push("--bind", workspace, workspace);
+	// Der Registry-Cache gehört in den Stapel HINTER den Workspace-Bind:
+	// Stünde er davor, übermountete der Workspace rw den ro-Bind, und die
+	// Sandbox sähe statt des echten Caches das workspace-lokale (leere)
+	// Verzeichnis — cargo offline scheiterte an der Dependency-Auflösung
+	// (Pilot-Befund P3-1). Wie bei .gewerk gilt: die Reihenfolge ist der
+	// Stapel, der spätere Mount gewinnt.
+	if (home !== "") {
+		const registry = join(home, ".cargo", "registry");
+		if (existsSync(registry)) {
+			args.push("--ro-bind", registry, join(workspace, ".cargo-home", "registry"));
+		}
+	}
 	const gewerk = join(workspace, ".gewerk");
 	if (existsSync(gewerk) && task !== "") {
 		args.push("--ro-bind", gewerk, gewerk);

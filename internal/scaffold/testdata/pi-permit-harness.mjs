@@ -181,6 +181,15 @@ await mutationsfall("GEWERK_BWRAP=1: bash erlaubt wird in bwrap umhüllt", "bash
 	if (c.indexOf("--clearenv") > c.indexOf("--setenv HOME")) {
 		return "clearenv steht nicht vor der Allowlist";
 	}
+	// P3-1: Der Registry-ro-Bind muss HINTER dem Workspace-Bind stehen —
+	// sonst übermountet der Workspace rw den ro-Bind, und die Sandbox sähe
+	// statt des echten Caches das workspace-lokale (leere) Verzeichnis.
+	const iWorkspace = c.indexOf(`--bind ${root} `);
+	const iRegistry = c.indexOf(`--ro-bind ${fixHome}/.cargo/registry `);
+	if (iWorkspace < 0 || iRegistry < 0) return "Workspace- oder Registry-Bind fehlt";
+	if (iRegistry < iWorkspace) {
+		return "Registry-ro-Bind steht vor dem Workspace-Bind (P3-1)";
+	}
 	// Niemals ~/.cargo als Ganzes, niemals credentials.toml, keine
 	// GEWERK_*/PI_*-Variablen in der Env-Allowlist.
 	if (c.includes(`--ro-bind ${fixHome}/.cargo `)) return "~/.cargo wird als Ganzes gemountet";
