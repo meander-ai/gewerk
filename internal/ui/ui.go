@@ -40,6 +40,12 @@ type Server struct {
 	Now  func() time.Time
 	// Poll ist der Abstand, in dem der Live-Strom das Log abfragt; 0 heißt 1 s.
 	Poll time.Duration
+	// UebersichtURL ist optional die Adresse einer Projektübersicht. Ist sie
+	// gesetzt, verlinkt die Navigationsleiste zusätzlich auf sie (ADR 0036:
+	// Projektwechsel aus dem Board). Die Desktop-Hülle setzt "/projekte";
+	// unter `gewerk ui` im Repo bleibt das Feld leer und damit alles wie
+	// bisher, weil es dort genau ein Projekt gibt.
+	UebersichtURL string
 }
 
 // Route ist der Pfad, unter dem ein Kommando erreichbar ist.

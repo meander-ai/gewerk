@@ -268,6 +268,37 @@ func List(home string) ([]string, *Registry, error) {
 	return names, reg, nil
 }
 
+// SetWorkspace verknüpft oder ändert den Code-Pfad eines bestehenden
+// Projekts. Derselbe Eingriff, den `project create --workspace` beim
+// Anlegen vornimmt — getrennt, weil der native Dialog der Desktop-App
+// (ADR 0036) ihn nachträglich auslösen können muss und die CLI ihn für
+// sich allein gebrauchen kann. Wie bei Create gilt: Der Pfad muss ein
+// vorhandenes Verzeichnis sein; ein Verweis ins Leere wäre erst beim
+// nächsten Gate sichtbar statt jetzt.
+func SetWorkspace(home, name, workspacePath string) (*Entry, error) {
+	reg, err := Load(home)
+	if err != nil {
+		return nil, err
+	}
+	entry, ok := reg.Projects[name]
+	if !ok {
+		return nil, fmt.Errorf("projekt %q ist nicht in der registry", name)
+	}
+	abs, err := filepath.Abs(workspacePath)
+	if err != nil {
+		return nil, err
+	}
+	st, err := os.Stat(abs)
+	if err != nil || !st.IsDir() {
+		return nil, fmt.Errorf("workspace %q ist kein vorhandenes verzeichnis", workspacePath)
+	}
+	entry.Workspace = abs
+	if err := Save(home, reg); err != nil {
+		return nil, err
+	}
+	return entry, nil
+}
+
 // Remove streicht ein Projekt aus der Registry und räumt den active-Verweis
 // ab, wenn es das aktive war. Das Verzeichnis auf der Platte bleibt
 // unangetastet: Ein Kommando, das Daten löscht, wäre ein eigener Eingriff

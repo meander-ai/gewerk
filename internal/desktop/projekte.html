@@ -35,6 +35,7 @@
     <span class="name">{{.Name}}</span>
     {{if .Active}}<span class="aktiv">aktiv</span>{{end}}
     <span class="meta">{{if .Workspace}}Code: {{.Workspace}}{{else}}ohne Code-Verknüpfung{{end}}</span>
+    {{if $.NativeDialoge}}<button class="oeffnen verknuepfen" data-projekt="{{.Name}}">{{if .Workspace}}Code ändern{{else}}Code verknüpfen{{end}}</button>{{end}}
     <a class="oeffnen" href="/open?name={{.Name}}">Board öffnen</a>
   </li>
   {{end}}
@@ -50,4 +51,27 @@
   Task-Änderungen sind damit unabhängig vom Git-Status des Codes.
   Repo-gebundene Projekte öffnet weiterhin <code>{{.Brand}} ui</code> im Repo.
 </p>
+{{if .NativeDialoge}}
+<script>
+// „Code verknüpfen“ öffnet den nativen Verzeichnis-Dialog der App. Die
+// Route existiert nur dort, wo die App ihn anbietet (Wails); der Knopf
+// wird deshalb nur mit NativeDialoge gerendert. Der Request bleibt
+// während des modalen Dialogs offen und meldet die Auswahl zurück.
+document.querySelectorAll('button.verknuepfen').forEach(function (b) {
+  b.addEventListener('click', async function () {
+    b.disabled = true;
+    try {
+      const r = await fetch('/nativ/workspace-dialog?projekt=' + encodeURIComponent(b.dataset.projekt), {method: 'POST'});
+      const d = await r.json();
+      if (d.ok) { location.reload(); return; }
+      if (!d.abgebrochen) { alert(d.fehler || 'Verknüpfen fehlgeschlagen'); }
+    } catch (e) {
+      alert('Dialog nicht erreichbar: ' + e);
+    } finally {
+      b.disabled = false;
+    }
+  });
+});
+</script>
+{{end}}
 </html>

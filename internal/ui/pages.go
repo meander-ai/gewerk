@@ -122,6 +122,11 @@ type chrome struct {
 	Root  string
 	Nav   string
 	Err   string
+	// Uebersicht ist die URL einer Projektübersicht, auf die die
+	// Navigationsleiste zusätzlich verlinkt. Leer heißt: kein Link — so
+	// bleibt `gewerk ui` im Repo unverändert, und nur die Desktop-Hülle
+	// (ADR 0036) setzt die URL, weil nur sie mehrere Projekte verwaltet.
+	Uebersicht string
 	// Pfad ist der angefragte Pfad samt Query; die Live-Aktualisierung holt
 	// genau diese Seite neu.
 	Pfad string
@@ -158,7 +163,7 @@ type mobileChromeDaten struct {
 // chrome baut Kopf und Navigation; live schaltet die Selbstaktualisierung
 // der Seite ein, sie holt dann r's Pfad samt Query neu.
 func (s *Server) chrome(r *http.Request, nav string, live bool) chrome {
-	c := chrome{Brand: brand.Name, Root: s.Root, Nav: nav, Live: live}
+	c := chrome{Brand: brand.Name, Root: s.Root, Nav: nav, Live: live, Uebersicht: s.UebersichtURL}
 	if live {
 		c.Pfad = r.URL.RequestURI()
 	}

@@ -33,10 +33,11 @@ func (a *App) uebersicht(w http.ResponseWriter, r *http.Request) {
 	}
 	active, _ := workspace.Active(a.Home)
 	data := struct {
-		Brand    string
-		Home     string
-		Projekte []projektZeile
-	}{Brand: brand.Name, Home: a.Home}
+		Brand         string
+		Home          string
+		NativeDialoge bool
+		Projekte      []projektZeile
+	}{Brand: brand.Name, Home: a.Home, NativeDialoge: a.NativeDialoge}
 	for _, name := range names {
 		e := reg.Projects[name]
 		data.Projekte = append(data.Projekte, projektZeile{

@@ -293,6 +293,11 @@ func TestUpdateOhneProjekt(t *testing.T) {
 	fr := fauxUpdateServer(t, "v9.9.9", true, true)
 	t.Setenv(brand.EnvUpdateURL, fr.server.URL)
 	t.Setenv(brand.EnvRoot, "")
+	// Wie TestOhneProjekt (ADR 0036): FindRoot fällt auf das aktive
+	// zentrale Projekt zurück. "Ohne Projekt" heißt hier nur so, wenn die
+	// zentrale Ablage isoliert ist — sonst hinge der Test davon ab, ob auf
+	// der Maschine gerade ein aktives Projekt existiert.
+	t.Setenv(brand.EnvHome, t.TempDir())
 	log := fauxLog(t, "pending")
 	exe, restore := fauxExecutable(t)
 	defer restore()

@@ -136,6 +136,27 @@ func init() {
 			},
 		},
 		Command{
+			Name:    "project.workspace",
+			Summary: "verknüpft oder ändert den Code-Pfad eines zentralen Projekts",
+			Args: []Arg{
+				{Name: "name", Type: TypeStr, Required: true, Desc: "Name des Projekts"},
+				{Name: "pfad", Type: TypeStr, Required: true, Desc: "Pfad zum Code-Repo"},
+			},
+			NeedsProject: false,
+			AgentVisible: false,
+			Effect: func(c *Ctx, a Args) (any, error) {
+				home, err := workspace.Home()
+				if err != nil {
+					return nil, err
+				}
+				return workspace.SetWorkspace(home, a.Str("name"), a.Str("pfad"))
+			},
+			Human: func(v any) string {
+				e := v.(*workspace.Entry)
+				return fmt.Sprintf("workspace gesetzt: %s\n", e.Workspace)
+			},
+		},
+		Command{
 			Name:    "project.remove",
 			Summary: "entfernt ein zentrales Projekt aus der Registry; Dateien bleiben liegen",
 			Args: []Arg{

@@ -25,6 +25,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -72,13 +73,24 @@ func main() {
 		os.Exit(1)
 	}
 	app := desktop.New(home, nil)
+	// Diese Binary bietet native Dialoge; die Übersicht rendert deshalb
+	// den Knopf „Code verknüpfen“ (die Chromium-Variante lässt das Feld
+	// leer und zeigt ihn nicht).
+	app.NativeDialoge = true
+	nativ := &nativeAPI{home: home}
 
 	// Der Oberflächen-Server: derselbe Handler wie in der
 	// Chromium-Variante, auf der Loopback-Schnittstelle mit freiem Port.
+	// Vorangestellt ist allein der Mux für die nativen Endpunkte; alles
+	// andere fällt unverändert an die Hülle durch.
 	handler := app.Handler()
 	if os.Getenv("GEWERK_DESKTOP_LOG") != "" {
 		handler = statusLog(handler)
 	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/nativ/workspace-dialog", nativ.workspaceDialog)
+	mux.Handle("/", handler)
+	handler = mux
 	ln, err := app.Listen()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "server:", err)
@@ -113,6 +125,11 @@ func main() {
 			Handler: bridge,
 		},
 		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
+		OnStartup: func(ctx context.Context) {
+			// Ab hier darf der native Dialog den Fenster-Kontext
+			// benutzen; vorher antwortet der Endpunkt mit 503.
+			nativ.setContext(ctx)
+		},
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "app:", err)
