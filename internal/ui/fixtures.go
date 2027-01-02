@@ -346,6 +346,25 @@ func fixtures() []fixture {
 		takeover("takeover-create-beispiel", "create", beispielPfade),
 		takeover("takeover-append-beispiel", "append", beispielPfade),
 	)
+
+	// Die vollständigen Takeover-Bedienelemente aus dem Partial
+	// ctxTakeoverControls: disabled Button, verstecktes Panel mit
+	// Zurück-Knopf, ctxTakeover im Grid, Modus-Hinweis und produktiver
+	// Fußzeile „Nur lesen …“. Die Daten laufen über denselben produktiven
+	// Pfad wie die ctxTakeover-Fixtures (kontextTakeoverView); die
+	// Initial-Fixtures starten leer wie die Produktion und erscheinen bei
+	// gleichen Daten bytegleich auf den produktiven Create-/Append-Seiten
+	// (Go-Test TestTakeoverControlsFixturesErscheinenInProduktion).
+	takeoverControls := func(name, mode string) fixture {
+		view := &registry.KBSuggestView{TakeOver: &registry.KBTakeOver{Mode: mode}}
+		takeoverMode, takeoverDaten := kontextTakeoverView(view)
+		return fixture{name: name, component: "takeover", partial: "ctxTakeoverControls",
+			data: ctxTakeoverControlsDaten{TakeoverMode: takeoverMode, Takeover: takeoverDaten}}
+	}
+	out = append(out,
+		takeoverControls("takeover-controls-create-initial", "create"),
+		takeoverControls("takeover-controls-append-initial", "append"),
+	)
 	return out
 }
 

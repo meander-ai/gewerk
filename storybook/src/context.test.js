@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { desktopPrototype, metricsFixture, taskFixture } from "./context.js";
+import { desktopPrototype, kbInteractive, metricsFixture, taskFixture } from "./context.js";
 import { fixtureData, fixtureHtml, fixtureNames } from "./fixtures.js";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -131,6 +131,54 @@ test("Takeover-Fixtures trennen produktive Initialstates von Beispielstates", ()
   }
 });
 
+test("Controls-Fixtures bilden den vollständigen produktiven Bedienblock ab", () => {
+  for (const [name, mode, leerCode] of [
+    ["takeover-controls-create-initial", "create", "kb: []"],
+    ["takeover-controls-append-initial", "append", "Keine neuen Pfade ausgewählt."],
+  ]) {
+    const html = fixtureHtml(name);
+    const daten = fixtureData(name);
+    // Typisierte Daten aus kontext.go: Modus und kontextTakeover-Vorschau.
+    assert.equal(daten.takeoverMode, mode, name);
+    assert.equal(daten.takeover.mode, mode, name);
+    assert.ok(html.includes(`data-mode="${mode}">${leerCode}</code>`), `${name}: leerer Code`);
+    // Vollständiger Block: disabled Button, verstecktes Panel mit
+    // Zurück-Knopf, ctxTakeover im Grid, Modus-Hinweis und Fußzeile.
+    assert.match(html, /<button class="button primary ctx-takeover-button" type="button" data-action="takeover" disabled>Vorschau vorbereiten \(0\)<\/button>/, name);
+    assert.match(html, /<section class="ctx-interactive-panel" data-takeover-panel hidden>/, name);
+    assert.match(html, /<button class="button secondary" type="button" data-action="back">Zurück<\/button>/, name);
+    assert.match(html, /<div class="ctx-takeover-grid ctx-single">/, name);
+    assert.ok(html.includes(`Modus laut Registry: ${mode} · keine automatische Änderung der Task-Datei.`), name);
+    assert.ok(html.includes("Nur lesen · Auswahl und Übernahme bewusst vorbereiten"), name);
+    // Das ctxTakeover-Markup ist bytegleich aus dem eigenen Partial enthalten.
+    assert.ok(html.includes(fixtureHtml(`takeover-${mode}-initial`)), `${name}: ctxTakeover nicht bytegleich enthalten`);
+  }
+});
+
+test("kbInteractive() kombiniert Root/Karten mit dem Controls-Fixture ohne Inline-Duplikate", () => {
+  const html = kbInteractive();
+  // Root-/Karten-Komposition bleibt Storybook-seitig, der Bedienblock kommt
+  // bytegleich aus dem generierten Fixture des Partials ctxTakeoverControls.
+  assert.match(html, /<div class="ctx-interactive" data-kontext-root>/);
+  assert.ok(html.includes(fixtureHtml("kb-vorschlag")), "kb-vorschlag fehlt");
+  assert.ok(html.includes(fixtureHtml("kb-vorschlag-sonderzeichen")), "Sonderzeichen-Karte fehlt");
+  assert.ok(html.includes(fixtureHtml("kb-already")), "Already-Karte fehlt");
+  assert.ok(html.includes(fixtureHtml("takeover-controls-create-initial")), "Controls-Fixture fehlt bytegleich");
+  // Markup-Paritätskorrektur: Die Story trägt jetzt auch die produktive
+  // Fußzeile „Nur lesen …“, die bisher in der Story fehlte (kein neues Design).
+  assert.ok(html.includes("Nur lesen · Auswahl und Übernahme bewusst vorbereiten"), "produktive Fußzeile fehlt");
+  // Keine zweite Markup-Wahrheit mehr: weder in context.js noch in den
+  // Interaktionstests steht Button-/Panel-Markup als JS-String.
+  const context = read("./context.js");
+  assert.doesNotMatch(context, /data-action="takeover"/, "context.js enthält noch Takeover-Button-Markup");
+  assert.doesNotMatch(context, /data-takeover-panel/, "context.js enthält noch Panel-Markup");
+  for (const datei of ["./kb-interaktion.test.js", "./loading-interaktion.test.js"]) {
+    const quelle = read(datei);
+    assert.doesNotMatch(quelle, /ctx-takeover-button/, `${datei} enthält noch Button-Markup`);
+    assert.doesNotMatch(quelle, /ctx-interactive-panel/, `${datei} enthält noch Panel-Markup`);
+  }
+});
+
 test("Summary-Fixtures tragen wie in der Produktion immer ctx-mobile und Footer", () => {
   for (const name of fixtureNames("summary")) {
     const html = fixtureHtml(name);
@@ -253,10 +301,10 @@ test("Empty-/Error-Fixtures bilden die Partial-Struktur mit typisierten Daten ab
 
 test("Produktive Templates verwenden die geteilten Kontext-/Chrome-Partials", () => {
   const kontext = read("../../internal/ui/kontext.html");
-  for (const partial of ["ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary", "ctxKBSuggestion", "ctxKBAlready", "ctxLoading", "ctxEmpty", "ctxError"]) {
+  for (const partial of ["ctxMessage", "ctxTakeover", "ctxTakeoverControls", "ctxErrorActions", "ctxSummary", "ctxKBSuggestion", "ctxKBAlready", "ctxLoading", "ctxEmpty", "ctxError"]) {
     assert.match(kontext, new RegExp(`\\{\\{-?\\s?define "${partial}"\\}\\}`), `Partial fehlt: ${partial}`);
   }
-  for (const aufruf of ['{{template "ctxErrorActions"', '{{template "ctxSummary"', '{{template "ctxKBSuggestion"', '{{template "ctxKBAlready"', '{{template "ctxLoading"', '{{template "ctxEmpty"', '{{template "ctxError"']) {
+  for (const aufruf of ['{{template "ctxErrorActions"', '{{template "ctxSummary"', '{{template "ctxKBSuggestion"', '{{template "ctxKBAlready"', '{{template "ctxLoading"', '{{template "ctxEmpty"', '{{template "ctxError"', '{{template "ctxTakeoverControls"']) {
     assert.ok(kontext.includes(aufruf), `Aufruf fehlt: ${aufruf}`);
   }
   // Eine Markup-Wahrheit: Die extrahierten Blöcke stehen nur noch im Define.
@@ -265,6 +313,12 @@ test("Produktive Templates verwenden die geteilten Kontext-/Chrome-Partials", ()
   assert.equal(kontext.match(/<section class="ctx-summary /g).length, 1);
   assert.equal(kontext.match(/<article class="ctx-kb ctx-info/g).length, 1);
   assert.equal(kontext.match(/<article class="ctx-kb ctx-success ctx-already/g).length, 1);
+  // Der Takeover-Bedienblock steht genau einmal im Partial ctxTakeoverControls;
+  // der Fall „Registry-Modus fehlt oder unbekannt“ bleibt separat inline.
+  assert.equal(kontext.match(/<button class="button primary ctx-takeover-button"/g).length, 1);
+  assert.equal(kontext.match(/<section class="ctx-interactive-panel" data-takeover-panel hidden>/g).length, 1);
+  assert.equal(kontext.match(/Nur lesen · Auswahl und Übernahme bewusst vorbereiten/g).length, 1);
+  assert.equal(kontext.match(/Keine Übernahmvorschau: Der Registry-Modus fehlt oder ist unbekannt\./g).length, 1);
   const chrome = read("../../internal/ui/chrome.html");
   assert.match(chrome, /\{\{-?\s?define "mobileKopf"\}\}/);
   assert.match(chrome, /\{\{-?\s?define "mobileNavigation"\}\}/);

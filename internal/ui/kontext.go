@@ -290,6 +290,23 @@ func kontextTakeoverView(view *registry.KBSuggestView) (string, kontextTakeover)
 	}
 }
 
+// ctxTakeoverControlsDaten speist das Partial ctxTakeoverControls
+// (kontext.html): den produktiven Registry-Modus und die vorhandene
+// kontextTakeover-Vorschau. Das Partial ruft ctxTakeover mit denselben Daten
+// weiter auf; Produktion und Fixture-Generator füllen dieselben Felder.
+type ctxTakeoverControlsDaten struct {
+	TakeoverMode string          `json:"takeoverMode"`
+	Takeover     kontextTakeover `json:"takeover"`
+}
+
+// CtxTakeoverControlsDaten speist das Partial ctxTakeoverControls mit genau
+// dem produktiven Modus und der produktiven Takeover-Vorschau. Der Fall
+// „Registry-Modus fehlt oder unbekannt“ bleibt außerhalb des Partials: Bei
+// leerem Modus rendert die Seite weiterhin ihre separate Alert-Zeile.
+func (d aufgabenData) CtxTakeoverControlsDaten() ctxTakeoverControlsDaten {
+	return ctxTakeoverControlsDaten{TakeoverMode: d.TakeoverMode, Takeover: d.Takeover}
+}
+
 // kontextGleicherStand verhindert, dass ein erkennbarer Task-, Rollen- oder
 // Spaltenwechsel zwischen den beiden lesenden Registry-Aufrufen still zu einer
 // gemischten Sicht und einer irreführenden Übernahme wird. Dokument- und

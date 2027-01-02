@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -74,7 +75,7 @@ func TestFixtureNamenSindEindeutig(t *testing.T) {
 		switch f.partial {
 		case "dsButton", "dsField", "dsStatus",
 			"mobileKopf", "mobileNavigation",
-			"ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary",
+			"ctxMessage", "ctxTakeover", "ctxTakeoverControls", "ctxErrorActions", "ctxSummary",
 			"ctxKBSuggestion", "ctxKBAlready", "ctxLoading",
 			"ctxEmpty", "ctxError",
 			"sprintTask":
@@ -182,6 +183,79 @@ func TestKontextFixturesErscheinenInProduktion(t *testing.T) {
 	board := seite(t, s, "/board")
 	if want := fixtureHTML(t, "mobile-kopf-board"); !strings.Contains(board, want) {
 		t.Error("Board enthält mobile-kopf-board nicht bytegleich")
+	}
+}
+
+// TestTakeoverControlsFixturesErscheinenInProduktion prüft die Byte-Parität
+// der vollständigen Takeover-Bedienelemente (Partial ctxTakeoverControls) auf
+// realen produktiven Seiten mit echten Create-/Append-Daten: disabled Button,
+// verstecktes Panel mit Zurück-Knopf, ctxTakeover im Grid, Modus-Hinweis und
+// Fußzeile müssen bytegleich aus dem Fixture in der Seite erscheinen.
+func TestTakeoverControlsFixturesErscheinenInProduktion(t *testing.T) {
+	// Kein t.Parallel: server(t) setzt Umgebungsvariablen.
+	s, _ := kontextFixtureServer(t, false)
+	for _, pfad := range []string{
+		"/aufgabe/104?tab=kontext&role=dev&format=messages",
+		"/aufgabe/104?tab=kontext&role=dev&format=markdown",
+	} {
+		page := seite(t, s, pfad)
+		if want := fixtureHTML(t, "takeover-controls-create-initial"); !strings.Contains(page, want) {
+			t.Errorf("%s enthält das Create-Controls-Fixture nicht bytegleich", pfad)
+		}
+		if got := strings.Count(page, `data-action="takeover"`); got != 1 {
+			t.Errorf("%s: Takeover-Button = %d, erwartet genau 1 (Partial-Nutzung)", pfad, got)
+		}
+	}
+
+	// Append: echte Append-Daten (vorhandener KB-Block der Aufgabe).
+	s2, _ := kontextFixtureServer(t, true)
+	appendSeite := seite(t, s2, "/aufgabe/104?tab=kontext&role=dev&format=messages")
+	if want := fixtureHTML(t, "takeover-controls-append-initial"); !strings.Contains(appendSeite, want) {
+		t.Error("Append-Seite enthält das Append-Controls-Fixture nicht bytegleich")
+	}
+	if strings.Contains(appendSeite, fixtureHTML(t, "takeover-controls-create-initial")) {
+		t.Error("Append-Seite enthält zusätzlich das Create-Controls-Fixture")
+	}
+}
+
+// TestKontextTakeoverControlsPartialIstEinzigeMarkupQuelle prüft auf
+// Template-Quelltextebene, dass der Bedienblock genau einmal als Partial
+// definiert und produktiv aufgerufen wird — und dass der Fall „Registry-Modus
+// fehlt oder unbekannt“ separat und unverändert inline bleibt.
+func TestKontextTakeoverControlsPartialIstEinzigeMarkupQuelle(t *testing.T) {
+	t.Parallel()
+	for _, want := range []string{
+		`{{- define "ctxTakeoverControls"}}`,
+		`{{template "ctxTakeoverControls" .CtxTakeoverControlsDaten}}`,
+		`{{template "ctxTakeover" .Takeover}}`,
+	} {
+		if got := strings.Count(kontextHTML, want); got != 1 {
+			t.Errorf("kontext.html: %q = %d, erwartet genau 1", want, got)
+		}
+	}
+	// Das Button-/Panel-Markup steht nur noch im Define, nicht mehr inline
+	// an der Aufrufstelle.
+	for _, markup := range []string{
+		`<button class="button primary ctx-takeover-button"`,
+		`<section class="ctx-interactive-panel" data-takeover-panel hidden>`,
+		`Nur lesen · Auswahl und Übernahme bewusst vorbereiten`,
+		`Modus laut Registry: `,
+	} {
+		if got := strings.Count(kontextHTML, markup); got != 1 {
+			t.Errorf("kontext.html: %q = %d, erwartet genau 1 (nur im Partial)", markup, got)
+		}
+	}
+	// Der unbekannte/fehlende Registry-Modus bleibt eine separate,
+	// unveränderte Inline-Zeile außerhalb des Partials.
+	if got := strings.Count(kontextHTML, `Keine Übernahmvorschau: Der Registry-Modus fehlt oder ist unbekannt.`); got != 1 {
+		t.Errorf("kontext.html: Alert-Zeile für unbekannten Modus = %d, erwartet genau 1", got)
+	}
+	// Der Partial-Aufruf steht im TakeoverMode-Zweig (zwischen if und else).
+	aufrufImModusZweig := regexp.MustCompile(
+		`\{\{if \.TakeoverMode\}\}\s*\{\{template "ctxTakeoverControls" \.CtxTakeoverControlsDaten\}\}\s*\{\{else\}\}`,
+	)
+	if !aufrufImModusZweig.MatchString(kontextHTML) {
+		t.Error("kontext.html: ctxTakeoverControls muss im TakeoverMode-Zweig aufgerufen werden")
 	}
 }
 

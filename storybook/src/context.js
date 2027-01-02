@@ -80,17 +80,17 @@ export function loadingSichtbar() {
 
 // kbInteractive ist die Interaktions-Hülle mit genau einem Modus (create) und
 // produktivem Leerstart: ungecheckt, Button disabled, Panel hidden, Code leer.
-// Karten und Takeover kommen aus generierten Fixtures; der Button mit
-// data-action bleibt wie in der Produktion außerhalb der Partial-Parität.
+// Karten kommen aus generierten Fixtures; der vollständige Bedienblock
+// (Button, Panel mit Zurück-Knopf, ctxTakeover im Grid, Modus-Hinweis und
+// Fußzeile) kommt bytegleich aus dem generierten Fixture des geteilten
+// Go-Partials ctxTakeoverControls — dieselbe Quelle wie die Produktion, kein
+// nachgebautes Button-/Panel-Markup mehr. Die Story trägt damit auch die
+// produktive Fußzeile „Nur lesen …“, die bisher in der Story fehlte
+// (Markup-Paritätskorrektur, kein neues Design).
 export function kbInteractive() {
   return `<div class="ctx-interactive" data-kontext-root>
     <div class="ctx-stack">${fixtureHtml("kb-vorschlag")}${fixtureHtml("kb-vorschlag-sonderzeichen")}${fixtureHtml("kb-already")}</div>
-    <button class="button primary ctx-takeover-button" type="button" data-action="takeover" disabled>Vorschau vorbereiten (0)</button>
-    <section class="ctx-interactive-panel" data-takeover-panel hidden>
-      <button class="button secondary" type="button" data-action="back">Zurück</button>
-      <div class="ctx-takeover-grid ctx-single">${fixtureHtml("takeover-create-initial")}</div>
-      <p class="ctx-footnote">Modus laut Registry: create · keine automatische Änderung der Task-Datei.</p>
-    </section>
+    ${fixtureHtml("takeover-controls-create-initial")}
   </div>`;
 }
 

@@ -33,10 +33,12 @@ Partials `dsButton`, `dsField` und `dsStatus` in
 `internal/ui/components.html`. Seit den Kontext-/Mobile-Drift-Korrekturen
 gilt dasselbe für die Chrome- und Kontext-Partials: `mobileKopf` und
 `mobileNavigation` in `internal/ui/chrome.html` sowie `ctxMessage`,
-`ctxTakeover`, `ctxErrorActions`, `ctxSummary`, `ctxKBSuggestion`,
-`ctxKBAlready`, `ctxLoading`, `ctxEmpty` und `ctxError` in
+`ctxTakeover`, `ctxTakeoverControls`, `ctxErrorActions`, `ctxSummary`,
+`ctxKBSuggestion`, `ctxKBAlready`, `ctxLoading`, `ctxEmpty` und `ctxError` in
 `internal/ui/kontext.html` (die beiden letzteren mit typisierten Daten aus
-`kontext.go`). Seit der
+`kontext.go`; `ctxTakeoverControls` mit `ctxTakeoverControlsDaten` für Modus
+und Takeover-Vorschau — der vollständige Takeover-Bedienblock mit Button,
+Panel, Zurück-Knopf, Modus-Hinweis und Fußzeile). Seit der
 Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
 `internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
 expliziter `Mode=planning|running`). Dieselben Partials rendern
@@ -58,8 +60,9 @@ Die Go-Tests sichern die Verbindung: `TestGenerierteFixturesSindAktuell`
 meldet veraltete oder verwaiste Dateien unter `storybook/src/generated`,
 `TestFixtureMarkupErscheintInProduktion`,
 `TestKontextFixturesErscheinenInProduktion`,
-`TestSprintTaskFixturesErscheinenInProduktion` und
-`TestStateFixturesErscheinenInProduktion` prüfen, dass Fixture-Markup
+`TestSprintTaskFixturesErscheinenInProduktion`,
+`TestStateFixturesErscheinenInProduktion` und
+`TestTakeoverControlsFixturesErscheinenInProduktion` prüfen, dass Fixture-Markup
 bei gleichen Daten bytegleich in produktiven Seiten erscheint (Anlegen-Knopf
 des Boards, Readonly-Feld und Statuszeile der Sprint-Planung, Kostenlimit der
 mobilen Startkarte sowie Message-Karten, Summary, KB-Karten, Takeover-
@@ -67,7 +70,10 @@ Initialstate, mobiler Kopf und Navigation auf den Kontext-/Board-/Sprint-
 Seiten, die Sprintzeilen auf Planungs-, Lauf- und Budgetseite sowie
 KB-Leerzustand `kb-leer` und Kontext-Fehlerhülle `error-kontext`; die
 KB-Fehlerhülle `error-kb` zusätzlich bytegleich auf der produktiven
-Stand-Mismatch-Seite in `TestKontextStandMismatchSperrtKBUndTakeover`). Die
+Stand-Mismatch-Seite in `TestKontextStandMismatchSperrtKBUndTakeover`; die
+vollständigen Takeover-Bedienelemente `takeover-controls-create-initial`/
+`takeover-controls-append-initial` bytegleich auf den produktiven
+Create-/Append-Seiten). Die
 Parität gilt dabei nur für die tatsächlich renderierten Varianten; Browser-,
 Responsive- und A11y-Grenzen bleiben in der Coverage-Matrix sichtbar.
 
@@ -131,8 +137,12 @@ Sprintzeilen-Parität und dem A11y-Nachzug):
 - **KB** (5): VorschlagInitial, SelectedBeispiel (ausdrücklicher
   Nach-Interaktionsstate), AlreadyInContext, InteraktionCreate (genau ein
   Modus, produktiver Leerstart; Bindung aus dem gemeinsamen Modul
-  `internal/ui/static/kb-interactive.mjs`), Light/Dark — Fixtures aus `ctxKBSuggestion`/
-  `ctxKBAlready`; `data-yaml` ist der kanonische Übernahmeswert.
+  `internal/ui/static/kb-interactive.mjs`; der vollständige Bedienblock aus
+  dem Controls-Fixture `takeover-controls-create-initial` des Partials
+  `ctxTakeoverControls` — inklusive der produktiven Fußzeile „Nur lesen …“,
+  die die Story vorher nicht zeigte), Light/Dark — Fixtures aus
+  `ctxKBSuggestion`/`ctxKBAlready`; `data-yaml` ist der kanonische
+  Übernahmeswert.
 - **States** (6): Loading (Reload-/Navigationsindikator aus `ctxLoading`,
   produktiv versteckt), Empty (Fixture `kb-leer` aus dem Partial `ctxEmpty`
   mit den produktiven Texten aus `kontext.go`), Error (Fixture
@@ -300,7 +310,7 @@ wie von `jsdom@31.3.0` verlangt und in `package.json#engines` hinterlegt; das
 Container-Image ist auf `node:22.24.0-bookworm-slim` gepinnt):
 
 ```sh
-npm test          # 94 Tests, inklusive jsdom-Integrationstests und visueller Unit-Tests
+npm test          # 96 Tests, inklusive jsdom-Integrationstests und visueller Unit-Tests
 npm run build
 ```
 
@@ -629,9 +639,14 @@ keine produktiven Go-Breakpoint-Tests.
   und Tabs haben produktive Gegenstellen in `kontext.html`, werden aber nicht
   nachgebildet; `ctx-device`, `ctx-mobile-content` und
   `ctx-mobile-title-row` sind reine Storybook-Device-Hüllen ohne produktive
-  Gegenstelle (bewusst keine ungenutzten Go-Partials dafür). Knöpfe mit
-  `data-action` bleiben wie in der Produktion außerhalb der
-  Partial-Parität.
+  Gegenstelle (bewusst keine ungenutzten Go-Partials dafür). Der
+  Takeover-Bedienblock ist seit der Controls-Migration **in der
+  Partial-Parität** (`ctxTakeoverControls` mit generierten Fixtures;
+  `kbInteractive()` und die Interaktions-Testhüllen kombinieren nur noch
+  Root/Karten mit dem Fixture). Knöpfe mit `onclick`/`data-action` bleiben
+  ansonsten wie in der Produktion außerhalb der Partial-Parität — etwa der
+  statische Prototyp-Button in `desktopPrototype()` (ohne Panel) und die
+  übrigen `onclick`-Formen.
 - **Offene Designfragen (nicht als gelöst behauptet):** Summary-Footer in
   Penpot (Desktop mit oder ohne Footer) und der SSR-Cold-Start beim Loading
   (der implementierte Indikator deckt nur Reload/Navigation ab). Die früheren
