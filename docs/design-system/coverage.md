@@ -73,7 +73,7 @@ als siebte Variante der Status-Variant-Gruppe.
 | 32 | Kontext / KB Vorschlag / Selected | Checkbox und JS in `internal/ui/static/kb-interactive.mjs` (Bootstrap in `kontext.html`) | `kb.stories.js` `SelectedBeispiel` | **strukturell geprüft**: Selected nur als ausdrücklicher Nach-Interaktions-/Beispielstate; produktiver Initialzustand leer/disabled (Integrationstest); Interaktion steht seit der Skript-Migration genau einmal im gemeinsamen Modul, Produktion und Storybook nutzen dieselbe Datei |
 | 33 | Kontext / KB Already | `kontext.html` (Partial `ctxKBAlready`); `.ctx-already` | `kb.stories.js` `AlreadyInContext` | abgedeckt; byte-identische Partial-Extraktion ohne Designänderung; Already-Karten ohne Eingabefeld stören die Bindung nicht (Integrationstest); strukturelle Gegenprobe |
 | 34 | Kontext / Summary | `kontext.html` (Partial `ctxSummary`); `.ctx-summary` | `states.stories.js` `Summary`/`SummaryMobile` | **strukturell geprüft**: Storybook wie Go immer `ctx-mobile` und Footer, Desktop/Mobil nur über Scope `data-mobile`; Fixture bytegleich. **Entschieden (Designreview 2027-01-02):** `Cache-Präfix zusammenhängend` bleibt auf Desktop und Mobil überall; Penpot Desktop ist angeglichen — Main `Kontext / Summary` und seine Desktop-Instanz tragen seit Revision 317 den Footer `Summary Fuss` (1:1 aus der mobilen Footer-Variante übernommen, `color.text.muted`, `font.size.xs`) |
-| 35 | Kontext / State / Loading | `kontext.html` (Partial `ctxLoading`); `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` `Loading` | **strukturell geprüft + browser-belegt**: Reload-/Navigationsindikator an GET-Formularen und Retry-Links mit `aria-busy`, `pageshow` stellt wieder her; Browser-Test mit verzögerter lokaler Antwort bestanden. **Offen:** SSR-Cold-Start bleibt ausdrücklich offen |
+| 35 | Kontext / State / Loading | `kontext.html` (Partial `ctxLoading`); `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` `Loading` | **strukturell geprüft + browser-belegt**: Reload-/Navigationsindikator an GET-Formularen und Retry-Links mit `aria-busy`, `pageshow` stellt wieder her; Browser-Test mit verzögerter lokaler Antwort bestanden. **SSR-Cold-Start entschieden 2027-01-02:** bewusst akzeptierte Grenze (Browser-eigenes Ladeverhalten, kein eigener Indikator; siehe Abschnitt „SSR-Cold-Start 2027-01-02“) |
 | 36 | Kontext / State / Empty | `kontext.html` (Partial `ctxEmpty`), Texte typisiert in `kontext.go` | `states.stories.js` `Empty` (Fixture `kb-leer`) | **strukturell geprüft**: Markup aus geteiltem Partial, Fixture bytegleich auf der produktiven Leerzustands-Seite (Go-Test); `empty()` als JS-Renderer entfernt; wie vereinbart keine produktive Designänderung |
 | 37 | Kontext / State / Error | `kontext.html` (Partial `ctxError` an beiden Fehlerstellen, nutzt `ctxErrorActions`), Daten typisiert in `kontext.go` | `states.stories.js` `Error` (Fixture `error-kontext`) | **strukturell geprüft**: vollständige Hülle aus geteiltem Partial an beiden Fehlerstellen; `error-kontext` (Beispiel-Meldung der Story) und `error-kb` (produktiver Stand-Mismatch) bytegleich go-getestet; `errorState()` als JS-Renderer entfernt; Render-Diff: Kontextfehlerseite byte-identisch, KB-Fehlerseite nur Einrückungs-Whitespace (kompaktiert identisch, siehe Verifikation) |
 | 38 | Kontext / Takeover / Create | `kontext.html` (Partial `ctxTakeover`, Bedienblock seit der Controls-Migration aus Partial `ctxTakeoverControls`), `kontext.go` | `takeover.stories.js` `CreateInitial`/`CreateBeispiel`; Interaktion `kb.stories.js` `InteraktionCreate` | **strukturell geprüft**: produktiver Initialstate leer (`kb: []`), Beispielstate ausdrücklich benannt; Fixture bytegleich; Beispielpfade aus tatsächlichen Registry-Suggestions; der vollständige Bedienblock (Button, Panel, Zurück, Modus-Hinweis, Fußzeile) kommt aus `ctxTakeoverControls` mit typisierten Daten (`ctxTakeoverControlsDaten`), Controls-Fixture bytegleich auf der produktiven Create-Seite go-getestet |
@@ -210,7 +210,9 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    Error nutzt seit der Empty-/Error-Migration die vollständige Hülle aus
    dem Partial `ctxError` an beiden Fehlerstellen (Retry-Link weiterhin aus
    `ctxErrorActions`, Titel/Meldung/Retry-URL typisiert aus `kontext.go`).
-   Offen bleibt der SSR-Cold-Start beim Loading. Die frühere Penpot-Frage
+   Der SSR-Cold-Start beim Loading ist mit der User-Entscheidung vom
+   2027-01-02 als bewusste Grenze entschieden (Abschnitt
+   „SSR-Cold-Start 2027-01-02“). Die frühere Penpot-Frage
    zum Desktop-Footer der Summary ist mit den Review-Entscheidungen vom
    2027-01-02 entschieden und in Penpot umgesetzt: `Cache-Präfix
    zusammenhängend` bleibt auf Desktop und Mobil überall, Penpot Desktop
@@ -1027,6 +1029,26 @@ bleiben unverändert).
 - **Feld Disabled (#10):** kein produktiv disabled Textfeld. Das readonly
   Sprintnamen-Feld ist dagegen real und bereits byte-paritätstestet.
 
+## SSR-Cold-Start 2027-01-02
+
+**User-Entscheidung 2027-01-02:** Der SSR-Cold-Start beim Loading wird
+**bewusst akzeptiert und als dokumentierte Grenze geführt** — es gibt
+**keinen eigenen Cold-Start-Indikator**. Beim kalten Start gilt das
+Browser-eigene Ladeverhalten; der implementierte Indikator (Partial
+`ctxLoading`) deckt weiterhin Reload und Navigation ab (Matrix #35).
+
+**Begründung:** Ein eigener Indikator für die Wartezeit auf den allerersten
+Server-Response müsste entweder mit der Antwort selbst ankommen (dann wäre
+er für genau diese Wartezeit wirkungslos) oder einen neuen Mechanismus
+erfordern — eine Streaming-Shell mit nachgestreamtem Inhalt oder htmx als
+neue Dependency. Beide Richtungen wurden geprüft und verworfen; stattdessen
+wird die Grenze ehrlich dokumentiert statt mit einem Scheinindikator
+verkleidet. Die Entscheidung ersetzt die frühere Führung als offener Punkt
+„Loading-Cold-Start nach SSR/htmx-Entscheidung“ (Matrix #35, Drift-Liste
+und „Nächste Iteration“ sind entsprechend umgestellt; datierte historische
+Abschnitte bleiben unverändert). Bei einer künftigen Architektur-Entscheidung
+(z. B. Streaming oder htmx) kann der Punkt wieder aufgegriffen werden.
+
 ## Nächste Iteration
 
 1. **Entschiedene Designfragen (Designreview 2027-01-02, erledigt):** Das
@@ -1044,7 +1066,10 @@ bleiben unverändert).
    implementiert markiert. Bei konkretem künftigem Produktbedarf kann eine
    Reserve wieder Implementierungsaufgabe werden. Details und Audit-Nachweis:
    Abschnitt „Designreserve 2027-01-02“.
-3. **Loading-Cold-Start** nach SSR/htmx-Entscheidung.
+3. **SSR-Cold-Start (entschieden 2027-01-02, kein offener Punkt mehr):** Das
+   Browser-eigene Ladeverhalten beim kalten SSR-Start wird bewusst
+   akzeptiert; es gibt keinen eigenen Cold-Start-Indikator. Details und
+   Begründung: Abschnitt „SSR-Cold-Start 2027-01-02“.
 4. **Übergangsrenderer zurückbauen (teilweise erledigt):** `empty()` und die
    Fehlerhülle sind seit der Empty-/Error-Migration auf generierte Fixtures
    aus den Partialen `ctxEmpty`/`ctxError` umgestellt;
