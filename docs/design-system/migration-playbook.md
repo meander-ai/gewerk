@@ -32,7 +32,7 @@ Kontext-Shell/Controls/Tabs, Sprint-Detail-Hüllen und mobiles Board
 (Partial-Extraktion `boardStranded` + Registry-Szenario), Sprint-Header und
 Leer-Zustand (Partial-Extraktion `sprintheader.html` + Stories
 `sprint-start.stories.js`). Katalogstand:
-**132 Stories / 120 Fixtures** (nachzählen:
+**133 Stories / 120 Fixtures** (nachzählen:
 `grep -c "^export const" storybook/src/*.stories.js`,
 `ls storybook/src/generated/*.html | wc -l`).
 
@@ -41,9 +41,12 @@ App-Shell sind migriert (Stand 2027-01-02). Dauerhaft offen benannte Punkte
 (in der Coverage geführt): Browser-/Responsive-Prüfung der Overrides und neuer
 Stories, Fanout-Zeile der mobilen Board-Karte ohne eigenes Fixture,
 Übergangsrenderer Markdown/Explain/empty/Fehlerhülle/Takeover,
-Light-Theme-Kontrast der Live-Pille (blockiert LightDark-Stories der
-Sprint-Header), Legacy-Detailansicht ohne Stories (produktiv erreichbar,
-bewusst Bestand), #out-Feinjusterung 901–1200px.
+Legacy-Detailansicht ohne Stories (produktiv erreichbar,
+bewusst Bestand). Erledigt mit Paket E (2027-01-02): die sieben
+wcag2aa-Kontrastpunkte (inkl. Light-Theme-Kontrast der Live-Pille — die
+ID-freien Sprint-Header haben jetzt eine LightDark-Story) und die
+#out-Feinjusterung 901–1200px (vermessen: pixelgenaue Ausrichtung, kein Fix
+nötig).
 
 Bewährte Muster aus den fertigen Blöcken:
 

@@ -1,5 +1,5 @@
 import { fixtureHtml, fixtureNames } from "./fixtures.js";
-import { scope } from "./context.js";
+import { scope, themeMatrix } from "./context.js";
 
 // Die Sprint-Header und der Leer-Zustand rendern aus den geteilten
 // Go-Partialen in internal/ui/sprintheader.html (sprintStartHeader,
@@ -23,14 +23,14 @@ import { scope } from "./context.js";
 // Matrix- oder LightDark-Story — doppelt vergebene IDs wären ein
 // Gate-Befund, kein Katalogfeature.
 //
-// Bewusst keine LightDark-Story auch für die ID-freien Header: Die
-// Live-Pille (.live-status.neutral) hat im Light-Theme einen dokumentierten
-// offenen Kontrastpunkt (--color-text-muted auf --color-surface-sunken =
-// 4,16:1; coverage.md „Produktive Browser-Prüfung“, offene Design-Punkte).
-// Das Story-Gate kennt keine Allowlist; eine LightDark-Story würde diesen
-// seit langem bekannten Befund als neuen melden. Die Korrektur bedarf eines
-// Design-Reviews und ist nicht still mitzuändern. Die Header-Stories laufen
-// daher im Default-Theme (dark).
+// LightDark seit Paket E (2027-01-02): Der frühere Blocker — die Live-Pille
+// (.live-status.neutral) mit 4,16:1 im Light-Theme — ist mit der
+// Kontrast-Korrektur behoben (Text über var(--color-text-default), Fläche
+// und Punkt tragen die Semantik; coverage.md „Produktive Browser-Prüfung“).
+// Die ID-freien Header (StartHeader, ListenKopf, PlanningHeader) haben
+// deshalb jetzt eine gemeinsame LightDark-Story; die ID-tragenden Hüllen
+// (LeerZustand mit empty-title, Running-/BudgetHeader mit sprint-live-status)
+// bleiben weiter außen vor.
 const headerScope = (html, theme) => scope(`<div>${html}</div>`, { theme });
 
 export default {
@@ -39,7 +39,7 @@ export default {
   parameters: {
     docs: {
       description: {
-        component: "Header und Leer-Zustand der Sprint-Seiten aus den geteilten Go-Partialen in internal/ui/sprintheader.html (Generator: cmd/fixtures); in JavaScript steht kein Komponentenmarkup. Start-Header (sprintStartHeader) und Leer-Zustand (sprintStartEmpty, empty-card mit Sprungziel /sprint/#anlegen) der Startseite /, Listen-Kopf (sprintListeHeader) der Sprint-Liste /sprint/ sowie die Detail-Header (sprintRunningHeader mit running-header, sprintBudgetHeader mit budget-header, sprintPlanningHeader) der Sprint-Ansicht /sprint/<name>. Die Lauf- und Budget-Header tragen die produktive ID sprint-live-status (aria-live=polite, SSE-verbunden); das SSE-Grundskript bleibt chrome-Bestand in chrome.html. Die Parität mit den produktiven Seiten prüft TestSprintHeaderFixturesErscheinenInProduktion (Template- und Handler-Ebene); TestPilotLeerzustandUndScope pinnt die Leer-Zustands-Strings. ID-tragende Hüllen (empty-title, sprint-live-status) haben bewusst keine Matrix-/LightDark-Story; auch die ID-freien Header haben keine LightDark-Story, weil die Live-Pille im Light-Theme einen dokumentierten offenen Kontrastpunkt hat (coverage.md).",
+        component: "Header und Leer-Zustand der Sprint-Seiten aus den geteilten Go-Partialen in internal/ui/sprintheader.html (Generator: cmd/fixtures); in JavaScript steht kein Komponentenmarkup. Start-Header (sprintStartHeader) und Leer-Zustand (sprintStartEmpty, empty-card mit Sprungziel /sprint/#anlegen) der Startseite /, Listen-Kopf (sprintListeHeader) der Sprint-Liste /sprint/ sowie die Detail-Header (sprintRunningHeader mit running-header, sprintBudgetHeader mit budget-header, sprintPlanningHeader) der Sprint-Ansicht /sprint/<name>. Die Lauf- und Budget-Header tragen die produktive ID sprint-live-status (aria-live=polite, SSE-verbunden); das SSE-Grundskript bleibt chrome-Bestand in chrome.html. Die Parität mit den produktiven Seiten prüft TestSprintHeaderFixturesErscheinenInProduktion (Template- und Handler-Ebene); TestPilotLeerzustandUndScope pinnt die Leer-Zustands-Strings. ID-tragende Hüllen (empty-title, sprint-live-status) haben bewusst keine Matrix-/LightDark-Story; die ID-freien Header (StartHeader, ListenKopf, PlanningHeader) haben seit Paket E eine gemeinsame LightDark-Story (der frühere Light-Kontrastpunkt der Live-Pille ist behoben, coverage.md).",
       },
     },
   },
@@ -81,4 +81,20 @@ export const BudgetHeader = {
 export const PlanningHeader = {
   args: { fixture: "sprint-planning-header" },
   parameters: { docs: { description: { story: "Detail-Header der Planungsansicht: Eyebrow „SPRINT / PLANUNG“, Sprint-Name, Untertitel mit Aufgabenzahl, Versuchen und Budget sowie Live-Pille „Live bereit“. ID-frei; erscheint bytegleich auf /sprint/<name> im Planungs-Zustand." } } },
+};
+
+// LightDark-Matrix über die ID-freien Header: StartHeader, ListenKopf und
+// PlanningHeader tragen keine produktiven IDs und können deshalb in beiden
+// Theme-Zellen erscheinen. Die ID-tragenden Hüllen (LeerZustand mit
+// empty-title, Running-/BudgetHeader mit sprint-live-status) bleiben bewusst
+// draußen (doppelte IDs, siehe Komponentenbeschreibung). Der frühere
+// Light-Theme-Blocker (Live-Pille .live-status.neutral mit 4,16:1) ist mit
+// Paket E behoben (Text über var(--color-text-default)).
+const idFreieHeader = ["sprint-start-header", "sprint-liste-header", "sprint-planning-header"];
+const headerMatrix = () => idFreieHeader
+  .map(name => `<section class="ds-catalog-state"><h3>${name}</h3>${fixtureHtml(name)}</section>`).join("");
+
+export const HeaderLightDark = {
+  render: () => themeMatrix(() => headerMatrix()),
+  parameters: { docs: { description: { story: "Die drei ID-freien Header (Start-Header, Listen-Kopf, Planning-Header) in beiden produktiven Themes; die ID-tragenden Hüllen (Leer-Zustand mit empty-title, Running-/Budget-Header mit sprint-live-status) haben bewusst keine LightDark-Story (doppelte IDs)." } } },
 };
