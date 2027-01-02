@@ -25,6 +25,29 @@ test("App-CSS behält Tokens und Komponenten, aber nicht den body-Scope", () => 
   assertBalanced(result);
 });
 
+test("App-Shell-Basis sickert nicht in den Komponenten-Katalog", () => {
+  const result = transformStorybookCss(app, "/workspace/internal/ui/static/app.css");
+  // Die unscopten Shell-Regeln (body-Grid, Leiste, Element-Grundlagen) sind raus;
+  // die body.pilot-Shell-Overrides bleiben als Story-Scopes erhalten (sie
+  // treffen in Stories keine Elemente, schaden also nicht).
+  assert.doesNotMatch(result, /font: 15px\/1\.5 system-ui/);
+  assert.doesNotMatch(result, /grid-template-columns: 3rem minmax\(0, 1fr\) 16rem/);
+  assert.doesNotMatch(result, /^\s*nav\.leiste\s*\{/m);
+  assert.doesNotMatch(result, /storybook-shell-start/);
+  assert.doesNotMatch(result, /storybook-shell-ende/);
+  // Die body.pilot-Nachzüge bleiben als Story-Scopes erhalten.
+  assert.match(result, /\.story-scope\.pilot pre/);
+  assert.match(result, /\.story-scope\.pilot nav\.leiste/);
+  assertBalanced(result);
+});
+
+test("Ohne Shell-Marker bricht der App-CSS-Transform ab", () => {
+  assert.throws(
+    () => transformStorybookCss("body { color: red; }", "/workspace/internal/ui/static/app.css"),
+    /Storybook-CSS-Marker fehlt/,
+  );
+});
+
 test("Light und Dark werden explicite Story-Scopes ohne doppelte Token-Werte", () => {
   const result = transformStorybookCss(app, "/workspace/internal/ui/static/app.css?direct");
   assert.match(result, /\[data-storybook-theme="light"\]/);

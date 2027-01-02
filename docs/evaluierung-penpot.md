@@ -5,8 +5,9 @@
 - Anlass: Soll Penpot den Design-Workflow des Projekts unterstützen?
 
 > Dieses Dokument hält die ursprüngliche Evaluierung fest. Verbindlich sind
-> heute [ADR 0034](adr/0034-design-system-workflow.md) und die
-> [Design-System-Coverage](design-system/coverage.md); die folgende
+> heute [ADR 0034](adr/0034-design-system-workflow.md) für den Workflow,
+> [ADR 0037](adr/0037-lokale-design-werkbank.md) für den lokalen Betrieb und
+> die [Design-System-Coverage](design-system/coverage.md); die folgende
 > Code-first-Empfehlung beschreibt nur den damaligen Entscheidungsstand.
 
 ## Zusammenfassung
@@ -75,7 +76,9 @@ Grenzen:
 
 Der Pilot ist inzwischen fortgeschritten. ADR 0034 legt den design-first
 Workflow mit Storybook-Abgleich und produktiver Gegenprobe fest; Self-Hosting
-ist weiterhin nicht Teil der Entscheidung.
+ist in dieser historischen Evaluierung weiterhin nicht Teil der Entscheidung.
+Die spätere, akzeptierte ADR 0037 erlaubt den lokalen Betrieb ausdrücklich
+und ist dafür maßgeblich.
 
 ## Praxistest (2026-12-23)
 

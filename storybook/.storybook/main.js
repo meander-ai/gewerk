@@ -17,10 +17,25 @@ function unwrapMedia(code, marker, transform = inner => inner) {
 // Ausschließlich für den Dev-Build: Die produktiven CSS-Dateien bleiben die
 // einzige Quelle für Tokens und Komponenten. Scopes machen ihre Regeln in
 // Storybook ohne Browser-Mediaqueries und ohne body-Element nutzbar.
+export function cutMarked(code, startMarker, endMarker) {
+  const start = code.indexOf(startMarker);
+  const end = code.indexOf(endMarker);
+  if (start < 0 || end < 0 || end < start) {
+    throw new Error(`Storybook-CSS-Marker fehlt: ${startMarker} / ${endMarker}`);
+  }
+  return code.slice(0, start) + code.slice(end + endMarker.length);
+}
+
 export function transformStorybookCss(code, id) {
   const path = id.split("?")[0];
   if (path.endsWith("/internal/ui/static/app.css")) {
-    let transformed = code.split("body.pilot").join(".story-scope.pilot");
+    // Die produktive App-Shell-Basis (bis 2027-01-02 inline in chrome.html)
+    // gehört nicht in den Komponenten-Katalog: Als globale Element-Regeln
+    // (body, h1, button, pre, table …) sickerte sie in jede Story und
+    // verschob deren Metriken. Der markierte Block wird deshalb entfernt;
+    // die body.pilot-Nachzüge unten bleiben als Story-Scopes erhalten.
+    let transformed = cutMarked(code, "/* storybook-shell-start */", "/* storybook-shell-ende */");
+    transformed = transformed.split("body.pilot").join(".story-scope.pilot");
     transformed = transformed.replace(
       ":root {",
       ':root,\n[data-storybook-theme="light"] {',

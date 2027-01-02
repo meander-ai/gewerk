@@ -1,0 +1,22 @@
+{{/* boardTask ist die Aufgabenkarte der Desktop-Spalten des Boards.
+     Eigene Datei, damit der Fixture-Generator (cmd/fixtures) das Partial
+     parsen kann, ohne die ganze board.html mit ihrem define "stil"
+     mitzuziehen (html/template duldet keine mehrfachen Definitionen;
+     sprints.html trägt bereits einen). Produktion und Generator rendern
+     dieselbe Definition mit denselben Daten (boardTaskDaten in board.go).
+     Die Verhaltens-Haken der Seite bleiben: Klasse task und data-task für
+     taskOf im Seiten-JS, die move/advance-Aufrufsignaturen und der
+     Kontext-Link. „▸ weiter" fehlt im Endzustand (.End), wie bisher. */}}
+{{define "boardTask"}}{{$d := .}}<article class="task board-task" data-task="{{.Task.ID}}">
+      <div class="board-task-head">
+        <span class="task-id">#{{.Task.ID}}</span>
+        <a class="board-task-title" href="/aufgabe/{{.Task.ID}}">{{.Task.Title}}</a>
+      </div>
+      {{with .Task.Assignee}}<span class="board-task-assignee" title="Default-Rolle (assignee)">{{.}}</span>{{end}}
+      {{with .Fanout}}<p class="board-task-fanout">Perspektiven {{.Have}} von {{.Total}}{{if .Open}} — offen: {{range $i, $r := .Open}}{{if $i}}, {{end}}{{$r}}{{end}}{{end}}</p>{{end}}
+      <div class="board-task-moves">
+        {{range .Moves}}<button type="button" class="board-move" onclick="move('{{$d.Brand}}', '{{$d.State}}', '{{.}}')">{{.}}</button>{{end}}
+        {{if ne .State .End}}<button type="button" class="board-advance" title="fertig — Router und Gates suchen das Ziel" onclick="advance()">▸ weiter</button>{{end}}
+        <a class="board-kontext" href="/aufgabe/{{.Task.ID}}?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
+      </div>
+    </article>{{end}}

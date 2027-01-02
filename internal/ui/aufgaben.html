@@ -53,9 +53,10 @@
     {{if not .Task}}
       <p class="hint">Links eine Aufgabe wählen.</p>
     {{else}}
-      {{if not .Pilot}}
+      {{if ne .Tab "kontext"}}
+      <p class="pilot-eyebrow">AUFGABE / #{{.ID}}</p>
       <div class="kopfzeile">
-        <input id="titel" value="{{.Title}}" data-alt="{{.Title}}" style="width:100%;font-size:1.05rem">
+        <input id="titel" value="{{.Title}}" data-alt="{{.Title}}">
       </div>
       <div class="lage">
         <code>{{.ID}}</code> · Spalte {{.State}}{{if eq .Tab "verlauf"}} · {{.Laeufe}} {{if eq .Laeufe 1}}Lauf{{else}}Läufe{{end}} {{end}} · <code>{{.Path}}</code>

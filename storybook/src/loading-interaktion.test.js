@@ -25,9 +25,7 @@ function seite(mitTakeover) {
   const takeover = mitTakeover ? fixtureHtml("takeover-controls-create-initial") : "";
   return `<!doctype html><body>
     <div class="ctx-desktop" data-kontext-root>
-      <form class="ctx-controls" method="get" action="/aufgabe/104">
-        <select id="ctx-role" name="role"><option>dev</option></select>
-      </form>
+      ${fixtureHtml("kontext-shell-controls")}
       ${fixtureHtml("loading")}
       ${fixtureHtml("error-kontext")}
       ${takeover}

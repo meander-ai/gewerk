@@ -1,0 +1,23 @@
+<form class="ctx-controls" method="get" action="/aufgabe/104">
+      <input type="hidden" name="tab" value="kontext">
+      
+      <label class="ctx-control" for="ctx-role"><span>ROLLE</span>
+        <select id="ctx-role" name="role" onchange="this.form.submit()">
+          <option value="dev" selected>dev</option>
+        </select>
+      </label>
+      <label class="ctx-control" for="ctx-format"><span>FORMAT</span>
+        <select id="ctx-format" name="format" onchange="this.form.submit()">
+          <option value="messages">Messages</option>
+          <option value="markdown" selected>Markdown</option>
+        </select>
+      </label>
+      <label class="ctx-control" for="ctx-explain"><span>SICHT</span>
+        <select id="ctx-explain" name="explain" onchange="if (this.value) { this.form.elements.format.value = 'markdown'; } this.form.submit()">
+          <option value="">Prompt</option>
+          <option value="1" selected>Warum</option>
+        </select>
+      </label>
+      <a class="button secondary ctx-desktop-link" href="/aufgabe/104?desktop=1&amp;explain=1&amp;format=markdown&amp;role=dev&amp;tab=kontext">Desktop</a>
+      <noscript><button type="submit">Anzeigen</button></noscript>
+    </form>

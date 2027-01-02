@@ -21,7 +21,16 @@ import (
 //go:embed sprints.html
 var sprintsHTML string
 
-var sprintsTmpl = page("sprints", sprintsHTML)
+//go:embed mobilecards.html
+var mobilecardsHTML string
+
+//go:embed sprintcards.html
+var sprintcardsHTML string
+
+//go:embed sprintheader.html
+var sprintheaderHTML string
+
+var sprintsTmpl = page("sprints", sprintsHTML+mobilecardsHTML+sprintcardsHTML+sprintheaderHTML)
 
 // renderSprints rendert ein benanntes Template der Sprint-Seiten.
 func renderSprints(w http.ResponseWriter, name string, d any) {
@@ -50,6 +59,25 @@ type sprintListEintrag struct {
 	// Error setzt bei einer nicht lesbaren Sprint-Datei; dann zählen die
 	// übrigen Felder nicht.
 	Error string
+}
+
+// Badge ordnet den Listen-Status der Zeile dem geteilten Status-Partial zu.
+// Die Reihenfolge entspricht der bisherigen Listenanzeige: Fehler, geschlossen,
+// laufend, offen, sonst fertig. Der Fehlertext wandert als title an den Badge,
+// damit er wie bisher direkt an der Statusangabe verfügbar bleibt.
+func (e sprintListEintrag) Badge() statusBadge {
+	switch {
+	case e.Error != "":
+		return statusBadge{Tone: "danger", Label: "kaputt", Title: e.Error}
+	case e.Closed:
+		return statusBadge{Tone: "neutral", Label: "geschlossen"}
+	case e.Running:
+		return statusBadge{Tone: "info", Label: "läuft"}
+	case e.Open:
+		return statusBadge{Tone: "neutral", Label: "offen"}
+	default:
+		return statusBadge{Tone: "success", Label: "fertig"}
+	}
 }
 
 // sprintDetailData ist die Sprint-Ansicht (/sprint/<name> und die Startseite).
@@ -251,14 +279,20 @@ func (s *Server) startseite(w http.ResponseWriter, r *http.Request) {
 	s.sprintDetail(w, r, last.Name, true)
 }
 
+// sprintStartData ist die Antwort der Startseite / ohne Sprint-Detail
+// (Leer-Zustand oder Hinweis): der Pilot-Header (sprintStartHeader) und die
+// empty-card (sprintStartEmpty) lesen nur .Hinweis; der Nicht-Pilot-Zweig
+// rendert den Hinweis mit dem Link „Sprint planen“.
+type sprintStartData struct {
+	chrome
+	Hinweis string
+}
+
 // startHint rendert den Fall ohne Start: einen Fehler (über .Err) oder den
 // Hinweistext, der zwischen „keine Sprints“ und „nie gestartet“ unterscheidet.
 // pilot wird ausschließlich bei einer leeren Sprintliste gesetzt.
 func (s *Server) startHint(w http.ResponseWriter, r *http.Request, err error, hinweis string, pilot bool) {
-	d := struct {
-		chrome
-		Hinweis string
-	}{chrome: s.chrome(r, "sprint", true), Hinweis: hinweis}
+	d := sprintStartData{chrome: s.chrome(r, "sprint", true), Hinweis: hinweis}
 	d.Pilot = err == nil && pilot
 	if err != nil {
 		d.Err = err.Error()
@@ -277,8 +311,13 @@ func (s *Server) sprints(w http.ResponseWriter, r *http.Request) {
 }
 
 // sprintListe ist GET /sprint/: alle Sprints und das Anlege-Formular.
+// Die Liste trägt seit der Design-System-Überarbeitung den Pilot-Scope
+// (Penpot "04 Seiten" → "Sprint-Liste · Desktop"); der mobile Scope bleibt
+// bewusst aus (TestMobileScopeNurStartUndBoard), die schmale Ansicht kommt
+// aus den responsiven Pilot-Regeln.
 func (s *Server) sprintListe(w http.ResponseWriter, r *http.Request) {
 	d := sprintListData{chrome: s.chrome(r, "sprint", true), Sprints: []sprintListEintrag{}}
+	d.Pilot = true
 	data, _, err := s.run("sprint.list", registry.Args{})
 	if err != nil {
 		d.Err = err.Error()

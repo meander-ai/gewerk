@@ -171,12 +171,24 @@ func TestEigenschaftenWandernMitDemZiel(t *testing.T) {
 // TestUneinheitlicheKantenBleibenLiegen: fallen mehrere Kanten mit
 // verschiedenen Eigenschaften auf ein Ziel, gibt es keine ehrliche
 // Zusammenfassung. Dann bleibt jede, wo sie war — und es wird gesagt.
+//
+// Die Verschiedenheit erzeugt der Test selbst (requireHuman auf einer der
+// einkommenden Kanten), statt auf Eigenschaften der Vorlage zu vertrauen:
+// Die Vorlage ist ein neutraler Skelett-Baukasten und trägt keine
+// Kanten-Eigenschaften, auf die ein Test bauen dürfte.
 func TestUneinheitlicheKantenBleibenLiegen(t *testing.T) {
 	c, err := Load(write(t, string(template(t))))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Nach `doing` führen drei Kanten: zwei mit assign=dev, eine ohne.
+	// Nach `doing` führen drei Kanten; eine davon trägt requireHuman, die
+	// anderen nicht — Verschiedenes, das sich nicht ehrlich zusammenfassen
+	// lässt.
+	for i := range c.Transitions {
+		if c.Transitions[i].From == "review" && c.Transitions[i].To == "doing" {
+			c.Transitions[i].RequireHuman = true
+		}
+	}
 	next, ch, err := c.WithState("vorbereitung", "", "doing")
 	if err != nil {
 		t.Fatal(err)
@@ -184,11 +196,14 @@ func TestUneinheitlicheKantenBleibenLiegen(t *testing.T) {
 	if len(ch.Warnings) == 0 {
 		t.Fatal("keine Meldung, obwohl die Kanten Verschiedenes trugen")
 	}
-	if tr, ok := next.Transition("ready", "vorbereitung"); !ok || tr.Assign != "dev" {
-		t.Error("assign ist von ready -> vorbereitung verschwunden")
+	if tr, ok := next.Transition("review", "vorbereitung"); !ok || !tr.RequireHuman {
+		t.Error("requireHuman ist von review -> vorbereitung verschwunden")
 	}
-	if tr, ok := next.Transition("vorbereitung", "doing"); !ok || tr.Assign != "" {
-		t.Error("vorbereitung -> doing hat eine Zuweisung bekommen, die nirgends stand")
+	if tr, ok := next.Transition("ready", "vorbereitung"); !ok || tr.RequireHuman {
+		t.Error("ready -> vorbereitung hat requireHuman bekommen, das nirgends stand")
+	}
+	if tr, ok := next.Transition("vorbereitung", "doing"); !ok || tr.RequireHuman {
+		t.Error("vorbereitung -> doing hat eine Eigenschaft bekommen, die nirgends stand")
 	}
 }
 

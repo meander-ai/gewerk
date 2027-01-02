@@ -103,6 +103,12 @@ func (s *Server) problemeTeil(w http.ResponseWriter, r *http.Request) {
 // problemeVoll ist die Seite mit allen Problemen.
 func (s *Server) problemeVoll(w http.ResponseWriter, r *http.Request) {
 	d := problemeData{chrome: s.chrome(r, "probleme", true)}
+	// Nur die Vollseite trägt den Pilot-Scope (Penpot "04 Seiten" →
+	// "Probleme · Desktop"). Das Fragment "teil" rendert problemeTeil für
+	// alle Seiten ohne Pilot-Flag und bleibt bytegleich, weil die OOB-Zähler
+	// und Karten dort umfangreich gepinnt sind; seine Gestaltung kommt über
+	// die body.pilot-Overrides in app.css.
+	d.Pilot = true
 	s.problemeLaden(&d)
 	renderPage(w, problemeSeite, d)
 }

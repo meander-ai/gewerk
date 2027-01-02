@@ -8,13 +8,14 @@
   },
   "transitions": [
     { "from": "backlog", "to": "ready" },
-    { "from": "ready", "to": "design", "assign": "analyst" },
-    { "from": "ready", "to": "doing", "assign": "dev" },
-    { "from": "design", "to": "doing", "assign": "dev" },
+    { "from": "ready", "to": "design" },
+    { "from": "ready", "to": "doing" },
+    { "from": "design", "to": "doing" },
     { "from": "doing", "to": "review" },
     { "from": "review", "to": "doing" },
     { "from": "review", "to": "done", "requireHuman": true }
   ],
+  "deny": ["**/.env*", "**/.ssh/**", "**/.pi/**"],
   "toolsets": {
     "lesen": { "tools": ["read", "grep", "find", "ls"] },
     "schreiben": { "tools": ["edit", "write"] },

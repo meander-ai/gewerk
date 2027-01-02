@@ -129,8 +129,13 @@ const KindJudge = "judge"
 
 // Result ist das, was nach einem Lauf feststeht.
 type Result struct {
-	Report   usage.Report
-	Output   string
+	Report usage.Report
+	Output string
+	// Stderr ist die vollständige stderr-Ausgabe des Runner-Prozesses.
+	// ExecuteRun legt sie im Run-Verzeichnis ab, damit Meldungen des
+	// Adapters (etwa Ablehnungsgründe des advance-check) nicht unsichtbar
+	// bleiben.
+	Stderr   string
 	Duration time.Duration
 }
 
@@ -213,7 +218,7 @@ func Run(s Spec, req Request) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	res := &Result{Output: out.Tail(20), Duration: elapsed}
+	res := &Result{Output: out.Tail(20), Stderr: string(out.Stderr), Duration: elapsed}
 
 	// Der Bericht wird auch bei einem Fehlschlag gelesen. §4.5: Token sind
 	// Fakten — ein Lauf, der auf halber Strecke scheitert, hat trotzdem

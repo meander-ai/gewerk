@@ -1,0 +1,84 @@
+<section class="planning-card" aria-label="Sprint planen">
+  <div class="planning-setup">
+    <div class="field">
+  <label for="sprint-name">Name</label>
+  <input id="sprint-name" name="sprint-name" type="text" value="s1" readonly aria-readonly="true" aria-describedby="sprint-name-help">
+  <p class="field-help" id="sprint-name-help">Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.</p>
+</div>
+    <form class="value-cards" onsubmit="return werte(event)">
+      <label class="value-card"><span>Versuche</span><input name="retries" type="number" min="1" step="1" value="3" required></label>
+      <label class="value-card"><span>Budget</span><input id="sprint-budget" name="budget" type="number" min="0" step="any" inputmode="decimal" value="" placeholder="keins"></label>
+      <label class="value-card"><span>Parallel</span><input name="parallel" type="number" min="1" step="1" value="1" required></label>
+      <button type="submit" class="button secondary value-save">Werte speichern</button>
+    </form>
+  </div>
+  <p class="planning-cost">Bisherige Kosten: 0.0000 USD</p>
+  <div class="planning-actions">
+    <a class="text-link" href="/sprint/">Zur Übersicht</a>
+    <button type="button" class="button secondary" data-sprint-action="close">Schließen</button>
+    <button type="button" class="button primary" data-sprint-action="start">Sprint starten</button>
+  </div>
+  <hr class="planning-divider">
+  <div class="planning-list-header">
+    <h2>Aufgaben · 2</h2>
+    <span>Reihenfolge = Abarbeitung</span>
+  </div>
+  
+  <div class="planning-task-list">
+    
+    <article class="planning-task" id="aufgabe-1" data-task="1">
+      <span class="status-badge neutral"><span class="status-dot" aria-hidden="true"></span>bereit</span>
+      <a class="task-id" href="/aufgabe/1">#1</a>
+      <div class="task-main">
+        <a class="task-title" href="/aufgabe/1">Erste</a>
+        <div class="task-meta">
+          <span class="task-state">backlog</span>
+          <span class="task-runs">0 Läufe</span>
+          <span class="task-cost">0.0000 USD</span>
+        </div>
+      </div>
+      <div class="task-actions">
+        
+        <button type="button" class="task-remove" data-sprint-action="remove" aria-label="Aufgabe 1 aus Sprint entfernen">Entfernen</button>
+      </div>
+    </article>
+    
+    <article class="planning-task" id="aufgabe-2" data-task="2">
+      <span class="status-badge neutral"><span class="status-dot" aria-hidden="true"></span>bereit</span>
+      <a class="task-id" href="/aufgabe/2">#2</a>
+      <div class="task-main">
+        <a class="task-title" href="/aufgabe/2">Zweite</a>
+        <div class="task-meta">
+          <span class="task-state">backlog</span>
+          <span class="task-runs">0 Läufe</span>
+          <span class="task-cost">0.0000 USD</span>
+        </div>
+      </div>
+      <div class="task-actions">
+        
+        <button type="button" class="task-remove" data-sprint-action="remove" aria-label="Aufgabe 2 aus Sprint entfernen">Entfernen</button>
+      </div>
+    </article>
+    
+  </div>
+  
+  
+  <details class="add-tasks">
+    <summary>Aufgaben hinzufügen <span>1 verfügbar</span></summary>
+    <form onsubmit="return hinzufügen(event)">
+      <div class="add-task-options">
+        
+        <label class="add-task-option" for="hinzu-3">
+          <input type="checkbox" id="hinzu-3" value="3">
+          <span class="task-id">#3</span>
+          <span class="add-task-title">Frei</span>
+          <span class="task-state">backlog</span>
+        </label>
+        
+      </div>
+      <button type="submit" class="button secondary">Ausgewählte hinzufügen</button>
+    </form>
+  </details>
+  
+  <p class="planning-footnote">Der Sprint startet erst auf ausdrücklichen Klick.</p>
+</section>

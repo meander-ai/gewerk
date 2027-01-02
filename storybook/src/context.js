@@ -88,27 +88,19 @@ export function kbInteractive() {
 }
 
 // desktopPrototype ist eine Prototyp-Hülle, die generierte Fixtures
-// kombiniert. Controls und Tabs kommen seit der Partial-Migration bytegleich
-// aus den geteilten Go-Partials ctxControls und ctxTabs (Generierte Fixtures
-// kontext-controls/kontext-tabs) — dieselbe Quelle wie die Produktion, kein
-// nachgebautes Formular-/Navigations-Markup mehr. Der Takeover-Bedienblock
-// kommt wie in kbInteractive aus dem Controls-Fixture des Partials
-// ctxTakeoverControls inklusive produktiver Fußzeile. Die KB-Karten starten
-// wie in der Produktion ungecheckt (Initial-Fixtures); der
+// kombiniert. Header, Controls und Tabs kommen aus den geteilten Partialen
+// in internal/ui/kontextshell.html (Fixtures kontext-shell-header-desktop und
+// kontext-shell-tabs-desktop); in JavaScript steht kein Shell-Markup mehr.
+// Der Takeover-Bedienblock kommt wie in kbInteractive aus dem Controls-Fixture
+// des Partials ctxTakeoverControls inklusive produktiver Fußzeile. Die KB-Karten
+// starten wie in der Produktion ungecheckt (Initial-Fixtures); der
 // Selected-Beispielstate bleibt allein der ausdrücklich benannten
 // SelectedBeispiel-Story vorbehalten, damit Hülle und disabled Button
 // „Vorschau vorbereiten (0)“ zusammenpassen.
 export function desktopPrototype() {
   return `<div class="ctx-desktop">
-    <header class="ctx-desktop-header">
-      <div>
-        <p class="ctx-eyebrow">AUFGABE / KONTEXT</p>
-        <h1>#${taskFixture.id} · ${taskFixture.title}</h1>
-        <p class="ctx-subtitle">Spalte ${taskFixture.state} · Rolle ${taskFixture.role} · serielle Message-Liste</p>
-      </div>
-      ${fixtureHtml("kontext-controls")}
-    </header>
-    ${fixtureHtml("kontext-tabs")}
+    ${fixtureHtml("kontext-shell-header-desktop")}
+    ${fixtureHtml("kontext-shell-tabs-desktop")}
     <div class="ctx-desktop-grid">
       <div class="ctx-stack">
         ${fixtureHtml("summary-messages")}

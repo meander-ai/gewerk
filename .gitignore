@@ -6,3 +6,5 @@
 /storybook/node_modules/
 /storybook/storybook-static/
 /storybook/.visual-output/
+/penpot/.env
+/penpot/.env.tmp

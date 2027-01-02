@@ -1,0 +1,72 @@
+{{/* Sprint-Header und Leer-Zustand als geteilte Partiale: der Pilot-Header
+     der Startseite (sprintStartHeader), der Leer-Zustand mit empty-card
+     (sprintStartEmpty), der Listen-Kopf der Sprint-Liste (sprintListeHeader)
+     und die Detail-Header der Sprint-Ansicht (sprintRunningHeader,
+     sprintBudgetHeader, sprintPlanningHeader). Eigene Datei wie
+     sprintcards.html, mobilecards.html und boardrecovery.html: Der Fixture-
+     Generator (cmd/fixtures) parst sie, ohne die sprints.html mit ihrem
+     define "stil" doppelt einzubringen (html/template duldet keine
+     mehrfachen Definitionen). Produktion und Generator rendern dieselben
+     Definitionen mit denselben Daten; das Markup ist gegenüber der
+     bisherigen Inline-Form in sprints.html bytegleich (Render-Diff), die
+     Sprint-Bestands-Tests (ui_test.go, fixtures_test.go) bleiben dadurch
+     grün. Whitespace-Vertrag wie sprintcards.html: Jeder define beginnt
+     direkt mit seinem ersten Tag und endet direkt nach dem letzten; die
+     Zeilenschaltungen zwischen den Blöcken bleiben an der Aufrufstelle in
+     sprints.html. Die lauf- und budget-Header tragen die produktive ID
+     "sprint-live-status" (aria-live="polite", SSE-verbunden über das
+     Skript in sprints.html); das SSE-Grundskript (createEventSource,
+     visibilitychange, htmx.process) bleibt bewusster chrome-Bestand in
+     chrome.html (gepinnt durch TestStromHaengtAmUmschlag). */}}
+{{define "sprintStartHeader"}}<header class="pilot-header">
+  <div>
+    <p class="pilot-eyebrow">PROJEKT / SPRINTS</p>
+    <h1>Sprints</h1>
+    <p class="pilot-subtitle">Planen, starten und den Überblick behalten.</p>
+  </div>
+  <span class="live-status neutral" role="status">Live bereit</span>
+</header>{{end}}
+
+{{define "sprintStartEmpty"}}<section class="empty-card" aria-labelledby="empty-title">
+  <div class="empty-icon" aria-hidden="true">+</div>
+  <h2 id="empty-title">{{.Hinweis}}</h2>
+  <p>Legen Sie den ersten Sprint an und wählen Sie die Aufgaben, die automatisiert bearbeitet werden sollen.</p>
+  <a class="button primary" href="/sprint/#anlegen">Sprint anlegen</a>
+  <a class="text-link" href="/sprint/">Vorhandenen Sprint öffnen</a>
+</section>{{end}}
+
+{{define "sprintListeHeader"}}<header class="pilot-header">
+  <div>
+    <p class="pilot-eyebrow">PROJEKT / SPRINTS</p>
+    <h1>Sprints</h1>
+    <p class="pilot-subtitle">Alle Sprints, ihr Stand und ihre Kosten.</p>
+  </div>
+  <span class="live-status neutral" role="status">Live bereit</span>
+</header>{{end}}
+
+{{define "sprintRunningHeader"}}<header class="pilot-header running-header">
+  <div>
+    <p class="pilot-eyebrow">SPRINT / LÄUFT</p>
+    <h1>{{.View.Name}}</h1>
+    <p class="pilot-subtitle">{{if .View.Started}}Gestartet {{.StartedRelative}} · {{end}}<span class="running-subtitle-desktop">{{len .Rows}} {{if eq (len .Rows) 1}}Aufgabe{{else}}Aufgaben{{end}} · {{if .View.BudgetSet}}Budget {{printf "%.2f" .View.Budget}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}kein Budget{{end}}</span><span class="running-subtitle-mobile">{{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}Kosten unbekannt{{end}}{{if .View.BudgetSet}} von {{printf "%.2f" .View.Budget}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{end}}</span></p>
+  </div>
+  <span id="sprint-live-status" class="live-status neutral" role="status" aria-live="polite">Live wird verbunden …</span>
+</header>{{end}}
+
+{{define "sprintBudgetHeader"}}<header class="pilot-header budget-header">
+  <div>
+    <p class="pilot-eyebrow">SPRINT / UNTERBROCHEN</p>
+    <h1>{{.View.Name}}</h1>
+    <p class="pilot-subtitle"><span class="budget-subtitle-desktop">Durch Kostenlimit angehalten · kein neuer Lauf gestartet</span><span class="budget-subtitle-mobile">{{.Done}} / {{len .Rows}} fertig · {{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}Kosten unbekannt{{end}}{{if .View.BudgetSet}} von {{printf "%.2f" .View.Budget}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{end}}</span></p>
+  </div>
+  <span id="sprint-live-status" class="live-status neutral" role="status" aria-live="polite">Live wird verbunden …</span>
+</header>{{end}}
+
+{{define "sprintPlanningHeader"}}<header class="pilot-header">
+  <div>
+    <p class="pilot-eyebrow">SPRINT / PLANUNG</p>
+    <h1>{{.View.Name}}</h1>
+    <p class="pilot-subtitle">{{if .View.Finished}}Zuletzt beendet: {{.View.Reason}} · {{end}}{{len .Rows}} {{if eq (len .Rows) 1}}Aufgabe{{else}}Aufgaben{{end}} · {{.View.Retries}} Versuche · {{if .View.BudgetSet}}Budget {{.View.Budget}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}kein Budget{{end}}</p>
+  </div>
+  <span class="live-status neutral" role="status">Live bereit</span>
+</header>{{end}}

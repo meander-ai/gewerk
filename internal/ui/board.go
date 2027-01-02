@@ -13,7 +13,16 @@ import (
 //go:embed board.html
 var boardHTML string
 
-var boardTmpl = page("board", boardHTML)
+//go:embed boardtask.html
+var boardTaskHTML string
+
+//go:embed mobileboard.html
+var mobileBoardHTML string
+
+//go:embed boardrecovery.html
+var boardRecoveryHTML string
+
+var boardTmpl = page("board", boardHTML+boardTaskHTML+mobileBoardHTML+boardRecoveryHTML)
 
 // boardData ist, was die Seite anzeigt.
 type boardData struct {
@@ -49,6 +58,10 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := boardData{chrome: s.chrome(r, "board", true), Moves: map[string][]string{}}
+	// Das Board trägt seit der Design-System-Überarbeitung den Pilot-Scope
+	// (Penpot "04 Seiten" → "Board · Desktop"/"Board · Recovery"); der mobile
+	// Scope "board" bleibt davon unberührt (TestMobileScopeNurStartUndBoard).
+	d.Pilot = true
 	s.enableMobile(&d.chrome, "board")
 
 	cmd, ok := registry.Lookup("board.show")
@@ -89,6 +102,50 @@ func (s *Server) board(w http.ResponseWriter, r *http.Request) {
 }
 
 func render(w http.ResponseWriter, d boardData) { renderPage(w, boardTmpl, d) }
+
+// boardTaskDaten speist die Aufgabenkarten des Boards: das Partial boardTask
+// (boardtask.html) für die Desktop-Spalten und das Partial mobileBoardTask
+// (mobileboard.html) für das mobile Board. Produktion und Fixture-Generator
+// (cmd/fixtures) setzen dieselben Felder; die Karten behalten die Verhaltens-
+// haken der Seite (Klasse task und data-task für taskOf, move/advance-
+// Aufrufsignaturen, Kontext-Link).
+type boardTaskDaten struct {
+	Task   *projection.Task
+	State  string
+	Brand  string
+	Moves  []string
+	Fanout *registry.FanoutView
+	End    string
+}
+
+// boardTaskData baut die Kartendaten im Template aus der Spalte und den
+// seitengenauen Maps, damit das Partial ohne Zugriff auf die umgebende
+// Seite rendert (gleiches Muster wie sprintTaskRow in sprints.go). Dieselben
+// Daten speisen boardTask und mobileBoardTask.
+func boardTaskData(t *projection.Task, state, brandName string, moves map[string][]string, fanout map[string]*registry.FanoutView, end string) boardTaskDaten {
+	return boardTaskDaten{Task: t, State: state, Brand: brandName,
+		Moves: moves[t.ID], Fanout: fanout[t.ID], End: end}
+}
+
+// mobileBoardColumnDaten speist das Partial mobileBoardColumn
+// (mobileboard.html) für eine Spalte des mobilen Boards. Die Karte je Aufgabe
+// entsteht daraus über boardTaskData wie in der Desktop-Spalte.
+type mobileBoardColumnDaten struct {
+	State  string
+	Tasks  []*projection.Task
+	Brand  string
+	Moves  map[string][]string
+	Fanout map[string]*registry.FanoutView
+	End    string
+}
+
+// mobileBoardColumnData baut die Spaltendaten im Template aus der Spalte und
+// den Seitendaten, damit das Partial ohne Zugriff auf die umgebende Seite
+// rendert. state spiegelt col.State (die Range-Variable des Originals).
+func mobileBoardColumnData(col registry.Column, state string, d boardData) mobileBoardColumnDaten {
+	return mobileBoardColumnDaten{State: state, Tasks: col.Tasks, Brand: d.Brand,
+		Moves: d.Moves, Fanout: d.Fanout, End: d.End}
+}
 
 // nextID schlägt die nächste freie Zahl vor.
 //

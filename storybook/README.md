@@ -7,8 +7,11 @@ Templates und Statics.
 
 ## Verbindlicher UI-Ablauf
 
-Verbindlich sind [ADR 0034](../docs/adr/0034-design-system-workflow.md) und die
-[Design-System-Coverage](../docs/design-system/coverage.md):
+Verbindlich sind [ADR 0034](../docs/adr/0034-design-system-workflow.md),
+[ADR 0037](../docs/adr/0037-lokale-design-werkbank.md) und die
+[Design-System-Coverage](../docs/design-system/coverage.md). Start und
+Cloud-Migration der lokalen Werkbank stehen in
+[`penpot/README.md`](../penpot/README.md):
 
 1. **Penpot:** Board, Komponenten, Varianten, Interaktionen und Tokens gestalten.
 2. **Coverage:** Baustein, States, produktive Gegenstellen und offene Drift in
@@ -38,19 +41,26 @@ gilt dasselbe für die Chrome- und Kontext-Partials: `mobileKopf` und
 `internal/ui/kontext.html` (die beiden letzteren mit typisierten Daten aus
 `kontext.go`; `ctxTakeoverControls` mit `ctxTakeoverControlsDaten` für Modus
 und Takeover-Vorschau — der vollständige Takeover-Bedienblock mit Button,
-Panel, Zurück-Knopf, Modus-Hinweis und Fußzeile). Seit der Partial-Migration
-der Prototyp-Hüllen kommen `ctxControls` (GET-Formular mit Rollen-/Format-/
-Sichtwechsel) und `ctxTabs` (Aufgabenbereiche-Navigation) mit
-`ctxControlsDaten`/`ctxTabsDaten` hinzu. Seit der
+Panel, Zurück-Knopf, Modus-Hinweis und Fußzeile) sowie `ctxShellHeader`,
+`ctxControls` (GET-Formular mit Rollen-/Format-/Sichtwechsel) und `ctxTabs`
+(Aufgabenbereiche-Navigation) in `internal/ui/kontextshell.html` — der
+einzigen Definitionsdatei für diese drei Partials — mit den produktiven
+Datenbuildern `CtxControlsDaten()`/`CtxTabsDaten()` und
+`.DesktopURL`/`.KontextURL` aus `kontext.go`; `kontext.html` ruft
+`ctxShellHeader` und `ctxTabs .CtxTabsDaten` auf. Seit der
 Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
 `internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
 expliziter `Mode=planning|running`). Dieselben Partials rendern
 
 - die **Produktion** (jede Seite über `page()` in `internal/ui/pages.go`;
   `sprints.html`, `board.html`, `chrome.html` und `kontext.html` rufen die
-  Partials auf) und
-- der **Generator** `cmd/fixtures`, der alle vier Template-Dateien parst und
-  sie mit deterministischen Daten zu `storybook/src/generated/` rendert (je
+  Partials auf, die Shell-Partials stehen in `kontextshell.html`) und
+- der **Generator** `cmd/fixtures`, der die elf Template-Dateien aus
+  `fixtureTemplates()` (`internal/ui/fixtures.go`: `components.html`,
+  `chrome.html`, `kontext.html`, `kontextshell.html`, `sprints.html`,
+  `boardtask.html`, `boardrecovery.html`, `mobilecards.html`,
+  `sprintcards.html`, `sprintheader.html`, `mobileboard.html`) parst und sie
+  mit deterministischen Daten zu `storybook/src/generated/` rendert (je
   Fixture eine HTML-Datei plus `fixtures.json`).
 
 Die generierten Dateien sind committed, damit der Node-Container ohne Go
@@ -63,6 +73,9 @@ Die Go-Tests sichern die Verbindung: `TestGenerierteFixturesSindAktuell`
 meldet veraltete oder verwaiste Dateien unter `storybook/src/generated`,
 `TestFixtureMarkupErscheintInProduktion`,
 `TestKontextFixturesErscheinenInProduktion`,
+`TestKontextShellFixturesErscheinenInProduktion` (acht `kontext-shell-*`-Fixtures),
+`TestKontextControlsTabsFixturesErscheinenInProduktion` (Main-Parität
+`kontext-controls`/`kontext-tabs`),
 `TestSprintTaskFixturesErscheinenInProduktion`,
 `TestStateFixturesErscheinenInProduktion` und
 `TestTakeoverControlsFixturesErscheinenInProduktion` prüfen, dass Fixture-Markup
@@ -70,8 +83,9 @@ bei gleichen Daten bytegleich in produktiven Seiten erscheint (Anlegen-Knopf
 des Boards, Readonly-Feld und Statuszeile der Sprint-Planung, Kostenlimit der
 mobilen Startkarte sowie Message-Karten, Summary, KB-Karten, Takeover-
 Initialstate, mobiler Kopf und Navigation auf den Kontext-/Board-/Sprint-
-Seiten, die Sprintzeilen auf Planungs-, Lauf- und Budgetseite sowie
-KB-Leerzustand `kb-leer` und Kontext-Fehlerhülle `error-kontext`; die
+Seiten, die Kontext-Shell mit den acht `kontext-shell-*`-Fixtures auf den
+Messages-/Explain-/Desktop-Seiten, die Sprintzeilen auf Planungs-, Lauf- und
+Budgetseite sowie KB-Leerzustand `kb-leer` und Kontext-Fehlerhülle `error-kontext`; die
 KB-Fehlerhülle `error-kb` zusätzlich bytegleich auf der produktiven
 Stand-Mismatch-Seite in `TestKontextStandMismatchSperrtKBUndTakeover`; die
 vollständigen Takeover-Bedienelemente `takeover-controls-create-initial`/
@@ -80,8 +94,10 @@ Create-/Append-Seiten). Die
 Parität gilt dabei nur für die tatsächlich renderierten Varianten; Browser-,
 Responsive- und A11y-Grenzen bleiben in der Coverage-Matrix sichtbar.
 
-Nach Änderungen an `internal/ui/components.html`, `internal/ui/chrome.html`,
-`internal/ui/kontext.html`, `internal/ui/sprints.html`, den Fixture-Daten in
+Nach Änderungen an einem der elf Template-Dateien (`internal/ui/components.html`,
+`chrome.html`, `kontext.html`, `kontextshell.html`, `sprints.html`,
+`boardtask.html`, `boardrecovery.html`, `mobilecards.html`, `sprintcards.html`,
+`sprintheader.html`, `mobileboard.html`), den Fixture-Daten in
 `internal/ui/fixtures.go` oder den produktiven Aufrufstellen neu erzeugen und
 committen:
 
@@ -91,8 +107,13 @@ go run ./cmd/fixtures   # im Repo-Root; Ziel: storybook/src/generated
 
 ## Katalogstand: Foundations und Basiskomponenten
 
-Der Katalog umfasst aktuell **75 Stories**: 30 Foundations/Button/Feld/Status,
-34 Kontext/Mobil, 10 Sprintzeilen und 1 Workflow-Smoke-Test.
+Der Katalog umfasst aktuell **132 Stories** bei **129 generierten Fixtures**
+(Storybook-Index nach Build bzw. `go run ./cmd/fixtures`; historische Stände
+sind in den datierten Abschnitten als solche gekennzeichnet): 30
+Foundations/Button/Feld/Status, 10 Sprintzeilen, 44 Kontext/Mobil/Workflow
+(davon 9 Kontext-Shell und 1 Workflow-Smoke-Test), 8 Sprint-Liste,
+7 Sprint-Start, 7 Board, 7 Mobile Startkarte, 7 Sprint-Detail und
+12 Mobil Board.
 
 - **7 Foundations:** Farben in Light/Dark, Font-Familien, -Größen und -Gewichte,
   Spacing sowie Radien und Rahmenbreiten. Alle Werte werden zur Laufzeit mit
@@ -115,14 +136,25 @@ Der Katalog umfasst aktuell **75 Stories**: 30 Foundations/Button/Feld/Status,
   generierte Fixtures aus dem Partial `dsStatus` mit produktivem Statustext.
 - **10 Sprintzeilen-Stories** (Titel `Components / Sprintzeile`, Details im
   nächsten Abschnitt).
-- **34 Kontext-/Mobil-Stories** (siehe nächster Abschnitt) plus ein
+- **43 Kontext-/Mobil-Stories** (34 Message/KB/States/Takeover/Prototypen/
+  Mobil plus 9 Kontext-Shell; siehe nächster Abschnitt) plus ein
   Container-Smoke-Test (`Design Workflow`).
+
+Die **48 Seiten-Migrations-Stories** (Slices 2027-01-02) verteilen sich auf
+`sprint-liste.stories.js` (8), `sprint-start.stories.js` (7), `board.stories.js`
+(7), `mobil-startkarte.stories.js` (7), `sprint-detail.stories.js` (7) und
+`mobil-board.stories.js` (12); die 9 Kontext-Shell-Stories stehen in
+`kontext-shell.stories.js`. Details in der
+[Coverage](../docs/design-system/coverage.md).
 
 `@storybook/addon-docs` liefert die Doku-Seiten, `@storybook/addon-a11y` prüft
 die Stories mit axe-core; Controls ist in Storybook 11 Core. Telemetrie ist in
 der Storybook-Konfiguration deaktiviert. Die versionierte
 `docs/design-tokens/gewerk.tokens.json` enthält beide Penpot-Sets mit je 49
-Tokens; `tokens.test.js` vergleicht sie mit CSS und Katalog.
+Tokens und nennt mit `source.instance`/`source.revision` eindeutig die
+Designquelle (derzeit Penpot Cloud, Token-Exportrevision 307 — die
+Penpot-Datei selbst steht auf Designrevision 317, siehe Coverage-Kopfzeile);
+`tokens.test.js` vergleicht sie mit CSS und Katalog.
 
 ## Bestand: Message-/KB-Kontext
 
@@ -130,8 +162,9 @@ Die Penpot-Datei **Startseite Pilot**, Seite **03 Kontext**, enthält 15 neue
 Hauptkomponenten sowie Desktop-, Mobile- und Takeover-Prototypen mit fünf
 Navigationsinteraktionen und zwei Flows. Die Storybook-Seite bildet diesen Stand
 mit **44 ProduktStories** (34 Kontext/Mobil plus 10 Sprintzeilen) plus dem
-Container-Smoke-Test ab (Stand nach den Kontext-/Mobile-Drift-Korrekturen, der
-Sprintzeilen-Parität und dem A11y-Nachzug):
+Container-Smoke-Test ab — **historischer Stand** nach den Kontext-/Mobile-
+Drift-Korrekturen, der Sprintzeilen-Parität und dem A11y-Nachzug (aktueller
+Katalogstand siehe oben):
 
 - **Mobil / Kopf** (3): MobileKopfKontext, MobileKopfBoard, Light/Dark — aus dem
   Partial `mobileKopf` (produktive Marke als Startlink, Menü ADR/Einrichten).
@@ -165,11 +198,13 @@ Sprintzeilen-Parität und dem A11y-Nachzug):
   CreateLightDark/AppendLightDark (je genau ein Modus) — Fixtures aus
   `ctxTakeover`.
 - **Prototypen** (4): Desktop, DesktopLight, Mobile, MobileLight — Hüllen, die
-  generierte Fixtures kombinieren; Controls und Tabs der Desktop-Hülle kommen
-  seit der Partial-Migration aus den Fixtures der Partials
-  `ctxControls`/`ctxTabs`, der Takeover-Bedienblock aus dem Controls-Fixture
-  von `ctxTakeoverControls`; Titelzeile und Device-Rahmen der Mobil-Hülle
-  bleiben dokumentierte Übergangsrenderer. Die KB-Karten starten wie produktiv
+  generierte Fixtures kombinieren; Header, Controls und Tabs der Desktop-Hülle
+  kommen aus den Shell-Fixtures der Partials in `internal/ui/kontextshell.html`
+  (`desktopPrototype()` nutzt `kontext-shell-header-desktop` inkl. Controls-
+  Formular über den Roles-Guard und `kontext-shell-tabs-desktop`), der
+  Takeover-Bedienblock aus dem Controls-Fixture von `ctxTakeoverControls`;
+  Titelzeile und Device-Rahmen der Mobil-Hülle bleiben dokumentierte
+  Übergangsrenderer. Die KB-Karten starten wie produktiv
   ungecheckt (Initial-Fixtures), Selected bleibt `SelectedBeispiel` vorbehalten.
 - **Sprintzeile** (10, Titel `Components / Sprintzeile`): Playground, Bereit,
   Laeuft, Fertig, Wartet, WartetAufMensch (separater produktiver Status),
@@ -307,6 +342,54 @@ make PODMAN_FLAGS="..." stop
 make PODMAN_FLAGS="..." run-dev
 ```
 
+## Gemeinsame lokale Design-Werkbank
+
+Im **Repo-Root** starten, prüfen und stoppen die Targets beide Werkzeuge:
+
+```sh
+make design-up
+make design-status
+make design-down
+```
+
+- Penpot 2.19.6: http://127.0.0.1:9001
+- Storybook: http://127.0.0.1:6006
+- Mailpit nur lokal: http://127.0.0.1:8025
+
+`design-up` erkennt ein bereits erreichbares Storybook und einen vorhandenen
+Container anhand seines Status; auch während `npm ci` wird nicht doppelt
+gestartet. Ein gestoppter projekteigener Container wird wieder gestartet.
+Für einen neuen Container nutzt es denselben `run-dev`-Mount und dasselbe
+npm-Volume wie die vorhandenen Storybook-Targets, jedoch im Hintergrund.
+`design-down` löscht keine Penpot-Volumes und beendet keinen manuell
+gestarteten Storybook-Prozess. Penpot nutzt bei Podman `podman-compose`
+direkt, ohne dass ein Docker-Socket laufen muss.
+
+Für diesen Btrfs-Host nutzt die gemeinsame Werkbank den nativen btrfs-Treiber:
+
+```sh
+make design-up PODMAN_FLAGS="--storage-driver=btrfs --root ${HOME}/.local/share/gewerk-podman-storage"
+make design-down PODMAN_FLAGS="--storage-driver=btrfs --root ${HOME}/.local/share/gewerk-podman-storage"
+```
+
+Der Storage liegt bewusst nicht im flüchtigen `/tmp`, damit die Penpot-Volumes
+einen Neustart überdauern. Dieselben `PODMAN_FLAGS` bei Start, Stopp und Logs
+verwenden. Die Penpot-Images werden mit `--parallel 1` nacheinander geladen.
+
+Der erste Penpot-Start erzeugt `penpot/.env` mit Berechtigung `600` und einem
+zufälligen Secret; die Datei ist gitignored und wird nicht überschrieben.
+Die Story `Design Workflow/Verbindlicher Ablauf` verlinkt auf Penpot und
+nennt die URL für den Rücklink per Penpot-Interaktion **Open URL**. Zwei
+Tests in `src/design-workbench.test.js` sichern lokale Ports, Story-Pfad,
+Penpot-Link und Rücklink-Ziel ohne iframe-Einbettung.
+
+Die Cloud-Datei **Startseite Pilot** ist noch **nicht** als migriert verbucht:
+Bis zum `.penpot`-Import und zur Sichtprüfung bleibt die Cloud-Datei mit
+Designrevision 317 führend und die Token-JSON auf Token-Exportrevision 307
+Referenz; die lokale Instanz ist vorbereitet, aber nicht führend. Die Schrittfolge und die anschließende Umstellung von
+`source.instance`/`source.revision` stehen in
+[`penpot/README.md`](../penpot/README.md).
+
 ## Container starten
 
 Vorausgesetzt werden Podman oder ein kompatibler Docker-Ersatz und Netzwerkzugriff
@@ -353,7 +436,7 @@ wie von `jsdom@31.3.0` verlangt und in `package.json#engines` hinterlegt; das
 Container-Image ist auf `node:22.24.0-bookworm-slim` gepinnt):
 
 ```sh
-npm test          # 105 Tests (104 bestanden, 1 ohne Build übersprungen), inklusive jsdom-Integrationstests und visueller Unit-Tests
+npm test          # 165/165 Tests nach Build bestanden, inklusive Werkbank-, jsdom-Integrations- und visueller Unit-Tests
 npm run build
 ```
 
@@ -362,8 +445,8 @@ Optionale Browser-Tests auf einem Host mit Chromium + chromedriver
 grün bleibt; zuvor `npm run build` ausführen):
 
 ```sh
-npm run test:browser     # src/browser/: KB-Interaktion im Build + verzögerter Loading-Test (mit Modul-Bootstrap) + Sprint-Aktionen (produktiver Modul-Bootstrap aus sprints.html) + Story-Pass (44 IDs/88 Checks erzwungen)
-npm run test:visual      # read-only Gate: Pixelvergleich der 22 Cases gegen die committeten Baselines
+npm run test:browser     # src/browser/: 5 Testdateien — KB-Interaktion im Build, verzögerter Loading-Test (mit Modul-Bootstrap), Sprint-Aktionen (produktiver Modul-Bootstrap aus sprints.html), produktive Go-Seiten und Story-Pass (feste Story-ID-Liste in Desktop/Mobil erzwungen)
+npm run test:visual      # read-only Gate: Pixelvergleich der 28 Cases gegen die committeten Baselines
 npm run candidate:visual # Aufnahmen + Kandidat-Manifest + Kontaktbogen nur unter .visual-output/candidates/
 ```
 
@@ -462,7 +545,7 @@ ignorierten Output zur manuellen Übernahme per Git. `npm run test:visual`
 danach **22/22 grün**, `npm run test:browser` weiterhin **88 Checks**
 ohne Befund.
 
-Die npm-Suite umfasst **94 Tests** (davon jsdom-Integrationstests für die
+**Historischer Stand (PR #19/#20):** Die npm-Suite umfasste damals **94 Tests** (davon jsdom-Integrationstests für die
 KB-Interaktion gegen das gemeinsame Modul inklusive gezielter Fälle für
 fehlende Bindungsziele, ein Regressionstest für die `fs.allow`-Freigabe
 des Outside-Root-Imports, die produktive Loading-Bindung inklusive
@@ -483,7 +566,7 @@ Node-22-Container ohne Go nach dem `run-dev`-Fallback (gepinntes Image
 wurde danach gestoppt. Der separate `podman build`
 scheitert auf diesem Host weiterhin am dokumentierten Buildah-Overlay-
 Problem; ein erfolgreicher Image-Bau wird daher nicht behauptet. Penpot
-und der Token-Export stehen auf **Revision 307**.
+und der Token-Export standen damals auf **Revision 307** (heute: Designrevision 317 / Token-Exportrevision 307, siehe Coverage-Kopfzeile).
 
 Für die Migration auf das gemeinsame KB-Skript (Branch
 `vibe/design-system-shared-kb-script`, Basis `238ea72`/PR #23): `npm test`
@@ -582,7 +665,7 @@ optionale Variablen in `try/finally` aufgebaut und zuverlässig geschlossen;
 Cleanup-Fehler werden ehrlich gemeldet und lassen den Lauf fail-closed mit
 Exit 1 enden.
 
-**Cases:** `visual/cases.json` definiert **22 Cases** als kleine Allowlist
+**Cases:** `visual/cases.json` definiert **28 Cases** als kleine Allowlist
 (bewusst keine Story-Permutation, keine Playgrounds, kein Docs-/Manager-
 Chrome, keine animierten Zustände als eigene Baseline):
 
@@ -593,6 +676,10 @@ Chrome, keine animierten Zustände als eigene Baseline):
 - Feld-Matrix Light/Dark, Feld-Readonly Light/Dark (Desktop)
 - Status-Matrix Light/Dark, Sprintzeilen-Matrix Light/Dark (Desktop)
 - Kontext-States Light/Dark, Takeover-Create Light/Dark (Desktop)
+- Seit den Seiten-Migrations-Slices (2027-01-02) sechs weitere Cases:
+  Sprint-Liste Light (Desktop und Mobil mit gestapelter Tabelle), Board
+  Light, Mobil-Board Light (mobil), Sprint-Detail-Metriken Light und
+  Kontext-Shell Light (je Desktop)
 
 Feste Bedingungen: Viewports **1440×1000** (Desktop) und **390×844**
 (Mobil), **DPR 1**, explizite Themes (Matrix-Zelle oder `args=theme:…`).
@@ -706,11 +793,15 @@ keine produktiven Go-Breakpoint-Tests.
   `internal/ui/static/kb-interactive.mjs` (Produktion liefert es unter
   `/static/` aus, Storybook importiert dieselbe Datei; verhaltenstestet in
   `kb-interaktion.test.js` und im echten Browser gegen den Build). Verbleiben
-  die Prototyp-Hüllen `desktopPrototype()` und `mobilePrototype()`: Controls
-  und Tabs der Desktop-Hülle bilden seit der Partial-Migration die
-  produktiven Gegenstellen in `kontext.html` über die Partials
-  `ctxControls`/`ctxTabs` und deren Fixtures nach, der Takeover-Bedienblock
-  kommt aus dem Controls-Fixture; `story-device`, `story-mobile-content`
+  die Prototyp-Hüllen `desktopPrototype()` und `mobilePrototype()`: Header,
+  Controls und Tabs der Desktop-Hülle bilden die produktiven Gegenstellen
+  über die Partials `ctxShellHeader`/`ctxControls`/`ctxTabs` in
+  `internal/ui/kontextshell.html` (einzige Definitionsdatei) und deren acht
+  `kontext-shell-*`-Fixtures nach — `desktopPrototype()` nutzt
+  `kontext-shell-header-desktop`/`kontext-shell-tabs-desktop`, die alten
+  `kontext-controls`/`kontext-tabs`-Fixtures bleiben für die
+  Main-Paritätstests bestehen —, der Takeover-Bedienblock kommt aus dem
+  Controls-Fixture; `story-device`, `story-mobile-content`
   und `story-mobile-title-row` sind reine Storybook-Device-Hüllen und
   damit ausdrücklich storybook-seitige Kataloginfrastruktur ohne
   produktive Gegenstelle (Präfix `story-*`, bewusst keine ungenutzten
@@ -736,7 +827,7 @@ keine produktiven Go-Breakpoint-Tests.
 - Doppel-IDs auf der Docs-Seite sind weiterhin möglich, wenn mehrere Stories
   dasselbe Fixture mit fester HTML-ID rendern (wie bereits zuvor bei den
   Button-Playground-Fixtures); Matrix-Fixtures tragen deshalb eigene IDs.
-- Die visuelle Regression (22 Cases) pinnt nur den Storybook-Stand gegen die
+- Die visuelle Regression (28 Cases) pinnt nur den Storybook-Stand gegen die
   committeten Baselines der benannten Referenzumgebung; sie ersetzt keine
   Penpot-/Go-Paritätsprüfung, keine Cross-Browser- oder Interaktionsprüfung
   und ist bewusst kein CI-Gate (Details im Abschnitt „Visuelle Regression“).

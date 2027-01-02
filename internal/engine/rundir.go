@@ -16,6 +16,10 @@ const (
 	MessagesFileName = "messages.json"
 	// TranscriptFileName ist der Name des Verlaufs, den der Runner schreibt.
 	TranscriptFileName = "transcript.jsonl"
+	// RunnerStderrFileName ist der Name der Datei, in der ExecuteRun die
+	// stderr-Ausgabe des Runner-Prozesses ablegt, damit Adapter-Meldungen
+	// (etwa Ablehnungsgründe des advance-check) nachprüfbar bleiben.
+	RunnerStderrFileName = "runner.stderr"
 )
 
 // runIDPattern beschreibt, was eine Lauf-Kennung sein darf. Sie wird zum

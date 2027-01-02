@@ -12,12 +12,25 @@
 {{end}}
 
 {{if .Einzeln}}
-<h1>Lauf {{.ID}}</h1>
+<header class="pilot-header">
+  <div>
+    <p class="pilot-eyebrow">LAUF / {{.ID}}</p>
+    <h1>Lauf {{.ID}}</h1>
+  </div>
+  <span class="live-status neutral" role="status">Live bereit</span>
+</header>
 {{if .Lauf}}<p class="hint"><a href="/aufgabe/{{.Lauf.Task}}?lauf={{.ID}}">zur Aufgabe {{.Lauf.Task}}</a> · <a href="/lauf/">alle Läufe</a></p>
 <div class="lauf">{{template "laufansicht" .}}</div>
 {{else}}<p class="hint"><a href="/lauf/">alle Läufe</a></p>{{end}}
 {{else}}
-<h1>Läufe</h1>
+<header class="pilot-header">
+  <div>
+    <p class="pilot-eyebrow">PROJEKT / LÄUFE</p>
+    <h1>Läufe</h1>
+    <p class="pilot-subtitle">Alle Läufe mit Filtern nach Aufgabe, Rolle und Fehlstatus.</p>
+  </div>
+  <span class="live-status neutral" role="status">Live bereit</span>
+</header>
 <form class="filter" method="get" action="/lauf/">
   <div><label for="f-task">Aufgabe</label><input type="text" id="f-task" name="task" value="{{.Task}}"></div>
   <div><label for="f-role">Rolle</label><input type="text" id="f-role" name="role" value="{{.Role}}"></div>
@@ -25,17 +38,20 @@
   <button type="submit">Filtern</button>
 </form>
 {{if not .Runs}}<p class="hint">Keine Läufe.</p>{{else}}
-<table>
-<tr><th>Zeit</th><th>Aufgabe</th><th>Rolle</th><th>Art</th><th>Modell</th><th>Status</th></tr>
+<section class="card" aria-label="Läufe">
+<table class="ds-table">
+<thead><tr><th>Zeit</th><th>Aufgabe</th><th>Rolle</th><th>Art</th><th>Modell</th><th>Status</th></tr></thead>
+<tbody>
 {{range .Runs}}<tr>
-  <td><a href="/lauf/{{.Run}}">{{zeit .Started}}</a></td>
-  <td><a href="/aufgabe/{{.Task}}?lauf={{.Run}}">{{.Task}}</a></td>
-  <td>{{.Role}}</td>
-  <td>{{if eq .Kind "judge"}}<span class="richter">Richter · {{.Gate}}</span>{{end}}</td>
-  <td>{{range $i, $m := .Models}}{{if $i}}, {{end}}{{$m}}{{end}}{{if .Mismatch}} <span class="rot" title="vorgesehen: {{.Planned}}">≠</span>{{end}}</td>
-  {{if eq .Status "ok"}}<td class="ok">✓</td>{{else if eq .Status "gescheitert"}}<td class="fail">✗</td>{{else}}<td title="läuft noch oder wurde unterbrochen">offen</td>{{end}}
+  <td data-label="Zeit"><a href="/lauf/{{.Run}}">{{zeit .Started}}</a></td>
+  <td data-label="Aufgabe"><a href="/aufgabe/{{.Task}}?lauf={{.Run}}">{{.Task}}</a></td>
+  <td data-label="Rolle">{{.Role}}</td>
+  <td data-label="Art">{{if eq .Kind "judge"}}<span class="richter">Richter · {{.Gate}}</span>{{end}}</td>
+  <td data-label="Modell">{{range $i, $m := .Models}}{{if $i}}, {{end}}{{$m}}{{end}}{{if .Mismatch}} <span class="rot" title="vorgesehen: {{.Planned}}">≠</span>{{end}}</td>
+  {{if eq .Status "ok"}}<td data-label="Status" class="ok">✓</td>{{else if eq .Status "gescheitert"}}<td data-label="Status" class="fail">✗</td>{{else}}<td data-label="Status" title="läuft noch oder wurde unterbrochen">offen</td>{{end}}
 </tr>
-{{end}}</table>
+{{end}}</tbody></table>
+</section>
 {{end}}
 {{end}}
 {{template "fuss" .}}

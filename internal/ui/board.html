@@ -40,111 +40,54 @@
 
 {{if .Mobile}}
 <div class="mobile-board">
-  <details class="mobile-new-task">
-    <summary class="mobile-title-row">
-      <h1>Board</h1>
-      <span class="button primary">Aufgabe anlegen</span>
-    </summary>
-    <form class="mobile-card mobile-new-form" onsubmit="anlegen(event)">
-      <label for="mobile-neu-id">Kennung
-        <input id="mobile-neu-id" name="task" value="{{.NextID}}" required>
-      </label>
-      <label for="mobile-neu-titel">Titel
-        <input id="mobile-neu-titel" name="title" placeholder="worum es geht, in einer Zeile" required>
-      </label>
-      {{template "dsButton" (dsKnopf "submit" "secondary" "Anlegen")}}
-    </form>
-  </details>
-  {{range .Columns}}
-  {{$state := .State}}
-  <section class="mobile-column" aria-label="Spalte {{.State}}">
-    <header class="mobile-column-header">
-      <h2>{{.State}}</h2>
-      <span>({{len .Tasks}})</span>
-    </header>
-    {{if not .Tasks}}<div class="mobile-empty">—</div>{{end}}
-    {{range .Tasks}}
-    <article class="task mobile-task" data-task="{{.ID}}">
-      <div class="mobile-task-meta">
-        <span class="mobile-task-id">#<span class="id">{{.ID}}</span> · {{$state}}</span>
-        <div class="moves">
-          {{range index $.Moves .ID}}<button onclick="move('{{$.Brand}}', '{{$state}}', '{{.}}')">{{.}}</button>{{end}}
-          {{if ne $state $.End}}<button class="adv" title="fertig — Router und Gates suchen das Ziel" onclick="advance()">▸ weiter</button>{{end}}
-          <a class="lupe" href="/aufgabe/{{.ID}}?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
-        </div>
-      </div>
-      <a class="titel mobile-task-title" href="/aufgabe/{{.ID}}">{{.Title}}</a>
-      {{with index $.Fanout .ID}}
-      <div class="fanout">Perspektiven {{.Have}} von {{.Total}}{{if .Open}} — offen: {{range $i, $r := .Open}}{{if $i}}, {{end}}{{$r}}{{end}}{{end}}</div>
-      {{end}}
-    </article>
-    {{end}}
-  </section>
-  {{end}}
+{{template "mobileBoard" .}}
 </div>
 {{end}}
 <div class="legacy-board">
-<form class="neu" onsubmit="anlegen(event)">
+<header class="pilot-header">
   <div>
-    <label for="neu-id">Kennung</label>
-    <input class="id" id="neu-id" name="task" value="{{.NextID}}" required>
+    <p class="pilot-eyebrow">PROJEKT / BOARD</p>
+    <h1>Board</h1>
+    <p class="pilot-subtitle">Aufgaben je Spalte; Züge folgen den Kanten und Gates.</p>
   </div>
-  <div>
-    <label for="neu-titel">Titel</label>
-    <input class="titel" id="neu-titel" name="title" placeholder="worum es geht, in einer Zeile" required>
-  </div>
-  <button type="submit">Aufgabe anlegen</button>
-</form>
+  <span class="live-status neutral" role="status">Live bereit</span>
+</header>
+<section class="card" aria-label="Aufgabe anlegen">
+  <h2>Aufgabe anlegen</h2>
+  <form class="form-grid zwei" onsubmit="anlegen(event)">
+    <div class="field">
+      <label for="neu-id">Kennung</label>
+      <input id="neu-id" name="task" value="{{.NextID}}" required>
+    </div>
+    <div class="field">
+      <label for="neu-titel">Titel</label>
+      <input id="neu-titel" name="title" placeholder="worum es geht, in einer Zeile" required>
+    </div>
+    {{template "dsButton" (dsKnopf "submit" "primary" "Aufgabe anlegen")}}
+  </form>
+</section>
 
-<div class="board">
+<div class="board-grid">
 {{range .Columns}}
-  <div class="col" style="border-top:3px solid {{farbe .State}}">
-    <h2><span class="name">{{.State}} ({{len .Tasks}})</span></h2>
-    {{if not .Tasks}}<div class="empty">—</div>{{end}}
-    {{$state := .State}}
+  {{$state := .State}}
+  <section class="board-col" aria-label="Spalte {{.State}}" style="border-top-color: {{farbe .State}}">
+    <header class="board-col-head">
+      <h2>{{.State}}</h2>
+      <span>({{len .Tasks}})</span>
+    </header>
+    {{if not .Tasks}}<p class="board-empty">—</p>{{end}}
     {{range .Tasks}}
-      <div class="task" data-task="{{.ID}}">
-        <div><span class="id">{{.ID}}</span> <a class="titel" href="/aufgabe/{{.ID}}">{{.Title}}</a></div>
-        {{with .Assignee}}<span class="board-task-assignee" title="Default-Rolle (assignee)">{{.}}</span>{{end}}
-        {{with index $.Fanout .ID}}
-          <div class="fanout">Perspektiven {{.Have}} von {{.Total}}{{if .Open}} — offen: {{range $i, $r := .Open}}{{if $i}}, {{end}}{{$r}}{{end}}{{end}}</div>
-        {{end}}
-        <div class="moves">
-          {{if ne $state $.End}}<button class="adv" title="fertig — Router und Gates suchen das Ziel"
-            onclick="advance()">▸ weiter</button>{{end}}
-          {{range index $.Moves .ID}}
-            <button onclick="move('{{$.Brand}}', '{{$state}}', '{{.}}')" data-task="{{$.Brand}}">{{.}}</button>
-          {{end}}
-          <a class="lupe" href="/aufgabe/{{.ID}}?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
-        </div>
-      </div>
+    {{template "boardTask" (boardTaskData . $state $.Brand $.Moves $.Fanout $.End)}}
     {{end}}
-  </div>
+  </section>
 {{end}}
 </div>
-<p class="hint" style="margin-top:1rem">Spalten, Kanten und Gates stehen in den
+<p class="footer-hint">Spalten, Kanten und Gates stehen in den
   <a href="/einstellungen">Einstellungen</a>.</p>
 </div>
 
 {{if .Stranded}}
-<div class="stranded">
-  <h2>gestrandet — nicht mehr in board.states</h2>
-  <div class="why">Diese Spalten wurden aus der Config entfernt, ihre Aufgaben nicht.
-    Sie stehen auf keinem Board und lassen sich nicht bewegen, weil aus einer
-    unbekannten Spalte keine Kante führt.</div>
-  {{range .Stranded}}
-    <div class="col" style="border:0">
-      <h2>
-        <span class="name">{{.State}} ({{len .Tasks}})</span>
-        <button class="edit" title="Spalte zurückholen" onclick="recoverState('{{.State}}')">zurückholen</button>
-        <button class="edit" title="Aufgaben abräumen" onclick="removeState('{{.State}}', {{len .Tasks}})">abräumen</button>
-      </h2>
-      {{range .Tasks}}
-        <div class="task"><span class="id">{{.ID}}</span> {{.Title}}</div>
-      {{end}}
-    </div>
-  {{end}}
-</div>
+{{template "boardStranded" .}}
 {{end}}
 
 {{template "fuss" .}}

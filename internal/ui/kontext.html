@@ -21,16 +21,7 @@
 
 {{define "kontext"}}
 <div class="ctx-desktop" data-kontext-root>
-  <header class="ctx-desktop-header">
-    <div>
-      <p class="ctx-eyebrow">AUFGABE / KONTEXT</p>
-      <h1>#{{.ID}} · {{.Title}}</h1>
-      <p class="ctx-subtitle">Spalte {{.State}} · Rolle {{.Role}} · {{if eq .Format "messages"}}serielle Message-Liste{{else}}Markdown-Serialisierung{{end}}</p>
-    </div>
-    {{if .Roles}}
-    {{template "ctxControls" .CtxControlsDaten}}
-    {{end}}
-  </header>
+{{template "ctxShellHeader" .}}
 
   {{template "ctxTabs" .CtxTabsDaten}}
   {{template "ctxLoading" .}}
@@ -215,31 +206,3 @@ if (root) bindKbInteractive(root);
               <p class="ctx-footnote">Modus laut Registry: {{.TakeoverMode}} · keine automatische Änderung der Task-Datei.</p>
             </section>
             <p class="ctx-footnote">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>{{end}}
-{{- define "ctxControls"}}<form class="ctx-controls" method="get" action="/aufgabe/{{.ID}}">
-      <input type="hidden" name="tab" value="kontext">
-      {{if .Desktop}}<input type="hidden" name="desktop" value="1">{{end}}
-      <label class="ctx-control" for="ctx-role"><span>ROLLE</span>
-        <select id="ctx-role" name="role" onchange="this.form.submit()">
-          {{range .Roles}}<option value="{{.}}"{{if eq . $.Role}} selected{{end}}>{{.}}</option>{{end}}
-        </select>
-      </label>
-      <label class="ctx-control" for="ctx-format"><span>FORMAT</span>
-        <select id="ctx-format" name="format" onchange="this.form.submit()">
-          <option value="messages"{{if eq .Format "messages"}} selected{{end}}>Messages</option>
-          <option value="markdown"{{if eq .Format "markdown"}} selected{{end}}>Markdown</option>
-        </select>
-      </label>
-      <label class="ctx-control" for="ctx-explain"><span>SICHT</span>
-        <select id="ctx-explain" name="explain" onchange="if (this.value) { this.form.elements.format.value = 'markdown'; } this.form.submit()">
-          <option value=""{{if not .Explain}} selected{{end}}>Prompt</option>
-          <option value="1"{{if .Explain}} selected{{end}}>Warum</option>
-        </select>
-      </label>
-      <a class="button secondary ctx-desktop-link" href="{{.DesktopURL}}">Desktop</a>
-      <noscript><button type="submit">Anzeigen</button></noscript>
-    </form>{{end}}
-{{- define "ctxTabs"}}<nav class="ctx-tabs" aria-label="Aufgabenbereiche">
-    <a href="/aufgabe/{{.ID}}">Verlauf</a>
-    <a href="/aufgabe/{{.ID}}?tab=text">Beschreibung</a>
-    <a class="on" aria-current="page" href="{{.KontextURL}}">Kontext</a>
-  </nav>{{end}}

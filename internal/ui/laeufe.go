@@ -51,6 +51,11 @@ func dauerVon(rv *registry.RunView) string {
 func (s *Server) laeufe(w http.ResponseWriter, r *http.Request) {
 	d := laeufeData{chrome: s.chrome(r, "laeufe", true),
 		ID: strings.Trim(strings.TrimPrefix(r.URL.Path, "/lauf"), "/")}
+	// Liste und Einzellauf tragen seit der Design-System-Überarbeitung den
+	// Pilot-Scope (Penpot "04 Seiten"); Markup und Stil-Blöcke bleiben wegen
+	// der dichten Pins unangetastet, die Gestaltung kommt über body.pilot-
+	// Overrides in app.css.
+	d.Pilot = true
 	if d.ID != "" {
 		d.Einzeln = true
 		data, _, err := s.run("run.show", registry.Args{"run": d.ID})
