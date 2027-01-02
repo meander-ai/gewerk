@@ -68,6 +68,7 @@ func TestParsePiAllMachtUnlesbareEventsSichtbar(t *testing.T) {
 		{"timestamp als String", `{"type":"message_end","message":{"role":"assistant","model":"m","timestamp":"2027-01-02T10:00:00Z","usage":{"input":100,"output":10}}}`},
 		{"message als String", `{"type":"message_end","message":"kaputt"}`},
 		{"message_end ohne message", `{"type":"message_end"}`},
+		{"message_end ohne usage", `{"type":"message_end","message":{"role":"assistant","model":"m"}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			strom := `{"type":"message_end","message":{"role":"assistant","model":"m","usage":{"input":100,"output":10,"cost":{"total":0.001}}}}` + "\n" +

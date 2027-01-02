@@ -100,6 +100,15 @@ func ParsePiAll(r io.Reader, task string) (usage.Report, []transcript.Entry, err
 				}
 				rep.Errors = append(rep.Errors, msg)
 			}
+			if m.Usage == nil {
+				// Deklariert ohne usage-Angabe: Die Token dieses Aufrufs
+				// sind unbekannt. Als Datensatz mit lauter Nullen zu buchen
+				// würde „unbekannt" als null verrechnen — die Sprint- und
+				// Run-Kosten zeigten dann 0,0000 trotz Verbrauch. Sichtbar
+				// machen statt null rechnen (§4.5).
+				rep.Unparsed = append(rep.Unparsed, fmt.Sprintf("zeile %d: message_end ohne usage", line))
+				continue
+			}
 			rep.Usage = append(rep.Usage, usage.Record{
 				Model:    pick(m.ResponseModel, m.Model),
 				Provider: m.Provider,
@@ -158,7 +167,7 @@ type piMessage struct {
 	API           string  `json:"api"`
 	Model         string  `json:"model"`
 	ResponseModel string  `json:"responseModel"`
-	Usage         piUsage `json:"usage"`
+	Usage         *piUsage `json:"usage"`
 	StopReason    string  `json:"stopReason"`
 	ErrorMessage  string  `json:"errorMessage"`
 
