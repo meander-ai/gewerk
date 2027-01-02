@@ -1,7 +1,12 @@
 {{define "kopf"}}<!doctype html>
+{{/* lang für axe (html-has-lang) und Hyphenation; das leere data:-Icon
+     verhindert den sonst im Browser-Log erscheinenden favicon.ico-404
+     (SEVERE). */}}
+<html lang="de">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Brand}}</title>
+<link rel="icon" href="data:,">
 <style>
 {{block "stil" .}}{{end}}
 </style>

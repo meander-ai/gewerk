@@ -32,7 +32,7 @@
   <h3>Der Agent</h3>
   <p class="warum">Dasselbe JSON, das unter <code>roles</code> in der Config steht (ADR 0002).
     Gespeichert wird ersetzend: was hier fehlt, fehlt danach.</p>
-  <textarea id="spec" spellcheck="false">{{.Spec}}</textarea>
+  <textarea id="spec" aria-label="Agent-Spec (JSON)" spellcheck="false">{{.Spec}}</textarea>
   <div class="zeile">
     <button onclick="rolleSpeichern()">Agent speichern</button>
     <span class="hint">Layer-Typen: {{range $i, $l := .Bausteine}}{{if $i}} · {{end}}<code>{{$l}}</code>{{end}}</span>
@@ -108,7 +108,7 @@ function rolleWeg(name) {
   <h3>Board</h3>
   <p class="warum">Nur <code>brief</code> und <code>grant</code>. Spalten ändert der
     <a href="/einstellungen/workflow">Workflow</a>.</p>
-  <textarea id="spec" spellcheck="false">{{.Spec}}</textarea>
+  <textarea id="spec" aria-label="Board-Spec (JSON)" spellcheck="false">{{.Spec}}</textarea>
   <div class="zeile"><button onclick="boardSpeichern()">speichern</button></div>
 </div>
 <script>
@@ -134,7 +134,7 @@ function boardSpeichern() {
   {{else if not .Exists}}
     <div class="warnung">Die Datei gibt es noch nicht. Bis dahin rendert der Block nichts.</div>
   {{end}}
-  <textarea id="brief" spellcheck="false">{{.Text}}</textarea>
+  <textarea id="brief" aria-label="Prompt-Beitrag" spellcheck="false">{{.Text}}</textarea>
   <div class="zeile">
     <button onclick="briefSpeichern('{{.Level}}','{{.Name}}')">Beitrag speichern</button>
   </div>

@@ -53,7 +53,9 @@
                    font-size: .8rem; line-height: 1.5; padding: .6rem .8rem; border-radius: 6px;
                    border: 1px solid #8884; background: #8881; color: inherit;
                    resize: vertical; min-height: 8rem; margin-top: .3rem; }
-  .feld .zeile { display: flex; gap: .5rem; align-items: center; margin-top: .4rem; }
+  /* flex-wrap wie bei .gate .zeile darunter: Formularzeilen mit Feldern,
+     Knopf und Hinweis passen bei schmalen Viewports nicht in eine Zeile. */
+  .feld .zeile { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .4rem; }
   .feld { margin-bottom: 1.6rem; }
   /* float wirkt nicht in einem Flex-Container; dort schiebt margin. */
   .kopf .weg, .zeile .weg { float: none; margin-left: auto; }
@@ -387,6 +389,9 @@ body.pilot .pilot-header h1 {
   font-weight: var(--font-weight-bold);
   line-height: 40px;
   letter-spacing: -.02em;
+  /* Lange deutsche Komposita (etwa "Architekturentscheidungen") brechen bei
+     schmalen Viewports um, statt den Dokument-Overflow zu treiben. */
+  overflow-wrap: break-word;
 }
 
 body.pilot .pilot-subtitle {
@@ -1134,6 +1139,7 @@ body.pilot .budget-actions { justify-content: space-between; }
 
   body.pilot .pilot-header {
     flex-direction: column;
+    align-items: stretch;
     gap: var(--spacing-4);
     margin-bottom: var(--spacing-5);
   }
@@ -1868,7 +1874,9 @@ body.pilot .liste a.on .id { color: var(--color-accent-default); }
 
 body.pilot .liste .leer { color: var(--color-text-faint); font-size: var(--font-size-sm); }
 
-body.pilot .neu { gap: var(--spacing-3); margin-bottom: var(--spacing-4); }
+/* flex-wrap gegen die Legacy-Anlegezeile ohne Umbruch: Feld und Knopf
+   passen bei schmalen Viewports nicht nebeneinander. */
+body.pilot .neu { flex-wrap: wrap; gap: var(--spacing-3); margin-bottom: var(--spacing-4); }
 
 body.pilot .neu label {
   color: var(--color-text-default);
@@ -1945,7 +1953,9 @@ body.pilot .lage {
   font-size: var(--font-size-xs);
 }
 
-body.pilot .lage code { font-family: var(--font-family-mono); font-size: var(--font-size-xs); }
+/* Lange Pfade im Code der Lagezeile brechen um, statt bei schmalen
+   Viewports den Dokument-Overflow zu treiben. */
+body.pilot .lage code { font-family: var(--font-family-mono); font-size: var(--font-size-xs); overflow-wrap: break-word; }
 
 body.pilot .lage .zug { margin-left: var(--spacing-3); }
 
@@ -1969,7 +1979,10 @@ body.pilot .lage .zug button.adv {
   color: var(--color-accent-default);
 }
 
+/* flex-wrap gegen die Legacy-Reiterzeile ohne Umbruch: die drei Reiter
+   passen bei schmalen Viewports nicht nebeneinander. */
 body.pilot .reiter {
+  flex-wrap: wrap;
   gap: var(--spacing-2);
   margin-bottom: var(--spacing-5);
   border-bottom-color: var(--color-border-default);
@@ -2040,7 +2053,10 @@ body.pilot .abschnitt.fehlt textarea {
 }
 
 @media (max-width: 900px) {
-  body.pilot .zwei { flex-direction: column; }
+  /* align-items: stretch gegen das Legacy-align-items: flex-start aus dem
+     Inline-Stil: In der Spalte würde .inhalt sonst auf seine Max-Content-
+     Breite schrumpfen statt auf die Viewport-Breite zu wachsen (Overflow). */
+  body.pilot .zwei { flex-direction: column; align-items: stretch; }
   body.pilot .liste { position: static; flex: 1 1 auto; width: 100%; box-sizing: border-box; }
 }
 
@@ -2049,6 +2065,9 @@ body.pilot .abschnitt.fehlt textarea {
    dichten Pins unverändert (die Regeln .richter und .rot sind gepinnt);
    die Gestaltung kommt über diese Overrides. */
 body.pilot .filter {
+  /* flex-wrap gegen die Legacy-Zeile ohne Umbruch: Filterfeld, Rolle,
+     Checkbox und Knopf passen bei schmalen Viewports nicht in eine Zeile. */
+  flex-wrap: wrap;
   gap: var(--spacing-4);
   margin-bottom: var(--spacing-5);
   padding: var(--spacing-4);
