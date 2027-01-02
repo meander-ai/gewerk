@@ -222,6 +222,36 @@ func Create(name, workspacePath string, now func() time.Time) (*Entry, error) {
 	return entry, nil
 }
 
+// WorkspaceFor liefert den verknüpften Code-Pfad zu einer Projektwurzel.
+//
+// Die engine fragt das ab, wenn sie den Ort bestimmt, über den Gates und
+// Runner urteilen (ADR 0036). Drei Fälle sind bewusst gleich behandelt:
+// kein zentrales Projekt, kein Registry-Eintrag und keine Verknüpfung
+// liefern allesamt "" — die engine fällt dann auf ihr bisheriges
+// Verhalten zurück. Eine kaputte oder unlesbare Registry darf einen
+// Gate-Lauf nicht kippen; sie bedeutet nur "keine Verknüpfung bekannt".
+func WorkspaceFor(root string) string {
+	home, err := Home()
+	if err != nil {
+		return ""
+	}
+	reg, err := Load(home)
+	if err != nil {
+		return ""
+	}
+	want, err := filepath.Abs(root)
+	if err != nil {
+		return ""
+	}
+	for _, e := range reg.Projects {
+		got, err := filepath.Abs(e.Root)
+		if err == nil && filepath.Clean(got) == filepath.Clean(want) {
+			return e.Workspace
+		}
+	}
+	return ""
+}
+
 // List liefert alle Projekte, nach Name sortiert. Die Sortierung gehört hier
 // hin, nicht in jede Oberfläche: CLI und später eine UI sollen dieselbe
 // Reihenfolge sehen, ohne sie je selbst herzustellen.

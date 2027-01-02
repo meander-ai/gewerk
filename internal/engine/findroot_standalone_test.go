@@ -71,6 +71,48 @@ func TestFindRootEnvSchlaegtZentralesProjekt(t *testing.T) {
 	}
 }
 
+// TestCodeWorkspaceNutztVerknuepftenCode prüft die andere Richtung der
+// Verknüpfung (ADR 0036): Gates und Runner sollen über dem Code des
+// verknüpften Repos urteilen, nicht über dem Zustandsverzeichnis.
+func TestCodeWorkspaceNutztVerknuepftenCode(t *testing.T) {
+	t.Setenv(brand.EnvHome, t.TempDir())
+	code := t.TempDir()
+	entry, err := workspace.Create("demo", code, func() time.Time {
+		return time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Open(entry.Root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GEWERK_WORKSPACE", "")
+	if got := p.codeWorkspace(); got != code {
+		t.Fatalf("codeWorkspace = %q, erwartet verknüpften code %q", got, code)
+	}
+	// Die Umgebung eines isolierten Laufs behält ihren Vorrang (ADR 0013).
+	t.Setenv("GEWERK_WORKSPACE", entry.Root)
+	if got := p.codeWorkspace(); got != entry.Root {
+		t.Fatalf("codeWorkspace mit umgebung = %q, erwartet %q", got, entry.Root)
+	}
+}
+
+// TestCodeWorkspaceOhneVerknuepfungBleibtBeiWurzel: Ein zentrales Projekt
+// ohne Code-Verknüpfung verliert nichts — es urteilt über sich selbst wie
+// ein Repo-Projekt über seine Wurzel.
+func TestCodeWorkspaceOhneVerknuepfungBleibtBeiWurzel(t *testing.T) {
+	root := zentralAktiv(t, "demo")
+	p, err := Open(root, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GEWERK_WORKSPACE", "")
+	if got := p.codeWorkspace(); got != root {
+		t.Fatalf("codeWorkspace = %q, erwartet wurzel %q", got, root)
+	}
+}
+
 // TestFindRootZentralesProjektIstLadbar prüft den ganzen Pfad, nicht nur
 // die Wurzel: Was ResolveActive liefert, muss engine.Open ohne weitere
 // Anpassung laden können — die Root-Invariante aus ADR 0036.
