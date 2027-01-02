@@ -25,6 +25,7 @@
   .lage { color: #777; font-size: .85rem; margin: -.4rem 0 1rem; }
   .lage .zug { margin-left: .5rem; }
   .abschnitt h3 .wer { font-weight: normal; font-size: .78rem; color: #777; margin-left: .5rem; }
+  .abschnitt select { min-width: 14rem; }
   .fehlt textarea { border-style: dashed; }
 {{end}}
 
@@ -74,6 +75,14 @@
       {{if eq .Tab "verlauf"}}
         {{template "verlauf" .}}
       {{else if eq .Tab "text"}}
+        <div class="feld abschnitt">
+          <h3>assignee<span class="wer">Default-Rolle der Aufgabe — eine explizit aufgerufene Rolle geht vor</span></h3>
+          <select id="assignee" data-alt="{{.Assignee}}">
+            <option value="">— keine —</option>
+            {{range .Roles}}<option value="{{.}}"{{if eq . $.Assignee}} selected{{end}}>{{.}}</option>{{end}}
+            {{if .AssigneeUnknown}}<option value="{{.Assignee}}" selected>{{.Assignee}} (nicht definiert)</option>{{end}}
+          </select>
+        </div>
         {{range .Sections}}
         <div class="feld abschnitt{{if not .Present}} fehlt{{end}}">
           <h3>{{.Name}}<span class="wer">
@@ -122,6 +131,8 @@ function geaendert() {
   const out = [];
   const t = document.getElementById('titel');
   if (t && t.value.trim() !== t.dataset.alt) { out.push({title: t.value.trim()}); }
+  const a = document.getElementById('assignee');
+  if (a && a.value !== a.dataset.alt) { out.push({assignee: a.value}); }
   document.querySelectorAll('textarea[data-section]').forEach(el => {
     if (el.value !== el.dataset.alt) { out.push({section: el.dataset.section, text: el.value}); }
   });

@@ -66,6 +66,6 @@ positionell wie als Flag — ihre Gestalt verliert.
 - Ob `assign` an Kanten und `assignee` im Frontmatter langfristig
   zusammengeführt werden (die Kante vermerkt ihre Rolle im Log, der assignee
   steht in der Datei), ist offen.
-- Eine Anzeige des assignee in der Board-UI und ein Formularfeld im
-  Aufgaben-Editor der UI sind nicht Teil dieser Änderung; `task show` und
-  `task edit --assignee` decken den Komfort auf der CLI ab.
+- Eine Anzeige des assignee in der Board-UI bleibt offen; das Formularfeld im
+  Aufgaben-Editor der UI sowie `task show` und `task edit --assignee` decken
+  den Komfort auf UI und CLI ab.

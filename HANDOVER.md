@@ -208,6 +208,17 @@ Inhaltlich: Der Analyst bekommt `brain/`, weil sein Job Synthese ist. Der
 Frontend-Dev bekommt ADRs und UX (Entscheidungen, an die er sich halten muss),
 aber **nicht** `brain/` — sonst verhandelt er gefallene Entscheidungen neu.
 
+**Der Agent steht an der Aufgabe, nicht das Modell.** Seit ADR 0038 trägt das
+Frontmatter ein optionales Systemfeld `assignee`: die Default-Rolle der
+Aufgabe. `gewerk next`, `gewerk context` und `gewerk run` ohne Rollenangabe
+greifen darauf zurück; eine explizit aufgerufene Rolle geht vor. Der Wert wird
+gegen die definierten Rollen geprüft (`task edit --assignee`, Formularfeld im
+Aufgaben-Editor der UI) — `gewerk problems` meldet einen von Hand
+geschriebenen undefinierten Namen als `assignee_unknown`. Bewusst *nicht* im
+Frontmatter steht ein Modellname: Die Rollen tragen ihre Modelle über die
+Kaskade (Junior/Senior-Paare), ein Modellwechsel bleibt so eine Änderung an
+der Rolle statt an hunderten Aufgaben.
+
 ### 4.7 Kontext-Rendering
 
 ```ts
@@ -417,7 +428,10 @@ Ihre bewussten Grenzen bleiben sichtbar:
   nachgewiesen ist.
 
 Offen bleibt die in ADR 0013 zurückgestellte Frage, ab welchem konkreten
-Worktree-Kostenproblem ein Gate auf disjunkte Scopes gerechtfertigt ist.
+Worktree-Kostenproblem ein Gate auf disjunkte Scopes gerechtfertigt ist — und
+die in ADR 0038 offengelassene Frage, ob `assign` an Übergangskanten und
+`assignee` im Frontmatter langfristig zusammengeführt werden (die Kante
+vermerkt ihre Rolle im Log, der assignee steht in der Datei).
 
 ## 10. Arbeitsanweisung für Claude Code
 
