@@ -165,3 +165,38 @@ func TestSprintTaskPartialModusvertrag(t *testing.T) {
 		t.Errorf("ungültiger Modus rendert %q statt leerer Ausgabe", html)
 	}
 }
+
+// TestSprintListeBadgeDesignSystem pinnt die Statusabbildung der Sprint-Liste
+// auf das geteilte Status-Partial: Reihenfolge und Töne entsprechen der
+// bisherigen Listenanzeige (Fehler, geschlossen, laufend, offen, fertig),
+// der Fehlertext wandert als title an den Badge.
+func TestSprintListeBadgeDesignSystem(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name  string
+		eintr sprintListEintrag
+		tone  string
+		label string
+		title string
+	}{
+		{name: "kaputt", eintr: sprintListEintrag{Error: "kaputte Datei", Running: true},
+			tone: "danger", label: "kaputt", title: "kaputte Datei"},
+		{name: "geschlossen", eintr: sprintListEintrag{Closed: true, Running: true},
+			tone: "neutral", label: "geschlossen"},
+		{name: "laeuft", eintr: sprintListEintrag{Running: true, Open: true},
+			tone: "info", label: "läuft"},
+		{name: "offen", eintr: sprintListEintrag{Open: true},
+			tone: "neutral", label: "offen"},
+		{name: "fertig", eintr: sprintListEintrag{},
+			tone: "success", label: "fertig"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			badge := test.eintr.Badge()
+			if badge.Tone != test.tone || badge.Label != test.label || badge.Title != test.title {
+				t.Fatalf("Badge() = %+v, erwartet Ton %q Label %q Title %q",
+					badge, test.tone, test.label, test.title)
+			}
+		})
+	}
+}

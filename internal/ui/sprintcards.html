@@ -1,0 +1,135 @@
+{{/* Sprint-Detail-Hüllen als geteilte Partiale: die Lauf-Karte
+     (sprintRunningCard), die Budget-Karte mit Kostenlimit-Hinweis
+     (sprintBudgetCard), die Planungs-Karte (sprintPlanningCard) und der
+     gemeinsame Metrik-Block (sprintMetrics) der Lauf- und Budget-Karte.
+     Eigene Datei wie mobilecards.html, boardtask.html und kontextshell.html:
+     Der Fixture-Generator (cmd/fixtures) parst sie, ohne die sprints.html
+     mit ihrem define "stil" doppelt einzubringen (html/template duldet
+     keine mehrfachen Definitionen). Produktion und Generator rendern
+     dieselben Definitionen mit denselben Daten (sprintDetailData in
+     sprints.go); das Markup ist gegenüber der bisherigen Inline-Form in
+     sprints.html bytegleich, die Sprint-Bestands-Tests (ui_test.go,
+     sprints_test.go, mobile_test.go) bleiben dadurch grün. Die
+     Verhaltens-Haken bleiben: aktion('start'/'stop'/'close'/'remove'/
+     'retry'), die Formular-Haken werte(event)/hinzufügen(event), id
+     "sprint-budget" und "hinzu-*", der Budget-anpassen-Link und die
+     runningTasks-/sprintTask-Zeilen im Listenrahmen. */}}
+{{define "sprintMetrics"}}    <div class="running-metrics">
+      <div class="metric-card"><span>Kosten</span><strong>{{if .View.CostKnown}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}unbekannt{{end}}</strong></div>
+      <div class="metric-card"><span>Fortschritt</span><strong>{{.Done}} / {{len .Rows}}</strong></div>
+      <div class="metric-card"><span>Läufe</span><strong>{{.Runs}}</strong></div>
+    </div>{{end}}
+
+{{define "sprintRunningCard"}}<section class="running-card" aria-label="Laufender Sprint">
+  <div class="running-progress" role="progressbar" aria-label="Sprintfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Progress}}">
+    <span style="width: {{.Progress}}%"></span>
+  </div>
+  <div class="running-summary">
+    {{template "dsStatus" .RunningBadge}}
+{{template "sprintMetrics" .}}
+  </div>
+  <div class="running-actions">
+    <button type="button" class="running-close" onclick="aktion('close')">Sprint schließen</button>
+    <button type="button" class="button secondary" onclick="aktion('stop')">Anhalten</button>
+  </div>
+  <hr class="planning-divider running-divider">
+  <div class="planning-list-header running-list-header">
+    <h2>Aufgaben · {{len .Rows}}</h2>
+    <span>Live aus dem Event-Log</span>
+  </div>
+  {{if .Rows}}
+  <div class="running-task-list">
+    {{template "runningTasks" .}}
+  </div>
+  {{else}}
+  <p class="hint">Keine Aufgaben in diesem Sprint.</p>
+  {{end}}
+  <p class="running-log-hint"><span class="status-dot success" aria-hidden="true"></span>Aktualisiert über das Event-Log</p>
+</section>{{end}}
+
+{{define "sprintBudgetCard"}}<section class="running-card budget-card" aria-label="Kostenlimit erreicht">
+  <div class="running-progress" role="progressbar" aria-label="Sprintfortschritt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{.Progress}}">
+    <span style="width: {{.Progress}}%"></span>
+  </div>
+  <div class="budget-alert" role="alert">
+    <span class="budget-alert-bar" aria-hidden="true"></span>
+    <div>
+      <h2>Kostenlimit erreicht</h2>
+      <p>{{if and .View.CostKnown .View.BudgetSet}}{{printf "%.2f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}} von {{printf "%.2f" .View.Budget}}{{if .View.Currency}} {{.View.Currency}}{{end}} ausgegeben. {{else}}Die Kosten sind derzeit nicht vollständig prüfbar. {{end}}Der letzte Lauf endete regulär; kein neuer startet.</p>
+    </div>
+  </div>
+  <div class="running-summary budget-summary">
+    {{template "dsStatus" .BudgetBadge}}
+{{template "sprintMetrics" .}}
+  </div>
+  <div class="running-actions budget-actions">
+    <button type="button" class="running-close" onclick="aktion('close')">Sprint schließen</button>
+    <a class="button primary" href="/sprint/{{.View.Name}}?planen=1#sprint-budget">Budget anpassen</a>
+  </div>
+  <hr class="planning-divider running-divider budget-divider">
+  <div class="planning-list-header running-list-header budget-list-header">
+    <h2>Aufgaben · {{len .Rows}}</h2>
+    <span>{{.Done}} fertig · {{.Waiting}} wartet · {{.Deferred}} zurückgestellt</span>
+  </div>
+  {{if .Rows}}
+  <div class="running-task-list budget-task-list">
+    {{template "runningTasks" .}}
+  </div>
+  {{else}}
+  <p class="hint">Keine Aufgaben in diesem Sprint.</p>
+  {{end}}
+  <p class="running-log-hint"><span class="status-dot success" aria-hidden="true"></span>Aktualisiert über das Event-Log</p>
+</section>{{end}}
+
+{{define "sprintPlanningCard"}}<section class="planning-card" aria-label="Sprint planen">
+  <div class="planning-setup">
+    {{template "dsField" .SprintNameFeld}}
+    <form class="value-cards" onsubmit="return werte(event)">
+      <label class="value-card"><span>Versuche</span><input name="retries" type="number" min="1" step="1" value="{{.View.Retries}}" required></label>
+      <label class="value-card"><span>Budget</span><input id="sprint-budget" name="budget" type="number" min="0" step="any" inputmode="decimal" value="{{if .View.BudgetSet}}{{.View.Budget}}{{end}}" placeholder="keins"></label>
+      <label class="value-card"><span>Parallel</span><input name="parallel" type="number" min="1" step="1" value="{{.View.Parallel}}" required></label>
+      <button type="submit" class="button secondary value-save">Werte speichern</button>
+    </form>
+  </div>
+  <p class="planning-cost">{{if .View.CostKnown}}Bisherige Kosten: {{printf "%.4f" .View.Cost}}{{if .View.Currency}} {{.View.Currency}}{{end}}{{else}}Bisherige Kosten unbekannt{{end}}</p>
+  <div class="planning-actions">
+    <a class="text-link" href="/sprint/">Zur Übersicht</a>
+    <button type="button" class="button secondary" onclick="aktion('close')">Schließen</button>
+    {{if .View.Open}}<button type="button" class="button primary" onclick="aktion('start')">Sprint starten</button>{{end}}
+  </div>
+  <hr class="planning-divider">
+  <div class="planning-list-header">
+    <h2>Aufgaben · {{len .Rows}}</h2>
+    <span>Reihenfolge = Abarbeitung</span>
+  </div>
+  {{if .Rows}}
+  <div class="planning-task-list">
+    {{range .Rows}}
+    {{template "sprintTask" .}}
+    {{end}}
+  </div>
+  {{else}}
+  <p class="hint">Keine Aufgaben in diesem Sprint.</p>
+  {{end}}
+  {{if .Free}}
+  <details class="add-tasks">
+    <summary>Aufgaben hinzufügen <span>{{len .Free}} verfügbar</span></summary>
+    <form onsubmit="return hinzufügen(event)">
+      <div class="add-task-options">
+        {{range .Free}}
+        <label class="add-task-option" for="hinzu-{{.ID}}">
+          <input type="checkbox" id="hinzu-{{.ID}}" value="{{.ID}}">
+          <span class="task-id">#{{.ID}}</span>
+          <span class="add-task-title">{{.Title}}</span>
+          <span class="task-state">{{.State}}</span>
+        </label>
+        {{end}}
+      </div>
+      {{template "dsButton" (dsKnopf "submit" "secondary" "Ausgewählte hinzufügen")}}
+    </form>
+  </details>
+  {{else}}
+  <p class="hint add-tasks-empty">Keine freien Aufgaben.</p>
+  {{end}}
+  <p class="planning-footnote">Der Sprint startet erst auf ausdrücklichen Klick.</p>
+</section>{{end}}

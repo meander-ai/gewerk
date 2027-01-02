@@ -1527,6 +1527,85 @@ func TestProblemeFehlerLeertDieZahl(t *testing.T) {
 	}
 }
 
+// TestProblemeVollseiteTraegtDenPilotScope: die Vollseite /probleme
+// trägt den Pilot-Scope (Penpot "04 Seiten" → "Probleme · Desktop"); das
+// Fragment der Spalte rendert für alle Seiten ohne Pilot-Flag und bleibt
+// bytegleich, weil seine OOB-Zähler und Karten umfangreich gepinnt sind.
+// Inzwischen tragen sämtliche Vollseiten den Pilot-Scope (/, /sprint,
+// /board, /aufgabe, /lauf/, /probleme, /einstellungen und seit der
+// ADR-Migration auch /adr); eine seitenbezogene Negativprobe gibt es
+// deshalb nicht mehr — Wächter ist die Fragment-Negativprobe unten.
+func TestProblemeVollseiteTraegtDenPilotScope(t *testing.T) {
+	s, _, p := problemeProjekt(t)
+	gateAbgelehnt(t, p, "tests", "nein")
+	voll := seite(t, s, "/probleme")
+	for _, want := range []string{
+		`<body class="pilot"`,
+		`class="pilot-header"`,
+		`PROJEKT / PROBLEME`,
+		`class="card"`,
+		`class="ds-table"`,
+		`<tr class="problem"`,
+	} {
+		if !strings.Contains(voll, want) {
+			t.Errorf("Probleme-Vollseite: fehlt %q", want)
+		}
+	}
+	fragment := seite(t, s, "/teil/probleme")
+	if strings.Contains(fragment, "<body") || strings.Contains(fragment, "pilot-header") {
+		t.Errorf("Fragment darf keinen Pilot-Scope tragen: %s", fragment)
+	}
+	// Die frühere Negativprobe auf /adr/ ist mit der ADR-Migration
+	// entfallen: /adr/ trägt jetzt gewollt den Pilot-Scope
+	// (TestADRSeiteTraegtDenPilotScope), und es gibt keine
+	// Legacy-Vollseite mehr, die als Negativprobe dienen könnte.
+}
+
+// TestEinstellungenTraegtDenPilotScope: die Einstellungsseiten tragen seit
+// ihrer Migration den Pilot-Scope (Penpot "04 Seiten" → "Einstellungen ·
+// Desktop" und "Workflow-Detail · Desktop") mit der eigenen body-Klasse
+// "einstellungen", über die die Overrides in app.css scoped sind. Muster B:
+// Bestands-Markup und seine Pins bleiben unverändert.
+func TestEinstellungenTraegtDenPilotScope(t *testing.T) {
+	s, _ := server(t)
+	for _, pfad := range []string{"/einstellungen", "/einstellungen/projekt", "/einstellungen/spalte/doing"} {
+		got := seite(t, s, pfad)
+		for _, want := range []string{
+			`<body class="pilot einstellungen"`,
+			`class="pilot-header"`,
+			`PROJEKT / EINSTELLUNGEN`,
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: fehlt %q", pfad, want)
+			}
+		}
+	}
+}
+
+// TestADRSeiteTraegtDenPilotScope: die ADR-Seiten tragen seit ihrer
+// Migration den Pilot-Scope (Penpot "04 Seiten" → "ADR-Liste · Desktop"
+// und "ADR-Detail · Desktop") mit der eigenen body-Klasse "adr", über die
+// die Overrides in app.css scoped sind. Muster B wie bei den
+// Einstellungsseiten: Bestands-Markup und seine Pins (adr-eintrag on,
+// adr-graph-Klassen, Formular-Haken) bleiben unverändert; neu ist nur der
+// Pilot-Header mit Eyebrow, in den die bisherige h1 gewandert ist.
+func TestADRSeiteTraegtDenPilotScope(t *testing.T) {
+	s, root := server(t)
+	writeADRPageFixture(t, root)
+	for _, pfad := range []string{"/adr/", "/adr/0001"} {
+		got := seite(t, s, pfad)
+		for _, want := range []string{
+			`<body class="pilot adr"`,
+			`class="pilot-header"`,
+			`PROJEKT / ADR`,
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: fehlt %q", pfad, want)
+			}
+		}
+	}
+}
+
 // offenerLauf schreibt nur run_started: der Lauf läuft noch oder wurde
 // unterbrochen.
 func offenerLauf(t *testing.T, root, run string) {
@@ -1632,8 +1711,11 @@ func TestPilotLeerzustandUndScope(t *testing.T) {
 		}
 	}
 	board := seite(t, s, "/board")
-	if strings.Contains(board, `<body class="pilot"`) || strings.Contains(board, `class="empty-card"`) {
-		t.Errorf("Pilot-Stile oder Leerzustand laufen auf das Board über")
+	if !strings.Contains(board, `<body class="pilot"`) {
+		t.Errorf("Board hat den Pilot-Scope nicht (Penpot „04 Seiten“ → „Board · Desktop“)")
+	}
+	if strings.Contains(board, `class="empty-card"`) {
+		t.Errorf("Sprint-Leerzustand läuft auf das Board über")
 	}
 	if liste := seite(t, s, "/sprint/"); !strings.Contains(liste, `id="anlegen"`) {
 		t.Errorf("Anlegeformular hat kein Sprungziel: %s", liste)

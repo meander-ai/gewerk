@@ -1,0 +1,64 @@
+{{/* Mobiles Board (data-mobile="board") aus board.html.
+     Eigene Datei wie mobilecards.html/boardtask.html: Der Fixture-Generator
+     (cmd/fixtures) parst sie, ohne die board.html mit ihrem define "stil"
+     doppelt einzubringen (html/template duldet keine mehrfachen
+     Definitionen). Produktion und Generator rendern dieselben Definitionen
+     mit denselben Daten (boardData und boardTaskDaten in board.go); das
+     Markup ist gegenüber der bisherigen Inline-Form bytegleich, die
+     mobilen Bestands-Tests (mobile_test.go) bleiben dadurch grün.
+     Whitespace-Vertrag: Jeder define beginnt direkt mit seinem ersten Tag
+     und endet direkt nach dem letzten; die Einrückung und Leerzeilen
+     stehen an den Aufrufstellen in mobileBoard und board.html, so bleibt
+     die gerenderte Seite byte-identisch. Die Trim-Marker an den
+     define-Anfängen und das fehlende Zeilenende nach dem letzten Define
+     verhindern, dass Kommentar- und Leerzeilen dieser Datei als Root-Text
+     in die gerenderte Seite laufen. mobileBoard endet ohne eigenen
+     Zeilenumbruch, weil board.html den Umbruch vor </div> liefert. */}}
+
+{{- define "mobileBoardNewTask"}}<details class="mobile-new-task">
+    <summary class="mobile-title-row">
+      <h1>Board</h1>
+      <span class="button primary">Aufgabe anlegen</span>
+    </summary>
+    <form class="mobile-card mobile-new-form" onsubmit="anlegen(event)">
+      <label for="mobile-neu-id">Kennung
+        <input id="mobile-neu-id" name="task" value="{{.NextID}}" required>
+      </label>
+      <label for="mobile-neu-titel">Titel
+        <input id="mobile-neu-titel" name="title" placeholder="worum es geht, in einer Zeile" required>
+      </label>
+      {{template "dsButton" (dsKnopf "submit" "secondary" "Anlegen")}}
+    </form>
+  </details>{{end}}
+
+{{- define "mobileBoardTask"}}<article class="task mobile-task" data-task="{{.Task.ID}}">
+      <div class="mobile-task-meta">
+        <span class="mobile-task-id">#<span class="id">{{.Task.ID}}</span> · {{.State}}</span>
+        <div class="moves">
+          {{range .Moves}}<button onclick="move('{{$.Brand}}', '{{$.State}}', '{{.}}')">{{.}}</button>{{end}}
+          {{if ne .State .End}}<button class="adv" title="fertig — Router und Gates suchen das Ziel" onclick="advance()">▸ weiter</button>{{end}}
+          <a class="lupe" href="/aufgabe/{{.Task.ID}}?tab=kontext" title="was ein Agent hier sieht">Kontext</a>
+        </div>
+      </div>
+      <a class="titel mobile-task-title" href="/aufgabe/{{.Task.ID}}">{{.Task.Title}}</a>
+      {{with .Fanout}}
+      <div class="fanout">Perspektiven {{.Have}} von {{.Total}}{{if .Open}} — offen: {{range $i, $r := .Open}}{{if $i}}, {{end}}{{$r}}{{end}}{{end}}</div>
+      {{end}}
+    </article>{{end}}
+
+{{- define "mobileBoardColumn"}}<section class="mobile-column" aria-label="Spalte {{.State}}">
+    <header class="mobile-column-header">
+      <h2>{{.State}}</h2>
+      <span>({{len .Tasks}})</span>
+    </header>
+    {{if not .Tasks}}<div class="mobile-empty">—</div>{{end}}
+    {{range .Tasks}}
+    {{template "mobileBoardTask" (boardTaskData . $.State $.Brand $.Moves $.Fanout $.End)}}
+    {{end}}
+  </section>{{end}}
+
+{{- define "mobileBoard"}}  {{template "mobileBoardNewTask" .}}
+  {{range .Columns}}
+  {{$state := .State}}
+  {{template "mobileBoardColumn" (mobileBoardColumnData . $state $)}}
+  {{end}}{{end}}

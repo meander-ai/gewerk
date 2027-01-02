@@ -21,9 +21,7 @@ function seite(mitTakeover) {
       </section>` : "";
   return `<!doctype html><body>
     <div class="ctx-desktop" data-kontext-root>
-      <form class="ctx-controls" method="get" action="/aufgabe/104">
-        <select id="ctx-role" name="role"><option>dev</option></select>
-      </form>
+      ${fixtureHtml("kontext-shell-controls")}
       ${fixtureHtml("loading")}
       <section class="ctx-state ctx-error" role="alert">
         <h3>Kontext konnte nicht geladen werden</h3>

@@ -10,4 +10,4 @@
   <input id="{{.ID}}" name="{{.ID}}" type="text" value="{{.Value}}"{{if .Readonly}} readonly aria-readonly="true"{{end}}{{if eq .State "disabled"}} disabled{{end}}{{if eq .State "error"}} aria-invalid="true"{{end}} aria-describedby="{{.ID}}-help">
   <p class="field-help" id="{{.ID}}-help">{{.Help}}</p>
 </div>{{end}}
-{{- define "dsStatus"}}<span class="status-badge {{.Tone}}{{if .Class}} {{.Class}}{{end}}"><span class="status-dot" aria-hidden="true"></span>{{.Label}}</span>{{end}}
+{{- define "dsStatus"}}<span class="status-badge {{.Tone}}{{if .Class}} {{.Class}}{{end}}"{{if .Title}} title="{{.Title}}"{{end}}><span class="status-dot" aria-hidden="true"></span>{{.Label}}</span>{{end}}

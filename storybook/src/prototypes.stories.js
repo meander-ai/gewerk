@@ -3,8 +3,10 @@ import { desktopPrototype, mobilePrototype, scope } from "./context.js";
 export default { title: "Kontext / Prototypen" };
 
 // Prototyp-Hüllen kombinieren generierte Fixtures aus den geteilten
-// Go-Partials. Controls, Tabs, Titelzeile und Device-Rahmen bleiben
-// dokumentierte Übergangsrenderer. Der frühere Takeover-Vergleich ist als
+// Go-Partials. Header, Controls und Tabs der Kontext-Shell kommen aus den
+// Shell-Fixtures (kontextshell.html); als dokumentierte Übergangsrenderer
+// bleiben die mobile Titelzeile, der Device-Rahmen und die
+// Takeover-Interaktions-Hülle. Der frühere Takeover-Vergleich ist als
 // ausdrücklich benannte TakeoverModeMatrix nach takeover.stories.js
 // umgezogen.
 const desktop = theme => scope(desktopPrototype(), { theme, className: "ctx-canvas" });

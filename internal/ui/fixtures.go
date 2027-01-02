@@ -13,15 +13,17 @@ import (
 
 	"github.com/meander-ai/gewerk/internal/brand"
 	"github.com/meander-ai/gewerk/internal/config"
+	"github.com/meander-ai/gewerk/internal/projection"
 	"github.com/meander-ai/gewerk/internal/registry"
 	renderpkg "github.com/meander-ai/gewerk/internal/render"
 )
 
 // Fixtures für Storybook: benannte Anwendungen der geteilten Partials aus
-// components.html, chrome.html, kontext.html und sprints.html mit
-// deterministischen Daten. Produktion und Generator rendern dasselbe
-// Template; ein Go-Test (fixtures_test.go) meldet, wenn die committed
-// Dateien unter storybook/src/generated veraltet sind.
+// components.html, chrome.html, kontext.html, kontextshell.html,
+// sprints.html, sprintcards.html, boardtask.html, mobilecards.html und
+// mobileboard.html mit deterministischen Daten. Produktion und Generator
+// rendern dasselbe Template; ein Go-Test (fixtures_test.go) meldet, wenn die
+// committed Dateien unter storybook/src/generated veraltet sind.
 
 // fixture ist eine benannte Partial-Anwendung mit festen Daten.
 type fixture struct {
@@ -29,6 +31,249 @@ type fixture struct {
 	component string
 	partial   string
 	data      any
+}
+
+// sprintListeBeispielEintraege ist die gemeinsam genutzte Beispielliste der
+// Sprint-Liste: Die Fixtures (sprintListeZeile) und der Paritätstest
+// (TestSprintListeFixturesErscheinenInProduktion) speisen dieselben Daten,
+// damit das Fixture-Markup bytegleich in der gerenderten Liste erscheint.
+// Die States decken die Statusreihenfolge von sprintListEintrag.Badge() ab:
+// laufend, offen, fertig, geschlossen und die kaputte Sprint-Datei.
+func sprintListeBeispielEintraege() []sprintListEintrag {
+	return []sprintListEintrag{
+		{Name: "oauth-refresh", Running: true, Done: 2, Tasks: 5, Cost: 1.25, CostKnown: true, Currency: "USD"},
+		{Name: "api-retry", Open: true, Done: 0, Tasks: 3},
+		{Name: "mail-templates", Done: 4, Tasks: 4, Cost: 2.5, CostKnown: true, Currency: "USD"},
+		{Name: "alter-sprint", Closed: true, Done: 4, Tasks: 4, Cost: 2.5, CostKnown: true, Currency: "USD"},
+		{Name: "kaputt", Error: "invalid character 'k' looking for beginning of value"},
+	}
+}
+
+// mobileBeispielDaten baut die Daten der mobilen Sprint-Startkarte für
+// Fixtures und Paritätstest aus denselben Abbildungsfunktionen wie die
+// Produktion (mobileSprintStatus in sprints.go). Das Szenario ist ein
+// beendeter Sprint s1 mit Kostenlimit: Budget 5 EUR voll ausgegeben, eine
+// fertige und eine wartende Aufgabe, eine freie Aufgabe 3 und zwei Probleme.
+// Fixtures und Test speisen dieselben Daten, damit das Karten-Markup
+// bytegleich in der gerenderten Detailseite erscheint.
+func mobileBeispielDaten() sprintDetailData {
+	view := &registry.SprintView{Name: "s1", Open: true, Finished: "2026-08-25T10:00:00Z",
+		Reason: "kostenlimit", Retries: 3, Parallel: 1,
+		Budget: 5, BudgetSet: true, Cost: 5, CostKnown: true, Currency: "EUR"}
+	rows := []sprintTaskRow{
+		{SprintTaskView: registry.SprintTaskView{Task: "1", Title: "Login-Formular",
+			State: "done", Status: "fertig", Runs: 1, Cost: 5, CostKnown: true},
+			Mode: "running", Currency: "EUR"},
+		{SprintTaskView: registry.SprintTaskView{Task: "2", Title: "Mail-Templates",
+			State: "review", Status: "wartet", Runs: 1},
+			Mode: "running", Currency: "EUR"},
+	}
+	status, tone, meta := mobileSprintStatus(view, 2)
+	d := sprintDetailData{View: view, Rows: rows, Free: []freeTask{
+		{ID: "3", Title: "Freie Aufgabe", State: "backlog"}},
+		Done: 1, Runs: 2, Progress: 50,
+		MobileBadge: statusBadge{Tone: tone, Label: status}, MobileMeta: meta,
+		ProblemCount: 2, ProblemCountKnown: true}
+	d.Mobile = "start"
+	return d
+}
+
+// mobileBoardBeispielDaten baut die Daten des mobilen Boards für Fixtures
+// und Paritätstest aus denselben Abbildungsfunktionen wie die Produktion.
+// Das Szenario spiegelt TestMobileBoardSpaltenUndAktionen (mobile_test.go):
+// Aufgaben 109/107/108/104/105 mit Zügen über ready/design/doing/review/done
+// in der Standard-Konfiguration des Testprojekts
+// (scaffold/templates/config.json). Die Züge je Aufgabe entstehen über
+// denselben Config.AllowedNext wie im Handler, der NextID-Vorschlag über den
+// produktiven Helfer nextID. Fixtures und Test speisen dieselben Daten,
+// damit das Markup bytegleich in der gerenderten Seite erscheint.
+func mobileBoardBeispielDaten() boardData {
+	cfg := &config.Config{
+		Board: config.Board{States: []string{"backlog", "ready", "design", "doing", "review", "done"},
+			Start: "backlog", End: "done"},
+		Transitions: []config.Transition{
+			{From: "backlog", To: "ready"},
+			{From: "ready", To: "design"},
+			{From: "ready", To: "doing"},
+			{From: "design", To: "doing"},
+			{From: "doing", To: "review"},
+			{From: "review", To: "doing"},
+			{From: "review", To: "done", RequireHuman: true},
+		},
+	}
+	task := func(id, title string) *projection.Task { return &projection.Task{ID: id, Title: title} }
+	cols := []registry.Column{
+		{State: "backlog", Tasks: []*projection.Task{task("109", "Freie Aufgabe")}},
+		{State: "ready"},
+		{State: "design"},
+		{State: "doing"},
+		{State: "review", Tasks: []*projection.Task{task("107", "Mail-Templates"), task("108", "Rate-Limit")}},
+		{State: "done", Tasks: []*projection.Task{task("104", "Login-Formular"), task("105", "Passwort vergessen")}},
+	}
+	d := boardData{Columns: cols, Moves: map[string][]string{},
+		Start: cfg.Board.Start, End: cfg.Board.End, States: cfg.Board.States}
+	d.Brand = brand.Name
+	d.Nav = "board"
+	d.Mobile = "board"
+	d.Pilot = true
+	for _, c := range cols {
+		for _, t := range c.Tasks {
+			d.Moves[t.ID] = cfg.AllowedNext(c.State)
+		}
+	}
+	d.NextID = nextID(cols, nil)
+	return d
+}
+
+// mobileBoardBeispielSpalte liefert die Beispielspalte zum State; ein
+// unbekannter State heißt leere Spalte (wie in der Produktion).
+func mobileBoardBeispielSpalte(d boardData, state string) registry.Column {
+	for _, c := range d.Columns {
+		if c.State == state {
+			return c
+		}
+	}
+	return registry.Column{State: state}
+}
+
+// mobileBoardBeispielTask liefert die Beispielaufgabe zur Kennung.
+func mobileBoardBeispielTask(d boardData, id string) *projection.Task {
+	for _, c := range d.Columns {
+		for _, t := range c.Tasks {
+			if t.ID == id {
+				return t
+			}
+		}
+	}
+	return nil
+}
+
+// kontextShellBeispielDaten baut die Daten der Kontext-Shell (Header,
+// Controls, Tabs) für Fixtures und Paritätstest. Die Werte spiegeln das
+// Kontext-Testprojekt aus kontext_test.go (Aufgabe 104 „OAuth Refresh“,
+// Rolle dev, Spalte backlog — der Startzustand der Testkonfiguration —,
+// Format messages); die URLs entstehen über denselben Helfer wie in der
+// Produktion (kontextURL). Fixtures und Paritätstest speisen dieselben
+// Daten, damit das Shell-Markup bytegleich in der gerenderten
+// Produktivseite erscheint.
+func kontextShellBeispielDaten() aufgabenData {
+	return aufgabenData{
+		ID: "104", Title: "OAuth Refresh", State: "backlog",
+		Role: "dev", Format: registry.FormatMessages,
+		Roles: []string{"dev"},
+	}
+}
+
+// sprintBeispielZeile baut eine Sprintzeile der Hüllen-Beispieldaten mit
+// denselben Abbildungsfunktionen wie die Produktion (statusTone,
+// statusSymbole, statusBadge in sprints.go); Mode und Currency entsprechen
+// dem Zweig, den die Detailansicht rendert.
+func sprintBeispielZeile(mode, currency string, v registry.SprintTaskView) sprintTaskRow {
+	tone := statusTone(v.Status)
+	return sprintTaskRow{SprintTaskView: v, Symbol: statusSymbole[v.Status],
+		Tone: tone, Badge: statusBadge{Tone: tone, Label: v.Status},
+		Mode: mode, Currency: currency}
+}
+
+// sprintPlanningBeispielDaten baut die Daten der Planungs-Karte
+// (sprintPlanningCard) für Fixtures und Paritätstest. Das Szenario spiegelt
+// das Planungs-Setup der Bestands-Tests (ui_test.go): Sprint „s1“ ohne
+// gespeicherte Werte (Versuche/Parallel aus den Projekt-Defaults), Aufgaben
+// 1 „Erste“ und 2 „Zweite“ im Sprint, Aufgabe 3 „Frei“ als freie Aufgabe.
+// Die Kosten sind über die Standard-Preistabelle des Testprojekts bekannt
+// (0 USD); das Namensfeld entsteht wie in sprintDetail.
+func sprintPlanningBeispielDaten() sprintDetailData {
+	view := &registry.SprintView{Name: "s1", Open: true,
+		Retries: config.DefaultRetries, Parallel: config.DefaultParallel,
+		CostKnown: true, Currency: "USD"}
+	d := sprintDetailData{
+		View: view,
+		Rows: []sprintTaskRow{
+			sprintBeispielZeile("planning", "USD", registry.SprintTaskView{
+				Task: "1", Title: "Erste", State: "backlog", Status: "bereit",
+				Retries: config.DefaultRetries, CostKnown: true}),
+			sprintBeispielZeile("planning", "USD", registry.SprintTaskView{
+				Task: "2", Title: "Zweite", State: "backlog", Status: "bereit",
+				Retries: config.DefaultRetries, CostKnown: true}),
+		},
+		Free: []freeTask{{ID: "3", Title: "Frei", State: "backlog"}},
+		SprintNameFeld: feldDaten{ID: "sprint-name", Label: "Name", Value: "s1",
+			Help: "Kennung der Sprint-Datei; das Umbenennen bleibt der CLI vorbehalten.", Readonly: true},
+	}
+	d.Pilot = true
+	return d
+}
+
+// sprintRunningBeispielDaten baut die Daten der Lauf-Karte
+// (sprintRunningCard) und der Metriken mit bekannten Kosten
+// (sprintMetrics) für Fixtures und Paritätstest. Das Szenario spiegelt einen
+// laufenden Sprint „s1“ über die Zustands-Sperre (sprintLock, kein
+// sprint_started-Ereignis — der Badge trägt daher „läuft“ ohne Zeitangabe)
+// mit den Aufgaben 1 „Erste“ und 2 „Zweite“; ein abgeschlossener Lauf an
+// Aufgabe 1 kostet über die Preistabelle 1,25 USD (Muster
+// mobileBudgetServer in mobile_test.go). Alle Zeilen stehen in backlog und
+// sind „bereit“.
+func sprintRunningBeispielDaten() sprintDetailData {
+	view := &registry.SprintView{Name: "s1", Open: true, Running: true,
+		Retries: config.DefaultRetries, Parallel: config.DefaultParallel,
+		Cost: 1.25, CostKnown: true, Currency: "USD"}
+	d := sprintDetailData{
+		View: view,
+		Rows: []sprintTaskRow{
+			sprintBeispielZeile("running", "USD", registry.SprintTaskView{
+				Task: "1", Title: "Erste", State: "backlog", Status: "bereit",
+				Retries: config.DefaultRetries, Runs: 1, Cost: 1.25, CostKnown: true}),
+			sprintBeispielZeile("running", "USD", registry.SprintTaskView{
+				Task: "2", Title: "Zweite", State: "backlog", Status: "bereit",
+				Retries: config.DefaultRetries, CostKnown: true}),
+		},
+		Done: 0, Runs: 1, Progress: 0,
+		// Wie sprintDetail ohne Started-Ereignis: „läuft“ ohne Zeitangabe.
+		RunningBadge: statusBadge{Tone: "info", Class: "running-state", Label: "läuft"},
+	}
+	d.Pilot = true
+	return d
+}
+
+// sprintBudgetBeispielDaten baut die Daten der Budget-Karte mit
+// Kostenlimit-Hinweis (sprintBudgetCard) für Fixtures und Paritätstest. Das
+// Szenario spiegelt das Budget-Setup des Sprintzeilen-Paritätstests
+// (TestSprintTaskFixturesErscheinenInProduktion): Sprint „s1“ mit Budget
+// 5 USD, Aufgabe 2 „Zweite“ im Sprint, sprint_started und sprint_finished
+// mit Grund „kostenlimit“. Die Kosten sind über die Standard-Preistabelle
+// bekannt (0 USD); der BudgetBadge entsteht wie in sprintDetail.
+func sprintBudgetBeispielDaten() sprintDetailData {
+	view := &registry.SprintView{Name: "s1", Open: true,
+		Finished: "2026-08-25T10:00:00Z", Reason: "kostenlimit",
+		Retries: config.DefaultRetries, Parallel: config.DefaultParallel,
+		Budget: 5, BudgetSet: true, CostKnown: true, Currency: "USD"}
+	d := sprintDetailData{
+		View: view,
+		Rows: []sprintTaskRow{
+			sprintBeispielZeile("running", "USD", registry.SprintTaskView{
+				Task: "2", Title: "Zweite", State: "backlog", Status: "bereit",
+				Retries: config.DefaultRetries, CostKnown: true}),
+		},
+		Done: 0, Runs: 0, Progress: 0,
+		BudgetBadge: statusBadge{Tone: "danger", Class: "budget-status", Label: "Kostenlimit"},
+	}
+	d.Pilot = true
+	d.Kostenlimit = true
+	return d
+}
+
+// sprintMetrikenUnbekanntBeispielDaten ist der ausdrücklich benannte
+// Beispielstate „fehlende Preistabelle“ der Metriken (sprintMetrics): Die
+// Registry meldet bei fehlender oder kaputter pricing.json CostKnown=false
+// und eine leere Währung (sprintstart.go: „Die View bleibt lesbar, die
+// Kosten bleiben unbekannt“). Alle übrigen Werte entsprechen dem
+// Lauf-Beispiel.
+func sprintMetrikenUnbekanntBeispielDaten() sprintDetailData {
+	d := sprintRunningBeispielDaten()
+	d.View.Cost = 0
+	d.View.CostKnown = false
+	d.View.Currency = ""
+	return d
 }
 
 // fixtures liste alle Fixtures. Die Reihenfolge ist fest; die Ausgabe sortiert
@@ -200,6 +445,106 @@ func fixtures() []fixture {
 		}
 	}
 
+	// Sprint-Listen-Zeilen aus dem Partial sprintListeZeile (sprints.html).
+	// Die Daten kommen aus sprintListeBeispielEintraege; der Badge je Zeile
+	// entsteht wie in der Produktion über sprintListEintrag.Badge().
+	for _, e := range sprintListeBeispielEintraege() {
+		state := "offen"
+		switch {
+		case e.Error != "":
+			state = "kaputt"
+		case e.Closed:
+			state = "geschlossen"
+		case e.Running:
+			state = "laeuft"
+		case !e.Open:
+			state = "fertig"
+		}
+		out = append(out, fixture{name: "sprint-liste-zeile-" + state,
+			component: "sprint-liste", partial: "sprintListeZeile", data: e})
+	}
+
+	// Board-Aufgabenkarten aus dem Partial boardTask (board.html). Die
+	// Backlog-Karte spiegelt das Setup des Paritätstests
+	// TestBoardTaskFixturesErscheinenInProduktion (Aufgabe 1 „Erste“ in backlog
+	// mit Zug ready und Weiter-Knopf); die End-Karte zeigt den Endzustand ohne
+	// Weiter-Knopf, die Fanout-Karte die Perspektiven-Zeile.
+	out = append(out,
+		fixture{name: "board-task-backlog", component: "board", partial: "boardTask",
+			data: boardTaskDaten{Task: &projection.Task{ID: "1", Title: "Erste"},
+				State: "backlog", Brand: brand.Name, Moves: []string{"ready"}, End: "done"}},
+		fixture{name: "board-task-end", component: "board", partial: "boardTask",
+			data: boardTaskDaten{Task: &projection.Task{ID: "1", Title: "Erste"},
+				State: "done", Brand: brand.Name, End: "done"}},
+		fixture{name: "board-task-fanout", component: "board", partial: "boardTask",
+			data: boardTaskDaten{Task: &projection.Task{ID: "3", Title: "Dritte"},
+				State: "review", Brand: brand.Name, Moves: []string{"doing", "done"},
+				Fanout: &registry.FanoutView{Have: 1, Total: 2, Open: []string{"security"}}, End: "done"}},
+	)
+
+	// Mobiles Board aus den Partialen in mobileboard.html. Alle Fixtures
+	// speisen die geteilten Beispieldaten (mobileBoardBeispielDaten), die
+	// das Szenario aus TestMobileBoardSpaltenUndAktionen spiegeln; Karten
+	// und Spalten entstehen über dieselben Helfer wie in der Produktion
+	// (boardTaskData, mobileBoardColumnData), der NextID-Vorschlag über
+	// nextID. Der Paritätstest TestMobileBoardFixturesErscheinenInProduktion
+	// prüft die Bytegleichheit auf Template- und Handler-Ebene. Die
+	// Fanout-Zeile der mobilen Karte trägt kein eigenes Fixture (wie B5:
+	// Real-Seiten-Parität für Fanout offen); sie bleibt im Partial erhalten.
+	beispielBoard := mobileBoardBeispielDaten()
+	mobilKarte := func(name, id, state string) fixture {
+		return fixture{name: name, component: "mobile-board", partial: "mobileBoardTask",
+			data: boardTaskData(mobileBoardBeispielTask(beispielBoard, id), state,
+				beispielBoard.Brand, beispielBoard.Moves, beispielBoard.Fanout, beispielBoard.End)}
+	}
+	mobilSpalte := func(name, state string) fixture {
+		col := mobileBoardBeispielSpalte(beispielBoard, state)
+		return fixture{name: name, component: "mobile-board", partial: "mobileBoardColumn",
+			data: mobileBoardColumnData(col, state, beispielBoard)}
+	}
+	out = append(out,
+		fixture{name: "mobile-board-anlegeformular", component: "mobile-board",
+			partial: "mobileBoardNewTask", data: beispielBoard},
+		mobilKarte("mobile-board-karte-backlog", "109", "backlog"),
+		mobilKarte("mobile-board-karte-review", "107", "review"),
+		mobilKarte("mobile-board-karte-done", "104", "done"),
+		mobilSpalte("mobile-board-spalte-backlog", "backlog"),
+		mobilSpalte("mobile-board-spalte-leer", "ready"),
+		mobilSpalte("mobile-board-spalte-review", "review"),
+		mobilSpalte("mobile-board-spalte-done", "done"),
+		fixture{name: "mobile-board-gesamt", component: "mobile-board",
+			partial: "mobileBoard", data: beispielBoard},
+	)
+
+	// Mobile Startkarten aus den Partialen in mobilecards.html. Alle vier
+	// Karten speisen dieselben Beispieldaten (mobileBeispielDaten); die
+	// Sprint-Karte zeigt damit den Kostenlimit-Zustand mit Budget-anpassen-Link.
+	beispielMobil := mobileBeispielDaten()
+	out = append(out,
+		fixture{name: "mobile-sprint-card-kostenlimit", component: "mobile-start", partial: "mobileSprintCard", data: beispielMobil},
+		fixture{name: "mobile-add-card", component: "mobile-start", partial: "mobileAddCard", data: beispielMobil},
+		fixture{name: "mobile-values-card", component: "mobile-start", partial: "mobileValuesCard", data: beispielMobil},
+		fixture{name: "mobile-problems-link", component: "mobile-start", partial: "mobileProblemsLink", data: beispielMobil},
+	)
+
+	// Sprint-Detail-Hüllen aus den Partialen in sprintcards.html
+	// (sprintRunningCard, sprintBudgetCard, sprintPlanningCard und der
+	// gemeinsame Metrik-Block sprintMetrics). Jede Hülle speist ihre
+	// eigenen Beispieldaten, die das jeweilige Handler-Szenario spiegeln
+	// (siehe die Funktionen oben); der Paritätstest
+	// TestSprintKartenFixturesErscheinenInProduktion prüft die Bytegleichheit
+	// auf Template- und Handler-Ebene. Die Metriken gibt es mit bekannten
+	// Kosten (Lauf-Beispiel) und als ausdrücklich benannten Beispielstate
+	// „fehlende Preistabelle“ mit unbekannten Kosten.
+	beispielLauf := sprintRunningBeispielDaten()
+	out = append(out,
+		fixture{name: "sprint-running-card", component: "sprint-detail", partial: "sprintRunningCard", data: beispielLauf},
+		fixture{name: "sprint-budget-card", component: "sprint-detail", partial: "sprintBudgetCard", data: sprintBudgetBeispielDaten()},
+		fixture{name: "sprint-planning-card", component: "sprint-detail", partial: "sprintPlanningCard", data: sprintPlanningBeispielDaten()},
+		fixture{name: "sprint-metriken-kosten-bekannt", component: "sprint-detail", partial: "sprintMetrics", data: beispielLauf},
+		fixture{name: "sprint-metriken-kosten-unbekannt", component: "sprint-detail", partial: "sprintMetrics", data: sprintMetrikenUnbekanntBeispielDaten()},
+	)
+
 	// Chrome-Fixtures: mobiler Kopf und mobile Navigation rendern aus den
 	// geteilten Chrome-Partials in chrome.html. Die Daten tragen nur die
 	// Felder, die die Partials lesen; die Produktion übergibt die Seitendaten
@@ -217,6 +562,31 @@ func fixtures() []fixture {
 		navigation("navigation-board", mobileChromeDaten{Nav: "board"}),
 		navigation("navigation-aufgaben", mobileChromeDaten{Nav: "aufgaben"}),
 		navigation("navigation-aufgaben-probleme", mobileChromeDaten{Nav: "aufgaben", ProblemCount: 2, ProblemCountKnown: true}),
+	)
+
+	// Shell-Fixtures aus den Partialen in kontextshell.html (ctxShellHeader,
+	// ctxControls, ctxTabs). Alle Varianten speisen dieselben Beispieldaten
+	// (kontextShellBeispielDaten); die Zustände decken die dokumentierten
+	// Shell-Fälle ab: mit und ohne Roles, Explain an/aus, der Desktop-
+	// Zustand (verstecktes Feld und Desktop-Link über kontextURL) und die
+	// Tabs mit aktivem Kontext. Die Header-Fixtures enthalten das
+	// Controls-Formular über den Roles-Guard wie in der Produktion.
+	shell := kontextShellBeispielDaten()
+	ohneRollen := shell
+	ohneRollen.Roles = nil
+	ohneRollen.Role = ""
+	explain := shell
+	explain.Explain = true
+	explain.Format = registry.FormatMarkdown
+	desktop := shell
+	desktop.Desktop = true
+	out = append(out,
+		fixture{name: "kontext-shell-header", component: "kontext-shell", partial: "ctxShellHeader", data: shell},
+		fixture{name: "kontext-shell-header-ohne-rollen", component: "kontext-shell", partial: "ctxShellHeader", data: ohneRollen},
+		fixture{name: "kontext-shell-controls", component: "kontext-shell", partial: "ctxControls", data: shell},
+		fixture{name: "kontext-shell-controls-explain", component: "kontext-shell", partial: "ctxControls", data: explain},
+		fixture{name: "kontext-shell-controls-desktop", component: "kontext-shell", partial: "ctxControls", data: desktop},
+		fixture{name: "kontext-shell-tabs", component: "kontext-shell", partial: "ctxTabs", data: shell},
 	)
 
 	// Message-Fixtures durchlaufen dieselbe Präsentationsabbildung wie die
@@ -341,11 +711,18 @@ func renderFixture(t *template.Template, f fixture) (string, error) {
 
 // fixtureTemplates parst alle geteilten Partials, die der Generator rendert:
 // Basiskomponenten (components.html), Chrome (chrome.html), Kontext
-// (kontext.html) und die Sprintzeile (sprints.html). Produktion und Generator
-// verwenden dieselben Definitionen.
+// (kontext.html) und Kontext-Shell (kontextshell.html), Sprint-Seiten
+// (sprints.html) und Sprint-Detail-Hüllen (sprintcards.html) sowie die
+// Board-Aufgabenkarte (boardtask.html), die mobilen Startkarten
+// (mobilecards.html) und das mobile Board (mobileboard.html). Produktion und
+// Generator verwenden dieselben Definitionen. Die board.html selbst bleibt
+// draußen: ihr define "stil" kollidierte mit dem von sprints.html
+// (html/template duldet keine mehrfachen Definitionen), und kein Fixture
+// rendert die Seitenwurzel. mobileboard.html trägt kein define "stil" und
+// dank der Trim-Marker keinen Root-Text, darum ist es hier sicher dabei.
 func fixtureTemplates() *template.Template {
 	return template.Must(template.New("fixtures").Funcs(funcs).
-		Parse(chromeHTML + componentsHTML + kontextHTML + sprintsHTML))
+		Parse(chromeHTML + componentsHTML + kontextHTML + kontextshellHTML + sprintsHTML + boardTaskHTML + mobilecardsHTML + sprintcardsHTML + mobileBoardHTML))
 }
 
 // renderFixtures rendert alle Fixtures mit den geteilten Partials.
@@ -384,7 +761,7 @@ func fixturesDokument(gerendert []gerendertesFixture) ([]byte, error) {
 		Hinweis  string                        `json:"hinweis"`
 		Fixtures map[string]fixtureJSONEintrag `json:"fixtures"`
 	}{
-		Hinweis:  "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html und sprints.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
+		Hinweis:  "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html, kontextshell.html, sprints.html, sprintcards.html, boardtask.html, mobilecards.html und mobileboard.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
 		Fixtures: eintraege,
 	}
 	var buf bytes.Buffer

@@ -8,13 +8,6 @@
 // Übergangsrenderer (Prototyp-Hüllen, Empty-Zustand).
 import { fixtureHtml } from "./fixtures.js";
 
-let serial = 0;
-
-function nextId(prefix) {
-  serial += 1;
-  return `${prefix}-${serial}`;
-}
-
 export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, character => ({
     "&": "&amp;",
@@ -153,29 +146,17 @@ export function kbInteractive() {
 }
 
 // desktopPrototype ist eine Prototyp-Hülle, die generierte Fixtures
-// kombiniert. Controls und Tabs bleiben dokumentierte Übergangsrenderer und
-// bilden die produktiven GET-Formulare nicht nach. Die KB-Karten starten wie
-// in der Produktion ungecheckt (Initial-Fixtures); der Selected-Beispielstate
-// bleibt allein der ausdrücklich benannten SelectedBeispiel-Story
-// vorbehalten, damit Hülle und disabled Button „Vorschau vorbereiten (0)“
-// zusammenpassen.
+// kombiniert. Header, Controls und Tabs kommen aus den geteilten Partialen
+// in internal/ui/kontextshell.html (Fixtures kontext-shell-header und
+// kontext-shell-tabs); in JavaScript steht kein Shell-Markup mehr. Die
+// KB-Karten starten wie in der Produktion ungecheckt (Initial-Fixtures); der
+// Selected-Beispielstate bleibt allein der ausdrücklich benannten
+// SelectedBeispiel-Story vorbehalten, damit Hülle und disabled Button
+// „Vorschau vorbereiten (0)“ zusammenpassen.
 export function desktopPrototype() {
-  const roleId = nextId("ctx-role");
-  const formatId = nextId("ctx-format");
   return `<div class="ctx-desktop">
-    <header class="ctx-desktop-header">
-      <div>
-        <p class="ctx-eyebrow">AUFGABE / KONTEXT</p>
-        <h1>#${taskFixture.id} · ${taskFixture.title}</h1>
-        <p class="ctx-subtitle">Spalte ${taskFixture.state} · Rolle ${taskFixture.role} · serielle Message-Liste</p>
-      </div>
-      <div class="ctx-controls">
-        <label class="ctx-control" for="${roleId}"><span>ROLLE</span><select id="${roleId}"><option>${taskFixture.role}</option></select></label>
-        <label class="ctx-control" for="${formatId}"><span>FORMAT</span><select id="${formatId}"><option>Messages</option><option>Markdown</option></select></label>
-        <button class="button primary ctx-mobile-link" type="button">Mobil</button>
-      </div>
-    </header>
-    <nav class="ctx-tabs" aria-label="Aufgabenbereiche"><span>Verlauf</span><span>Beschreibung</span><span class="on" aria-current="page">Kontext</span></nav>
+    ${fixtureHtml("kontext-shell-header")}
+    ${fixtureHtml("kontext-shell-tabs")}
     <div class="ctx-desktop-grid">
       <div class="ctx-stack">
         ${fixtureHtml("summary-messages")}

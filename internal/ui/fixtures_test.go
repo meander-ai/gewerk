@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,8 @@ import (
 
 	"github.com/meander-ai/gewerk/internal/engine"
 	"github.com/meander-ai/gewerk/internal/event"
+	"github.com/meander-ai/gewerk/internal/pricing"
+	"github.com/meander-ai/gewerk/internal/registry"
 )
 
 // generatedDir ist das committed Fixture-Verzeichnis relativ zum Paket.
@@ -76,7 +79,11 @@ func TestFixtureNamenSindEindeutig(t *testing.T) {
 			"mobileKopf", "mobileNavigation",
 			"ctxMessage", "ctxTakeover", "ctxErrorActions", "ctxSummary",
 			"ctxKBSuggestion", "ctxKBAlready", "ctxLoading",
-			"sprintTask":
+			"ctxShellHeader", "ctxControls", "ctxTabs",
+			"sprintTask", "sprintListeZeile", "boardTask",
+			"sprintRunningCard", "sprintBudgetCard", "sprintPlanningCard", "sprintMetrics",
+			"mobileSprintCard", "mobileAddCard", "mobileValuesCard", "mobileProblemsLink",
+			"mobileBoardNewTask", "mobileBoardTask", "mobileBoardColumn", "mobileBoard":
 		default:
 			t.Errorf("Fixture %s nutzt unbekanntes Partial %q", f.name, f.partial)
 		}
@@ -326,5 +333,422 @@ func TestSprintTaskFixturesErscheinenInProduktion(t *testing.T) {
 	}
 	if strings.Contains(legacy, `class="planning-task"`) || strings.Contains(legacy, `class="running-task"`) {
 		t.Error("Legacy-Ansicht rendert das neue Partial")
+	}
+}
+
+// TestSprintListeFixturesErscheinenInProduktion prüft die Byte-Parität der
+// Sprint-Listen-Zeilen: Die liste-Seite rendert jede Zeile über dasselbe
+// Partial sprintListeZeile, das die Fixtures speisen. Der Test rendert die
+// Seite mit den geteilten Beispiel-Einträgen (sprintListeBeispielEintraege)
+// und verlangt jedes Fixture-Markup bytegleich in der Ausgabe; so bleiben
+// Fixtures und Seite an denselben Daten hängen, ohne dass Registry-Szenarien
+// die Kosten- und Währungsfelder erraten müssten.
+func TestSprintListeFixturesErscheinenInProduktion(t *testing.T) {
+	t.Parallel()
+	d := sprintListData{chrome: chrome{Brand: "gewerk", Nav: "sprint", Pilot: true},
+		Sprints: sprintListeBeispielEintraege()}
+	var buf bytes.Buffer
+	if err := sprintsTmpl.ExecuteTemplate(&buf, "liste", d); err != nil {
+		t.Fatal(err)
+	}
+	html := buf.String()
+	for _, e := range sprintListeBeispielEintraege() {
+		state := "offen"
+		switch {
+		case e.Error != "":
+			state = "kaputt"
+		case e.Closed:
+			state = "geschlossen"
+		case e.Running:
+			state = "laeuft"
+		case !e.Open:
+			state = "fertig"
+		}
+		name := "sprint-liste-zeile-" + state
+		if !strings.Contains(html, fixtureHTML(t, name)) {
+			t.Errorf("Fixture %s erscheint nicht bytegleich in der Sprint-Liste", name)
+		}
+	}
+	// Die Seite trägt den Pilot-Scope und das Sprungziel des Formulars.
+	if !strings.Contains(html, `class="pilot"`) {
+		t.Error("Sprint-Liste ohne Pilot-Scope")
+	}
+	if !strings.Contains(html, `id="anlegen"`) {
+		t.Error("Anlegeformular hat kein Sprungziel")
+	}
+}
+
+// TestBoardTaskFixturesErscheinenInProduktion beweist die Byte-Parität der
+// Board-Aufgabenkarten gegen die echte Seite /board: Die Backlog-Karte des
+// Fixtures spiegelt das Setup Aufgabe 1 „Erste“ in backlog mit Zug ready,
+// Weiter-Knopf und Kontext-Link; die End-Karte erscheint nach dem Verschieben
+// in den Endzustand ohne Weiter-Knopf.
+func TestBoardTaskFixturesErscheinenInProduktion(t *testing.T) {
+	// Kein t.Parallel: server(t) setzt Umgebungsvariablen.
+	s, _ := server(t)
+	if code, env := post(t, s, Route("task.create"), map[string]any{"task": "1", "title": "Erste"}); code != http.StatusOK {
+		t.Fatalf("create: %+v", env.Error)
+	}
+	html := seite(t, s, "/board")
+	if !strings.Contains(html, fixtureHTML(t, "board-task-backlog")) {
+		t.Errorf("Fixture board-task-backlog erscheint nicht bytegleich auf /board")
+	}
+	// Endzustand: kein Weiter-Knopf, dafür die End-Karte bytegleich.
+	// Der Weg folgt den Kanten der Testkonfiguration (backlog→ready→doing→
+	// review→done); ein direkter Sprung wäre kein erlaubter Übergang.
+	for _, to := range []string{"ready", "doing", "review", "done"} {
+		if code, env := post(t, s, Route("task.move"), map[string]any{"task": "1", "to": to}); code != http.StatusOK {
+			t.Fatalf("move %s: %+v", to, env.Error)
+		}
+	}
+	html = seite(t, s, "/board")
+	if !strings.Contains(html, fixtureHTML(t, "board-task-end")) {
+		t.Errorf("Fixture board-task-end erscheint nicht bytegleich auf /board")
+	}
+	if strings.Contains(html, "board-task-backlog") {
+		t.Errorf("Backlog-Karte steht noch im Endzustand")
+	}
+}
+
+// TestMobileKartenFixturesErscheinenInProduktion prüft die Byte-Parität der
+// mobilen Startkarten: Die Detailseite rendert die Karten über dieselben
+// Partiale (mobilecards.html), die die Fixtures speisen. Der Test rendert die
+// Seite mit den geteilten Beispieldaten (mobileBeispielDaten) und verlangt
+// jedes Karten-Fixture bytegleich in der Ausgabe; die echten Handler-Daten
+// und ihr Erscheinen auf / pinnen die mobilen Bestands-Tests (mobile_test.go).
+func TestMobileKartenFixturesErscheinenInProduktion(t *testing.T) {
+	t.Parallel()
+	d := mobileBeispielDaten()
+	var buf bytes.Buffer
+	if err := sprintsTmpl.ExecuteTemplate(&buf, "detail", d); err != nil {
+		t.Fatal(err)
+	}
+	html := buf.String()
+	for _, name := range []string{
+		"mobile-sprint-card-kostenlimit", "mobile-add-card",
+		"mobile-values-card", "mobile-problems-link",
+	} {
+		if !strings.Contains(html, fixtureHTML(t, name)) {
+			t.Errorf("Fixture %s erscheint nicht bytegleich in der Detailseite", name)
+		}
+	}
+	// Der mobile Scope und die Desktop-Variante bleiben bestehen.
+	if !strings.Contains(html, `data-mobile="start"`) {
+		t.Error("Detailseite ohne mobilen Scope")
+	}
+	if !strings.Contains(html, `class="legacy-start"`) {
+		t.Error("Desktop-Variante der Startseite fehlt")
+	}
+}
+
+// TestMobileBoardFixturesErscheinenInProduktion prüft die Byte-Parität des
+// mobilen Boards: Die Seite /board rendert den mobilen Abschnitt über
+// dieselben Partiale (mobileboard.html), die die Fixtures speisen. Der Test
+// rendert die Seite zum einen über das Produktiv-Template mit den geteilten
+// Beispieldaten (mobileBoardBeispielDaten, Muster
+// TestMobileKartenFixturesErscheinenInProduktion) und zum anderen über den
+// echten Handler mit dem Szenario aus TestMobileBoardSpaltenUndAktionen; bei
+// gleichen Daten muss jedes Fixture-Markup bytegleich erscheinen. Die
+// mobilen Bestands-Tests (mobile_test.go) pinnen dieselben Haken mit ihren
+// eigenen Szenarien.
+func TestMobileBoardFixturesErscheinenInProduktion(t *testing.T) {
+	// Kein t.Parallel: server(t) setzt Umgebungsvariablen.
+	namen := []string{
+		"mobile-board-anlegeformular",
+		"mobile-board-karte-backlog", "mobile-board-karte-review", "mobile-board-karte-done",
+		"mobile-board-spalte-backlog", "mobile-board-spalte-leer",
+		"mobile-board-spalte-review", "mobile-board-spalte-done",
+		"mobile-board-gesamt",
+	}
+	// Template-Ebene: dieselben Beispieldaten speisen Fixtures und
+	// Produktiv-Template.
+	d := mobileBoardBeispielDaten()
+	var buf bytes.Buffer
+	if err := boardTmpl.Execute(&buf, d); err != nil {
+		t.Fatal(err)
+	}
+	html := buf.String()
+	for _, name := range namen {
+		if !strings.Contains(html, fixtureHTML(t, name)) {
+			t.Errorf("Board-Template enthält Fixture %s nicht bytegleich", name)
+		}
+	}
+	// Wrapper und Guard bleiben: mobileTeil findet beide Sektionen.
+	if !strings.Contains(html, `<div class="mobile-board">`) || !strings.Contains(html, `<div class="legacy-board">`) {
+		t.Error("mobile/legacy-board-Wrapper fehlen im Board-Template")
+	}
+
+	// Handler-Ebene: das echte Szenario aus TestMobileBoardSpaltenUndAktionen.
+	s, _ := server(t)
+	for _, task := range []struct{ id, title string }{
+		{"109", "Freie Aufgabe"}, {"107", "Mail-Templates"}, {"108", "Rate-Limit"},
+		{"104", "Login-Formular"}, {"105", "Passwort vergessen"},
+	} {
+		mobilePostOK(t, s, Route("task.create"), map[string]any{"task": task.id, "title": task.title})
+	}
+	for _, id := range []string{"107", "108"} {
+		mobileMove(t, s, id, "ready", "design", "doing", "review")
+	}
+	for _, id := range []string{"104", "105"} {
+		mobileMove(t, s, id, "ready", "design", "doing", "review", "done")
+	}
+	board := seite(t, s, "/board")
+	for _, name := range namen {
+		if !strings.Contains(board, fixtureHTML(t, name)) {
+			t.Errorf("Board-Seite enthält Fixture %s nicht bytegleich", name)
+		}
+	}
+}
+
+// TestKontextShellFixturesErscheinenInProduktion prüft die Byte-Parität der
+// Kontext-Shell-Fixtures (Header, Controls, Tabs aus kontextshell.html): Die
+// produktive Kontextseite rendert die Shell über dieselben Partiale, die die
+// Fixtures speisen. Der Test rendert die Seite zum einen über das
+// Produktiv-Template mit den geteilten Beispieldaten
+// (kontextShellBeispielDaten, Muster
+// TestMobileKartenFixturesErscheinenInProduktion) und zum anderen über den
+// echten Handler des Kontext-Testprojekts aus kontext_test.go; bei gleichen
+// Daten muss jedes Fixture-Markup bytegleich erscheinen.
+func TestKontextShellFixturesErscheinenInProduktion(t *testing.T) {
+	// Kein t.Parallel: kontextFixtureServer(t) setzt Umgebungsvariablen.
+	render := func(t *testing.T, d aufgabenData) string {
+		t.Helper()
+		d.Pilot, d.Kontext = true, true
+		var buf bytes.Buffer
+		if err := aufgabenTmpl.ExecuteTemplate(&buf, "kontext", d); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+
+	// Template-Ebene: dieselben Beispieldaten speisen Fixtures und
+	// Produktiv-Template.
+	shell := kontextShellBeispielDaten()
+	html := render(t, shell)
+	for _, name := range []string{"kontext-shell-header", "kontext-shell-controls", "kontext-shell-tabs"} {
+		if !strings.Contains(html, fixtureHTML(t, name)) {
+			t.Errorf("Fixture %s erscheint nicht bytegleich im Kontext-Template", name)
+		}
+	}
+	// Explain an: Die Sicht „Warum“ ist gewählt, das Format steht auf
+	// Markdown (wie die Produktions-Normalisierung in loadKontext).
+	explain := shell
+	explain.Explain = true
+	explain.Format = registry.FormatMarkdown
+	if html := render(t, explain); !strings.Contains(html, fixtureHTML(t, "kontext-shell-controls-explain")) {
+		t.Error("Fixture kontext-shell-controls-explain erscheint nicht bytegleich im Explain-Zustand")
+	}
+	// Desktop-Zustand: verstecktes Feld desktop=1 und Desktop-Link mit
+	// desktop=1 über kontextURL.
+	desktop := shell
+	desktop.Desktop = true
+	if html := render(t, desktop); !strings.Contains(html, fixtureHTML(t, "kontext-shell-controls-desktop")) {
+		t.Error("Fixture kontext-shell-controls-desktop erscheint nicht bytegleich im Desktop-Zustand")
+	}
+	// Ohne Rollen: der Header rendert ohne Controls-Formular.
+	ohne := shell
+	ohne.Roles = nil
+	ohne.Role = ""
+	html = render(t, ohne)
+	if !strings.Contains(html, fixtureHTML(t, "kontext-shell-header-ohne-rollen")) {
+		t.Error("Fixture kontext-shell-header-ohne-rollen erscheint nicht bytegleich ohne Roles")
+	}
+	if strings.Contains(html, fixtureHTML(t, "kontext-shell-controls")) {
+		t.Error("Ohne Roles darf das Controls-Formular nicht rendern")
+	}
+
+	// Handler-Ebene: Das Kontext-Testprojekt liefert genau die
+	// Beispieldaten (Aufgabe 104 „OAuth Refresh“, Rolle dev, Startzustand
+	// backlog); die Fixtures müssen bytegleich auf den echten Seiten
+	// erscheinen.
+	s, _ := kontextFixtureServer(t, false)
+	messages := seite(t, s, "/aufgabe/104?tab=kontext&role=dev&format=messages")
+	for _, name := range []string{"kontext-shell-header", "kontext-shell-controls", "kontext-shell-tabs"} {
+		if !strings.Contains(messages, fixtureHTML(t, name)) {
+			t.Errorf("Messages-Seite enthält Fixture %s nicht bytegleich", name)
+		}
+	}
+	explainSeite := seite(t, s, "/aufgabe/104?tab=kontext&role=dev&explain=1")
+	if !strings.Contains(explainSeite, fixtureHTML(t, "kontext-shell-controls-explain")) {
+		t.Error("Explain-Seite enthält kontext-shell-controls-explain nicht bytegleich")
+	}
+	desktopSeite := seite(t, s, "/aufgabe/104?tab=kontext&role=dev&format=messages&desktop=1")
+	if !strings.Contains(desktopSeite, fixtureHTML(t, "kontext-shell-controls-desktop")) {
+		t.Error("Desktop-Seite enthält kontext-shell-controls-desktop nicht bytegleich")
+	}
+}
+
+// sprintPlanningHandlerServer baut das Planungs-Szenario der Beispieldaten
+// (sprintPlanningBeispielDaten) über die echten Routen: Sprint „s1“ ohne
+// gespeicherte Werte, Aufgaben 1 „Erste“ und 2 „Zweite“ im Sprint,
+// Aufgabe 3 „Frei“ als freie Aufgabe.
+func sprintPlanningHandlerServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	s, _ := server(t)
+	for _, call := range []struct {
+		route string
+		body  map[string]any
+	}{
+		{Route("sprint.create"), map[string]any{"name": "s1"}},
+		{Route("task.create"), map[string]any{"task": "1", "title": "Erste"}},
+		{Route("task.create"), map[string]any{"task": "2", "title": "Zweite"}},
+		{Route("task.create"), map[string]any{"task": "3", "title": "Frei"}},
+		{Route("sprint.add"), map[string]any{"name": "s1", "task": "1"}},
+		{Route("sprint.add"), map[string]any{"name": "s1", "task": "2"}},
+	} {
+		if code, env := post(t, s, call.route, call.body); code != http.StatusOK {
+			t.Fatalf("%s: %+v", call.route, env.Error)
+		}
+	}
+	return s
+}
+
+// sprintRunningHandlerServer baut das Lauf-Szenario der Beispieldaten
+// (sprintRunningBeispielDaten): Sprint „s1“ mit den Aufgaben 1 „Erste“ und
+// 2 „Zweite“, ein abgeschlossener Lauf an Aufgabe 1 mit 1,25 USD über eine
+// eigene Preistabelle (Muster mobileBudgetServer in mobile_test.go) und die
+// Zustands-Sperre als Laufzustand ohne sprint_started-Ereignis.
+func sprintRunningHandlerServer(t *testing.T) (*httptest.Server, string) {
+	t.Helper()
+	s, root := server(t)
+	for _, call := range []struct {
+		route string
+		body  map[string]any
+	}{
+		{Route("sprint.create"), map[string]any{"name": "s1"}},
+		{Route("task.create"), map[string]any{"task": "1", "title": "Erste"}},
+		{Route("task.create"), map[string]any{"task": "2", "title": "Zweite"}},
+		{Route("sprint.add"), map[string]any{"name": "s1", "task": "1"}},
+		{Route("sprint.add"), map[string]any{"name": "s1", "task": "2"}},
+	} {
+		if code, env := post(t, s, call.route, call.body); code != http.StatusOK {
+			t.Fatalf("%s: %+v", call.route, env.Error)
+		}
+	}
+	tbl := `{"version":"t","currency":"USD","per":1000000,"models":{"m":{"input":1,"output":1}}}`
+	if err := os.WriteFile(pricing.Path(root), []byte(tbl), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p, err := engine.Open(root, func() time.Time {
+		return time.Date(2026, 8, 25, 9, 59, 0, 0, time.UTC)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendUISprintRun(t, p, "run-1", "1", "s1", true)
+	if _, err := p.Events.Append(event.TypeLLMRequest,
+		map[string]any{"model": "m", "input": 1_250_000, "output": 0, "cache_read": 0, "cache_write": 0},
+		[]event.Rel{{Object: event.RunObj("run-1"), Qualifier: "emitted_by"},
+			{Object: event.TaskObj("1"), Qualifier: "charged_to"}}); err != nil {
+		t.Fatal(err)
+	}
+	sprintLock(t, root, "s1")
+	return s, root
+}
+
+// sprintBudgetHandlerServer baut das Budget-Szenario der Beispieldaten
+// (sprintBudgetBeispielDaten) wie im Sprintzeilen-Paritätstest: Sprint „s1“
+// mit Budget 5, Aufgabe 2 „Zweite“ im Sprint, sprint_started und
+// sprint_finished mit Grund „kostenlimit“.
+func sprintBudgetHandlerServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	s, root := server(t)
+	for _, call := range []struct {
+		route string
+		body  map[string]any
+	}{
+		{Route("sprint.create"), map[string]any{"name": "s1", "budget": "5"}},
+		{Route("task.create"), map[string]any{"task": "2", "title": "Zweite"}},
+		{Route("sprint.add"), map[string]any{"name": "s1", "task": "2"}},
+	} {
+		if code, env := post(t, s, call.route, call.body); code != http.StatusOK {
+			t.Fatalf("%s: %+v", call.route, env.Error)
+		}
+	}
+	sprintRel := []event.Rel{{Object: event.SprintObj("s1"), Qualifier: "subject"}}
+	p, err := engine.Open(root, func() time.Time {
+		return time.Date(2026, 8, 25, 9, 56, 0, 0, time.UTC)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Events.Append(event.TypeSprintStarted, nil, sprintRel); err != nil {
+		t.Fatal(err)
+	}
+	pFinished, err := engine.Open(root, func() time.Time {
+		return time.Date(2026, 8, 25, 10, 0, 0, 0, time.UTC)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pFinished.Events.Append(event.TypeSprintFinished,
+		map[string]any{"reason": "kostenlimit"}, sprintRel); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// TestSprintKartenFixturesErscheinenInProduktion prüft die Byte-Parität der
+// Sprint-Detail-Hüllen (Lauf-, Budget- und Planungs-Karte sowie der
+// gemeinsame Metrik-Block aus sprintcards.html) gegen die produktiven
+// Seiten: Die Fixture-Daten spiegeln die Handler-Szenarien der Helfer oben;
+// bei gleichen Daten muss das Fixture-Markup bytegleich erscheinen — auf
+// Template-Ebene (Muster TestMobileKartenFixturesErscheinenInProduktion) und
+// auf den echten Handler-Seiten. Die Sprint-Bestands-Tests (ui_test.go)
+// pinnen dieselben Hüllen zusätzlich mit ihren eigenen Szenarien.
+func TestSprintKartenFixturesErscheinenInProduktion(t *testing.T) {
+	// Kein t.Parallel: die Handler-Server setzen Umgebungsvariablen.
+	render := func(t *testing.T, d sprintDetailData) string {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := sprintsTmpl.ExecuteTemplate(&buf, "detail", d); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+
+	// Template-Ebene: dieselben Beispieldaten speisen Fixtures und
+	// Produktiv-Template.
+	lauf := render(t, sprintRunningBeispielDaten())
+	for _, name := range []string{"sprint-running-card", "sprint-metriken-kosten-bekannt"} {
+		if want := fixtureHTML(t, name); !strings.Contains(lauf, want) {
+			t.Errorf("Lauf-Detailseite enthält Fixture %s nicht bytegleich", name)
+		}
+	}
+	if want := fixtureHTML(t, "sprint-budget-card"); !strings.Contains(render(t, sprintBudgetBeispielDaten()), want) {
+		t.Error("Budget-Detailseite enthält sprint-budget-card nicht bytegleich")
+	}
+	if want := fixtureHTML(t, "sprint-planning-card"); !strings.Contains(render(t, sprintPlanningBeispielDaten()), want) {
+		t.Error("Planungs-Detailseite enthält sprint-planning-card nicht bytegleich")
+	}
+	if want := fixtureHTML(t, "sprint-metriken-kosten-unbekannt"); !strings.Contains(render(t, sprintMetrikenUnbekanntBeispielDaten()), want) {
+		t.Error("Lauf-Detailseite ohne Preistabelle enthält sprint-metriken-kosten-unbekannt nicht bytegleich")
+	}
+
+	// Handler-Ebene: die echten Seiten derselben Szenarien. Jeder Server
+	// wird sofort nach seiner Erzeugung befragt, weil FindRoot die
+	// Umgebungsvariable GEWERK_ROOT vorzieht und server(t) sie je Server
+	// neu setzt (Muster der Bestands-Tests).
+	if want := fixtureHTML(t, "sprint-planning-card"); !strings.Contains(seite(t, sprintPlanningHandlerServer(t), "/sprint/s1"), want) {
+		t.Error("Planungsseite enthält sprint-planning-card nicht bytegleich")
+	}
+	sLauf, rootLauf := sprintRunningHandlerServer(t)
+	laufSeite := seite(t, sLauf, "/sprint/s1")
+	for _, name := range []string{"sprint-running-card", "sprint-metriken-kosten-bekannt"} {
+		if want := fixtureHTML(t, name); !strings.Contains(laufSeite, want) {
+			t.Errorf("Laufseite enthält Fixture %s nicht bytegleich", name)
+		}
+	}
+	// Beispielstate „fehlende Preistabelle“: ohne pricing.json meldet die
+	// Registry unbekannte Kosten (CostKnown=false, leere Währung); die
+	// Metriken müssen bytegleich dem benannten Beispielstate erscheinen.
+	if err := os.Remove(pricing.Path(rootLauf)); err != nil {
+		t.Fatal(err)
+	}
+	if want := fixtureHTML(t, "sprint-metriken-kosten-unbekannt"); !strings.Contains(seite(t, sLauf, "/sprint/s1"), want) {
+		t.Error("Laufseite ohne Preistabelle enthält sprint-metriken-kosten-unbekannt nicht bytegleich")
+	}
+	if want := fixtureHTML(t, "sprint-budget-card"); !strings.Contains(seite(t, sprintBudgetHandlerServer(t), "/sprint/s1"), want) {
+		t.Error("Budgetseite enthält sprint-budget-card nicht bytegleich")
 	}
 }
