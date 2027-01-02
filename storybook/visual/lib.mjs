@@ -1,8 +1,9 @@
 // Reine, browserfreie Logik der visuellen Regression: Cases laden und
 // validieren, Manifest prüfen, PNG-Vergleich (pngjs/pixelmatch), Reports.
-// Der Browser-Runner steht in run.mjs; src/visual.test.js prüft genau diese
-// Funktionen ohne Browser, damit `npm test` im Node-Container ohne
-// Chromium/Go/Penpot lauffähig bleibt.
+// Der Browser-Runner steht in runner.mjs (Einstiege: run.mjs für den
+// read-only Test, candidate.mjs für die Kandidatenerzeugung);
+// src/visual.test.js prüft genau diese Funktionen ohne Browser, damit
+// `npm test` im Node-Container ohne Chromium/Go/Penpot lauffähig bleibt.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { PNG } from "pngjs";
@@ -12,6 +13,7 @@ export const casesDatei = new URL("./cases.json", import.meta.url).pathname;
 export const baselinesVerzeichnis = new URL("./baselines/", import.meta.url).pathname;
 export const manifestDatei = new URL("./baselines/manifest.json", import.meta.url).pathname;
 export const outputVerzeichnis = new URL("../.visual-output/", import.meta.url).pathname;
+export const kandidatenVerzeichnis = new URL("../.visual-output/candidates/", import.meta.url).pathname;
 export const storybookIndex = new URL("../storybook-static/index.json", import.meta.url).pathname;
 
 // Rahmen der Allowlist (dokumentiert in README/coverage): bewusst klein.
@@ -34,9 +36,10 @@ export function sha256(puffer) {
 const idMuster = /^[a-z0-9-]+$/;
 const storyIdMuster = /^[a-z0-9-]+--[a-z0-9-]+$/;
 const shaMuster = /^[0-9a-f]{64}$/;
+const dateiMuster = /^[-a-z0-9]+\.png$/;
 
 // validateCases prüft die Allowlist ohne Browser und ohne Build. Die
-// Existenz der Story-IDs im konkreten Build prüft run.mjs gegen
+// Existenz der Story-IDs im konkreten Build prüft runner.mjs gegen
 // storybook-static/index.json (der Unit-Test tut dasselbe, sobald ein Build
 // vorliegt, und überspringt die Prüfung sonst).
 export function validateCases(doc) {
@@ -88,9 +91,45 @@ export function validateCases(doc) {
   return probleme;
 }
 
+// parseArgumente validiert die Runner-Argumente streng und browserfrei.
+// Erlaubt sind ausschließlich `--only <id>` und `--only=<id>` (wiederholbar).
+// Jedes unbekannte Token, fehlende Werte und unbekannte Case-IDs werden als
+// Problem gemeldet; der Aufrufer bricht damit VOR dem Browserstart mit
+// Exit 2 ab. Update- oder Env-Change-Flags existieren nicht mehr — sie
+// fallen als unbekannte Token auf.
+export function parseArgumente(argv, caseIds) {
+  const probleme = [];
+  const only = [];
+  const bekannte = new Set(caseIds);
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (token === "--only") {
+      const wert = argv[i + 1];
+      if (wert === undefined || wert.startsWith("--")) {
+        probleme.push("--only ohne Wert");
+        continue;
+      }
+      i += 1;
+      if (!bekannte.has(wert)) probleme.push(`--only ${wert}: unbekannter Case`);
+      else only.push(wert);
+    } else if (token.startsWith("--only=")) {
+      const wert = token.slice("--only=".length);
+      if (wert === "") probleme.push("--only= ohne Wert");
+      else if (!bekannte.has(wert)) probleme.push(`--only ${wert}: unbekannter Case`);
+      else only.push(wert);
+    } else {
+      probleme.push(`Unbekanntes Argument: ${token}`);
+    }
+  }
+  return { only, probleme };
+}
+
 // validateManifest gleicht das Manifest gegen die Case-Definition ab
-// (Drift-Schutz) und prüft die Pflichtfelder je Eintrag.
-export function validateManifest(manifest, casesDoc) {
+// (Drift-Schutz) und prüft die Pflichtfelder je Eintrag. Mit
+// { teilmanifest: true } fehlen Cases ohne Eintrag nicht als Fehler —
+// das gilt nur für Kandidaten-Manifeste aus einem --only-Lauf; das
+// committete Baseline-Manifest wird immer vollständig geprüft.
+export function validateManifest(manifest, casesDoc, { teilmanifest = false } = {}) {
   const probleme = [];
   if (!manifest || typeof manifest !== "object") return ["manifest.json fehlt oder ist kein Objekt"];
   if (manifest.version !== 1) probleme.push(`manifest.json: unbekannte Version ${manifest.version}`);
@@ -108,19 +147,39 @@ export function validateManifest(manifest, casesDoc) {
   for (const id of Object.keys(eintraege)) {
     if (!fallById.has(id)) probleme.push(`manifest.json: Eintrag ${id} hat keinen Case in cases.json`);
   }
+  // Dateinamen müssen über alle Manifest-Einträge eindeutig sein.
+  const dateiVon = new Map();
+  for (const [id, eintrag] of Object.entries(eintraege)) {
+    if (typeof eintrag?.datei !== "string") continue;
+    if (dateiVon.has(eintrag.datei)) {
+      probleme.push(`manifest.json: Dateiname ${eintrag.datei} ist nicht eindeutig (${dateiVon.get(eintrag.datei)} und ${id})`);
+    } else {
+      dateiVon.set(eintrag.datei, id);
+    }
+  }
   for (const fall of casesDoc.cases || []) {
     const eintrag = eintraege[fall.id];
     const wo = `Manifest ${fall.id}`;
-    if (!eintrag) { probleme.push(`${wo}: fehlt`); continue; }
+    if (!eintrag) {
+      if (!teilmanifest) probleme.push(`${wo}: fehlt`);
+      continue;
+    }
     if (eintrag.storyId !== fall.storyId) probleme.push(`${wo}: storyId weicht von cases.json ab`);
     if (JSON.stringify(eintrag.args ?? {}) !== JSON.stringify(fall.args ?? {})) probleme.push(`${wo}: args weichen von cases.json ab`);
     if (eintrag.theme !== fall.theme) probleme.push(`${wo}: theme weicht von cases.json ab`);
     if (eintrag.selector !== fall.selector) probleme.push(`${wo}: Selektor weicht von cases.json ab`);
     const vp = casesDoc.viewports[fall.viewport];
+    if (eintrag.viewport?.name !== fall.viewport) {
+      probleme.push(`${wo}: viewport.name (${JSON.stringify(eintrag.viewport?.name)}) weicht von cases.json ab (${fall.viewport})`);
+    }
     if (eintrag.viewport?.width !== vp?.width || eintrag.viewport?.height !== vp?.height) {
       probleme.push(`${wo}: Viewport weicht von cases.json ab`);
     }
-    if (typeof eintrag.datei !== "string" || !/^[-a-z0-9]+\.png$/.test(eintrag.datei)) probleme.push(`${wo}: ungueltiger Dateiname`);
+    // Der Dateiname ist exakt an die Case-ID gebunden; damit sind
+    // kleingeschriebene .png-Namen und die Zuordnung Datei↔Case fix.
+    if (eintrag.datei !== `${fall.id}.png`) {
+      probleme.push(`${wo}: datei muss exakt ${fall.id}.png sein (gefunden: ${JSON.stringify(eintrag.datei)})`);
+    }
     if (!shaMuster.test(eintrag.sha256 || "")) probleme.push(`${wo}: sha256 fehlt oder ist ungueltig`);
     // Schwellen fail-closed: endliche Werte im Intervall (0,1) UND exakt
     // gleich den Werten aus cases.json. Manipulierte Manifest-Schwellen
@@ -156,34 +215,55 @@ export function validateManifest(manifest, casesDoc) {
   return probleme;
 }
 
-// pngProbleme prüft, dass jede referenzierte Baseline-Datei existiert und
-// ihr SHA-256 zum Manifest passt — und mengengleich, dass jede PNG-Datei im
-// Bestand auch im Manifest referenziert ist (verwaiste PNGs sind ein
-// Fehler). Läuft bewusst ohne Browser (npm test). Das Verzeichnis ist
-// parametrierbar, damit Unit-Tests gegen temporäre Bestände prüfen können;
-// es muss mit "/" enden.
+// pngProbleme prüft den Baseline-Bestand strikt flach und mengengleich:
+// Erlaubt sind ausschließlich `manifest.json` plus genau die im Manifest
+// referenzierten kleingeschriebenen `.png`-Dateien, jede mit passendem
+// SHA-256. Jeder andere Verzeichniseintrag — Unterordner, `extra.PNG`,
+// nicht referenzierte oder zusätzliche Dateien — ist ein Fehler. Läuft
+// bewusst ohne Browser (npm test). Das Verzeichnis ist parametrierbar,
+// damit Unit-Tests gegen temporäre Bestände prüfen können; es muss mit
+// "/" enden. Niemals schreibend: diese Funktion liest nur.
 export function pngProbleme(manifest, verzeichnis = baselinesVerzeichnis) {
   const probleme = [];
-  const referenziert = new Set();
+  let eintraege;
+  try {
+    eintraege = readdirSync(verzeichnis, { withFileTypes: true });
+  } catch {
+    return [`Baseline-Verzeichnis fehlt oder ist unlesbar: ${verzeichnis}`];
+  }
+  const bestand = new Map();
+  for (const eintrag of eintraege) bestand.set(eintrag.name, eintrag.isDirectory());
+
+  const referenziert = new Map();
   for (const [id, eintrag] of Object.entries(manifest?.cases ?? {})) {
-    referenziert.add(eintrag.datei);
-    const datei = `${verzeichnis}${eintrag.datei}`;
-    if (!existsSync(datei)) {
-      probleme.push(`${id}: Baseline-Datei fehlt: ${eintrag.datei}`);
+    const datei = eintrag?.datei;
+    if (typeof datei !== "string" || !dateiMuster.test(datei)) {
+      probleme.push(`${id}: ungueltiger Dateiname im Manifest: ${JSON.stringify(datei)}`);
       continue;
     }
-    const inhalt = readFileSync(datei);
-    if (sha256(inhalt) !== eintrag.sha256) probleme.push(`${id}: SHA-256 von ${eintrag.datei} passt nicht zum Manifest`);
+    if (referenziert.has(datei)) {
+      probleme.push(`${id}: Dateiname ${datei} ist nicht eindeutig (auch bei ${referenziert.get(datei)})`);
+      continue;
+    }
+    referenziert.set(datei, id);
+    if (!bestand.has(datei)) {
+      probleme.push(`${id}: Baseline-Datei fehlt: ${datei}`);
+      continue;
+    }
+    if (bestand.get(datei)) {
+      probleme.push(`${id}: ${datei} ist ein Verzeichnis, keine Datei`);
+      continue;
+    }
+    if (sha256(readFileSync(`${verzeichnis}${datei}`)) !== eintrag.sha256) {
+      probleme.push(`${id}: SHA-256 von ${datei} passt nicht zum Manifest`);
+    }
   }
-  let bestand;
-  try {
-    bestand = readdirSync(verzeichnis).filter(name => name.endsWith(".png"));
-  } catch {
-    probleme.push(`Baseline-Verzeichnis fehlt oder ist unlesbar: ${verzeichnis}`);
-    return probleme;
-  }
-  for (const name of bestand) {
-    if (!referenziert.has(name)) probleme.push(`Verwaistes PNG ohne Manifest-Referenz: ${name}`);
+  for (const [name, istVerzeichnis] of bestand) {
+    if (istVerzeichnis) {
+      probleme.push(`Baseline-Verzeichnis muss flach sein: Unterordner ${name}/ ist nicht erlaubt`);
+    } else if (name !== "manifest.json" && !referenziert.has(name)) {
+      probleme.push(`Unerwarteter Eintrag im Baseline-Verzeichnis: ${name} (erlaubt sind nur manifest.json und referenzierte kleingeschriebene .png-Dateien)`);
+    }
   }
   return probleme;
 }
@@ -225,44 +305,24 @@ export function umgebungGleich(referenz, aktuell) {
   return ["os", "arch", "chromium", "chromedriver", "dpr"].every(feld => referenz[feld] === aktuell[feld]);
 }
 
-// pruefeArgumente validiert die Runner-Argumente browserfrei. Ein
-// Umgebungswechsel ist nur bei einer vollständigen Neuaufnahme erlaubt:
-// --allow-env-change zusammen mit --only würde ein Mischmanifest erzeugen
-// (global neue Referenz, alte per-Case-Umgebungen).
-export function pruefeArgumente({ update, allowEnvChange, only, manifestVorhanden, caseIds }) {
-  const probleme = [];
-  if (allowEnvChange && !update) {
-    probleme.push("--allow-env-change ist nur zusammen mit --update erlaubt");
-  }
-  if (allowEnvChange && only.length > 0) {
-    probleme.push("--allow-env-change und --only schließen sich aus: Ein Umgebungswechsel ist nur bei einer vollständigen Neuaufnahme erlaubt (kein Mischmanifest)");
-  }
-  if (update && !manifestVorhanden && only.length > 0) {
-    probleme.push("Erstes Update ohne Manifest muss vollständig laufen (kein --only)");
-  }
-  const bekannte = new Set(caseIds);
-  for (const id of only) {
-    if (!bekannte.has(id)) probleme.push(`--only ${id}: unbekannter Case`);
-  }
-  return probleme;
-}
-
 // fallStatus entscheidet browserfrei den Status eines Cases. Technische
 // Fehler (Aufnahme abgebrochen, z.B. Fonts oder Selektor) sind immer ein
-// Fehler — auch auf Diagnose-Hosts. Pixel-Abweichungen sind nur auf der
-// Referenzumgebung ein Gate, sonst reine Diagnose.
+// Fehler — auch auf Diagnose-Hosts. Erkannt wird jeder Wert außer null
+// und undefined, also auch leere Strings oder 0. Pixel-Abweichungen sind
+// nur auf der Referenzumgebung ein Gate, sonst reine Diagnose.
 export function fallStatus({ pixelProblem = false, technischerFehler = null }, referenzModus) {
-  if (technischerFehler) return "fehler";
+  if (technischerFehler !== null && technischerFehler !== undefined) return "fehler";
   if (!pixelProblem) return "ok";
   return referenzModus ? "fehler" : "diagnose";
 }
 
 // exitEntscheidung aggregiert die Case-Status fail-closed zur
-// Exit-Entscheidung: Jeder Status "fehler" erzwingt Exit 1; reine
+// Exit-Entscheidung: Jeder Status außer "ok" und "diagnose" — also auch
+// unbekannte oder fehlende Status — erzwingt Exit 1; reine
 // Diagnose-Ergebnisse niemals.
 export function exitEntscheidung(ergebnisse) {
   const fehler = ergebnisse
-    .filter(ergebnis => ergebnis.status === "fehler")
+    .filter(ergebnis => ergebnis.status !== "ok" && ergebnis.status !== "diagnose")
     .map(ergebnis => ergebnis.id);
   return { fehler, exitCode: fehler.length > 0 ? 1 : 0 };
 }
@@ -282,7 +342,7 @@ function escapeHtml(wert) {
   })[zeichen]);
 }
 
-// htmlReport baut den selbstenthaltenen HTML-Bericht (Kontaktbogen) aus den
+// htmlReport baut den selbstenthaltenen HTML-Bericht aus den
 // Einzelergebnissen. Bildpfade sind relativ zum Ausgabeverzeichnis.
 export function htmlReport(ergebnisse, meta) {
   const zeilen = ergebnisse.map(ergebnis => {
@@ -311,7 +371,7 @@ export function htmlReport(ergebnisse, meta) {
 <h1>Visual-Regression: ${escapeHtml(meta.modus)}</h1>
 <p>Modus: <strong>${escapeHtml(meta.modus)}</strong> · Umgebung entspricht Referenz: <strong>${meta.referenzModus ? "ja" : "nein (nur Diagnose)"}</strong><br>
 Chromium ${escapeHtml(meta.umgebung.chromium)} · ChromeDriver ${escapeHtml(meta.umgebung.chromedriver)} · ${escapeHtml(meta.umgebung.os)} (${escapeHtml(meta.umgebung.arch)}) · DPR ${meta.umgebung.dpr}<br>
-Cases: ${ergebnisse.length} · fehlgeschlagen: ${ergebnisse.filter(e => e.status === "fehler").length} · Diagnose: ${ergebnisse.filter(e => e.status === "diagnose").length}</p>
+Cases: ${ergebnisse.length} · fehlgeschlagen: ${ergebnisse.filter(e => e.status !== "ok" && e.status !== "diagnose").length} · Diagnose: ${ergebnisse.filter(e => e.status === "diagnose").length}</p>
 <p>Ein grüner Pixelvergleich beweist nur die Übereinstimmung mit der committeten Storybook-Baseline, nicht Penpot- oder Go-Parität.</p>
 <table><thead><tr><th>Case</th><th>Story</th><th>Viewport</th><th>Theme</th><th>Status</th><th>Details</th><th>Actual / Diff</th></tr></thead>
 <tbody>

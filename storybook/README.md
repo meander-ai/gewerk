@@ -256,11 +256,12 @@ Optionale Browser-Tests auf einem Host mit Chromium + chromedriver
 grün bleibt; zuvor `npm run build` ausführen):
 
 ```sh
-npm run test:browser   # src/browser/: verzögerter Loading-Test + Story-Pass (44 IDs/88 Checks erzwungen)
-npm run test:visual    # Pixelvergleich der 22 Cases gegen die committeten Baselines
+npm run test:browser     # src/browser/: verzögerter Loading-Test + Story-Pass (44 IDs/88 Checks erzwungen)
+npm run test:visual      # read-only Gate: Pixelvergleich der 22 Cases gegen die committeten Baselines
+npm run candidate:visual # Aufnahmen + Kandidat-Manifest + Kontaktbogen nur unter .visual-output/candidates/
 ```
 
-`npm run test:visual` und `npm run update:visual` sind Host-Commands mit
+`npm run test:visual` und `npm run candidate:visual` sind Host-Commands mit
 Chromium/ChromeDriver; Details steht im Abschnitt „Visuelle Regression“.
 
 Im laufenden projektbezogenen Container entsprechen die ausgeführten Checks:
@@ -338,38 +339,38 @@ entfernt — `npm run test:visual` blieb danach 22/22 grün (visuell neutral
 bewiesen). Node-Image auf `node:22.24.0-bookworm-slim` gepinnt.
 
 Für den Review-Nachzug zur visuellen Regression (2027-01-02, gleiche
-Infrastruktur, Details im Abschnitt „Visuelle Regression“): Die Befunde aus
-dem Review von PR #19 sind behoben — Schwellen werden exakt gegen
-`cases.json` validiert (Mutationsproben mit `diffSchwelle: 1`,
-`pixelmatchSchwelle: 1` und ungültigen Werten), `--allow-env-change` ist
-nur bei vollständiger Neuaufnahme erlaubt und jede per-Case-Umgebung wird
-gegen die Referenzumgebung geprüft (kein Mischmanifest), Updates laufen
-transaktional über einen Staging-Bereich (bei Case-Fehlern bleibt der
-gesamte Bestand unverändert, manuell nachgewiesen: Manifest-Hash und alle
-22 PNGs byteidentisch nach abgebrochenem Update), der PNG-Bestand wird
-mengengleich gegen das Manifest geprüft (Negativtest mit zusätzlichem PNG
-→ Exit 2), die beiden Mobil-Baselines wurden mit echter Mobil-Emulation
-(`mobile: true`) auf der Referenzumgebung neu erzeugt (351×583 → 366×583,
-alle anderen 20 Baselines byteidentisch), die Ergebnis-/Exit-Entscheidung
-ist browserfrei ausgelagert und getestet (Pixel-Diff auf Referenzhost →
-Exit 1, auf Diagnosehost nur Diagnose, technischer Fehler bleibt Fehler),
-der Font-Check wertet die Skript-Rückgabe aus, und die CSS-Negativproben
-prüfen Selektorlisten vollständig inklusive gruppierter Selektoren und
-verschachtelter Media-Regeln (positive Mutationsproben für direkte und
-gruppierte Alt-Regeln). `npm run test:visual` danach **22/22 grün**,
-`npm run test:browser` weiterhin **88 Checks** ohne Befund.
+Infrastruktur) waren die Befunde aus dem Review von PR #19 zunächst im
+In-place-Update-Ansatz behoben worden (exakte Schwellvalidierung,
+Mischmanifest-Schutz, transaktionales Update über Staging mit
+Verzeichnis-Tausch). Ein zweites Review fand weitere konkrete Probleme
+genau in diesem Mechanismus (Rescue-Bestand durch parallele Läufe,
+Setup/Cleanup außerhalb try, Kontaktbogen nicht transaktional, zu späte
+Manifestvalidierung, unscharfe Manifestzuordnung, unbekannte Args,
+CSS-Parser-Escapes/Kommentare, flache PNG-Erkennung, Status-Randfälle).
+Nach zwei Review-Runden mit demselben Ansatz wurde das Konzept deshalb
+**gewechselt statt weiter gepatcht** (Details im nächsten Abschnitt):
+Der automatische In-place-Update-Mechanismus ist vollständig entfernt;
+`npm run test:visual` ist ein reines read-only Gate, und
+`npm run candidate:visual` erzeugt Kandidaten ausschließlich im
+ignorierten Output zur manuellen Übernahme per Git. `npm run test:visual`
+danach **22/22 grün**, `npm run test:browser` weiterhin **88 Checks**
+ohne Befund.
 
 Die npm-Suite umfasst **90 Tests** (davon jsdom-Integrationstests für die
 KB-Interaktion, die produktive Loading-Bindung inklusive Modifier-Fällen,
 die strukturelle Sprintzeilen-Gegenprobe und die browserfreien Unit-Tests
 der visuellen Regression inklusive Mutationsproben für Schwellen,
-Manifeste, Umgebungen und die Fail-closed-Gate-Entscheidung). `jsdom` ist exakt auf **31.3.0** gepinnt,
+Manifeste, Umgebungen, strikte Argumente, den flachen PNG-Bestand und die
+Fail-closed-Gate-Entscheidung). `jsdom` ist exakt auf **31.3.0** gepinnt,
 `axe-core` auf **4.14.1** (direkte Dev-Dependency, der Browser-Test
-importiert es), `pngjs` auf **8.0.0** und `pixelmatch` auf **8.0.0**;
+importiert es), `pngjs` auf **8.0.0**, `pixelmatch` auf **8.0.0** und
+`postcss` auf **8.5.35** (direkte Dev-Dependency für die CSS-Prüfungen in
+`components.test.js`, Version aus dem vorhandenen Lockfile);
 `npm audit --audit-level=high` meldet **0 Vulnerabilities**. Ein frischer
 Node-22-Container ohne Go nach dem `run-dev`-Fallback (gepinntes Image
-`node:22.24.0-bookworm-slim`) hat `npm ci`, **90/90 Tests** und
-`npm run build` erfolgreich ausgeführt. Der separate `podman build`
+`node:22.24.0-bookworm-slim`, Node v22.24.0, frisches npm-Volume) hat
+`npm ci`, `npm run build` und **90/90 Tests** erfolgreich ausgeführt und
+wurde danach gestoppt. Der separate `podman build`
 scheitert auf diesem Host weiterhin am dokumentierten Buildah-Overlay-
 Problem; ein erfolgreicher Image-Bau wird daher nicht behauptet. Penpot
 und der Token-Export stehen auf **Revision 307**.
@@ -385,33 +386,38 @@ PNGs mit `pngjs`/`pixelmatch` (beide exakt gepinnt).
 **Commands** (Host mit Chromium/ChromeDriver, zuvor `npm run build`):
 
 ```sh
-npm run test:visual    # Vergleich gegen die committeten Baselines
-npm run update:visual  # Baselines + Manifest NEU schreiben (ausdrücklicher Eingriff)
+npm run test:visual                # read-only Gate gegen die committeten Baselines
+npm run candidate:visual           # Aufnahmen als Kandidaten unter .visual-output/candidates/
+npm run candidate:visual -- --only button-matrix-light   # nur dieser Case
 ```
 
-`update:visual` ist der **einzige** Pfad, der Baselines erzeugt oder
-verändert — niemals implizit bei `npm test`, `npm run build` oder einem
-Diff (browserfrei getestet). Optionen: `--only <case-id>` (einzelner Case;
-beim ersten Update ohne Manifest nicht erlaubt; nur aktuelle Case-IDs aus
-`cases.json`) und `--allow-env-change` (bewusster Wechsel der
-Referenzumgebung, wird im Manifest festgehalten — **nur zusammen mit
-`--update` und nur bei vollständiger Neuaufnahme**, die Kombination mit
-`--only` wird abgelehnt, damit kein Mischmanifest aus neuer globaler
-Referenz und alten per-Case-Umgebungen entsteht).
+`npm run test:visual` ist ein **read-only Gate**: Es vergleicht gegen
+`visual/baselines/` und schreibt ausschließlich Reports nach dem
+ignorierten `storybook/.visual-output/`. Es verändert **niemals** Baselines
+oder deren Manifest.
 
-**Updates sind transaktional:** Aufnahmen gehen zunächst in einen
-Staging-Bereich (`visual/.staging/`, gitignored). Bei irgendeinem
-Case-Fehler bleibt der gesamte bisherige Baseline-Bestand unverändert —
-Manifest, PNGs und Kontaktbogen werden erst bei null Fehlern per
-Verzeichnis-Tausch übernommen; ein Fehler beim Kontaktbogen hinterlässt
-ebenfalls keinen übernommenen Stand. Die Erfolgsmeldung zählt nur
-tatsächlich geschriebene Cases. Ein vollständiges Update baut die
-Manifest-Cases aus der aktuellen Allowlist neu auf und entfernt nach der
-Übernahme verwaiste PNGs; `--only` ersetzt nur die aufgenommenen Cases und
-setzt einen mengengleichen, hash-konsistenten Bestand voraus. Vor dem
-Committen der Baselines ist der Kontaktbogen unter
-`storybook/.visual-output/` (ignored) sichtzuprüfen; auffällige
-Rendering-Artefakte dürfen nicht einfach als Baseline akzeptiert werden.
+`npm run candidate:visual` erzeugt Aufnahmen, ein Kandidat-Manifest und
+einen Kontaktbogen **ausschließlich** unter
+`storybook/.visual-output/candidates/` (ignored; der Bereich wird je Lauf
+neu erzeugt, damit Manifest und PNGs zusammenpassen). Ein Mensch prüft
+diese Kandidaten am Kontaktbogen und übernimmt sie **bewusst manuell per
+Git** nach `visual/baselines/`. Es gibt **keinen automatischen
+Schreibzugriff** auf `visual/baselines/`: Der frühere In-place-Update-
+Mechanismus (`update:visual`, `--allow-env-change`, Staging,
+Verzeichnis-Tausch, Rollback) ist nach zwei Review-Runden vollständig
+entfernt statt weiter gepatcht; es gibt keine atomaren oder
+transaktionalen Versprechen mehr.
+
+**Argumente (beide Commands, streng):** Erlaubt sind nur `--only <id>` und
+`--only=<id>` (wiederholbar, IDs aus `cases.json`). Jedes unbekannte Token
+— einschließlich der entfallenen Update-/Env-Change-Flags —, fehlende Werte
+und ungültige IDs werden **vor dem Browserstart mit Exit 2** abgelehnt.
+Validierungsfehler (cases.json, fehlender Build, Manifest- oder
+Baseline-Inkonsistenzen) enden ebenfalls mit Exit 2, operative Fehler mit
+Exit 1. Ressourcen (statischer Server, ChromeDriver, Session) werden über
+optionale Variablen in `try/finally` aufgebaut und zuverlässig geschlossen;
+Cleanup-Fehler werden ehrlich gemeldet und lassen den Lauf fail-closed mit
+Exit 1 enden.
 
 **Cases:** `visual/cases.json` definiert **22 Cases** als kleine Allowlist
 (bewusst keine Story-Permutation, keine Playgrounds, kein Docs-/Manager-
@@ -436,60 +442,79 @@ Mobil-Baselines wurden dafür auf der Referenzumgebung neu erzeugt. Erfasst
 wird der Selektorbereich per CDP-Clip (`Page.captureScreenshot`).
 
 **Baselines:** `visual/baselines/` mit `manifest.json`. Das Manifest hält je
-Case: Case-ID, Story-ID, Args/Theme, Viewport, Selektor, SHA-256,
+Case: Case-ID, Story-ID, Args/Theme, Viewport (Name und Abmessungen),
+Selektor, Dateiname (exakt `<case-id>.png`), SHA-256,
 Chromium-/ChromeDriver-Version, OS-/Referenzumgebung, DPR und Diff-Schwelle
 (pixelmatch-Farbschwelle 0,1; erlaubte Diff-Rate 0,1 % der Pixel).
 Die Schwellen werden bei jeder Prüfung **exakt gegen `cases.json`
 validiert** (endliche Werte im Intervall (0,1); manipulierte Manifestwerte
 wie `diffSchwelle: 1` werden abgelehnt), der Runner vergleicht
-ausschließlich mit den validierten Werten aus `cases.json`, und jede
+ausschließlich mit den validierten Werten aus `cases.json`, `viewport.name`
+muss dem Case-Viewport aus `cases.json` entsprechen, die Dateinamen sind
+exakt an die Case-ID gebunden und über alle Cases eindeutig, und jede
 per-Case-`umgebung` muss exakt der globalen `referenzumgebung`
 entsprechen (OS, Arch, Chromium, ChromeDriver, DPR — kein Mischmanifest).
-Der PNG-Dateibestand wird **mengengleich** gegen die Manifest-Referenzen
-geprüft: Fehlende **und zusätzliche** PNGs sind Fehler.
+Vorhandene Manifeste werden **vor dem Test** vollständig validiert
+(Exit 2). Das Baseline-Verzeichnis wird **strikt flach und mengengleich**
+geprüft: Erlaubt sind nur `manifest.json` plus genau die referenzierten
+kleingeschriebenen `.png`-Dateien, jede mit passendem SHA-256; jeder
+andere Verzeichniseintrag, Unterordner, `extra.PNG` oder
+`nested/extra.png` ist ein Fehler (Exit 2).
 
-**Referenzumgebung:** Die Baselines wurden auf **Manjaro Linux (x86_64) mit
-Chromium 159.0.8154.112 und ChromeDriver 159.0.8154.112, DPR 1** erzeugt und
-sind im Manifest vollständig benannt (die beiden Mobil-Baselines mit
-echter Mobil-Emulation auf derselben Umgebung neu erzeugt). Nur auf dieser
-Umgebung ist ein Pixel-Diff ein harter Fehler (Gate). **Abweichende Hosts
+**Referenzumgebung** (im Manifest vollständig benannt): Manjaro Linux
+x86_64, Chromium 159.0.8154.112, ChromeDriver 159.0.8154.112, DPR 1. Nur
+auf dieser Umgebung ist ein Pixel-Diff ein harter Fehler (Gate). **Abweichende Hosts
 erzeugen nur Diagnose-Reports** (Status „diagnose", Exit 0 bei reinen
 Pixel-Abweichungen; technische Fehler wie fehlende Baselines oder
 fehlgeschlagene Aufnahmen schlagen weiterhin fehl) — es gibt bewusst
 **kein CI-Pixel-Gate** mit unausgesprochener Browserumgebung.
-Baseline-Updates sind der festgelegten Referenzumgebung vorbehalten;
-ein bewusster Wechsel ist nur als vollständige Neuaufnahme mit
-`--allow-env-change` möglich. Die Ergebnis-/Exit-Entscheidung liegt in
+Neue Baselines entstehen ausschließlich über `npm run candidate:visual`
+und bewusste manuelle Übernahme per Git; ein Umgebungswechsel bedeutet
+dabei: auf der neuen Umgebung kandidieren, Sichtprüfung, bewusst
+übernehmen. Die Ergebnis-/Exit-Entscheidung liegt in
 browserfrei testbaren Funktionen (`fallStatus`/`exitEntscheidung` in
 `visual/lib.mjs`): Pixel-Diff auf der Referenzumgebung → Fehler/Exit 1,
-auf Diagnose-Hosts nur Diagnose; technische Fehler bleiben auf jedem Host
-Fehler.
+auf Diagnose-Hosts nur Diagnose; technische Fehler (jeder Wert außer
+null/undefined, auch leere Strings) bleiben auf jedem Host Fehler, und
+jeder Status außer `ok`/`diagnose` zählt fail-closed als Fehler.
 
 **Berichte:** `storybook/.visual-output/` (gitignored) enthält je Case
 `*.actual.png`, bei Abweichungen `*.diff.png`, sowie `report.json` und
-`report.html` (Kontaktbogen); `update:visual` schreibt zusätzlich
-`kontaktbogen.html` über den neuen Baselines.
+`report.html`; `candidate:visual` schreibt PNGs, `manifest.json` und
+`kontaktbogen.html` nach `storybook/.visual-output/candidates/` (ebenfalls
+ignored).
 
 **Unit-Tests ohne Browser:** `src/visual.test.js` (Teil von `npm test`,
 läuft auch im Node-Container ohne Chromium/Go/Penpot) prüft Case-/Manifest-
-Konsistenz, eindeutige IDs, vorhandene PNGs mit passendem SHA-256 und
-mengengleichen Dateibestand (Negativtests im Temp-Verzeichnis: fehlende,
-zusätzliche und hash-abweichende PNGs), die Schwelllogik und Negativproben
+Konsistenz, eindeutige IDs, vorhandene PNGs mit passendem SHA-256 und den
+strikt flachen, mengengleichen Dateibestand (Negativtests im Temp-
+Verzeichnis: fehlende, zusätzliche, hash-abweichende PNGs, `extra.PNG`,
+Unterordner, Verzeichnis statt Datei), die Schwelllogik und Negativproben
 (synthetische PNGs sowie eine im Speicher veränderte echte Baseline).
 Mutationsproben sichern die Fail-closed-Validierung: manipulierte Schwellen
 (`diffSchwelle: 1`, `pixelmatchSchwelle: 1`, abweichende, NaN-, Infinity-,
-String- und fehlende Werte), ungültige Manifeste und Mischmanifeste
-(abweichende per-Case-Umgebung) werden abgelehnt; die Argumentprüfung
-(`--allow-env-change` nur bei vollständiger Neuaufnahme, unbekannte
-`--only`-IDs), die Fail-closed-Gate-Entscheidung (Referenzhost/Diagnosehost/
-technischer Fehler) und das Verbot impliziter Updates durch `npm test`/
-Build sind ebenfalls browserfrei getestet. Die Story-ID-Existenz gegen den
-Build wird geprüft, sobald `storybook-static/index.json` vorliegt.
-`src/components.test.js` prüft die CSS-Deklarationen über einen kleinen
-CSS-Parser, der Selektorlisten vollständig liest (gruppierte Selektoren an
-jeder Position, verschachtelte Media-Regeln); positive Mutationsproben
-weisen nach, dass die Negativproben wieder eingefügte direkte und
-gruppierte Alt-Regeln an `running-status` und Summary zuverlässig finden.
+String- und fehlende Werte), ungültige Manifeste (inklusive der Review-
+Mutationen falscher `viewport.name` und vertauschter Datei/Hashes),
+Mischmanifeste (abweichende per-Case-Umgebung) und doppelte Dateinamen
+werden abgelehnt; die strikte Argumentprüfung (nur `--only <id>` und
+`--only=<id>`, unbekannte Token/fehlende Werte/ungültige IDs), die
+Fail-closed-Gate-Entscheidung (Referenzhost/Diagnosehost/technischer
+Fehler inklusive leerer Fehlerwerte, unbekannte Status fail-closed) und
+das Verbot impliziter Schreibzugriffe durch `npm test`/Build sind
+ebenfalls browserfrei getestet. Die Story-ID-Existenz gegen den Build wird
+geprüft, sobald `storybook-static/index.json` vorliegt.
+`src/components.test.js` prüft die CSS-Deklarationen über **postcss**
+(exakt gepinnte DevDependency; `postcss.parse`, `root.walkRules`,
+`rule.selectors` und Deklarationen) — ohne eigenen CSS-Parser. Positive
+Mutationsproben weisen nach, dass die Negativproben wieder eingefügte
+direkte und gruppierte Alt-Regeln an `running-status` und Summary
+zuverlässig finden, einschließlich der exakten Review-Fälle: Komma
+innerhalb eines Kommentars **zwischen** den Selektoren einer Liste
+(`body.pilot .status-badge, /* kommentar, */ body.pilot .running-status.info`)
+und escaped Anführungszeichen vor `}` in einem CSS-String einer
+**vorangehenden** eigenen Regel (`.a { content: "a\"}b"; }` gefolgt von der
+Zielregel) — postcss entfernt Kommentare aus `rule.selector` vollständig,
+es ist keine eigene Normalisierung oder Parser-Logik nötig.
 
 **Grenzen:** Ein grüner Pixelvergleich beweist nur die Übereinstimmung mit
 der freigegebenen Storybook-Baseline, **nicht** Penpot- oder Go-Parität.

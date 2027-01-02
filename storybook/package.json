@@ -13,7 +13,7 @@
     "test": "node --test .storybook/*.test.js src/*.test.js",
     "test:browser": "node --test src/browser/",
     "test:visual": "node visual/run.mjs",
-    "update:visual": "node visual/run.mjs --update"
+    "candidate:visual": "node visual/candidate.mjs"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "11.1.2",
@@ -23,6 +23,7 @@
     "jsdom": "31.3.0",
     "pixelmatch": "8.0.0",
     "pngjs": "8.0.0",
+    "postcss": "8.5.35",
     "storybook": "11.1.2",
     "vite": "8.4.6"
   }

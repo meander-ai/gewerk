@@ -6,7 +6,7 @@
     "chromium": "159.0.8154.112",
     "chromedriver": "159.0.8154.112",
     "dpr": 1,
-    "hinweis": "Baseline-Referenz: Pixel-Diffs sind nur auf dieser Umgebung ein Gate; abweichende Hosts erzeugen Diagnose-Reports. Baseline-Updates nur hier oder ausdrücklich mit --allow-env-change."
+    "hinweis": "Baseline-Referenz: Pixel-Diffs sind nur auf dieser Umgebung ein Gate; abweichende Hosts erzeugen Diagnose-Reports. Neue Baselines ausschließlich über `npm run candidate:visual` und bewusste manuelle Übernahme per Git."
   },
   "cases": {
     "foundations-farben-light": {

@@ -2,7 +2,7 @@
 
 - Stand: 2027-01-02
 - Designquelle: Penpot-Datei **Startseite Pilot**, live gelesen und synchronisiert; Token-Revision 307
-- Codequelle: Branch `vibe/fix-visual-regression-bugs` auf `vibe/design-system-a11y` (Basis-Merge `6d650b3`, PR #19); Review-Nachzug zur visuellen Regression als Follow-up-PR auf diese Basis
+- Codequelle: Branch `vibe/visual-regression-simplification` auf `vibe/design-system-a11y` (Basis-Merge `f81fad4`, PR #20); Vereinfachung der visuellen Regression als Follow-up-PR auf diese Basis
 - Katalogstand: 75 Stories (7 Foundations, 33 Button/Feld/Status/Sprintzeile, 35 Kontext/Mobil/Workflow)
 - Verbindlicher Workflow: [ADR 0034](../adr/0034-design-system-workflow.md)
 
@@ -280,9 +280,11 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
 
 ## Verifikation am 2027-01-02 (historische Einzelstände)
 
-Die folgenden Abschnitte sind datierte historische Einzelstände. Verbindlich
-für den aktuellen Stand ist der Abschnitt „Visuelle Regression und
-Review-Nachzug“ weiter unten.
+Die folgenden Abschnitte sind datierte historische Einzelstände. Sie
+dokumentieren frühere Stände **einschließlich des später verworfenen
+automatischen In-place-Update-Mechanismus** (Staging, Verzeichnis-Tausch,
+Rollback, `--allow-env-change`); verbindlich für den aktuellen Stand ist
+allein der Abschnitt „Vereinfachung der visuellen Regression“ weiter unten.
 
 - `npm test`: 44 Tests bestanden; `npm run build`: erfolgreich.
 - `go test ./...`: vollständig bestanden, einschließlich der neuen
@@ -500,81 +502,88 @@ Kontrastbefunde behoben und die Allowlist entfernt hat.
   Übereinstimmung mit der Storybook-Baseline, nicht Penpot- oder Go-Parität.
   Penpot Revision **307** und die bisherigen Nachweise bleiben unverändert.
 
-### Review-Nachzug zur visuellen Regression (aktueller Stand)
+### Vereinfachung der visuellen Regression (aktueller Stand)
 
-Follow-up auf Basis-Merge `6d650b3` (PR #19, Branch `vibe/design-system-a11y`);
-behebt die Review-Befunde an der visuellen Regression. Penpot Revision
-**307** bleibt unverändert.
+Follow-up auf Basis-Merge `f81fad4` (PR #20, Branch `vibe/design-system-a11y`).
+Nach zwei Review-Runden mit demselben In-place-Update-Ansatz wurde das
+Konzept **gewechselt statt weiter gepatcht**: Der automatische
+Update-Mechanismus ist vollständig entfernt. Penpot Revision **307** bleibt
+unverändert, die 22 Baselines inklusive der Mobil-Bilder aus PR #20 bleiben
+byte-identisch erhalten.
 
-- **Schwellen fail-closed:** `validateManifest` prüft `diffSchwelle` und
-  `pixelmatchSchwelle` je Case exakt gegen `cases.json` (endliche Werte im
-  Intervall (0,1)); der Runner vergleicht ausschließlich mit den
-  validierten Werten aus `casesDoc`, niemals mit Manifestwerten.
-  Mutationsproben: `diffSchwelle: 1`, `pixelmatchSchwelle: 1` sowie
-  abweichende, NaN-, Infinity-, String- und fehlende Werte werden
-  abgelehnt.
-- **Umgebungswechsel:** `--allow-env-change` zusammen mit `--only` wird
-  abgelehnt (Exit 2); ein Umgebungswechsel ist nur bei vollständiger
-  Neuaufnahme erlaubt. Jede per-Case-`umgebung` wird gegen die globale
-  `referenzumgebung` validiert (OS, Arch, Chromium, ChromeDriver, DPR) —
-  kein Mischmanifest.
-- **Transaktionale Updates:** Aufnahmen gehen zunächst in einen
-  Staging-Bereich (`visual/.staging/`, gitignored). Bei irgendeinem
-  Case-Fehler bleibt der gesamte bisherige Baseline-Bestand unverändert;
-  Manifest, PNGs und Kontaktbogen werden erst bei null Fehlern per
-  Verzeichnis-Tausch übernommen (Kontaktbogen vor der Übernahme, Rollback
-  beim Tausch). Manuell nachgewiesen: Nach einem absichtlich
-  fehlgeschlagenen Update waren Manifest-Hash und alle 22 PNGs
-  byteidentisch, der Staging-Bereich wurde restlos aufgeräumt. Die
-  Erfolgsmeldung zählt nur tatsächlich geschriebene Cases.
-- **Verwaiste Cases/PNGs:** Ein vollständiges Update baut die
-  Manifest-Cases aus der aktuellen Allowlist neu auf und entfernt nach
-  erfolgreicher Übernahme verwaiste PNGs; `--only` behandelt nur aktuelle
-  Case-IDs und setzt einen konsistenten Bestand voraus. `pngProbleme`
-  prüft den PNG-Dateibestand mengengleich gegen die Manifest-Referenzen
-  (fehlende und zusätzliche PNGs sind Fehler); Negativtest mit
-  zusätzlichem PNG im Unit-Test (Temp-Verzeichnis) und im Runner-Lauf
-  (Exit 2).
-- **Echte Mobil-Emulation:** `run.mjs` setzt
-  `mobile: fall.viewport === "mobil"` in
-  `Emulation.setDeviceMetricsOverride`. Die beiden Mobil-Baselines wurden
-  auf der vorhandenen Referenzumgebung neu erzeugt (Aufnahme 351×583 →
-  366×583; neue SHA-256 im Manifest: `button-matrix-mobil-light`
-  `bcecadce11721c2a486c0f3a9ce267e69956d0a981b19fe404a92e4754431f3a`,
-  `button-matrix-mobil-dark`
-  `8f95c72b82dc62d8097ba05e1e65af52ab4d0e7083a5a676148eb4a8daf3e840`);
-  alle anderen 20 Baselines blieben byteidentisch. Sichtprüfung der neuen
-  PNGs ohne Artefakte; `npm run test:visual` danach 22/22 grün.
-- **Fail-closed-Gate:** Die Ergebnis-/Exit-Entscheidung ist in
-  browserfreie Funktionen ausgelagert (`fallStatus`/`exitEntscheidung` in
-  `visual/lib.mjs`) und getestet: manipulierte Schwellen/ungültige
-  Manifeste werden abgelehnt; Pixel-Diff auf dem Referenzhost ergibt
-  Fehler/Exit 1; Pixel-Diff auf einem Diagnosehost ist nur Diagnose;
-  ein technischer Fehler auf dem Diagnosehost bleibt Fehler; kein
-  implizites Update durch `npm test` oder Build (Skript-Prüfung in
-  `package.json`).
-- **Font-Fehler:** Die Rückgabe von `fontsScript` wird ausgewertet;
-  `!== true` behandelt den Case als Fehler und erfasst ihn nicht.
-- **CSS-Selektorlisten:** `components.test.js` parst Regel-/Selektorlisten
-  über einen kleinen CSS-Parser vollständig (gruppierte Selektoren an
-  jeder Position, verschachtelte Media-Regeln); optionale Negativproben
-  prüfen alle passenden Regeln, nicht nur die erste. Positive
-  Mutationsproben für direkte und gruppierte alte Regeln bei
-  `running-status` und Summary sowie ein direkter Blockparse-Grenztest
-  (aufeinanderfolgende Regeln, Media-Verschachtelung) sichern das
-  Verhalten; bestehende positive Deklarationstests bleiben grün.
+- **Read-only Gate:** `npm run test:visual` (`visual/run.mjs` →
+  `visual/runner.mjs`) vergleicht ausschließlich gegen
+  `visual/baselines/` und schreibt nur Reports nach dem ignorierten
+  `storybook/.visual-output/`. Baselines und Manifest werden niemals
+  verändert (nachgewiesen: SHA-256 aller 22 PNGs und des Manifests vor und
+  nach Test- und Kandidatenläufen identisch).
+- **Kandidatenworkflow:** `npm run candidate:visual`
+  (`visual/candidate.mjs`) erzeugt Aufnahmen, Kandidat-Manifest und
+  Kontaktbogen **ausschließlich** unter
+  `storybook/.visual-output/candidates/` (ignored, je Lauf neu erzeugt).
+  Ein Mensch prüft die Kandidaten und übernimmt sie bewusst manuell per
+  Git. `update:visual`, `--allow-env-change`, Staging, Verzeichnis-Tausch
+  und Rollback sind entfernt; es gibt keine atomaren/transaktionalen
+  Versprechen mehr. Nachweis: Kandidaten liegen nur im ignorierten Output
+  (`git check-ignore`), `visual/baselines/` bleibt unverändert; ein
+  Voll-Kandidatenlauf lieferte 22/22 byte-identische PNGs zur committed
+  Baseline (deterministische Aufnahme).
+- **Strikte Argumente:** Nur `--only <id>` und `--only=<id>` (wiederholbar).
+  Jedes unbekannte Token (inklusive der entfallenen Flags), fehlende Werte
+  und ungültige IDs werden vor Browserstart mit Exit 2 abgelehnt;
+  Validierungsfehler (cases.json, Build, Manifest, Baseline-Bestand)
+  ebenfalls Exit 2, operative Fehler Exit 1. Vorhandene Manifeste werden
+  vor dem Test vollständig validiert. Runner-Ebene nachgewiesen:
+  `--update`, `--allow-env-change`, `--bogus`, `--only` ohne Wert,
+  `--only=` und unbekannte IDs → jeweils Exit 2.
+- **Ressourcen:** Statischer Server, ChromeDriver und Session werden über
+  optionale Variablen in `try/finally` aufgebaut und zuverlässig
+  geschlossen; Cleanup-Fehler werden ehrlich gemeldet und lassen den Lauf
+  fail-closed mit Exit 1 enden.
+- **Manifestprüfung verschärft:** `viewport.name === fall.viewport`,
+  `datei === \`${fall.id}.png\``, Dateinamen über alle Cases eindeutig;
+  Schwellen-/Umgebungsprüfungen unverändert. Review-Mutationen als Tests:
+  falscher Viewport-Name (bei korrekten Abmessungen) und vertauschte
+  Datei/Hashes — beide auf Runner-Ebene mit Exit 2 nachgewiesen.
+- **Baseline-Verzeichnis strikt flach und mengengleich:** Erlaubt sind nur
+  `manifest.json` plus genau die referenzierten kleingeschriebenen
+  `.png`-Dateien mit passendem SHA-256. Mutationstests (Unit und
+  Runner-Ebene, jeweils Exit 2): zusätzliches PNG, `extra.PNG`,
+  `nested/extra.png`-Unterordner, andere Dateien, fehlendes PNG,
+  Hash-Mismatch, Verzeichnis statt Datei.
+- **Fail-closed Status:** `fallStatus` erkennt technische Fehler bei
+  jedem Wert außer null/undefined (auch leere Strings/0);
+  `exitEntscheidung` behandelt jeden Status außer `ok`/`diagnose`
+  (unbekannt, leer, fehlend) als Fehler. Unit-Tests für leere
+  Fehlerwerte und unbekannte Status.
+- **Eigener CSS-Parser entfernt:** `components.test.js` nutzt jetzt
+  `postcss` als direkte exakt gepinnte DevDependency (**8.5.35**, Version
+  aus dem vorhandenen Lockfile) mit `postcss.parse`, `root.walkRules`,
+  `rule.selectors` und Deklarationen. Alle bisherigen positiven/negativen
+  CSS-Tests gelten weiter. Die exakten Review-Fälle sind als positive
+  Mutationsproben ausgeführt (zusätzlich zu den bestehenden Proben):
+  (1) `body.pilot .status-badge, /* kommentar, */ body.pilot .running-status.info { color: var(--color-semantic-info); }`
+  — Komma innerhalb eines Kommentars zwischen Selektoren; postcss
+  entfernt Kommentare aus `rule.selector` vollständig, `rule.selectors`
+  bleibt kommentarfrei, keine eigene Normalisierung nötig.
+  (2) `.a { content: "a\"}b"; }` gefolgt von
+  `body.pilot .running-status.info { color: var(--color-semantic-info); }`
+  — escaped Anführungszeichen vor `}` in einer vorangehenden eigenen
+  Regel; die folgende color-Deklaration wird gefunden. Gegenprobe: Der
+  entfernte eigene Parser lieferte für beide exakten Fälle `null`
+  (hätte die Mutationen übersehen).
 - **Verifikation dieses Standes:** `env -u LD_LIBRARY_PATH /usr/bin/go test
-  ./...` bestanden (28 Packages); in `storybook`: `npm ci`, `npm test`
-  **90/90** (9 neue Tests), `npm run build`, `npm run test:browser`
-  **2/2** (44 IDs/88 Checks erzwungen), `npm run test:visual` **22/22**,
-  `npm audit --audit-level=high` **0 Vulnerabilities**. Frischer Container
-  mit gepinntem `node:22.24.0-bookworm-slim` (Node v22.24.0) über
-  `run-dev`/vfs aus `storybook/` mit frischem npm-Volume: `npm ci`
-  erfolgreich, `npm test` vor dem Build 89 bestanden/1 übersprungen
-  (Story-Existenz-Test ohne Build), `npm run build` erfolgreich,
-  `npm test` danach **90/90**; Container danach gestoppt. Der separate
-  Image-Bau ist hostseitig blockiert und wird nicht als erfolgreich
-  ausgegeben.
+  ./...` bestanden (28 Pakete); in `storybook`: `npm ci`, `npm test`
+  **90/90**, `npm run build`, `npm run test:browser` **2/2** (44 IDs/88
+  Checks erzwungen), `npm run test:visual` **22/22** (Referenzumgebung),
+  `npm run candidate:visual -- --only button-matrix-light` Exit 0
+  (Kandidat byte-identisch zur Baseline), `npm audit --audit-level=high`
+  **0 Vulnerabilities**. Frischer Container mit gepinntem
+  `node:22.24.0-bookworm-slim` (Node v22.24.0) über den
+  `run-dev`/vfs-Fallback mit frischem npm-Volume: `npm ci`,
+  `npm run build`, `npm test` **90/90**, Exit 0; Container danach
+  gestoppt und entfernt. Der separate Image-Bau bleibt hostseitig
+  blockiert und wird nicht als erfolgreich ausgegeben.
 
 ## Nächste Iteration
 
