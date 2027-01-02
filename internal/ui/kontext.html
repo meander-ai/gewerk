@@ -113,13 +113,7 @@
           {{end}}
           {{if .KB.Suggestions}}
             {{if .TakeoverMode}}
-            <button class="button primary ctx-takeover-button" type="button" data-action="takeover" disabled>Vorschau vorbereiten (0)</button>
-            <section class="ctx-interactive-panel" data-takeover-panel hidden>
-              <button class="button secondary" type="button" data-action="back">Zurück</button>
-              <div class="ctx-takeover-grid ctx-single">{{template "ctxTakeover" .Takeover}}</div>
-              <p class="ctx-footnote">Modus laut Registry: {{.TakeoverMode}} · keine automatische Änderung der Task-Datei.</p>
-            </section>
-            <p class="ctx-footnote">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>
+            {{template "ctxTakeoverControls" .CtxTakeoverControlsDaten}}
             {{else}}
             <p class="ctx-footnote" role="alert">Keine Übernahmvorschau: Der Registry-Modus fehlt oder ist unbekannt.</p>
             {{end}}
@@ -240,3 +234,10 @@ if (root) bindKbInteractive(root);
   <span class="ctx-skeleton" style="width:75%" aria-hidden="true"></span>
   <footer>Die aktuelle Ansicht wird neu geladen …</footer>
 </section>{{end}}
+{{- define "ctxTakeoverControls"}}<button class="button primary ctx-takeover-button" type="button" data-action="takeover" disabled>Vorschau vorbereiten (0)</button>
+            <section class="ctx-interactive-panel" data-takeover-panel hidden>
+              <button class="button secondary" type="button" data-action="back">Zurück</button>
+              <div class="ctx-takeover-grid ctx-single">{{template "ctxTakeover" .Takeover}}</div>
+              <p class="ctx-footnote">Modus laut Registry: {{.TakeoverMode}} · keine automatische Änderung der Task-Datei.</p>
+            </section>
+            <p class="ctx-footnote">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>{{end}}

@@ -20,12 +20,9 @@ const skripte = [...kontext.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match
 const modulBootstraps = [...kontext.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map(match => match[1]);
 
 function seite(mitTakeover) {
-  const takeover = mitTakeover ? `
-      <button class="button primary ctx-takeover-button" type="button" data-action="takeover" disabled>Vorschau vorbereiten (0)</button>
-      <section class="ctx-interactive-panel" data-takeover-panel hidden>
-        <button class="button secondary" type="button" data-action="back">Zurück</button>
-        <div class="ctx-takeover-grid ctx-single">${fixtureHtml("takeover-create-initial")}</div>
-      </section>` : "";
+  // Der Bedienblock kommt bytegleich aus dem generierten Controls-Fixture
+  // des geteilten Go-Partials ctxTakeoverControls (keine Inline-Kopie).
+  const takeover = mitTakeover ? fixtureHtml("takeover-controls-create-initial") : "";
   return `<!doctype html><body>
     <div class="ctx-desktop" data-kontext-root>
       <form class="ctx-controls" method="get" action="/aufgabe/104">

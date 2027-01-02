@@ -36,7 +36,7 @@ benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 |---:|---|---|---|---|
 | 1 | Button / Primary / Default | `sprints.html`, `board.html`, `kontext.html`; `.button.primary` | `button.stories.js` | **kataloggeprüft**; Markup aus geteiltem Partial `dsButton` (Fixtures); produktive Primary-Knöpfe mit `onclick` bleiben außerhalb der Fixture-Parität |
 | 2 | Button / Primary / Focus | allgemeines `:focus-visible` plus Primary-Regel | `button.stories.js` mit echtem Fokus | **kataloggeprüft**; Penpot-Tokens plus bewusstem Outline, Go-Focus-Parität offen |
-| 3 | Button / Primary / Disabled | native Disabled-Nutzung in `kontext.html`; generische CSS | `button.stories.js` | **kataloggeprüft**; Disabled-Fixture aus `dsButton`; produktive Disabled-Nutzung in `kontext.html` (data-action) bleibt inline, weitere Einsatzorte offen |
+| 3 | Button / Primary / Disabled | native Disabled-Nutzung in `kontext.html`; generische CSS | `button.stories.js` | **kataloggeprüft**; Disabled-Fixture aus `dsButton`; der produktive Takeover-Button (data-action, disabled) steht seit der Controls-Migration im geteilten Partial `ctxTakeoverControls` (Fixture bytegleich go-getestet), bleibt aber wie andere `data-action`-Formen außerhalb der `dsButton`-Parität; weitere Einsatzorte offen |
 | 4 | Button / Primary / Loading | kein produktiver Anwendungsfall | `button.stories.js` mit `aria-busy` | **kataloggeprüft**, aber weiter **Design-first** ohne produktiven Anwendungsfall; Fixture aus `dsButton` (`aria-busy`), keine Go-Paritätsbehauptung |
 | 5 | Button / Secondary / Default | `.button.secondary`; produktive Submit-Knöpfe in `board.html`, `sprints.html` über Partial `dsButton` | `button.stories.js` | Katalog **browser-/axe-geprüft**; Bytegleichheit Fixture ↔ Board-Anlegen-Knopf go-getestet; Knöpfe mit `onclick` außerhalb |
 | 6 | Button / Danger / Default | neue produktive Klasse `.button.danger` | `button.stories.js` | **kataloggeprüft**; Fixture aus `dsButton`; fachliche Go-Einsatzorte weiter offen |
@@ -72,8 +72,8 @@ benennen also logische States, nicht mehr ausschließlich separate Komponenten.
 | 35 | Kontext / State / Loading | `kontext.html` (Partial `ctxLoading`); `.ctx-loading`, `.ctx-skeleton` | `states.stories.js` `Loading` | **strukturell geprüft + browser-belegt**: Reload-/Navigationsindikator an GET-Formularen und Retry-Links mit `aria-busy`, `pageshow` stellt wieder her; Browser-Test mit verzögerter lokaler Antwort bestanden. **Offen:** SSR-Cold-Start bleibt ausdrücklich offen |
 | 36 | Kontext / State / Empty | `kontext.html` (Partial `ctxEmpty`), Texte typisiert in `kontext.go` | `states.stories.js` `Empty` (Fixture `kb-leer`) | **strukturell geprüft**: Markup aus geteiltem Partial, Fixture bytegleich auf der produktiven Leerzustands-Seite (Go-Test); `empty()` als JS-Renderer entfernt; wie vereinbart keine produktive Designänderung |
 | 37 | Kontext / State / Error | `kontext.html` (Partial `ctxError` an beiden Fehlerstellen, nutzt `ctxErrorActions`), Daten typisiert in `kontext.go` | `states.stories.js` `Error` (Fixture `error-kontext`) | **strukturell geprüft**: vollständige Hülle aus geteiltem Partial an beiden Fehlerstellen; `error-kontext` (Beispiel-Meldung der Story) und `error-kb` (produktiver Stand-Mismatch) bytegleich go-getestet; `errorState()` als JS-Renderer entfernt; Render-Diff: Kontextfehlerseite byte-identisch, KB-Fehlerseite nur Einrückungs-Whitespace (kompaktiert identisch, siehe Verifikation) |
-| 38 | Kontext / Takeover / Create | `kontext.html` (Partial `ctxTakeover`), `kontext.go` | `takeover.stories.js` `CreateInitial`/`CreateBeispiel` | **strukturell geprüft**: produktiver Initialstate leer (`kb: []`), Beispielstate ausdrücklich benannt; Fixture bytegleich; Beispielpfade aus tatsächlichen Registry-Suggestions |
-| 39 | Kontext / Takeover / Append | wie #38 | `takeover.stories.js` `AppendInitial`/`AppendBeispiel` | wie #38; Modusvergleich nur als ausdrücklich benannte `TakeoverModeMatrix`; Interaktion mit genau einem Modus |
+| 38 | Kontext / Takeover / Create | `kontext.html` (Partial `ctxTakeover`, Bedienblock seit der Controls-Migration aus Partial `ctxTakeoverControls`), `kontext.go` | `takeover.stories.js` `CreateInitial`/`CreateBeispiel`; Interaktion `kb.stories.js` `InteraktionCreate` | **strukturell geprüft**: produktiver Initialstate leer (`kb: []`), Beispielstate ausdrücklich benannt; Fixture bytegleich; Beispielpfade aus tatsächlichen Registry-Suggestions; der vollständige Bedienblock (Button, Panel, Zurück, Modus-Hinweis, Fußzeile) kommt aus `ctxTakeoverControls` mit typisierten Daten (`ctxTakeoverControlsDaten`), Controls-Fixture bytegleich auf der produktiven Create-Seite go-getestet |
+| 39 | Kontext / Takeover / Append | wie #38 | `takeover.stories.js` `AppendInitial`/`AppendBeispiel` | wie #38; Modusvergleich nur als ausdrücklich benannte `TakeoverModeMatrix`; Interaktion mit genau einem Modus; Append-Controls-Fixture bytegleich auf der produktiven Append-Seite go-getestet |
 
 **Ergebnis:** Die Basis-States #1–16 haben eigene Stories, die seit dem
 Fixture-Generator ausschließlich Markup aus den geteilten Partials in
@@ -98,10 +98,11 @@ Go-Partials (`dsButton`, `dsField`, `dsStatus` in
 `internal/ui/components.html`). Seit den Drift-Korrekturen gelten dieselben
 Prinzipien für die Chrome- und Kontext-Partials: `mobileKopf` und
 `mobileNavigation` in `internal/ui/chrome.html` sowie `ctxMessage`,
-`ctxTakeover`, `ctxErrorActions`, `ctxSummary`, `ctxKBSuggestion`,
-`ctxKBAlready`, `ctxLoading`, `ctxEmpty` und `ctxError` in
+`ctxTakeover`, `ctxTakeoverControls`, `ctxErrorActions`, `ctxSummary`,
+`ctxKBSuggestion`, `ctxKBAlready`, `ctxLoading`, `ctxEmpty` und `ctxError` in
 `internal/ui/kontext.html` (die beiden letzteren mit typisierten Daten aus
-`kontext.go`: `ctxEmptyDaten`, `ctxErrorDaten`). Seit der
+`kontext.go`: `ctxEmptyDaten`, `ctxErrorDaten`; `ctxTakeoverControls` mit
+`ctxTakeoverControlsDaten` für Modus und Takeover-Vorschau). Seit der
 Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
 `internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
 expliziter `Mode=planning|running`). Der Generator `cmd/fixtures` parst alle
@@ -110,8 +111,9 @@ vier Template-Dateien und erzeugt deterministische Fixtures unter
 `TestGenerierteFixturesSindAktuell` meldet veraltete oder verwaiste Dateien;
 `TestFixtureMarkupErscheintInProduktion`,
 `TestKontextFixturesErscheinenInProduktion`,
-`TestSprintTaskFixturesErscheinenInProduktion` und
-`TestStateFixturesErscheinenInProduktion` prüfen Bytegleichheit von
+`TestSprintTaskFixturesErscheinenInProduktion`,
+`TestStateFixturesErscheinenInProduktion` und seit der Controls-Migration
+`TestTakeoverControlsFixturesErscheinenInProduktion` prüfen Bytegleichheit von
 Fixture-Markup in produktiven Seiten (Board-Anlegen-Knopf, Readonly-Feld und
 Statuszeile der Sprint-Planung, Kostenlimit der mobilen Startkarte sowie
 Message-Karten, Summary, KB-Karten, Takeover-Initialstate, mobiler Kopf und
@@ -119,12 +121,24 @@ Navigation auf den Kontext-/Board-/Sprint-Seiten und die Sprintzeilen auf
 Planungs-, Lauf- und Budgetseite sowie KB-Leerzustand `kb-leer` und
 Kontext-Fehlerhülle `error-kontext`; die KB-Fehlerhülle `error-kb`
 zusätzlich bytegleich auf der produktiven Stand-Mismatch-Seite in
-`TestKontextStandMismatchSperrtKBUndTakeover`).
+`TestKontextStandMismatchSperrtKBUndTakeover`; die vollständigen
+Takeover-Bedienelemente `takeover-controls-create-initial` und
+`takeover-controls-append-initial` bytegleich auf den produktiven
+Create-/Append-Seiten in
+`TestTakeoverControlsFixturesErscheinenInProduktion`, deren
+Partial-Einzelquelle zusätzlich in
+`TestKontextTakeoverControlsPartialIstEinzigeMarkupQuelle` quelltextseitig
+gesichert ist).
 
 Grenzen: Die Parität gilt nur für die gerenderten Varianten und Daten. Knöpfe
 mit `onclick`/`data-action` und Link-Buttons bleiben außerhalb der
-Partial-Parität (die Sprintzeilen-Aktionen mit `onclick` rendert das Partial
-`sprintTask` selbst, bytegleich in Produktion und Fixture); Browser-,
+Partial-Parität — mit einer seit der Controls-Migration benannten Ausnahme:
+der vollständige Takeover-Bedienblock (Button mit `data-action="takeover"`,
+Panel, Zurück-Knopf, Modus-Hinweis, Fußzeile) steht jetzt selbst im geteilten
+Partial `ctxTakeoverControls` und ist damit in der Partial-Parität; andere
+`onclick`-/`data-action`-Formen (z. B. die Sprintzeilen-Aktionen, die das
+Partial `sprintTask` selbst bytegleich rendert, und der statische
+Prototyp-Button in `desktopPrototype()`) bleiben außerhalb. Browser-,
 Responsive- und A11y-Prüfungen sind davon unberührt und bleiben eigenständig
 nachzuweisen. Die KB-Matrix- und Sprintzeilen-Matrix-Fixtures tragen eigene
 HTML-IDs bzw. Task-IDs (wie die Feld-Fixtures), damit Matrizen und Docs-Seite
@@ -175,7 +189,13 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    `internal/ui/static/kb-interactive.mjs`: Die Produktion lädt es unter
    `/static/` und ruft `bindKbInteractive` über den Modul-Bootstrap in
    `kontext.html` auf, Storybook importiert dieselbe Datei — die frühere
-   storybook-seitige Spiegelung in `context.js` ist entfernt.
+   storybook-seitige Spiegelung in `context.js` ist entfernt. Seit der
+   Controls-Migration (Branch
+   `vibe/design-system-takeover-controls-fixtures`, Basis `3c60f82`/PR #24)
+   steht auch der vollständige produktive Bedienblock genau einmal im
+   geteilten Partial `ctxTakeoverControls` (kontext.html) mit typisierten
+   Daten aus `kontext.go`; Produktion, Fixture-Generator, `kbInteractive()`
+   und die Interaktions-Testhüllen verwenden dieselbe Quelle.
 3. **Summary, Loading, Error (erledigt, mit offenen Restpunkten):** Summary
    rendert in Storybook wie in Go immer `ctx-mobile` und Footer (Partial
    `ctxSummary`); Loading ist ein echter Reload-/Navigationsindikator
@@ -207,12 +227,17 @@ Stand nach den Drift-Korrekturen (Branch `vibe/drift-korrekturen-mobile-navigati
    `desktopPrototype()`/`mobilePrototype()`: Deren **Controls und Tabs**
    haben produktive Gegenstellen (GET-Formulare und Tab-Navigation in
    `kontext.html`), bilden sie aber nicht nach — dokumentiert außerhalb der
-   Partial-Parität, ebenso die `onclick`-/`data-action`-Markup-Formen.
+   Partial-Parität, ebenso die übrigen `onclick`-/`data-action`-Markup-Formen
+   und der statische Prototyp-Button in `desktopPrototype()` (ohne Panel).
    **Reine Storybook-Device-Hüllen ohne produktive Gegenstelle** sind
    `ctx-device`, `ctx-mobile-content` und `ctx-mobile-title-row` (nur in
    Storybook vorhanden; es gibt bewusst keine produktiv ungenutzten
-   Go-Partials dafür). `kbInteractive()`-Markup bleibt wie in der Produktion
-   außerhalb der Partial-Parität (Button mit `data-action`).
+   Go-Partials dafür). `kbInteractive()` und die Testhüllen in
+   `kb-interaktion.test.js`/`loading-interaktion.test.js` pflegen seit der
+   Controls-Migration **keine zweite Markup-Wahrheit mehr** für den
+   Takeover-Bedienblock: Sie kombinieren nur noch die Storybook-seitige
+   Root-/Karten-Komposition mit dem generierten Controls-Fixture des
+   Partials `ctxTakeoverControls`.
 7. **Sprintzeile (erledigt, mit offener Designfrage):** Die zwei
    produktiven Markup-Formen sind in einem gemeinsamen Partial `sprintTask`
    (sprints.html) mit explizitem `Mode=planning|running` zusammengeführt;
@@ -767,6 +792,92 @@ browserfähiges ES-Modul `internal/ui/static/kb-interactive.mjs` mit
   Markup außerhalb der Partial-Parität sowie der SSR-Cold-Start bleiben
   offen (Drift-Liste und „Nächste Iteration“).
 
+### Takeover-Bedienelemente als Partial und Fixtures (aktueller Stand)
+
+Follow-up auf Basis `origin/main` = `3c60f826a5af8e99474c25e5f71c745091119c8a`
+(Merge PR #24, gemeinsames KB-Skript), Branch
+`vibe/design-system-takeover-controls-fixtures`. Der produktive
+Takeover-Bedienblock stand bisher inline in `kontext.html` und wurde in
+Storybook dreifach als JS-String nachgebaut (`kbInteractive()` sowie die
+Hüllen in `kb-interaktion.test.js` und `loading-interaktion.test.js`). Jetzt
+gibt es genau eine Markup-Quelle:
+
+- **Partial:** `ctxTakeoverControls` in `internal/ui/kontext.html` enthält
+  den vollständigen Block — disabled Button mit `data-action="takeover"`,
+  verstecktes Panel mit Zurück-Knopf, `ctxTakeover` im Grid (weiterhin aus
+  dem Partial `ctxTakeover`), Modus-Hinweis und die Fußzeile „Nur lesen ·
+  Auswahl und Übernahme bewusst vorbereiten“. Die Daten kommen typisiert aus
+  `kontext.go` (`ctxTakeoverControlsDaten` mit `TakeoverMode` und
+  `kontextTakeover`, Methode `CtxTakeoverControlsDaten()` auf
+  `aufgabenData`). Der Fall „Registry-Modus fehlt oder unbekannt“ bleibt
+  separat und unverändert als eigene Alert-Zeile außerhalb des Partials.
+- **Fixtures:** `takeover-controls-create-initial` und
+  `takeover-controls-append-initial` rendern das Partial über denselben
+  produktiven Pfad (`kontextTakeoverView`) und sind committed unter
+  `storybook/src/generated/`.
+- **Storybook:** `kbInteractive()` kombiniert nur noch die
+  Storybook-seitige Root-/Karten-Komposition mit dem Controls-Fixture; die
+  Testhüllen in `kb-interaktion.test.js` (inkl. der Negativfälle, die ihre
+  Ziele jetzt aus dem Fixture durch Entfernen ableiten) und
+  `loading-interaktion.test.js` sind auf die Fixtures migriert. Kein
+  Button-/Panel-Markup mehr als JS-String; Storybook-Tests sichern das
+  quelltextseitig ab.
+- **Unverändert:** `internal/ui/static/kb-interactive.mjs` und sein
+  Verhalten (kein Fehler gefunden, keine Änderung).
+
+**Story-Fußzeilenkorrektur (ausdrücklich benannt, kein neues Design):** Die
+Story `InteraktionCreate` ließ die produktive Fußzeile „Nur lesen · Auswahl
+und Übernahme bewusst vorbereiten“ bisher weg. Durch das vollständige
+Controls-Fixture erscheint sie jetzt in der Story — eine
+Markup-Paritätskorrektur auf den produktiven Stand. Browser-seitig in
+echtem Chromium gegen den gebauten Storybook nachgewiesen: Die Fußzeile ist
+vorhanden und gerendert sichtbar (`getBoundingClientRect` > 0), Assertion in
+`src/browser/kb-interaktion.test.mjs`. Keine der 22 visuellen Baselines
+erfasst diese Story; es gab keinen Pixel-Diff.
+
+**Nachweise dieses Standes (auf dem finalen HEAD real ausgeführt):**
+
+- **Render-Diff gegen `3c60f82`** über neun produktive Szenarien (Create:
+  messages/markdown/Default/Explain/Desktop, Kontext-Fehlerseite,
+  KB-Leerzustand; Append: messages/markdown; Tempdir-Pfade normalisiert wie
+  in PR #24): **alle byte-identisch**, keine Whitespace-Abweichungen. Der
+  temporäre Dump-Test wurde danach entfernt.
+- `env -u LD_LIBRARY_PATH /usr/bin/go test ./...`: vollständig bestanden,
+  einschließlich der neuen `TestTakeoverControlsFixturesErscheinenInProduktion`
+  (Controls-Fixtures bytegleich auf echten Create-/Append-Seiten),
+  `TestKontextTakeoverControlsPartialIstEinzigeMarkupQuelle` (Partial genau
+  einmal definiert/aufgerufen, Block-Markup nur im Define, Unknown-Modus-
+  Zeile separat) und der Erweiterung von `TestKontextStateDatenSindTypisiert`.
+- In `storybook/`: `npm ci`, `npm test` **96/96** (zuvor 94/94; +2:
+  Controls-Fixture-Struktur und `kbInteractive()`-Fixture-Kombination ohne
+  Inline-Duplikate), `npm run build`, `npm run test:browser` **3/3**
+  (Story-Pass unverändert **44 IDs/88 Checks** ohne Befund, Loading-Test und
+  echter Chromium-KB-Interaktionstest inkl. Fußzeilen-Sichtbarkeit),
+  `npm run test:visual` **22/22** ohne Pixel-Diff,
+  `npm run candidate:visual -- --only button-matrix-light` Exit 0 (Kandidat
+  nur im ignorierten `.visual-output/`), `npm audit --audit-level=high`
+  **0 Vulnerabilities**. SHA-256-Nachweis: alle **23 Baseline-Dateien**
+  (22 PNGs + `manifest.json`) vor und nach den Läufen identisch.
+- Frischer Container `node:22.24.0-bookworm-slim` (Node v22.24.0, frisches
+  npm-Volume) über den `run-dev`/vfs-Fallback
+  (`PODMAN_FLAGS="--storage-driver=vfs --root /tmp/gewerk-podman-storage"`,
+  Repo-Root gemountet): `npm ci`, `npm run build`, `npm test` **96/96**,
+  Exit 0. Der **Outside-Root-Import** des gemeinsamen `.mjs` ist im Container
+  real abgedeckt: Der Dev-Server schreibt den Import auf
+  `/@fs/workspace/internal/ui/static/kb-interactive.mjs` um und liefert das
+  Modul mit **HTTP 200/`text/javascript`** aus. Container danach gestoppt
+  und entfernt (`podman ps -a` leer; der Stopp erforderte nach 10 s SIGTERM
+  SIGKILL — Dev-Server-Shutdown, kein Testbefund). Ein separater
+  `podman build` wurde nicht als Erfolg ausgegeben.
+- `git diff --check origin/main...HEAD`: ohne Befund.
+- **Grenzen:** Die Parität gilt für den gerenderten Block in den
+  belegten Varianten (Create-/Append-Initial). Der statische Prototyp-Button
+  in `desktopPrototype()` (ohne Panel), Controls-/Tabs-Hüllen, reine
+  Storybook-Device-Hüllen, andere `onclick`-/`data-action`-Formen und der
+  SSR-Cold-Start bleiben korrekt offen (Drift-Liste und „Nächste
+  Iteration“). jsdom führt Modul-Skripte nicht aus — der echte Modul-
+  Ladepfad bleibt durch die Browser-Tests abgedeckt.
+
 ## Nächste Iteration
 
 1. **Offene Designfragen klären (Penpot-Review):** Kostenformat der
@@ -784,9 +895,13 @@ browserfähiges ES-Modul `internal/ui/static/kb-interactive.mjs` mit
    `bindKbInteractive` ist seit der Skript-Migration **erledigt** — die
    Interaktion steht genau einmal im gemeinsamen Modul
    `internal/ui/static/kb-interactive.mjs` (Produktion liefert aus,
-   Storybook importiert dieselbe Datei). Offen bleiben die Controls-/Tabs-
-   Hüllen der Prototypen (produktive Gegenstellen vorhanden, nicht
-   nachgebildet) und die reinen Storybook-Device-Hüllen `ctx-device`,
+   Storybook importiert dieselbe Datei). Der Takeover-Bedienblock ist seit
+   der Controls-Migration **ebenfalls erledigt**: `ctxTakeoverControls`
+   mit typisierten Daten, generierte Controls-Fixtures, `kbInteractive()`
+   und die Interaktions-Testhüllen ohne zweite Markup-Wahrheit. Offen
+   bleiben die Controls-/Tabs-Hüllen der Prototypen (produktive Gegenstellen
+   vorhanden, nicht nachgebildet), der statische Prototyp-Button in
+   `desktopPrototype()` und die reinen Storybook-Device-Hüllen `ctx-device`,
    `ctx-mobile-content`, `ctx-mobile-title-row` ohne produktive Gegenstelle.
 5. **Penpot-Nachpflege:** Nach weiteren externen Designänderungen die neue
    Revision und die Token-JSON aktualisieren; Repository-Builds verändern

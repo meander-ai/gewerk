@@ -18,14 +18,15 @@ function dom(html) {
 }
 
 function interaktionsRoot(mode) {
-  const takeover = mode === "append" ? fixtureHtml("takeover-append-initial") : fixtureHtml("takeover-create-initial");
+  // Der vollständige Bedienblock kommt bytegleich aus den generierten
+  // Controls-Fixtures des geteilten Go-Partials ctxTakeoverControls — keine
+  // zweite Markup-Wahrheit in JavaScript.
+  const controls = mode === "append"
+    ? fixtureHtml("takeover-controls-append-initial")
+    : fixtureHtml("takeover-controls-create-initial");
   return `<div data-kontext-root>
     <div class="ctx-stack">${fixtureHtml("kb-vorschlag")}${fixtureHtml("kb-vorschlag-sonderzeichen")}${fixtureHtml("kb-already")}</div>
-    <button class="button primary ctx-takeover-button" type="button" data-action="takeover" disabled>Vorschau vorbereiten (0)</button>
-    <section class="ctx-interactive-panel" data-takeover-panel hidden>
-      <button class="button secondary" type="button" data-action="back">Zurück</button>
-      <div class="ctx-takeover-grid ctx-single">${takeover}</div>
-    </section>
+    ${controls}
   </div>`;
 }
 
@@ -114,9 +115,16 @@ test("KB-Interaktion im Append-Modus nutzt denselben data-yaml-Wert", () => {
 
 // Fehlende Bindungsziele: Die Produktion rendert den Bootstrap auf jeder
 // Kontextseite — auch auf Fehlerseiten ohne Button/Panel. Die Bindung muss
-// dort früh und ohne Fehler zurückkehren (fail-closed, kein Wurf).
+// dort früh und ohne Fehler zurückkehren (fail-closed, kein Wurf). Die
+// Fehlfall-Hüllen entstehen aus dem generierten Controls-Fixture durch
+// Entfernen der Ziele, nicht aus nachgebautem Button-/Panel-Markup.
 test("KB-Interaktion: fehlende Bindungsziele kehren ohne Fehler früh zurück", () => {
-  // Weder Button noch Panel (Fehlerseite ohne Übernahme).
+  const controlsRoot = () => {
+    const { window } = dom(`<div data-kontext-root>${fixtureHtml("takeover-controls-create-initial")}</div>`);
+    return { window, root: window.document.querySelector("[data-kontext-root]") };
+  };
+  // Weder Button noch Panel (Fehlerseite ohne Übernahme): nur eine Karte,
+  // kein Takeover-Markup — wie die produktive Fehlerseite.
   {
     const { window } = dom(`<div data-kontext-root>${fixtureHtml("kb-vorschlag")}</div>`);
     const root = window.document.querySelector("[data-kontext-root]");
@@ -126,10 +134,8 @@ test("KB-Interaktion: fehlende Bindungsziele kehren ohne Fehler früh zurück", 
   }
   // Button ohne Panel.
   {
-    const { window } = dom(`<div data-kontext-root>
-      <button type="button" data-action="takeover" disabled>Vorschau vorbereiten (0)</button>
-    </div>`);
-    const root = window.document.querySelector("[data-kontext-root]");
+    const { root } = controlsRoot();
+    root.querySelector("[data-takeover-panel]").remove();
     const button = root.querySelector('[data-action="takeover"]');
     assert.doesNotThrow(() => bindKbInteractive(root));
     assert.equal(button.disabled, true, "ohne Panel bleibt der Button unverändert");
@@ -137,10 +143,8 @@ test("KB-Interaktion: fehlende Bindungsziele kehren ohne Fehler früh zurück", 
   }
   // Panel ohne Button.
   {
-    const { window } = dom(`<div data-kontext-root>
-      <section data-takeover-panel hidden></section>
-    </div>`);
-    const root = window.document.querySelector("[data-kontext-root]");
+    const { root } = controlsRoot();
+    root.querySelector('[data-action="takeover"]').remove();
     const panel = root.querySelector("[data-takeover-panel]");
     assert.doesNotThrow(() => bindKbInteractive(root));
     assert.equal(panel.hidden, true, "ohne Button bleibt das Panel versteckt");
@@ -150,13 +154,8 @@ test("KB-Interaktion: fehlende Bindungsziele kehren ohne Fehler früh zurück", 
   // ein Klick auf den deaktivierten Button öffnet das Panel nicht
   // (fail-closed: keine Vorschau ohne Auswahl).
   {
-    const { window } = dom(`<div data-kontext-root>
-      <button type="button" data-action="takeover" disabled>Vorschau vorbereiten (0)</button>
-      <section data-takeover-panel hidden>
-        <div class="ctx-takeover-grid ctx-single">${fixtureHtml("takeover-create-initial")}</div>
-      </section>
-    </div>`);
-    const root = window.document.querySelector("[data-kontext-root]");
+    const { root } = controlsRoot();
+    root.querySelector('[data-action="back"]').remove();
     assert.doesNotThrow(() => bindKbInteractive(root));
     const button = root.querySelector('[data-action="takeover"]');
     const panel = root.querySelector("[data-takeover-panel]");

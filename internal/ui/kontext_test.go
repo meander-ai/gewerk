@@ -311,6 +311,16 @@ func TestKontextStateDatenSindTypisiert(t *testing.T) {
 		kbFehler.RetryURL != kontextFehler.RetryURL {
 		t.Errorf("KBErrorDaten: %+v", kbFehler)
 	}
+	// Die Controls-Daten speisen das Partial ctxTakeoverControls mit genau
+	// dem produktiven Modus und der produktiven Takeover-Vorschau.
+	d.TakeoverMode, d.Takeover = kontextTakeoverView(&registry.KBSuggestView{
+		TakeOver: &registry.KBTakeOver{Mode: "append"},
+	})
+	controls := d.CtxTakeoverControlsDaten()
+	if controls.TakeoverMode != "append" || controls.Takeover.Mode != "append" ||
+		controls.Takeover.Code != "Keine neuen Pfade ausgewählt." {
+		t.Errorf("CtxTakeoverControlsDaten: %+v", controls)
+	}
 }
 
 func TestKontextDesktopUndRetriesBehaltenViewState(t *testing.T) {

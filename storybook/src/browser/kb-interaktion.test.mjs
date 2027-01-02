@@ -93,6 +93,22 @@ test("Browser: KB-Interaktion im gebauten Storybook führt das gemeinsame Modul 
   assert.equal(bereit.modus, "create");
   assert.equal(bereit.code, "kb: []");
 
+  // Markup-Paritätskorrektur, sichtbar im echten Browser nachgewiesen: Die
+  // Story trägt seit der Controls-Fixture-Migration auch die produktive
+  // Fußzeile „Nur lesen …“ aus dem Partial ctxTakeoverControls, die bisher
+  // in der Story fehlte (kein neues Design). Die Fußzeile steht außerhalb
+  // des versteckten Panels und muss gerendert sichtbar sein.
+  const fusszeile = await session.execute(`
+    const root = document.querySelector('[data-kontext-root]');
+    const p = [...root.querySelectorAll('p.ctx-footnote')].find(e => e.textContent.includes('Nur lesen'));
+    if (!p) return null;
+    const rect = p.getBoundingClientRect();
+    return { text: p.textContent, sichtbar: rect.width > 0 && rect.height > 0 };
+  `);
+  assert.ok(fusszeile, "produktive Fußzeile „Nur lesen …“ fehlt in der Story");
+  assert.equal(fusszeile.text, "Nur lesen · Auswahl und Übernahme bewusst vorbereiten");
+  assert.equal(fusszeile.sichtbar, true, "produktive Fußzeile „Nur lesen …“ ist nicht sichtbar");
+
   // Erste Karte mit Eingabefeld auswählen (echter Klick auf die Checkbox).
   const auswahl = await session.execute(`
     const root = document.querySelector('[data-kontext-root]');

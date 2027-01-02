@@ -1229,6 +1229,36 @@
         "footer": "Modus: append · vorhandene Einträge bleiben unverändert"
       }
     },
+    "takeover-controls-append-initial": {
+      "component": "takeover",
+      "partial": "ctxTakeoverControls",
+      "html": "<button class=\"button primary ctx-takeover-button\" type=\"button\" data-action=\"takeover\" disabled>Vorschau vorbereiten (0)</button>\n            <section class=\"ctx-interactive-panel\" data-takeover-panel hidden>\n              <button class=\"button secondary\" type=\"button\" data-action=\"back\">Zurück</button>\n              <div class=\"ctx-takeover-grid ctx-single\">\n<section class=\"ctx-takeover\">\n  <h3>Übernahme manuell ergänzen</h3>\n  <p>Der vorhandene KB-Block behält seine YAML-Schreibweise. Übernimm nur die neuen Pfade bewusst von Hand.</p>\n  <pre class=\"ctx-mono\"><code data-takeover-code data-mode=\"append\">Keine neuen Pfade ausgewählt.</code></pre>\n  <footer>Modus: append · vorhandene Einträge bleiben unverändert</footer>\n</section>\n</div>\n              <p class=\"ctx-footnote\">Modus laut Registry: append · keine automatische Änderung der Task-Datei.</p>\n            </section>\n            <p class=\"ctx-footnote\">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>",
+      "data": {
+        "takeoverMode": "append",
+        "takeover": {
+          "mode": "append",
+          "title": "Übernahme manuell ergänzen",
+          "body": "Der vorhandene KB-Block behält seine YAML-Schreibweise. Übernimm nur die neuen Pfade bewusst von Hand.",
+          "code": "Keine neuen Pfade ausgewählt.",
+          "footer": "Modus: append · vorhandene Einträge bleiben unverändert"
+        }
+      }
+    },
+    "takeover-controls-create-initial": {
+      "component": "takeover",
+      "partial": "ctxTakeoverControls",
+      "html": "<button class=\"button primary ctx-takeover-button\" type=\"button\" data-action=\"takeover\" disabled>Vorschau vorbereiten (0)</button>\n            <section class=\"ctx-interactive-panel\" data-takeover-panel hidden>\n              <button class=\"button secondary\" type=\"button\" data-action=\"back\">Zurück</button>\n              <div class=\"ctx-takeover-grid ctx-single\">\n<section class=\"ctx-takeover\">\n  <h3>Übernahme vorbereiten</h3>\n  <p>Die Vorschläge werden nicht automatisch geschrieben. Prüfe den Block und übernimm ihn bewusst ins Frontmatter.</p>\n  <pre class=\"ctx-mono\"><code data-takeover-code data-mode=\"create\">kb: []</code></pre>\n  <footer>Modus: create · Block vor dem Übernehmen prüfen</footer>\n</section>\n</div>\n              <p class=\"ctx-footnote\">Modus laut Registry: create · keine automatische Änderung der Task-Datei.</p>\n            </section>\n            <p class=\"ctx-footnote\">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>",
+      "data": {
+        "takeoverMode": "create",
+        "takeover": {
+          "mode": "create",
+          "title": "Übernahme vorbereiten",
+          "body": "Die Vorschläge werden nicht automatisch geschrieben. Prüfe den Block und übernimm ihn bewusst ins Frontmatter.",
+          "code": "kb: []",
+          "footer": "Modus: create · Block vor dem Übernehmen prüfen"
+        }
+      }
+    },
     "takeover-create-beispiel": {
       "component": "takeover",
       "partial": "ctxTakeover",
