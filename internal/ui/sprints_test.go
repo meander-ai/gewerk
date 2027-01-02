@@ -43,8 +43,9 @@ func TestKostenlimitStatusDesignSystem(t *testing.T) {
 
 // TestSprintTaskKostenTextModusvarianten pinnt die sichtbare Kostendifferenz
 // als explizite Modusvariante: Planung %.4f und „Kosten unbekannt“, Lauf und
-// Budget %.2f und „—“. Die Differenz ist dokumentierter Drift (Coverage
-// #17–21) und wird nicht still vereinheitlicht.
+// Budget %.2f und „—“. Die Differenz ist eine vom Designreview am 2027-01-02
+// bestätigte Modusvariante (Coverage #17–21) und wird nicht still
+// vereinheitlicht.
 func TestSprintTaskKostenTextModusvarianten(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
