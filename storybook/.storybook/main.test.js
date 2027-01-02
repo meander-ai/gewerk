@@ -33,6 +33,8 @@ test("App-Shell-Basis sickert nicht in den Komponenten-Katalog", () => {
   assert.doesNotMatch(result, /font: 15px\/1\.5 system-ui/);
   assert.doesNotMatch(result, /grid-template-columns: 3rem minmax\(0, 1fr\) 16rem/);
   assert.doesNotMatch(result, /^\s*nav\.leiste\s*\{/m);
+  assert.doesNotMatch(result, /^nav\.leiste \.projekt/m);
+  assert.doesNotMatch(result, /^\.hint\s*\{/m);
   assert.doesNotMatch(result, /storybook-shell-start/);
   assert.doesNotMatch(result, /storybook-shell-ende/);
   // Die body.pilot-Nachzüge bleiben als Story-Scopes erhalten.
