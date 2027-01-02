@@ -28,6 +28,12 @@ export const TakeoverModeMatrix = {
   render: () => scope(takeoverModeMatrix(), { className: "ctx-canvas" }),
 };
 
-export const LightDark = {
-  render: () => themeMatrix(() => `<div class="ctx-stack">${fixtureHtml("takeover-create-initial")}${fixtureHtml("takeover-append-initial")}</div>`),
+// Light/Dark je genau einem Modus: Doppelmodus nur in der ausdrücklich
+// benannten TakeoverModeMatrix.
+export const CreateLightDark = {
+  render: () => themeMatrix(() => fixtureHtml("takeover-create-initial")),
+};
+
+export const AppendLightDark = {
+  render: () => themeMatrix(() => fixtureHtml("takeover-append-initial")),
 };

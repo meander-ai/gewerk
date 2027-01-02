@@ -34,13 +34,15 @@ Partials `dsButton`, `dsField` und `dsStatus` in
 gilt dasselbe für die Chrome- und Kontext-Partials: `mobileKopf` und
 `mobileNavigation` in `internal/ui/chrome.html` sowie `ctxMessage`,
 `ctxTakeover`, `ctxErrorActions`, `ctxSummary`, `ctxKBSuggestion`,
-`ctxKBAlready` und `ctxLoading` in `internal/ui/kontext.html`. Dieselben
-Partials rendern
+`ctxKBAlready` und `ctxLoading` in `internal/ui/kontext.html`. Seit der
+Sprintzeilen-Parität kommt die Sprintzeile aus dem Partial `sprintTask` in
+`internal/ui/sprints.html` hinzu (fachlicher Kanon `registry.SprintTaskView`,
+expliziter `Mode=planning|running`). Dieselben Partials rendern
 
 - die **Produktion** (jede Seite über `page()` in `internal/ui/pages.go`;
   `sprints.html`, `board.html`, `chrome.html` und `kontext.html` rufen die
   Partials auf) und
-- der **Generator** `cmd/fixtures`, der alle drei Template-Dateien parst und
+- der **Generator** `cmd/fixtures`, der alle vier Template-Dateien parst und
   sie mit deterministischen Daten zu `storybook/src/generated/` rendert (je
   Fixture eine HTML-Datei plus `fixtures.json`).
 
@@ -50,21 +52,23 @@ aus, statt Markup in JavaScript zusammenzubauen. `components.js` (die
 Übergangsrenderer) ist entfernt; die Kontext-Stories rendern ebenfalls
 Fixtures statt eigener Komponenten-Templates.
 
-Drei Go-Tests sichern die Verbindung: `TestGenerierteFixturesSindAktuell`
+Vier Go-Tests sichern die Verbindung: `TestGenerierteFixturesSindAktuell`
 meldet veraltete oder verwaiste Dateien unter `storybook/src/generated`,
-`TestFixtureMarkupErscheintInProduktion` und
-`TestKontextFixturesErscheinenInProduktion` prüfen, dass Fixture-Markup bei
-gleichen Daten bytegleich in produktiven Seiten erscheint (Anlegen-Knopf des
-Boards, Readonly-Feld und Statuszeile der Sprint-Planung, Kostenlimit der
+`TestFixtureMarkupErscheintInProduktion`,
+`TestKontextFixturesErscheinenInProduktion` und
+`TestSprintTaskFixturesErscheinenInProduktion` prüfen, dass Fixture-Markup
+bei gleichen Daten bytegleich in produktiven Seiten erscheint (Anlegen-Knopf
+des Boards, Readonly-Feld und Statuszeile der Sprint-Planung, Kostenlimit der
 mobilen Startkarte sowie Message-Karten, Summary, KB-Karten, Takeover-
 Initialstate, mobiler Kopf und Navigation auf den Kontext-/Board-/Sprint-
-Seiten). Die Parität gilt dabei nur für die tatsächlich renderierten
-Varianten; Browser-, Responsive- und A11y-Grenzen bleiben in der
-Coverage-Matrix sichtbar.
+Seiten und die Sprintzeilen auf Planungs-, Lauf- und Budgetseite). Die
+Parität gilt dabei nur für die tatsächlich renderierten Varianten; Browser-,
+Responsive- und A11y-Grenzen bleiben in der Coverage-Matrix sichtbar.
 
 Nach Änderungen an `internal/ui/components.html`, `internal/ui/chrome.html`,
-`internal/ui/kontext.html`, den Fixture-Daten in `internal/ui/fixtures.go`
-oder den produktiven Aufrufstellen neu erzeugen und committen:
+`internal/ui/kontext.html`, `internal/ui/sprints.html`, den Fixture-Daten in
+`internal/ui/fixtures.go` oder den produktiven Aufrufstellen neu erzeugen und
+committen:
 
 ```sh
 go run ./cmd/fixtures   # im Repo-Root; Ziel: storybook/src/generated
@@ -123,13 +127,22 @@ Kontext-/Mobile-Drift-Korrekturen):
   (Hülle mit `ctxErrorActions`-Fixture: produktiver Retry-Link), Summary und
   SummaryMobile (gleiches Fixture, nur Scope `data-mobile` verschieden),
   Light/Dark.
-- **Takeover** (6): CreateInitial/AppendInitial (produktiv leer),
+- **Takeover** (7): CreateInitial/AppendInitial (produktiv leer),
   CreateBeispiel/AppendBeispiel (ausdrückliche Beispielstates mit den
   Registry-Suggestions), TakeoverModeMatrix (einziger Modusvergleich),
-  Light/Dark — Fixtures aus `ctxTakeover`.
+  CreateLightDark/AppendLightDark (je genau ein Modus) — Fixtures aus
+  `ctxTakeover`.
 - **Prototypen** (4): Desktop, DesktopLight, Mobile, MobileLight — Hüllen, die
   generierte Fixtures kombinieren; Controls, Tabs, Titelzeile und Device-Rahmen
-  bleiben dokumentierte Übergangsrenderer.
+  bleiben dokumentierte Übergangsrenderer. Die KB-Karten starten wie produktiv
+  ungecheckt (Initial-Fixtures), Selected bleibt `SelectedBeispiel` vorbehalten.
+- **Sprintzeile** (10, Titel `Components / Sprintzeile`): Playground, Bereit,
+  Laeuft, Fertig, Wartet, WartetAufMensch (separater produktiver Status),
+  ZurueckgestelltPlanung/ZurueckgestelltLauf (Retry je Modus, Entfernen nur
+  Planung), ModusMatrix (alle sechs States × beide Modi statt
+  Story-Vervielfachung) und LightDark — Fixtures aus `sprintTask`;
+  Kostenformat als bewusste Modusvariante und offene Penpot-Frage
+  dokumentiert (Coverage #17–21a).
 
 Die Go-UI setzt denselben Stand in `internal/ui/kontext.html` und `kontext.go`
 um: Markdown bleibt der Default, `format=messages` ist die explizite Kartenansicht,
@@ -224,7 +237,7 @@ npm-Volume; das ist nur für einen bewussten Neuaufbau nötig.
 Mit installierten npm-Abhängigkeiten (Node 22 oder neuer):
 
 ```sh
-npm test          # 60 Tests, inklusive jsdom-Integrationstests
+npm test          # 69 Tests, inklusive jsdom-Integrationstests
 npm run build
 ```
 
@@ -283,11 +296,28 @@ mit chromedriver, `npm run test:browser`):
   dd`) im Light-Theme — `--color-semantic-success` (#16a34a) auf heller Fläche
   erreicht 3,15:1 statt 4,5:1. Produktives CSS/Token aus dem Basis-Commit,
   in diesem Branch unverändert; als offene Designfrage fürs Penpot-Review
-  geführt. Der Test meldet ihn weiter (dokumentierte Allowlist), wertet ihn
-  aber nicht als neuen Fehler.
+  geführt. Der Test meldet ihn weiter, wertet ihn aber nicht als neuen
+  Fehler.
 
-Die npm-Suite umfasst 60 Tests (davon jsdom-Integrationstests für die
-KB-Interaktion und die produktive Loading-Bindung). Ein frischer Node-22-
+Für die Sprintzeilen-Parität und Review-Fixes (2027-01-02, gleiche
+Infrastruktur): Loading-Test bestanden inklusive Modifier-Fällen
+(Ctrl-Klick/Mittelklick am Retry-Link zeigen den Indikator nicht); Story-Pass
+über 43 Stories der geänderten/neuen Titel in Desktop und Mobil — 86 Checks
+ohne Overflow, doppelte IDs, schwere Konsolenfehler oder **neue** axe-
+Verstöße. Die Axe-Allowlist filtert seit dem Review-Fix **node-genau** und
+bindet jede Ausnahme exakt an Regel, Story-ID, Theme, Viewport und Target;
+eine Violation mit weiteren nicht erlaubten Nodes bleibt vollständig als neuer
+Befund bestehen (Fail-closed-Negativprobe ausgeführt). Allowlistet sind
+ausschließlich vorbeständige Befunde in gegenüber 05e9edb unverändertem
+produktivem CSS/Token (`git diff internal/ui/static` leer): der
+Summary-Cache-Präfix-Kontrast in Light (drei Stories × zwei Viewports) und
+drei `running-status`-Kontraste (success/warning in Light) der neuen
+Sprintzeilen-LightDark-Story — letzterer ein neuer Messpunkt an
+unverändertem CSS, offene Designfrage fürs Penpot-Review.
+
+Die npm-Suite umfasst 69 Tests (davon jsdom-Integrationstests für die
+KB-Interaktion, die produktive Loading-Bindung inklusive Modifier-Fällen und
+die strukturelle Sprintzeilen-Gegenprobe). Ein frischer Node-22-
 Container nach dem `run-dev`-Fallback hat `npm ci`, `npm test` und
 `npm run build` erfolgreich ausgeführt. Der separate `podman build` scheitert
 auf diesem Host weiterhin am dokumentierten Buildah-Overlay-Problem; ein

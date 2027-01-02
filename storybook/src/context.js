@@ -154,7 +154,11 @@ export function kbInteractive() {
 
 // desktopPrototype ist eine Prototyp-Hülle, die generierte Fixtures
 // kombiniert. Controls und Tabs bleiben dokumentierte Übergangsrenderer und
-// bilden die produktiven GET-Formulare nicht nach.
+// bilden die produktiven GET-Formulare nicht nach. Die KB-Karten starten wie
+// in der Produktion ungecheckt (Initial-Fixtures); der Selected-Beispielstate
+// bleibt allein der ausdrücklich benannten SelectedBeispiel-Story
+// vorbehalten, damit Hülle und disabled Button „Vorschau vorbereiten (0)“
+// zusammenpassen.
 export function desktopPrototype() {
   const roleId = nextId("ctx-role");
   const formatId = nextId("ctx-format");
@@ -187,7 +191,7 @@ export function desktopPrototype() {
       <aside class="ctx-stack">
         <div class="ctx-section-heading"><div><h2>KB-Vorschläge</h2><p>2 neu · 1 bereits im Kontext</p></div></div>
         ${fixtureHtml("kb-vorschlag")}
-        ${fixtureHtml("kb-vorschlag-selected-beispiel")}
+        ${fixtureHtml("kb-vorschlag-zweit")}
         ${fixtureHtml("kb-already")}
         <button class="button primary ctx-takeover-button" type="button" disabled>Vorschau vorbereiten (0)</button>
         <p class="ctx-footnote">Nur lesen · Auswahl und Übernahme bewusst vorbereiten</p>

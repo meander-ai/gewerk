@@ -550,6 +550,11 @@ func TestKontextLoadingIndicatorBindetVorNavigation(t *testing.T) {
 			`root.querySelectorAll('a.ctx-retry')`,
 			`window.addEventListener('pageshow', restore)`,
 			`root.setAttribute('aria-busy', 'true')`,
+			// Review-Fix: am Retry-Link zählt nur der unbelegte Primärklick
+			// ohne Modifier, damit hidden/aria-busy bei neuem Tab/Fenster
+			// nicht auf der alten Seite hängen bleiben.
+			`event.defaultPrevented || event.button !== 0`,
+			`event.metaKey || event.ctrlKey || event.shiftKey || event.altKey`,
 		} {
 			if !strings.Contains(page, want) {
 				t.Errorf("%s: Loading-Bindung fehlt %q", pfad, want)

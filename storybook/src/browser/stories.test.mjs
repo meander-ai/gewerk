@@ -24,6 +24,7 @@ const titles = [
   "Kontext / Takeover",
   "Kontext / States",
   "Kontext / Prototypen",
+  "Components / Sprintzeile",
 ];
 const stories = Object.values(index.entries)
   .filter(entry => entry.type === "story" && titles.includes(entry.title))
@@ -60,22 +61,67 @@ function startStaticServer() {
   });
 }
 
-// Vorbeständige Befunde, gegen den Basis-Commit 4b13bcf verifiziert (gleicher
-// Verstoß in kontext-states--light-dark und kontext-prototypen--desktop-light
-// bereits dort). Sie werden weiter gemeldet, aber nicht als neuer Fehler
-// gewertet; die Klärung ist eine offene Designfrage fürs Penpot-Review.
+// Vorbeständige Befunde, node-genau allowlistet: Jeder Eintrag bindet die
+// Ausnahme exakt an Regel, Story-ID, Theme, Viewports und Target. Nur genau
+// diese Nodes gelten als vorbeständig; eine Violation mit weiteren, nicht
+// erlaubten Nodes bleibt vollständig als neuer Befund bestehen. Alle Einträge
+// betreffen produktives CSS/Token, das gegen den Basis-Commit 05e9edb
+// unverändert ist (git diff internal/ui/static leer); die Klärung ist eine
+// offene Designfrage fürs Penpot-Review und wird nicht als gelöst behauptet.
 const bekannteBefunde = [
+  // Summary-Cache-Präfix (schon am Basis-Commit gemessen; die alte
+  // story-übergreifende Allowlist hatte auch mobile-light verdeckt).
   {
     regel: "color-contrast",
+    story: "kontext-prototypen--desktop-light",
+    theme: "light",
+    viewports: ["desktop", "mobil"],
     ziel: /\.ctx-success\.ctx-metric > dd$/,
-    grund: "Light-Theme: --color-semantic-success (#16a34a) auf heller Fläche erreicht 3,15:1 statt 4,5:1 am Cache-Präfix-Wert der Summary; produktives CSS/Token aus dem Basis-Commit, in diesem Branch unverändert.",
+    grund: "Light-Theme: --color-semantic-success (#16a34a) auf heller Fläche erreicht 3,15:1 statt 4,5:1 am Cache-Präfix-Wert der Summary; produktives CSS/Token unverändert, am Basis-Commit identisch gemessen.",
+  },
+  {
+    regel: "color-contrast",
+    story: "kontext-prototypen--mobile-light",
+    theme: "light",
+    viewports: ["desktop", "mobil"],
+    ziel: /\.ctx-success\.ctx-metric > dd$/,
+    grund: "Wie kontext-prototypen--desktop-light: derselbe vorbeständige Summary-Kontrast am mobilen Prototyp in Light.",
+  },
+  {
+    regel: "color-contrast",
+    story: "kontext-states--light-dark",
+    theme: "light",
+    viewports: ["desktop", "mobil"],
+    ziel: /\.ctx-success\.ctx-metric > dd$/,
+    grund: "Wie kontext-prototypen--desktop-light: derselbe vorbeständige Summary-Kontrast in der Light-Zelle der States-Matrix.",
+  },
+  // Sprintzeilen-Laufvariante in Light: erst in diesem Branch durch
+  // Browser-axe gemessen (neuer Messpunkt, kein geändertes CSS).
+  {
+    regel: "color-contrast",
+    story: "components-sprintzeile--light-dark",
+    theme: "light",
+    viewports: ["desktop", "mobil"],
+    ziel: /#aufgabe-20 > \.success\.running-status$/,
+    grund: "Light-Theme: --color-semantic-success (#16a34a) als running-status-Text (fertig) auf heller Zeilenfläche unter 4,5:1; produktives CSS/Token gegen den Basis-Commit unverändert (git diff internal/ui/static leer). Neuer Messpunkt, weil Sprintzeilen erst hier durch Browser-axe laufen; offene Designfrage fürs Penpot-Review.",
+  },
+  {
+    regel: "color-contrast",
+    story: "components-sprintzeile--light-dark",
+    theme: "light",
+    viewports: ["desktop", "mobil"],
+    ziel: /#aufgabe-22 > \.warning\.running-status$/,
+    grund: "Light-Theme: --color-semantic-warning (#d97706) als running-status-Text (wartet) auf heller Zeilenfläche unter 4,5:1; produktives CSS/Token unverändert, neuer Messpunkt wie #aufgabe-20. Offene Designfrage fürs Penpot-Review.",
+  },
+  {
+    regel: "color-contrast",
+    story: "components-sprintzeile--light-dark",
+    theme: "light",
+    viewports: ["desktop", "mobil"],
+    ziel: /#aufgabe-24 > \.warning\.running-status$/,
+    grund: "Wie #aufgabe-22: --color-semantic-warning als running-status-Text (wartet auf Mensch) in Light; produktives CSS/Token unverändert. Offene Designfrage fürs Penpot-Review.",
   },
 ];
-
-function istBekannt(verstoß) {
-  return bekannteBefunde.some(bekannt =>
-    verstoß.id === bekannt.regel && verstoß.ziele.some(ziel => bekannt.ziel.test(ziel)));
-}
 
 const checkScript = `
   const doc = document;
@@ -119,14 +165,33 @@ test("Browser: geänderte Stories in Desktop und Mobil (Overflow, IDs, Konsole, 
         axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa"] } })
           .then(r => done(r.violations.map(v => ({
             id: v.id,
-            nodes: v.nodes.length,
-            ziele: v.nodes.map(n => (n.target || []).join(" ")),
+            nodes: v.nodes.map(n => {
+              const target = n.target || [];
+              const ziel = target.join(" ");
+              const el = target.length ? document.querySelector(target[target.length - 1]) : null;
+              const scope = el && el.closest ? el.closest("[data-storybook-theme]") : null;
+              return { ziel, theme: scope ? scope.getAttribute("data-storybook-theme") : null };
+            }),
           }))))
-          .catch(e => done([{ id: "axe-fehler", nodes: 1, ziele: [String(e)] }]));
+          .catch(e => done([{ id: "axe-fehler", nodes: [{ ziel: String(e), theme: null }] }]));
       `);
       const logs = (await session.logs()).filter(eintrag => eintrag.level === "SEVERE");
-      const neueVerstöße = axe.filter(verstoß => !istBekannt(verstoß));
-      const bekannteVerstöße = axe.filter(istBekannt);
+      // Node-genaue Allowlist: Nur exakt gebundene Nodes (Regel, Story-ID,
+      // Theme, Viewport, Target) gelten als vorbeständig. Alle anderen Nodes
+      // derselben Violation bleiben als neuer Befund bestehen.
+      const neueVerstöße = [];
+      const bekannteTreffer = [];
+      for (const verstoß of axe) {
+        const unbekannt = [];
+        for (const node of verstoß.nodes) {
+          const bekannt = bekannteBefunde.find(b =>
+            b.regel === verstoß.id && b.story === story.id &&
+            b.theme === node.theme && b.viewports.includes(label) && b.ziel.test(node.ziel));
+          if (bekannt) bekannteTreffer.push(`${verstoß.id} ${node.ziel}`);
+          else unbekannt.push(node);
+        }
+        if (unbekannt.length > 0) neueVerstöße.push({ id: verstoß.id, nodes: unbekannt });
+      }
       befunde.push({
         story: story.id,
         name: story.name,
@@ -136,7 +201,7 @@ test("Browser: geänderte Stories in Desktop und Mobil (Overflow, IDs, Konsole, 
         clientWidth: bereit.clientWidth,
         dupes: bereit.dupes,
         axe: neueVerstöße,
-        bekannt: bekannteVerstöße.map(v => v.id),
+        bekannt: bekannteTreffer,
         konsole: logs.map(eintrag => eintrag.message),
       });
     }
@@ -146,7 +211,7 @@ test("Browser: geänderte Stories in Desktop und Mobil (Overflow, IDs, Konsole, 
     b.overflowX || b.dupes.length > 0 || b.axe.length > 0 || b.konsole.length > 0);
   for (const b of befunde) {
     const markierung = probleme.includes(b) ? "BEfund" : "ok";
-    console.log(`${markierung} ${b.story} [${b.label}] overflow=${b.overflowX} (${b.scrollWidth}/${b.clientWidth}) dupes=${JSON.stringify(b.dupes)} axe=${JSON.stringify(b.axe.map(v => v.id))} bekannt=${JSON.stringify(b.bekannt)} konsole=${b.konsole.length}`);
+    console.log(`${markierung} ${b.story} [${b.label}] overflow=${b.overflowX} (${b.scrollWidth}/${b.clientWidth}) dupes=${JSON.stringify(b.dupes)} axe=${JSON.stringify(b.axe.map(v => ({ id: v.id, nodes: v.nodes.map(n => `${n.ziel} [theme=${n.theme}]`) })))} bekannt=${JSON.stringify(b.bekannt)} konsole=${b.konsole.length}`);
   }
   assert.deepEqual(probleme.map(b => `${b.story} [${b.label}]`), [], "Befunde siehe Ausgabe oben");
 });

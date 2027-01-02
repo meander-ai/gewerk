@@ -8,17 +8,20 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/meander-ai/gewerk/internal/brand"
+	"github.com/meander-ai/gewerk/internal/config"
 	"github.com/meander-ai/gewerk/internal/registry"
 	renderpkg "github.com/meander-ai/gewerk/internal/render"
 )
 
 // Fixtures für Storybook: benannte Anwendungen der geteilten Partials aus
-// components.html mit deterministischen Daten. Produktion und Generator
-// rendern dasselbe Template; ein Go-Test (fixtures_test.go) meldet, wenn die
-// committed Dateien unter storybook/src/generated veraltet sind.
+// components.html, chrome.html, kontext.html und sprints.html mit
+// deterministischen Daten. Produktion und Generator rendern dasselbe
+// Template; ein Go-Test (fixtures_test.go) meldet, wenn die committed
+// Dateien unter storybook/src/generated veraltet sind.
 
 // fixture ist eine benannte Partial-Anwendung mit festen Daten.
 type fixture struct {
@@ -122,6 +125,81 @@ func fixtures() []fixture {
 	out = append(out, fixture{name: "status-kostenlimit", component: "status",
 		partial: "dsStatus", data: statusBadge{Tone: ton, Label: kostenlimit}})
 
+	// Sprintzeilen-Fixtures aus dem gemeinsamen Partial sprintTask
+	// (sprints.html). Fachlicher Kanon ist registry.SprintTaskView; Mode ist
+	// die explizite darstellerische Variante "planning" beziehungsweise
+	// "running" (Lauf und Budget). „bereit“ ist nur der Fallback für eine
+	// unveränderte Aufgabe — es gibt keinen globalen produktiven Sprint-
+	// Initialstate; die übrigen States sind Registry-basierte visuelle
+	// States und als solche benannt. Die Katalog-Fixtures tragen die Tasks
+	// 1–12, die Light-Matrix-Fixtures die Tasks 13–24 mit sonst gleichen
+	// Daten, damit Matrizen und Docs-Seite keine doppelten IDs zeigen (wie
+	// bei den Feld- und KB-Matrix-Fixtures). Die Tasks 1–4 spiegeln das
+	// Setup des Byte-Paritätstests TestSprintTaskFixturesErscheinenInProduktion;
+	// das Wartet-Paar zeigt mit unbekannten Kosten die zweite Hälfte der
+	// dokumentierten Kosten-Modusvariante („Kosten unbekannt“ gegen „—“).
+	zeile := func(name, mode string, v registry.SprintTaskView) fixture {
+		tone := statusTone(v.Status)
+		return fixture{name: name, component: "sprintzeile", partial: "sprintTask",
+			data: sprintTaskRow{SprintTaskView: v, Symbol: statusSymbole[v.Status],
+				Tone: tone, Badge: statusBadge{Tone: tone, Label: v.Status},
+				Mode: mode, Currency: "USD"}}
+	}
+	type zeilenDaten struct {
+		task, title, state, status string
+		attempts, runs             int
+		cost                       float64
+		known                      bool
+	}
+	sprintZeilen := []struct {
+		name    string
+		planung zeilenDaten
+		lauf    zeilenDaten
+	}{
+		{"bereit",
+			zeilenDaten{"1", "Erste", "backlog", "bereit", 0, 0, 0, true},
+			zeilenDaten{"2", "Zweite", "backlog", "bereit", 0, 0, 0, true}},
+		{"laeuft",
+			zeilenDaten{"5", "Login-Formular", "doing", "läuft", 0, 1, 1.25, true},
+			zeilenDaten{"6", "Passwort vergessen", "doing", "läuft", 0, 2, 1.25, true}},
+		{"fertig",
+			zeilenDaten{"7", "Mail-Templates", "done", "fertig", 0, 3, 2.5, true},
+			zeilenDaten{"8", "Rate-Limit", "done", "fertig", 0, 1, 2.5, true}},
+		{"zurueckgestellt",
+			zeilenDaten{"3", "Dritte", "backlog", "zurückgestellt", 1, 0, 0, true},
+			zeilenDaten{"4", "Vierte", "backlog", "zurückgestellt", 1, 0, 0, true}},
+		{"wartet",
+			zeilenDaten{"9", "OAuth Refresh", "review", "wartet", 1, 1, 0, false},
+			zeilenDaten{"10", "Token-Rotation", "review", "wartet", 1, 2, 0, false}},
+		{"wartet-auf-mensch",
+			zeilenDaten{"11", "Freigabe Texte", "review", "wartet auf Mensch", 0, 1, 0.25, true},
+			zeilenDaten{"12", "Freigabe Design", "review", "wartet auf Mensch", 0, 1, 0.25, true}},
+	}
+	for _, s := range sprintZeilen {
+		for _, variante := range []struct {
+			suffix, mode string
+			d            zeilenDaten
+		}{
+			{"planung", "planning", s.planung},
+			{"lauf", "running", s.lauf},
+		} {
+			d := variante.d
+			v := registry.SprintTaskView{Task: d.task, Title: d.title, State: d.state,
+				Status: d.status, Attempts: d.attempts, Retries: config.DefaultRetries,
+				Runs: d.runs, Cost: d.cost, CostKnown: d.known}
+			name := "sprint-zeile-" + s.name + "-" + variante.suffix
+			out = append(out, zeile(name, variante.mode, v))
+			// Light-Matrix-Variante: gleiches Fachdatum, eigene Task-ID.
+			n, err := strconv.Atoi(d.task)
+			if err != nil {
+				panic("Fixture-Task ist nicht numerisch: " + d.task)
+			}
+			light := v
+			light.Task = strconv.Itoa(n + 12)
+			out = append(out, zeile(name+"-light", variante.mode, light))
+		}
+	}
+
 	// Chrome-Fixtures: mobiler Kopf und mobile Navigation rendern aus den
 	// geteilten Chrome-Partials in chrome.html. Die Daten tragen nur die
 	// Felder, die die Partials lesen; die Produktion übergibt die Seitendaten
@@ -190,6 +268,15 @@ func fixtures() []fixture {
 		fixture{name: "kb-vorschlag", component: "kb", partial: "ctxKBSuggestion",
 			data: kbCardDaten{Path: "docs/glossary/refresh-token.md", Score: 12,
 				Reason: "begriffe: refresh (pfad), token (pfad), oauth (text), rotation (text)", InputID: "ctx-kb-0"}},
+		// Zweiter ungecheckter Vorschlag für Prototyp-Hüllen mit mehreren
+		// Karten: derselbe fachliche Vorschlag wie im Selected-Beispiel
+		// (gleiche InputID), aber im produktiven Initialzustand —
+		// ungecheckt, nicht selected —, damit Hülle und disabled Button
+		// „Vorschau vorbereiten (0)“ zusammenpassen. Selected bleibt
+		// allein dem ausdrücklich benannten SelectedBeispiel vorbehalten.
+		fixture{name: "kb-vorschlag-zweit", component: "kb", partial: "ctxKBSuggestion",
+			data: kbCardDaten{Path: "docs/adr/0009-anbieterkosten.md", Score: 5,
+				Reason: "begriffe: oauth (text), refresh (text), token (text)", InputID: "ctx-kb-1"}},
 		fixture{name: "kb-vorschlag-selected-beispiel", component: "kb", partial: "ctxKBSuggestion",
 			data: kbCardDaten{Path: "docs/adr/0009-anbieterkosten.md", Score: 5,
 				Reason: "begriffe: oauth (text), refresh (text), token (text)", InputID: "ctx-kb-1", Selected: true}},
@@ -253,10 +340,12 @@ func renderFixture(t *template.Template, f fixture) (string, error) {
 }
 
 // fixtureTemplates parst alle geteilten Partials, die der Generator rendert:
-// Basiskomponenten (components.html), Chrome (chrome.html) und Kontext
-// (kontext.html). Produktion und Generator verwenden dieselben Definitionen.
+// Basiskomponenten (components.html), Chrome (chrome.html), Kontext
+// (kontext.html) und die Sprintzeile (sprints.html). Produktion und Generator
+// verwenden dieselben Definitionen.
 func fixtureTemplates() *template.Template {
-	return template.Must(template.New("fixtures").Funcs(funcs).Parse(chromeHTML + componentsHTML + kontextHTML))
+	return template.Must(template.New("fixtures").Funcs(funcs).
+		Parse(chromeHTML + componentsHTML + kontextHTML + sprintsHTML))
 }
 
 // renderFixtures rendert alle Fixtures mit den geteilten Partials.
@@ -295,7 +384,7 @@ func fixturesDokument(gerendert []gerendertesFixture) ([]byte, error) {
 		Hinweis  string                        `json:"hinweis"`
 		Fixtures map[string]fixtureJSONEintrag `json:"fixtures"`
 	}{
-		Hinweis:  "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html und kontext.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
+		Hinweis:  "Generiert von cmd/fixtures (go run ./cmd/fixtures) aus internal/ui/components.html, chrome.html, kontext.html und sprints.html. Nicht von Hand ändern; der Go-Test meldet veraltete Dateien.",
 		Fixtures: eintraege,
 	}
 	var buf bytes.Buffer

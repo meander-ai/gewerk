@@ -86,13 +86,51 @@ type sprintDetailData struct {
 	SprintNameFeld feldDaten
 }
 
+// sprintTaskRow ist eine Zeile der Sprint-Ansicht und speist das gemeinsame
+// Partial sprintTask (sprints.html). Fachlicher Kanon ist die eingebettete
+// registry.SprintTaskView; Symbol, Tone, Badge, Mode und Currency sind die
+// darstellerischen Zusätze, die Produktion und Fixture-Generator gemeinsam
+// setzen.
 type sprintTaskRow struct {
 	registry.SprintTaskView
-	Symbol string
-	Tone   string
+	Symbol string `json:"symbol"`
+	Tone   string `json:"tone"`
 	// Badge speist das Status-Partial der Planungszeile; Tone bleibt für
 	// die Laufansicht mit ihrer eigenen running-status-Klasse.
-	Badge statusBadge
+	Badge statusBadge `json:"badge"`
+	// Mode ist die explizite darstellerische Variante des Partials:
+	// "planning" für die Planung, "running" für Lauf und Budget. Leer
+	// bedeutet die Legacy-Ansicht, die ihre eigenen Zeilen rendert und das
+	// Partial nicht aufruft.
+	Mode string `json:"mode"`
+	// Currency ist die Währung der Sprint-View. Die Zeile trägt sie selbst,
+	// damit das Partial ohne Zugriff auf die umgebende Seite rendert.
+	Currency string `json:"currency"`
+}
+
+// KostenText ist die sichtbare Kostenanzeige der Zeile als explizite
+// Modusvariante: Die Planung zeigt vier Nachkommastellen und „Kosten
+// unbekannt“, Lauf und Budget zwei Nachkommastellen und „—“. Die Differenz
+// ist sichtbarer Drift und wird nicht still vereinheitlicht; sie ist als
+// offene Penpot-/Designfrage in docs/design-system/coverage.md (#17–21)
+// geführt. Ohne Designreview gilt keine der beiden Formen als neue
+// visuelle Wahrheit.
+func (r sprintTaskRow) KostenText() string {
+	if !r.CostKnown {
+		if r.Mode == "planning" {
+			return "Kosten unbekannt"
+		}
+		return "—"
+	}
+	format := "%.2f"
+	if r.Mode == "planning" {
+		format = "%.4f"
+	}
+	text := fmt.Sprintf(format, r.Cost)
+	if r.Currency != "" {
+		text += " " + r.Currency
+	}
+	return text
 }
 
 // statusTone ordnet den fachlichen Status einem semantischen Farbton zu.
@@ -300,11 +338,23 @@ func (s *Server) sprintDetail(w http.ResponseWriter, r *http.Request, name strin
 	direct := r.URL.Path != "/"
 	d.Pilot = direct && (view.Open || view.Running || budgetState)
 	d.Kostenlimit = d.Pilot && budgetState && r.URL.Query().Get("planen") != "1"
+	// Der Modus der Zeilen folgt dem Zweig, den die Detailansicht rendert:
+	// Lauf und Budget teilen sich die running-Variante, die Planung die
+	// planning-Variante; ohne Pilot-Scope bleibt die Legacy-Ansicht mit
+	// ihren eigenen Zeilen (Mode leer, Partial ungenutzt).
+	rowMode := ""
+	if d.Pilot {
+		rowMode = "planning"
+		if view.Running || d.Kostenlimit {
+			rowMode = "running"
+		}
+	}
 	for _, t := range view.Tasks {
 		tone := statusTone(t.Status)
 		d.Rows = append(d.Rows, sprintTaskRow{SprintTaskView: t,
 			Symbol: statusSymbole[t.Status], Tone: tone,
-			Badge: statusBadge{Tone: tone, Label: t.Status}})
+			Badge: statusBadge{Tone: tone, Label: t.Status},
+			Mode:  rowMode, Currency: view.Currency})
 		d.Runs += t.Runs
 		switch t.Status {
 		case "fertig":
