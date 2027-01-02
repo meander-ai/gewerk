@@ -1,9 +1,12 @@
 name: release
 
 # Ein Tag v* baut und veröffentlicht ein Release (ADR 0029): vier
-# cross-kompilierte Binaries, checksums.txt und install.sh als Assets.
-# Alle Ziele entstehen auf einem Runner mit CGO_ENABLED=0 — gewerk ist
+# cross-kompilierte CLI-Binaries, dazu die native Desktop-App je Plattform,
+# checksums.txt über alle Tarballs und install.sh als Assets.
+# Die CLI-Ziele entstehen auf einem Runner mit CGO_ENABLED=0 — gewerk ist
 # reines Go, auch das optionale SQLite ist cgo-frei (R-F aus Plan 4).
+# Die Desktop-App (eigenes Modul desktop-wails) braucht cgo und die
+# System-Webview und baut deshalb nativ je Plattform.
 on:
   push:
     tags:
@@ -57,8 +60,58 @@ jobs:
           name: gewerk-${{ matrix.goos }}-${{ matrix.goarch }}
           path: gewerk_*.tar.gz
 
+  # Die native App (desktop-wails, eigene go.mod) baut nativ je Plattform:
+  # cgo lässt sich nicht cross-kompilieren, und unter Linux braucht der Bau
+  # die Webview-Dev-Pakete. Der Intel-Mac-Runner heißt je nach GitHub-Stand
+  # anders (macos-13, macos-15-intel) — beim ersten Lauf prüfen.
+  build-desktop:
+    needs: test
+    runs-on: ${{ matrix.runs-on }}
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            runs-on: ubuntu-latest
+          - goos: linux
+            goarch: arm64
+            runs-on: ubuntu-24.04-arm
+          - goos: darwin
+            goarch: amd64
+            runs-on: macos-13
+          - goos: darwin
+            goarch: arm64
+            runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Webview-Dev-Pakete (Linux)
+        if: matrix.goos == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+      - name: Bau Desktop
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: 1
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          cd desktop-wails
+          tags="production"
+          if [ "$GOOS" = "linux" ]; then tags="webkit2_41 production"; fi
+          go build -tags "$tags" -trimpath \
+            -ldflags "-s -w -X github.com/meander-ai/gewerk/internal/version.Number=$version" \
+            -o gewerk-desktop .
+          tar -czf "gewerk-desktop_${version}_${GOOS}_${GOARCH}.tar.gz" gewerk-desktop
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gewerk-desktop-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: desktop-wails/gewerk-desktop_*.tar.gz
+
   release:
-    needs: build
+    needs: [build, build-desktop]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -72,7 +125,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # Die Prüfsummen tragen nackte Dateinamen, damit sha256sum -c
-          # nach dem Herunterladen direkt läuft.
-          (cd dist && sha256sum gewerk_*.tar.gz > checksums.txt)
-          gh release create "$TAG" dist/gewerk_*.tar.gz dist/checksums.txt scripts/install.sh \
+          # nach dem Herunterladen direkt läuft; *.tar.gz deckt CLI- und
+          # Desktop-Assets gemeinsam ab.
+          (cd dist && sha256sum *.tar.gz > checksums.txt)
+          gh release create "$TAG" dist/*.tar.gz dist/checksums.txt scripts/install.sh \
             --title "$TAG" --generate-notes

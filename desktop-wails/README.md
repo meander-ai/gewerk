@@ -41,3 +41,16 @@ Diagnose: `GEWERK_DESKTOP_LOG=1` loggt jede Anfrage mit Status nach stderr.
 Chromium-App-Mode und braucht kein cgo. Diese App hier ist die native
 Variante mit WebKit und bietet später Platz für echte Wails-Bindings
 (native Dialoge, Menü, Tray), ohne die Oberfläche anzufassen.
+
+## Update
+
+Die App aktualisiert sich über denselben Release wie die CLI (ADR 0029):
+Der Workflow legt je Plattform ein `gewerk-desktop_<version>_<os>_<arch>.tar.gz`
+neben das CLI-Asset, und `checksums.txt` deckt beide Familien ab. In der
+Projekt-Übersicht prüft „Update suchen…" das neueste Release über
+`/nativ/update` — dasselbe Muster wie „Code verknüpfen": nativer Dialog im
+App-Prozess, Orchestrierung in `internal/update` (`Check`/`Install`, gegen
+einen faux Release getestet). Nach der Bestätigung wird die Binary atomar
+ersetzt und die App startet neu. Unter Windows ist das Ersetzen einer
+laufenden .exe verboten (wie bei der CLI) — dort bleibt die Handinstallation
+über das Release-Asset.

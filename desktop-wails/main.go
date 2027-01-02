@@ -89,6 +89,7 @@ func main() {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/nativ/workspace-dialog", nativ.workspaceDialog)
+	mux.HandleFunc("/nativ/update", nativ.update)
 	mux.Handle("/", handler)
 	handler = mux
 	ln, err := app.Listen()

@@ -24,9 +24,20 @@
   .leer { color: #777; border: 1px dashed #8886; border-radius: 8px; padding: 1.2rem; }
   .leer code, .hinweis code { font-family: ui-monospace, monospace; font-size: .85em; }
   .hinweis { margin-top: 1.5rem; font-size: .8rem; color: #777; }
+  .ablage button { font: inherit; font-size: .8rem; color: inherit; background: none;
+                   border: 1px solid #8886; border-radius: 4px; padding: 0 .4rem;
+                   cursor: pointer; }
+  .ablage button:hover { background: #8883; }
+  .ablage button:disabled { opacity: .5; cursor: default; }
 </style>
 <h1>{{.Brand}} — Projekte</h1>
 <div class="ablage">{{.Home}}</div>
+{{if .NativeDialoge}}
+<div class="ablage">App-Version {{.Version}} ·
+  <button id="update-suchen">Update suchen…</button>
+  <span id="update-stand"></span>
+</div>
+{{end}}
 
 {{if .Projekte}}
 <ul>
@@ -71,6 +82,25 @@ document.querySelectorAll('button.verknuepfen').forEach(function (b) {
       b.disabled = false;
     }
   });
+});
+// „Update suchen…“ prüft das neueste Release über den nativen Endpunkt;
+// Dialog, Download und Ersetzen laufen im App-Prozess (internal/update).
+// Bei „neustart“ beendet sich der Prozess — die Meldung bleibt stehen.
+document.getElementById('update-suchen').addEventListener('click', async function () {
+  const b = this, stand = document.getElementById('update-stand');
+  b.disabled = true; stand.textContent = 'prüfe …';
+  try {
+    const r = await fetch('/nativ/update', {method: 'POST'});
+    const d = await r.json();
+    if (d.neustart) { stand.textContent = 'Version ' + d.neu + ' installiert — die App startet neu …'; return; }
+    if (d.aktuell) { stand.textContent = 'ist aktuell (' + d.version + ')'; return; }
+    if (d.abgebrochen) { stand.textContent = ''; return; }
+    stand.textContent = d.fehler || 'Update fehlgeschlagen';
+  } catch (e) {
+    stand.textContent = 'Update nicht erreichbar: ' + e;
+  } finally {
+    b.disabled = false;
+  }
 });
 </script>
 {{end}}

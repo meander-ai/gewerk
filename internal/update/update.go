@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -87,17 +88,24 @@ func Latest(baseURL string) (*Release, error) {
 // Version zum Tag: das führende "v" gehört zum Tag, nicht zur Version.
 func (r *Release) Version() string { return strings.TrimPrefix(r.Tag, "v") }
 
-// Asset findet das Tarball für die genannte Plattform. Die Version wird
-// ohne führendes "v" erwartet; eines wird zur Sicherheit entfernt.
-func (r *Release) Asset(goos, goarch, version string) *Asset {
-	want := fmt.Sprintf("gewerk_%s_%s_%s.tar.gz",
-		strings.TrimPrefix(version, "v"), goos, goarch)
+// AssetFor findet das Tarball der Binary-Familie prefix für die genannte
+// Plattform — brand.Name für die CLI, "gewerk-desktop" für die native App.
+// Die Version wird ohne führendes "v" erwartet; eines wird zur Sicherheit
+// entfernt.
+func (r *Release) AssetFor(prefix, goos, goarch, version string) *Asset {
+	want := fmt.Sprintf("%s_%s_%s_%s.tar.gz",
+		prefix, strings.TrimPrefix(version, "v"), goos, goarch)
 	for i := range r.Assets {
 		if r.Assets[i].Name == want {
 			return &r.Assets[i]
 		}
 	}
 	return nil
+}
+
+// Asset findet das CLI-Tarball für die genannte Plattform.
+func (r *Release) Asset(goos, goarch, version string) *Asset {
+	return r.AssetFor(brand.Name, goos, goarch, version)
 }
 
 // Checksums findet die Prüfsummendatei am Release.
@@ -226,9 +234,17 @@ func Verify(path string, checksums []byte, name string) error {
 	return nil
 }
 
-// Extract entpackt das Tarball nach destDir. Nach R-B des Plans enthält es
-// genau eine Datei, die Binary `gewerk`; alles andere ist ein Befund.
+// Extract entpackt das CLI-Tarball nach destDir (genau eine Binary namens
+// brand.Name; alles andere ist ein Befund).
 func Extract(tarball, destDir string) (string, error) {
+	return ExtractAs(tarball, destDir, brand.Name)
+}
+
+// ExtractAs entpackt ein Tarball nach destDir, das genau eine Binary mit dem
+// genannten Namen enthält — brand.Name für die CLI, "gewerk-desktop" für die
+// native App. Nach R-B des Plans enthält das Tarball genau eine Datei; alles
+// andere ist ein Befund.
+func ExtractAs(tarball, destDir, binaryName string) (string, error) {
 	f, err := os.Open(tarball)
 	if err != nil {
 		return "", updateError("das Tarball lässt sich nicht öffnen", err, "erneut herunterladen")
@@ -241,7 +257,7 @@ func Extract(tarball, destDir string) (string, error) {
 	defer gz.Close()
 	tr := tar.NewReader(gz)
 
-	dest := filepath.Join(destDir, brand.Name)
+	dest := filepath.Join(destDir, binaryName)
 	found := false
 	for {
 		hdr, err := tr.Next()
@@ -256,8 +272,8 @@ func Extract(tarball, destDir string) (string, error) {
 		}
 		// "./gewerk" und "gewerk" sind dieselbe Datei.
 		name := strings.TrimPrefix(hdr.Name, "./")
-		if name != brand.Name {
-			return "", updateError(fmt.Sprintf("das Tarball enthält %q statt genau der Binary %q", hdr.Name, brand.Name),
+		if name != binaryName {
+			return "", updateError(fmt.Sprintf("das Tarball enthält %q statt genau der Binary %q", hdr.Name, binaryName),
 				nil, "das Release prüfen; das Tarball enthält genau eine Datei")
 		}
 		if found {
@@ -278,7 +294,7 @@ func Extract(tarball, destDir string) (string, error) {
 		}
 	}
 	if !found {
-		return "", updateError(fmt.Sprintf("das Tarball enthält die Binary %q nicht", brand.Name),
+		return "", updateError(fmt.Sprintf("das Tarball enthält die Binary %q nicht", binaryName),
 			nil, "das Release prüfen; das Tarball enthält genau eine Datei")
 	}
 	return dest, nil
@@ -321,6 +337,119 @@ func Replace(exePath, newBinary string) error {
 			"Schreibrechte des Installationsverzeichnisses prüfen; die alte Binary ist noch da")
 	}
 	return nil
+}
+
+// BaseURL löst die Release-API auf: die Umgebungsvariable schlägt den
+// Standard der Marke. CLI und Desktop-App fragen dieselbe API.
+func BaseURL() string {
+	if base := os.Getenv(brand.EnvUpdateURL); base != "" {
+		return base
+	}
+	return brand.DefaultUpdateURL
+}
+
+// InstallResult ist die Antwort einer Update-Prüfung oder -Installation für
+// eine Binary-Familie (CLI oder native App).
+type InstallResult struct {
+	From  string
+	To    string
+	Asset string
+	// UpToDate: die installierte Version ist die neueste (oder neuer).
+	UpToDate bool
+	// Available gilt nur bei Check: ein neueres Release mit passendem Asset
+	// liegt bereit.
+	Available bool
+}
+
+// Check liest das neueste Release und vergleicht es mit current, ohne etwas
+// zu laden. prefix wählt die Binary-Familie und damit das Asset
+// (brand.Name für die CLI, "gewerk-desktop" für die native App).
+func Check(baseURL, current, prefix string) (*InstallResult, error) {
+	rel, err := Latest(baseURL)
+	if err != nil {
+		return nil, err
+	}
+	r := &InstallResult{From: current, To: rel.Version()}
+	if Compare(current, rel.Version()) >= 0 {
+		r.UpToDate = true
+		return r, nil
+	}
+	if rel.AssetFor(prefix, runtime.GOOS, runtime.GOARCH, rel.Version()) == nil {
+		return nil, updateError(fmt.Sprintf("am Release %s liegt kein Asset für %s/%s (%s)",
+			rel.Tag, runtime.GOOS, runtime.GOARCH, prefix),
+			nil, "aus dem Quelltext bauen oder auf ein Release mit passendem Asset warten")
+	}
+	r.Available = true
+	return r, nil
+}
+
+// Install lädt das neueste Release der Familie prefix, prüft die Prüfsumme
+// und ersetzt exePath atomar durch die neue Binary. Vor dem Ersetzen bleibt
+// bei jedem Fehler die installierte Binary unangetastet (R-G aus Plan 4).
+//
+// Die CLI (registry.doUpdate) führt dieselben Schritte plus ihre
+// Migrationsphase aus; eine Zusammenführung der beiden Wege ist ein
+// Folge-Schritt, hier zählt zunächst der Desktop-Pfad.
+func Install(baseURL, current, prefix, exePath string) (*InstallResult, error) {
+	if runtime.GOOS == "windows" {
+		// Eine laufende .exe ist gesperrt; das Ersetzen würde scheitern.
+		return nil, updateError("unter Windows kann eine laufende Binary sich nicht selbst ersetzen", nil,
+			"das neue Release von Hand installieren (install.sh bzw. das Asset des Releases)")
+	}
+	rel, err := Latest(baseURL)
+	if err != nil {
+		return nil, err
+	}
+	r := &InstallResult{From: current, To: rel.Version()}
+	if Compare(current, rel.Version()) >= 0 {
+		r.UpToDate = true
+		return r, nil
+	}
+	asset := rel.AssetFor(prefix, runtime.GOOS, runtime.GOARCH, rel.Version())
+	if asset == nil {
+		return nil, updateError(fmt.Sprintf("am Release %s liegt kein Asset für %s/%s (%s)",
+			rel.Tag, runtime.GOOS, runtime.GOARCH, prefix),
+			nil, "aus dem Quelltext bauen oder auf ein Release mit passendem Asset warten")
+	}
+	sums := rel.Checksums()
+	if sums == nil {
+		return nil, updateError(fmt.Sprintf("am Release %s fehlt checksums.txt", rel.Tag), nil,
+			"das Release prüfen; ohne Prüfsummen wird nichts installiert")
+	}
+	r.Asset = asset.Name
+
+	tmp, err := os.MkdirTemp("", brand.Name+"-update-*")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(tmp)
+	tarball := filepath.Join(tmp, asset.Name)
+	if err := Fetch(asset.URL, tarball, MaxAssetBytes); err != nil {
+		return nil, err
+	}
+	sumsPath := filepath.Join(tmp, "checksums.txt")
+	if err := Fetch(sums.URL, sumsPath, 1<<20); err != nil {
+		return nil, err
+	}
+	sumsBytes, err := os.ReadFile(sumsPath)
+	if err != nil {
+		return nil, err
+	}
+	if err := Verify(tarball, sumsBytes, asset.Name); err != nil {
+		return nil, err
+	}
+	neu, err := ExtractAs(tarball, tmp, prefix)
+	if err != nil {
+		return nil, err
+	}
+	// Symlinks auflösen: ersetzt wird die Datei, nicht der Link.
+	if resolved, err := filepath.EvalSymlinks(exePath); err == nil {
+		exePath = resolved
+	}
+	if err := Replace(exePath, neu); err != nil {
+		return nil, err
+	}
+	return r, nil
 }
 
 // updateError baut den Fehler mit Handlungsanweisung (§5.2).
